@@ -17,7 +17,7 @@ import { afterEach, describe, expect, test } from "vitest";
 import { workerWithSteps } from "../../storage/test/worker-helpers.ts";
 import { stateOf, waitFor } from "./harness.ts";
 import { post } from "./http-client.ts";
-import { httpWorld, openFeed, signIn, type HttpWorld } from "./http-world.ts";
+import { httpWorld, signIn, type HttpWorld } from "./http-world.ts";
 
 const SLOW = { timeout: 300_000 };
 const CALL = { timeoutMs: 120_000 };
@@ -28,6 +28,7 @@ afterEach(async () => {
 
 interface Row {
   id?: string;
+  name?: string;
   state: string;
   reason?: string;
   message?: string;
@@ -170,34 +171,19 @@ describe("[A2.3.1.hub.ways-out] the page gets a space out of a state that is not
       await user.call("space/open", { path: folder }, CALL);
       const page = await pageOf(w);
       const failed = await page.row(id);
+      // Not open, named, with what happened and the button; the command line's words name the
+      // command in the button's place.
       expect(failed).toMatchObject({
-        state: "read_only",
+        name: "Work",
+        state: "unavailable",
         reason: "migration_failed",
         action: "upgrade",
       });
-      expect(failed.message).toContain("Your data is unchanged");
+      expect(failed.message).toContain("the upgrade failed (STORAGE_SQL) and was undone");
+      expect(failed.message).toContain("It is tried again after an update.");
       expect(failed.message).not.toContain("--retry-migration");
       const cli = (await user.call("space/list", {}, CALL)) as { spaces: Row[] };
       expect(cli.spaces[0]?.message).toContain("--retry-migration");
-
-      // Served read-only at its old revision: the tab's feed carries the page's words, the button
-      // and the folder the button is bound to.
-      const { token } = await signIn(w);
-      const feed = await openFeed(w.port(), token);
-      try {
-        feed.send({ type: "subscribe", space: id });
-        const snapshot = await feed.next((m) => m["type"] === "snapshot", 60_000);
-        const head = snapshot["space"] as {
-          folder?: string;
-          read_only?: { reason: string; message?: string; action?: string };
-        };
-        expect(head.folder).toBe(failed.folder);
-        expect(head.read_only).toMatchObject({ reason: "migration_failed", action: "upgrade" });
-        expect(head.read_only?.message).toContain("It is tried again after an update.");
-        expect(head.read_only?.message).not.toContain("--retry-migration");
-      } finally {
-        feed.ws.close();
-      }
 
       steps = "1.4";
       const upgraded = await page.call("again", {

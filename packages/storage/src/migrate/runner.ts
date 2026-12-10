@@ -41,11 +41,12 @@
 import { SCHEMA_STEPS } from "../../migrations/index.ts";
 import { BackupsFolderAway, type BackupRecord, type BackupSeams } from "../backup/backup.ts";
 import { provenBackup } from "../backup/barrier.ts";
+import { FREE_DISK_SPACE } from "../backup/policy.ts";
 import { misuse, StorageError, type MigrationAttempt } from "../errors.ts";
 import { osRandom, type RandomSource } from "../ids.ts";
 import { manifestFor, writeManifest } from "../manifest.ts";
 import { decodeSpaceRow } from "../rows.ts";
-import { encodeRevision, formatRevision, type Revision, type SchemaStep } from "../schema.ts";
+import { encodeRevision, type Revision, type SchemaStep } from "../schema.ts";
 import { openSpaceWith, SOURCE_APP_VERSION, type OpenedSpace } from "../space.ts";
 import type { CheckedDriver } from "../startup-check.ts";
 import { foreignKeysOn, runSteps } from "./apply.ts";
@@ -113,9 +114,37 @@ export type MigrationOutcome =
       backup: BackupRecord | undefined;
     };
 
-/** What a person does when the space's backups folder is away. No path. */
-const AWAY =
-  ". If it is on a drive that is not connected, connect it: the migration is tried again when the space next opens.";
+const WAITS = "This space waits for its upgrade";
+
+const sentence = (text: string): string => (/[.!?]$/u.test(text) ? text : `${text}.`);
+
+/** Why the upgrade's backup was not made, where the one step is about its backups folder. */
+export type BackupShortfall = "away" | "full";
+
+/**
+ * The words for an upgrade whose backup was not made for want of its backups folder or of room:
+ * what happened, and the one step. `folder`, as the person reads it, names the folder; storage
+ * names no path, and the service, which knows it, passes it.
+ */
+export function backupShortWords(why: BackupShortfall, folder?: string): string {
+  const named = folder === undefined ? "its backups folder" : `its backups folder (${folder})`;
+  return why === "away"
+    ? `${WAITS}, which makes a backup first, and ${named} is missing. Reconnect the drive it is on.`
+    : `${WAITS}, which makes and checks a backup first, and there is not enough free disk space for that. Free up space on the drive of ${named}.`;
+}
+
+/**
+ * What a person reads when the upgrade's backup failed: what happened, and what they do before they
+ * try the upgrade again. No path, no value.
+ */
+function backupFailedWords(error: unknown): string {
+  if (error instanceof BackupsFolderAway) return backupShortWords("away");
+  if (error instanceof StorageError && error.limit === FREE_DISK_SPACE) {
+    return backupShortWords("full");
+  }
+  const detail = error instanceof StorageError ? ` ${sentence(error.message)}` : "";
+  return `${WAITS}, which makes and checks a backup first, and that failed.${detail}`;
+}
 
 const causeOf = (error: unknown): string =>
   error instanceof StorageError ? error.code : "an unexpected error";
@@ -168,7 +197,6 @@ export async function migrateOpened(
   if (last === undefined) return { state: "current", revision: opened.revision };
   const from = opened.revision;
   const to = last.revision;
-  const stays = `The space stays at ${formatRevision(from)}`;
   // The state this attempt is tried on, read by the writer's open under the space's lock: a failure
   // reports it, so the caller can tell a later open on the same state.
   const attempt = (backup?: BackupRecord): MigrationAttempt => ({
@@ -207,17 +235,14 @@ export async function migrateOpened(
       error instanceof StorageError && error.code === "BUNDLE_LIMIT_EXCEEDED"
         ? "BUNDLE_LIMIT_EXCEEDED"
         : "BACKUP_FAILED";
-    // A StorageError's message names codes and limits, never a path or a value.
-    const detail = error instanceof StorageError ? ` ${error.message}` : "";
     // A backups folder that is away says nothing about the database: no attempt is reported, so
     // the next open tries again once the folder is back.
     const away = error instanceof BackupsFolderAway;
-    const failure = new StorageError(
-      code,
-      `The barrier backup before the migration to ${formatRevision(to)} failed, so nothing ` +
-        `was migrated. ${stays}.${detail}${away ? AWAY : ""}`,
-      away ? {} : { attempt: attempt() },
-    );
+    const failure = new StorageError(code, backupFailedWords(error), {
+      ...(away ? {} : { attempt: attempt() }),
+      // Which limit the backup met, so the service can name the folder to free up.
+      ...(error instanceof StorageError && error.limit !== undefined ? { limit: error.limit } : {}),
+    });
     return { state: "failed", stage: "backup", from, to, error: failure, backup: undefined };
   }
 
@@ -246,11 +271,9 @@ export async function migrateOpened(
     const changed = error instanceof StorageError && error.code === "SPACE_CHANGED";
     const failure = new StorageError(
       changed ? "SPACE_CHANGED" : "MIGRATION_FAILED",
-      `${
-        changed
-          ? "The space changed after its barrier backup, so the migration did not start"
-          : `Migration to ${formatRevision(to)} failed (${causeOf(error)}). Your data is unchanged`
-      }. ${stays}. Backup: ${backup.name}`,
+      changed
+        ? `${WAITS}: it changed after the backup made for the upgrade, so the upgrade did not start. The backup is ${backup.name}.`
+        : `${WAITS}: the upgrade failed (${causeOf(error)}) and was undone, so nothing in it changed. The backup from just before it is ${backup.name}.`,
       { attempt: attempt(backup) },
     );
     return { state: "failed", stage: "migration", from, to, error: failure, backup };

@@ -9,13 +9,13 @@ import { spacesCheck } from "./doctor.ts";
 import { outcomeJson, spaceLines, spacesJson } from "./update.ts";
 
 const FAILED =
-  "Migration to 0.6 failed (STORAGE_SQL). Your data is unchanged. The space stays at 0.5. Backup: pre-migrate-fixture-b. It is tried again after an update, or now with: ttasks space open <folder> --retry-migration";
+  "This space waits for its upgrade: the upgrade failed (STORAGE_SQL) and was undone, so nothing in it changed. The backup from just before it is pre-migrate-fixture-b. It is tried again after an update. To try the upgrade again now: ttasks space open <folder> --retry-migration.";
 const MISSING =
   "There is no space in this folder now. If its drive is not connected, connect it, then run: ttasks space open <folder>.";
 const SINCE = Date.parse("2026-11-24T08:00:00.000Z");
 
 const failed: SpaceNote = {
-  state: "read_only",
+  state: "unavailable",
   reason: "migration_failed",
   message: FAILED,
   migration_backup: "pre-migrate-fixture-b",
@@ -55,7 +55,7 @@ describe("[A2.3.12.6.update.spaces] the end of an update names each space that i
     );
     expect(end.flagged).toBe(true);
     expect(end.lines).toEqual([
-      `Work was open for changes before the update and is read-only now. ${FAILED}`,
+      `Work was open for changes before the update and is unavailable now. ${FAILED}`,
       `Home was open for changes before the update and is unavailable now. ${MISSING}`,
       `Big had not finished opening within 2 minutes, perhaps behind a migration. ${CLI_NAME} space list shows how it opened.`,
       "The other 2 spaces are as usable as before.",
@@ -76,7 +76,7 @@ describe("[A2.3.12.6.update.spaces] the end of an update names each space that i
       ),
     );
     expect(end.lines).toEqual([
-      `Work is read-only now. ${FAILED}`,
+      `Work is unavailable now. ${FAILED}`,
       `Home is unavailable now, as it may have been before this update. ${MISSING}`,
       "The other space is usable.",
       `To go back to 0.1.0: ${CLI_NAME} update --rollback`,
@@ -153,7 +153,7 @@ describe("[A2.3.12.6.update.spaces] the end of an update names each space that i
           name: "Work",
           verdict: "not_usable",
           now: {
-            state: "read_only",
+            state: "unavailable",
             reason: "migration_failed",
             message: FAILED,
             backup: "pre-migrate-fixture-b",
@@ -164,13 +164,13 @@ describe("[A2.3.12.6.update.spaces] the end of an update names each space that i
     });
   });
 
-  test("doctor warns about a space read-only because its migration failed, and not about a restored copy", () => {
+  test("doctor warns about a space that waits for its upgrade, and not about a restored copy", () => {
     const warned = spacesCheck(
       [
         {
           entry: 0,
           name: "Work",
-          state: "read_only",
+          state: "unavailable",
           reason: "migration_failed",
           message: FAILED,
         },
@@ -178,7 +178,7 @@ describe("[A2.3.12.6.update.spaces] the end of an update names each space that i
       SINCE,
     );
     expect(warned.status).toBe("warn");
-    expect(warned.detail).toContain(`Work: read_only (migration_failed). ${FAILED}`);
+    expect(warned.detail).toContain(`Work: unavailable (migration_failed). ${FAILED}`);
     const copy = spacesCheck(
       [{ entry: 0, name: "Copy", state: "read_only", reason: "read_only_copy" }],
       SINCE,

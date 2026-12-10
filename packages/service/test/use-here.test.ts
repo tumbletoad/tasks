@@ -32,6 +32,7 @@ async function theirs(folder: string) {
 
 interface Row {
   id?: string;
+  name?: string;
   state: string;
   reason?: string;
   message?: string;
@@ -106,7 +107,7 @@ describe("[A2.3.1.hub.use-here] a space another computer used last is made this 
   );
 
   test(
-    "an older space is claimed, then upgraded as this machine's; a backup that cannot be made changes nothing; an upgrade that fails after the claim leaves the space this machine's",
+    "an older space waits for its claim, which the page makes and then upgrades it as this machine's; a backup that cannot be made changes nothing; an upgrade that fails after the claim leaves the space this machine's",
     SLOW,
     async () => {
       // A build one step on: every space this test makes is at an older revision for it.
@@ -122,7 +123,8 @@ describe("[A2.3.1.hub.use-here] a space another computer used last is made this 
       const opened = (await user.call("space/open", { path: studio.folder }, CALL)) as {
         space: Row;
       };
-      expect(opened.space).toMatchObject({ state: "read_only", reason: "not_authority" });
+      // Its older format is not served: it is not open, until a claim makes it this machine's.
+      expect(opened.space).toMatchObject({ state: "unavailable", reason: "not_authority" });
 
       // Its backups folder is set to one that is not there: nothing is claimed.
       const away = join(w.root, "away");
@@ -133,14 +135,29 @@ describe("[A2.3.1.hub.use-here] a space another computer used last is made this 
       );
       expect(refused?.data?.["reason"]).toBe("backups_folder_missing");
       const still = (await user.call("space/list", {}, CALL)) as { spaces: Row[] };
-      expect(still.spaces[0]).toMatchObject({ state: "read_only", reason: "not_authority" });
+      expect(still.spaces[0]).toMatchObject({ state: "unavailable", reason: "not_authority" });
 
+      // The page offers Use it on this computer for the copy it lists, and the claim takes it.
       writeSettings(w.home, studio.space.spaceId, { format: 1 });
-      const claimed = (await user.call("space/claim", { space: studio.folder }, CALL)) as {
-        space: Row;
-        backup: string;
-      };
-      expect(claimed.space).toMatchObject({ state: "open" });
+      const { token } = await signIn(w);
+      const page = async (path: string, body: unknown) =>
+        JSON.parse((await post(w.port(), path, body, { token })).body) as {
+          result?: Record<string, unknown>;
+          error?: { code: string; message: string };
+        };
+      const listed = ((await page("/api/v1/space/list", {})).result?.["spaces"] ?? []) as Row[];
+      expect(listed[0]).toMatchObject({
+        name: "Studio",
+        state: "unavailable",
+        reason: "not_authority",
+      });
+      expect(listed[0]?.copy).toMatch(/^[0-9a-f]{24}$/u);
+      const claimed = await page("/api/v1/space/claim", {
+        space: studio.space.spaceId,
+        copy: listed[0]?.copy,
+      });
+      expect(claimed.error).toBeUndefined();
+      expect(claimed.result).toMatchObject({ id: studio.space.spaceId, state: "open" });
       expect(
         listBackups(backupsOf(w.home, studio.space.spaceId))
           .backups.map((b) => b.sidecar?.kind)
@@ -156,8 +173,8 @@ describe("[A2.3.1.hub.use-here] a space another computer used last is made this 
         space: Row;
         backup: string;
       };
-      expect(failed.space).toMatchObject({ state: "read_only", reason: "migration_failed" });
-      expect(failed.space.message).toContain("Your data is unchanged");
+      expect(failed.space).toMatchObject({ state: "unavailable", reason: "migration_failed" });
+      expect(failed.space.message).toContain("the upgrade failed (STORAGE_SQL) and was undone");
       expect(failed.backup).toMatch(/^pre-claim-/u);
     },
   );

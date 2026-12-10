@@ -1,4 +1,4 @@
-// The first opening of TTasks on a machine with no space: a welcome, the space's name (or the
+// The first opening of TTasks on a machine with no space open: a welcome, the space's name (or the
 // folder of one the person has), the agent apps, the look, and then the Inbox with the New task
 // field ready, where the first task shows as soon as it is written. One step at a time, in the
 // middle of the window, each arriving with the same calm movement. A step takes the focus as it
@@ -6,7 +6,9 @@
 // be read. Enter goes on, Escape goes back where there is a way back. The space switcher's New
 // space uses the same form without any of this. The spaces found in the folder new spaces go to
 // are offered on the welcome and in Open your space, by name. The first opening shows once they are
-// known: arriving after the welcome, they would move its buttons from under a press.
+// known: arriving after the welcome, they would move its buttons from under a press. A space of
+// the person's that did not open takes the greeting's place, with its way out first, so nobody
+// takes a space that waits, such as for its upgrade, for one that is gone.
 import { useNavigate } from "@tanstack/react-router";
 import {
   useId,
@@ -18,7 +20,7 @@ import {
   type ReactNode,
 } from "react";
 import { Button } from "react-aria-components";
-import type { MadeSpace } from "../api.ts";
+import type { MadeSpace, WayOutAnswer } from "../api.ts";
 import { useT, type MessageId } from "../i18n/intl.tsx";
 import { formatInstant, type Clock } from "@ttasks/client/today";
 import { useClock } from "../row/useClock.ts";
@@ -35,7 +37,10 @@ import { closedLine, OpenAgain } from "./closed.tsx";
 import { useMachineApi } from "./session.tsx";
 import { SpaceForm } from "./SpaceForm.tsx";
 import setup from "./Setup.module.css";
+import type { NotOpen } from "./spaces.ts";
 import { ThemeCards } from "./ThemeCards.tsx";
+import { UseHere } from "./UseHere.tsx";
+import { WayOut, withFolders } from "./WayOut.tsx";
 
 const styles = classes(css, [
   "back",
@@ -90,10 +95,13 @@ function partOfDay(clock: Clock): "morning" | "afternoon" | "evening" {
 export function FirstOpening({
   notes,
   closed,
+  waiting,
 }: {
   readonly notes: ReactNode;
   /** The space this tab closed on its way here: the welcome says so and offers it first. */
   readonly closed?: ClosedSpace;
+  /** A space of the person's that did not open: the welcome says why and offers its way out. */
+  readonly waiting?: Waiting;
 }) {
   const offered = closed?.folder;
   const t = useT();
@@ -160,6 +168,7 @@ export function FirstOpening({
         {step.kind === "welcome" ? (
           <Welcome
             {...(closed === undefined ? {} : { closed })}
+            {...(waiting === undefined ? {} : { waiting })}
             notes={notes}
             found={anyFound(found)}
             offered={
@@ -275,6 +284,7 @@ function useLinesShown() {
  */
 function Welcome({
   closed,
+  waiting,
   notes,
   found,
   offered,
@@ -283,6 +293,8 @@ function Welcome({
 }: {
   /** A space the tab just closed: said in place of the greeting, and Open again is the way on. */
   readonly closed?: ClosedSpace;
+  /** A space that did not open: said in place of the greeting, and its way out is the way on. */
+  readonly waiting?: Waiting;
   readonly notes: ReactNode;
   /** Whether a space of the person's was found on this machine. */
   readonly found: boolean;
@@ -297,6 +309,8 @@ function Welcome({
   const clock = useClock(false);
   const [part] = useState(() => partOfDay(clock));
   const { lines, shown } = useLinesShown();
+  // Making a new space comes second to a space the person has.
+  const second = found || closed !== undefined || waiting !== undefined;
   return (
     <section
       ref={self}
@@ -306,11 +320,15 @@ function Welcome({
       onKeyDown={(event) => {
         if (event.key !== "Enter" || event.target !== event.currentTarget) return;
         event.preventDefault();
-        if (shown && !found && closed === undefined) onBegin();
+        if (shown && !found && closed === undefined && waiting === undefined) onBegin();
       }}
     >
       <Gate className={styles.mark} />
-      {closed === undefined ? (
+      {waiting !== undefined ? (
+        <div ref={lines} className={styles.words} data-part="waiting" data-why={waiting.space.why}>
+          <NotOpenLead {...waiting} titleId={titleId} />
+        </div>
+      ) : closed === undefined ? (
         <div ref={lines} className={styles.words}>
           <p className={styles.greeting}>{t("start.greeting", { time: part })}</p>
           <h1 id={titleId} className={styles.title}>
@@ -330,11 +348,11 @@ function Welcome({
       {offered}
       <div className={styles.go}>
         <Button
-          className={`${found || closed !== undefined ? buttons.secondary : buttons.primary} ${styles.begin}`}
+          className={`${second ? buttons.secondary : buttons.primary} ${styles.begin}`}
           isDisabled={!shown}
           onPress={onBegin}
         >
-          {t(found || closed !== undefined ? "start.beginNew" : "start.begin")}
+          {t(second ? "start.beginNew" : "start.begin")}
         </Button>
         <Button className={buttons.quiet} onPress={onOpen}>
           {t("start.haveOne")}
@@ -342,6 +360,54 @@ function Welcome({
       </div>
       {notes === null ? null : <div className={styles.notes}>{notes}</div>}
     </section>
+  );
+}
+
+/** A space that did not open, the callbacks of its way out, as the welcome leads with it. */
+export interface Waiting {
+  readonly space: NotOpen;
+  /** Its way out got it open: it is served now. */
+  readonly onOpened: (answer: WayOutAnswer) => void;
+  /** It is in another state than the welcome says: the list is read again. */
+  readonly onChanged: () => void;
+}
+
+/**
+ * A space that did not open, as the welcome's title: its name, why in the service's words, and the
+ * one button that gets it out, or Use it on this computer for a space another computer used last.
+ */
+function NotOpenLead({
+  space,
+  titleId,
+  onOpened,
+  onChanged,
+}: Waiting & { readonly titleId: string }) {
+  const t = useT();
+  if (space.usable !== undefined && space.id !== undefined && space.name !== undefined) {
+    return <UseHere space={space.id} name={space.name} copy={space.usable} />;
+  }
+  return (
+    <>
+      <h1 id={titleId} className={styles.title} dir="auto">
+        {space.name === undefined
+          ? t("space.unnamedNotOpenTitle")
+          : t("space.notOpenTitle", { name: space.name })}
+      </h1>
+      <p className={styles.lead} dir="auto">
+        {withFolders(space.message ?? t("space.way", { why: space.why }))}
+      </p>
+      {space.action === undefined || space.id === undefined || space.folder === undefined ? null : (
+        <WayOut
+          space={space.id}
+          folder={space.folder}
+          action={space.action}
+          name={space.name}
+          primary
+          onDone={onOpened}
+          onChanged={onChanged}
+        />
+      )}
+    </>
   );
 }
 

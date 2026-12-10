@@ -4,6 +4,7 @@
 // machine and per path. Services run in this process on temporary homes, with a fixture host for
 // the folder check: nothing outside the test's tree is looked at.
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -32,6 +33,7 @@ import type { SyncHost } from "../src/hub/sync-folders.ts";
 import { fixtureHost, type SyncFacts } from "./sync-fixtures.ts";
 
 const LONG = 240_000;
+const OLDER = join(import.meta.dirname, "fixtures", "older-waiting", "space");
 const running: RunningService[] = [];
 const sessions: RpcSession[] = [];
 const cleanups: (() => void)[] = [];
@@ -218,6 +220,44 @@ describe("[A1.5.sync.read-only] the service serves a synced or network space rea
       expect(line).toBeDefined();
       expect(JSON.stringify(readLog(world.home))).not.toContain("Syncthing");
       expect(JSON.stringify(readLog(world.home))).not.toContain(world.root.slice(3));
+    },
+    LONG,
+  );
+
+  test(
+    "a space of an older format in a synced folder waits for its upgrade; confirming the folder is excluded runs the upgrade and opens it",
+    async () => {
+      const world = setUp("syold");
+      // The real format-1.2 space, made by this machine.
+      const manifest = JSON.parse(readFileSync(join(OLDER, "space.json"), "utf8")) as {
+        space_id: Id<"sp">;
+        authority: { machine_id: string };
+      };
+      writeFileSync(
+        join(stateOf(world.home), "machine.json"),
+        JSON.stringify({
+          machine_id: manifest.authority.machine_id,
+          name: "fixture-machine",
+          created_at: "2026-11-14T08:00:00.000Z",
+        }),
+        { mode: 0o600 },
+      );
+      mkdirSync(join(world.root, "Sync", ".stfolder"), { recursive: true });
+      const folder = join(world.root, "Sync", "spaces", "mira");
+      cpSync(OLDER, folder, { recursive: true });
+      const service = await start(world);
+      const s = await user(world, service);
+      const waiting = await call(s, "space/open", { path: folder });
+      expect(waiting["space"]).toMatchObject({
+        state: "unavailable",
+        reason: "synced_folder",
+        message: SYNCTHING,
+      });
+      const confirmed = await call(s, "space/open", { path: folder, excluded: true });
+      expect(confirmed["space"]).toMatchObject({ state: "open" });
+      expect(readSpaceSettings(stateOf(world.home), manifest.space_id).syncedFolderConfirmed).toBe(
+        canonicalFolder(folder),
+      );
     },
     LONG,
   );

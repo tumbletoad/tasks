@@ -586,7 +586,7 @@ test.describe("[A7.3.12.e2e.use-here] A space another computer used last is used
     // An upgrade that failed after the claim: the tab says so in the service's words, as its list
     // sends them (hub/spaces.ts), with the folder as the person reads it.
     const failed =
-      "Migration to 1.1 failed (STORAGE_SQL). Your data is unchanged. The space stays at 1.0. Backup: pre-migrate-20261203T020000.000Z-e2-s3.";
+      "This space waits for its upgrade: the upgrade failed (STORAGE_SQL) and was undone, so nothing in it changed. The backup from just before it is pre-migrate-20261203T020000.000Z-e2-s3.";
     await page.route("**/api/v1/space/list", async (route) => {
       const response = await answerOf(route);
       const body = (await response.json()) as { result: { spaces: Record<string, unknown>[] } };
@@ -594,7 +594,7 @@ test.describe("[A7.3.12.e2e.use-here] A space another computer used last is used
         s["id"] === studio.space.spaceId
           ? {
               ...s,
-              state: "read_only",
+              state: "unavailable",
               reason: "migration_failed",
               message: `${failed} It is tried again after an update.`,
               action: "upgrade",

@@ -1323,10 +1323,10 @@ describe("[A2.3.12.6.update.spaces] every update ends by naming each space that 
     state: "open",
   });
   const FAILED =
-    "Migration to 0.6 failed (STORAGE_SQL). Your data is unchanged. The space stays at 0.5. Backup: pre-migrate-fixture-b. It is tried again after an update, or now with: ttasks space open <folder> --retry-migration";
+    "This space waits for its upgrade: the upgrade failed (STORAGE_SQL) and was undone, so nothing in it changed. The backup from just before it is pre-migrate-fixture-b. It is tried again after an update. To try the upgrade again now: ttasks space open <folder> --retry-migration.";
   const failed = (id: string, name: string, entry = 0): SpaceNote => ({
     ...open(id, name, entry),
-    state: "read_only",
+    state: "unavailable",
     reason: "migration_failed",
     message: FAILED,
     migration_backup: "pre-migrate-fixture-b",
@@ -1382,7 +1382,7 @@ describe("[A2.3.12.6.update.spaces] every update ends by naming each space that 
     expect(result).toMatchObject({ outcome: "updated", from: "0.1.0", to: "0.2.0" });
     expect(result.spaces).toMatchObject({ noted: true, service: "answered", wayBack: "0.1.0" });
     expect(verdicts(result)).toEqual([
-      ["Work", "not_usable", "read_only"],
+      ["Work", "not_usable", "unavailable"],
       ["Home", "not_usable", "unavailable"],
       ["Notes", "usable", "open"],
       ["Copy", "usable", "read_only"],
@@ -1481,10 +1481,10 @@ describe("[A2.3.12.6.update.spaces] every update ends by naming each space that 
     const again = await updateFromArchive(release.archive, w.options);
     expect(again).toMatchObject({ outcome: "current", version: "0.2.0" });
     expect(again.spaces).toMatchObject({ noted: false, service: "answered", wayBack: "0.1.0" });
-    expect(verdicts(again)).toEqual([["Work", "not_usable", "read_only"]]);
+    expect(verdicts(again)).toEqual([["Work", "not_usable", "unavailable"]]);
     expect(again.spaces?.spaces[0]?.now?.migration_backup).toBe("pre-migrate-fixture-b");
     const repaired = await repairUpdate(w.options);
-    expect(verdicts(repaired)).toEqual([["Work", "not_usable", "read_only"]]);
+    expect(verdicts(repaired)).toEqual([["Work", "not_usable", "unavailable"]]);
   });
 
   test("a space still opening when the bound runs out is named as not settled; with no space, nothing is said about spaces", async () => {

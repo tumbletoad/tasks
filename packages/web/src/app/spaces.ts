@@ -48,7 +48,7 @@ export interface SpaceList {
 
 const REASON = /^[a-z_]{1,40}$/u;
 
-export const isWay = (value: unknown): value is PageWay =>
+const isWay = (value: unknown): value is PageWay =>
   value === "again" || value === "upgrade" || value === "recover";
 const COPY = /^[0-9a-f]{24}$/u;
 
@@ -59,10 +59,16 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
 export const isServed = (space: SpaceItem | UnopenedSpace): boolean =>
   space.state === "open" || space.state === "read_only";
 
+/** Whether a space of `list` is still opening, so the list changes by itself. */
+export const stillOpening = (list: SpaceList): boolean =>
+  [...list.spaces, ...list.unopened].some((s) => s.state === "opening");
+
 /** A space the person cannot open now, and what to tell them. */
 export interface NotOpen {
   readonly id?: string;
   readonly name?: string;
+  /** The copy a claim takes, for a space Use it on this computer is offered for. */
+  readonly usable?: string;
   readonly folder?: string;
   readonly action?: PageWay;
   /** `opening`, or another word when the service gave no words of its own. */
@@ -83,17 +89,22 @@ export function notOpen(list: SpaceList): NotOpen[] {
   return [
     ...list.spaces
       .filter((s) => !isServed(s))
-      .map((s) => ({ ...(s.name === "" ? {} : { name: s.name }), ...of(s) })),
+      .map((s) => ({
+        ...(s.name === "" ? {} : { name: s.name }),
+        ...(s.copy !== undefined && usableHere(s, undefined) ? { usable: s.copy } : {}),
+        ...of(s),
+      })),
     ...list.unopened.filter((s) => !isServed(s)).map(of),
   ];
 }
 
 /**
  * Whether Use it on this computer is offered for `space` as a tab shows `copy` (none: whatever copy
- * is served): served read-only because another computer, or an earlier install, used it last.
+ * is listed): another computer, or an earlier install, used it last, and it is read-only here, or
+ * not open while it waits for its upgrade.
  */
 export const usableHere = (space: SpaceItem | undefined, copy: string | undefined): boolean =>
-  space?.state === "read_only" &&
+  (space?.state === "read_only" || space?.state === "unavailable") &&
   space.reason === "not_authority" &&
   space.copy !== undefined &&
   (copy === undefined || copy === space.copy);

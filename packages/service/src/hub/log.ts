@@ -340,16 +340,7 @@ export const EVENTS = {
   "space.read_only": {
     lvl: "warn",
     c: "space",
-    // `tried`, for migration_failed: whether this open tried the migration, or a failure this
-    // build recorded on this state held it back.
-    fields: {
-      entry: "int",
-      space: "space",
-      reason: SPACE_REASONS,
-      code: "error_code",
-      ms: "int",
-      tried: "bool",
-    },
+    fields: { entry: "int", space: "space", reason: SPACE_REASONS, code: "error_code", ms: "int" },
   },
   // A folder the check could not see was checked again and seen.
   "space.folder_rechecked": {
@@ -365,7 +356,16 @@ export const EVENTS = {
   "space.unavailable": {
     lvl: "warn",
     c: "space",
-    fields: { entry: "int", space: "space", reason: SPACE_REASONS, code: "error_code" },
+    // `tried`, for migration_failed: whether this open tried the upgrade, or a failure this build
+    // recorded on this state held it back.
+    fields: {
+      entry: "int",
+      space: "space",
+      reason: SPACE_REASONS,
+      code: "error_code",
+      ms: "int",
+      tried: "bool",
+    },
   },
   "space.maintained": {
     lvl: "info",
