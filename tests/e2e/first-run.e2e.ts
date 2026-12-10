@@ -697,7 +697,7 @@ test.describe("[A7.3.12.m5-12.e2e.first-start] The first start: a space, two app
     await showsSpace(page, "Studio");
     const space = spaceOf(page);
     expect(fresh.claudeEntry()).toMatchObject({
-      args: expect.arrayContaining(["--space", space, "--app", "claude-code"]),
+      args: expect.arrayContaining(["--instance", "claude", "--app", "claude-code"]),
     });
     expect(fresh.codexConfig()).toContain("[mcp_servers.ttasks]");
     expect(fresh.machineToml()).toContain('id = "claude"');
@@ -1072,13 +1072,12 @@ test.describe("[A7.3.12.m5-12.e2e.switcher] The space switcher's New space, Open
     await expect(list.getByRole("link", { name: "Garden" })).toBeVisible({ timeout: SLOW_MS });
     await page.keyboard.press("Escape");
 
-    // Close of the tab's own space, two others open and no default: the tab lands where the person
-    // chooses, which says what was closed and opens it again.
+    // Close of the tab's own space, two others open: the tab lands in the default, the person's
+    // first space, and the toast says what was closed and opens it again.
     await close("Mira", "Mira");
-    const closedLine = page.locator('[data-part="closed-space"]');
-    await expect(closedLine).toContainText("Closed Mira.");
-    await expect(page.getByText("Choose a space.")).toBeVisible();
-    await widths("close-own-choose");
+    await showsSpace(page, "Studio");
+    await expect(toast).toHaveText("Closed Mira.");
+    await widths("close-own-default");
     await again.click();
     await showsSpace(page, "Mira");
 
@@ -1097,6 +1096,7 @@ test.describe("[A7.3.12.m5-12.e2e.switcher] The space switcher's New space, Open
     await close("Mira", "Studio");
     await expect(toast).toHaveText("Closed Studio.");
     await close("Mira", "Mira");
+    const closedLine = page.locator('[data-part="closed-space"]');
     await expect(closedLine).toContainText("Closed Mira.", { timeout: SLOW_MS });
     await expect(page.getByRole("button", { name: "Open Garden" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Open Studio" })).toBeVisible();
