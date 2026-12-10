@@ -500,8 +500,7 @@ function Branch({
                     before:
                       side === "above"
                         ? node.id
-                        : siblings[siblings.findIndex((sibling) => sibling.id === node.id) + 1]
-                            ?.id,
+                        : siblings[siblings.findIndex((sibling) => sibling.id === node.id) + 1]?.id,
                   });
                 }
           }

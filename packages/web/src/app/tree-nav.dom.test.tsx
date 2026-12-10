@@ -329,7 +329,10 @@ describe("[S2.nav.projects] the Projects header and a project's menu make projec
         ...snapshot,
         nodes: [
           ...nodes,
-          areaNode({ id: "a_old", title: "Old clients", position: "d", state: "archived" }, SPACE.id),
+          areaNode(
+            { id: "a_old", title: "Old clients", position: "d", state: "archived" },
+            SPACE.id,
+          ),
           projectNode("a_old", { id: "n_dusty", title: "Dusty", position: "a" }),
         ],
       });
