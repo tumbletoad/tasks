@@ -297,7 +297,7 @@ describe("[A5.3.6.web.render-row] renderRow, one case per view", () => {
     expect(say(renderRow(row(waiting), ctx("inbox", "flat")).move?.text)).toBe("Move to Waiting");
     const docs = task({ title: "Check the docs", status: "review" });
     const back = renderRow(row(docs, LUMEN), ctx("review", "flat")).move;
-    expect([back?.kind, say(back?.text)]).toEqual(["reopen", "Back to open"]);
+    expect([back?.kind, say(back?.text)]).toEqual(["reopen", "Back to Open"]);
     // The Inbox shows New and Review: each row keeps its own move there.
     expect(renderRow(row(capture), ctx("new", "flat")).move?.kind).toBe("triage");
     expect(renderRow(row(docs, LUMEN), ctx("inbox", "flat")).move?.kind).toBe("reopen");

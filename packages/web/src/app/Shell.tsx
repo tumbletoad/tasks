@@ -5,7 +5,7 @@
 // ends in a place for the buttons of what shows beside the view. Below 1,024 px the sidebar
 // becomes a drawer behind that button. Settings opens in a window over whatever is on screen
 // (settings-address.tsx).
-import { Outlet, useRouter, useRouterState } from "@tanstack/react-router";
+import { Outlet, useParams, useRouter, useRouterState } from "@tanstack/react-router";
 import {
   useCallback,
   useContext,
@@ -43,6 +43,7 @@ import { showsNothing } from "../store/store.ts";
 import { useMachine } from "./machine.ts";
 import css from "./Shell.module.css";
 import { projectTarget, Sidebar } from "./Sidebar.tsx";
+import { useRevealMore } from "./folds.ts";
 import { SidebarEdge, useSidebarWidth } from "./SidebarEdge.tsx";
 import { SpaceBar } from "./SpaceBar.tsx";
 import { menuIsDrawer, SideMenuButton, StartGroup, useSideMenuHidden } from "./StartGroup.tsx";
@@ -167,6 +168,8 @@ export function Shell({ space }: { readonly space: string }) {
     }),
     [],
   );
+  const here = useParams({ strict: false });
+  useRevealMore("view" in here ? here.view : undefined);
   const path = useRouterState({ select: (s) => s.location.pathname });
   const pathBefore = useRef(path);
   useEffect(() => {

@@ -195,7 +195,7 @@ type DueTone = "late" | "today" | "soon" | "later" | "done";
 
 /**
  * A visible button on the row that moves the task out of the view: "Move to Waiting" in the
- * Inbox clears the flag and keeps the status, "Back to open" in Review sets the status to open.
+ * Inbox clears the flag and keeps the status, "Back to Open" in Review sets the status to open.
  */
 export type RowMove = "triage" | "reopen";
 

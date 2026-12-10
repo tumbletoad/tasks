@@ -38,12 +38,12 @@ A section with nothing in it is left out. An empty day is simply empty.
 A task you add without a project is new, unless it waits on someone or repeats. A new task stands in
 New and the Inbox, not yet in the list of its status. Its row there has a **Move to Open** button (or
 Waiting, Review or Backlog, as its status is): press it when the task is sorted. A task in Review
-has **Back to open**, in Review and in the Inbox. A task's window changes its status at any time.
+has **Back to Open**, in Review and in the Inbox. A task's window changes its status at any time.
 
 ## The other views
 
 - **Routines**: tasks that come back on a schedule. See [Routines](./routines.md).
-- **Completed**: finished tasks, newest first. **Back to open** reopens one.
+- **Completed**: finished tasks, newest first. **Reopen** in its window opens one again.
 - **Agents**: what agents work on now, and what needs you:
   [See what agents do](./agents-at-work.md).
 - **Activity**: what agents and routines did, one line per change, newest first.

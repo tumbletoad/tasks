@@ -4,7 +4,8 @@
 // turned the other way; More starts closed. Another tab's fold does not move this tab's entries:
 // only the person's own action here folds or unfolds. The menus of one tab (the side menu and the
 // narrow drawer) show the same folds.
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { MENU } from "@ttasks/client/today";
 import { browserKept, type Kept } from "../kept.ts";
 
 const NODE_ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -125,3 +126,14 @@ export function useMore(): readonly [boolean, (open: boolean) => void] {
 const setMore = (open: boolean): void => {
   keepMore(open);
 };
+
+/**
+ * Going to one of More's lists, by a key, a link or a reload, opens More: once per destination, in
+ * the part of the page that stays, so a menu that mounts again (the narrow drawer) shows More as
+ * the person left it.
+ */
+export function useRevealMore(view: string | undefined): void {
+  useEffect(() => {
+    if ((MENU.more as readonly (string | undefined)[]).includes(view)) keepMore(true);
+  }, [view]);
+}

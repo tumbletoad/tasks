@@ -222,7 +222,7 @@ test.describe("[A7.3.12.m5-05.e2e.views] the lists, the area view, Completed and
       (document.activeElement as HTMLElement | null)?.blur();
     });
     await expect(captured).toHaveCount(0, { timeout: SLOW_MS });
-    // A task in Review: "Back to open", in the Inbox as in Review.
+    // A task in Review: "Back to Open", in the Inbox as in Review.
     await row(page, docs).locator('[data-part="move"]').click();
     await expect(row(page, docs).locator('[data-part="move"]')).toHaveCount(0, {
       timeout: SLOW_MS,
@@ -415,10 +415,26 @@ test.describe("[A7.3.12.e2e.more] More opens and closes in place, is kept, and s
     await expect(page).toHaveURL(/\/all$/u);
     await expect(all).toHaveAttribute("aria-current", "page");
     await expect(more(page)).toHaveAttribute("aria-expanded", "true");
-    // A click folds it again while All is on screen: More then marks the way back.
+    // A click folds it again while All is on screen: More then marks the way back, and says so.
     await more(page).click();
     await expect(more(page)).toHaveAttribute("aria-expanded", "false");
     await expect(more(page)).toHaveAttribute("data-within", "true");
+    await expect(more(page)).toHaveAccessibleDescription("Contains the current page, All");
+    // The narrow drawer opens again as the person left it: folded, on the same list.
+    await page.setViewportSize({ width: 390, height: 900 });
+    const drawer = page.getByRole("dialog", { name: "Views and projects" });
+    const drawerMore = drawer.locator('[data-part="more"]');
+    await page.getByRole("button", { name: "Menu" }).click();
+    await expect(drawerMore).toHaveAttribute("aria-expanded", "false");
+    await drawerMore.click();
+    await expect(drawerMore).toHaveAttribute("aria-expanded", "true");
+    await drawerMore.click();
+    await page.keyboard.press("Escape");
+    await expect(drawer).toHaveCount(0);
+    await page.getByRole("button", { name: "Menu" }).click();
+    await expect(drawerMore).toHaveAttribute("aria-expanded", "false");
+    await page.keyboard.press("Escape");
+    await page.setViewportSize({ width: 1440, height: 1000 });
     // A link or a reload onto one of its lists opens it.
     await page.goto(`${world.origin}/s/${world.mira.id}/new`);
     await showsSpace(page, world.mira.name);
