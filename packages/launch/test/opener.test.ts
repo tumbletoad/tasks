@@ -173,9 +173,9 @@ describe("[A4.5.routes.opener] the OS's URL opener: one element, defined outcome
     }
   });
 
-  test("an opener is never tied to the service and never hidden: detached on every OS, and on Linux in a scope of its own when scopes work, so a stop or update of the service leaves what it opened", async () => {
-    // Windows: outside the kill-on-close job a normal child is in, and shown, as a hidden start
-    // reaches the window Explorer opens. macOS: a session of its own.
+  test("an opener is never tied to the service: detached on every OS, a folder's never hidden, and on Linux in a scope of its own when scopes work, so a stop or update of the service leaves what it opened", async () => {
+    // Windows: outside the kill-on-close job a normal child is in, and a folder's shown, as a
+    // hidden start reaches the window Explorer opens. macOS: a session of its own.
     for (const [platform, program, env] of [
       ["win32", "C:\\Windows\\System32\\rundll32.exe", { SystemRoot: "C:\\Windows" }],
       ["darwin", "/usr/bin/open", {}],
@@ -186,7 +186,7 @@ describe("[A4.5.routes.opener] the OS's URL opener: one element, defined outcome
       expect((await openUrl(URL_, options)).result).toBe("opened");
       expect(r.calls.map((c) => [c.argv[0], c.detached, c.hidden])).toEqual([
         [program, true, undefined],
-        [program, true, undefined],
+        [program, true, true],
       ]);
     }
 

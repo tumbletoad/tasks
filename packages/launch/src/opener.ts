@@ -86,8 +86,8 @@ function candidates(
       const root = systemRootOf(options.env);
       if (root === undefined) return [];
       const target = folder === undefined ? url : pathToFileURL(folder, { windows: true }).href;
-      // Both go through ShellExecute, which activates MSIX handlers. Neither gives a useful code:
-      // an app that takes a URL shows itself, but Explorer can take a folder and show no window.
+      // Both go through ShellExecute, which activates MSIX handlers. Neither gives a useful code,
+      // and for a folder nothing says whether Explorer's window came up.
       const exit = folder === undefined ? undefined : () => "unknown" as const;
       return [
         {
@@ -146,7 +146,7 @@ export function openUrl(
   url: string,
   options: OpenerOptions,
 ): Promise<{ readonly result: OpenResult; readonly opener: OpenerName }> {
-  return run(candidates(url, options), options);
+  return run(candidates(url, options), options, true);
 }
 
 /**
@@ -158,12 +158,18 @@ export function openFolder(
   folder: string,
   options: OpenerOptions,
 ): Promise<{ readonly result: OpenResult; readonly opener: OpenerName }> {
-  return run(candidates(folder, options, folder), options);
+  return run(candidates(folder, options, folder), options, false);
 }
 
+/**
+ * `hidden` is Windows' show state for the opener, which ShellExecute hands on to the window it
+ * opens: Explorer then makes a folder's window and never shows it. An app that takes a URL shows
+ * its own window.
+ */
 async function run(
   list: Candidate[] | "no_session",
   options: OpenerOptions,
+  hidden: boolean,
 ): Promise<{ readonly result: OpenResult; readonly opener: OpenerName }> {
   if (list === "no_session") return { result: "no_session", opener: "none" };
   for (const candidate of list) {
@@ -172,10 +178,9 @@ async function run(
       cwd: options.cwd,
       env: { ...options.env },
       // Never tied to the service: in a session of its own on Linux and macOS, and on Windows
-      // outside the kill-on-close job that ends a normal child when the service exits. Never
-      // hidden: each opener is a windowless program, and ShellExecute hands a hidden start on to
-      // the window it opens, so Explorer's folder window would exist and never show.
+      // outside the kill-on-close job that ends a normal child when the service exits.
       detached: true,
+      ...(hidden ? { hidden } : {}),
     };
     let started: Awaited<ReturnType<Spawner>>;
     try {
