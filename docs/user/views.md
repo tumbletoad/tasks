@@ -1,7 +1,7 @@
 # Today and the other views
 
 The side menu lists the views of your space, always in the same order, and your projects below
-them. Each open task shows in exactly one of Inbox, Open, Waiting, Review and Backlog; the number
+them. Each open task shows in exactly one of Inbox, Open, Review, Blocked and Backlog; the number
 beside each is how many it holds.
 
 The button at the top left, or Ctrl+B, hides the side menu and shows it again; TTasks keeps it
@@ -9,8 +9,8 @@ hidden until you show it. On a narrow window the same button opens the menu over
 
 ## Today
 
-TTasks opens on Today. Its line of numbers counts what is late, what is due today, what waits on
-others and what you finished this week; each number links to its list. Below it:
+TTasks opens on Today. Its line of numbers counts what is late, what is due today, what is blocked
+and what you finished this week; each number links to its list. Below it:
 
 - **Needs you**: questions agents asked you, until you answer. A task's question also has
   **Dismiss**.
@@ -28,13 +28,13 @@ A section with nothing in it is left out. An empty day is simply empty.
 |---|---|
 | Inbox | New tasks that wait to be sorted. |
 | Open | Tasks you mean to do. |
-| Waiting | Tasks that wait on someone else. The row names who. |
 | Review | Tasks that wait for you to look them over. |
+| Blocked | Tasks that wait on someone or something else. The row names who. |
 | Backlog | Work put aside. Only a star brings a backlog task into Focus. |
 
-A task you add without a project lands in the Inbox, unless it waits on someone or repeats. Its row
-there has a **Move to Open** button (or Waiting, Review or Backlog, as its status is): press it when
-the task is sorted. A task's window changes its status at any time.
+A task you add without a project or a status is New and lands in the Inbox, unless it repeats. Its
+row there has a **Move to Open** button (or Review, Blocked or Backlog, as its status is): press it
+when the task is sorted. Choosing a status in a task's window or its row's menu sorts it too.
 
 ## The other views
 
@@ -51,7 +51,7 @@ A project in the side menu opens its own screen with every open task under it. S
 
 ## Keys
 
-Press `g`, then a view's letter: `t` Today, `i` Inbox, `o` Open, `w` Waiting, `r` Review, `b`
+Press `g`, then a view's letter: `t` Today, `i` Inbox, `o` Open, `w` Blocked, `r` Review, `b`
 Backlog, `u` Routines, `c` Completed, `a` Agents, `v` Activity, `l` Library, `x` Trash. `g` then
 `p` moves into the projects. `j` and `k` move through a list. `?` shows every key, and so does
 [Keys](./keys.md).

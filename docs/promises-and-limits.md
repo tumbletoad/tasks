@@ -54,9 +54,10 @@ lists only what is built; each section ends with its limits.
   it took back or made again.
 - A task's updates in its window start with who made it and when, and say who changed its title,
   brief or description, added a source or a page, or moved it to another project.
-- Your undo history survives a restart and is shared by your windows and the command line. In the
-  page, Undo reaches only what that tab did since it opened and since your last change Undo does not
-  cover, so it never takes back something you did not expect; `ttasks undo` reaches the rest.
+- Your undo history survives a restart and an upgrade of the data format, and is shared by your
+  windows and the command line. In the page, Undo reaches only what that tab did since it opened
+  and since your last change Undo does not cover, so it never takes back something you did not
+  expect; `ttasks undo` reaches the rest.
 - One Undo opens again a task finished with its open subtasks, and all of them.
 - Wrapping up a task keeps its description, notes, activity and sources. Reopening keeps the earlier
   outcome and what was learned.
@@ -72,8 +73,7 @@ lists only what is built; each section ends with its limits.
 
 **Limits**
 
-- Undo steps back through your own changes only, and nothing from before the last upgrade of the
-  data format.
+- Undo steps back through your own changes only.
 - A finish that also adds a follow-up task, or gives an outcome to a task already finished, has no
   Undo.
 - A new project whose creation you undid is archived, not gone.

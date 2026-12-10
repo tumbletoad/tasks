@@ -21,8 +21,8 @@
   --k-due-soft: #3d3016;
   --k-late: #ef8468;
   --k-late-soft: #45231a;
-  --k-waiting: #8fb1ea;
-  --k-waiting-soft: #1f2b42;
+  --k-blocked: #8fb1ea;
+  --k-blocked-soft: #1f2b42;
   --k-review: #c3a4e6;
   --k-review-soft: #302645;
   --k-running: #74c9bb;
@@ -60,8 +60,8 @@
   --k-due-soft: #f6e7c2;
   --k-late: #b23a25;
   --k-late-soft: #fadfd7;
-  --k-waiting: #2f5796;
-  --k-waiting-soft: #dfe9f8;
+  --k-blocked: #2f5796;
+  --k-blocked-soft: #dfe9f8;
   --k-review: #6c4a98;
   --k-review-soft: #ece2f7;
   --k-running: #17706a;
@@ -100,8 +100,8 @@
     --k-due-soft: #f6e7c2;
     --k-late: #b23a25;
     --k-late-soft: #fadfd7;
-    --k-waiting: #2f5796;
-    --k-waiting-soft: #dfe9f8;
+    --k-blocked: #2f5796;
+    --k-blocked-soft: #dfe9f8;
     --k-review: #6c4a98;
     --k-review-soft: #ece2f7;
     --k-running: #17706a;
@@ -140,8 +140,8 @@
   --k-due-soft: #3d3016;
   --k-late: #ef8468;
   --k-late-soft: #45231a;
-  --k-waiting: #8fb1ea;
-  --k-waiting-soft: #1f2b42;
+  --k-blocked: #8fb1ea;
+  --k-blocked-soft: #1f2b42;
   --k-review: #c3a4e6;
   --k-review-soft: #302645;
   --k-running: #74c9bb;
@@ -179,8 +179,8 @@
   --k-due-soft: #f6e7c2;
   --k-late: #b23a25;
   --k-late-soft: #fadfd7;
-  --k-waiting: #2f5796;
-  --k-waiting-soft: #dfe9f8;
+  --k-blocked: #2f5796;
+  --k-blocked-soft: #dfe9f8;
   --k-review: #6c4a98;
   --k-review-soft: #ece2f7;
   --k-running: #17706a;

@@ -25,16 +25,16 @@ A filter narrows the search. Put it beside words or alone.
 
 | Filter | Finds |
 |---|---|
-| `status:waiting` | Tasks with that status: `open`, `waiting`, `review`, `backlog`. |
+| `status:blocked` | Tasks with that status: `open`, `review`, `blocked`, `backlog`. |
 | `project:garden` | Tasks in that project and every project inside it. `project:home/garden` names a path. |
 | `p:1`, `p<=2` | That priority, or higher. |
 | `due<7d`, `due:today`, `due:none` | Due within seven days (late ones too), today, or without a date. |
-| `is:overdue`, `is:inbox`, `is:completed` | Late tasks, tasks in the Inbox, finished tasks. |
+| `is:overdue`, `is:new`, `is:completed` | Late tasks, New tasks that wait to be sorted, finished tasks. |
 | `has:questions`, `has:notes` | Tasks with a question in their log, answered or not, or with notes. The questions that still wait for you are in the Agents view. |
 | `effort:s` | That effort level. |
 | `sort:effort` | The smallest work first. `sort:-effort` puts the largest first. |
 
-A filter takes `-` too: `status:waiting -p:1`. A misspelt filter, such as `stauts:open`, is not
+A filter takes `-` too: `status:blocked -p:1`. A misspelt filter, such as `stauts:open`, is not
 read as words: TTasks names the filter you meant.
 
 A project's screen links to **Completed in this project**, a search you can change.

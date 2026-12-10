@@ -28,7 +28,7 @@ Press `g`, then:
 | `t` | Today |
 | `i` | Inbox |
 | `o` | Open |
-| `w` | Waiting |
+| `w` | Blocked |
 | `r` | Review |
 | `b` | Backlog |
 | `u` | Routines |

@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Today and the other views · TTasks docs</title>
-    <meta name="description" content="The side menu lists the views of your space, always in the same order, and your projects below them. Each open task shows in exactly one of Inbox, Open, Waiting, Review and Backlog; the number beside each is how many it holds." />
+    <meta name="description" content="The side menu lists the views of your space, always in the same order, and your projects below them. Each open task shows in exactly one of Inbox, Open, Review, Blocked and Backlog; the number beside each is how many it holds." />
     <link rel="icon" href="../brand/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="../brand/icon-192.png" />
     <link rel="stylesheet" href="../theme.css" />
@@ -41,13 +41,13 @@
         <article class="prose">
 <h1 id="today-and-the-other-views">Today and the other views</h1>
 <p>The side menu lists the views of your space, always in the same order, and your projects below
-them. Each open task shows in exactly one of Inbox, Open, Waiting, Review and Backlog; the number
+them. Each open task shows in exactly one of Inbox, Open, Review, Blocked and Backlog; the number
 beside each is how many it holds.</p>
 <p>The button at the top left, or Ctrl+B, hides the side menu and shows it again; TTasks keeps it
 hidden until you show it. On a narrow window the same button opens the menu over the page.</p>
 <h2 id="today">Today</h2>
-<p>TTasks opens on Today. Its line of numbers counts what is late, what is due today, what waits on
-others and what you finished this week; each number links to its list. Below it:</p>
+<p>TTasks opens on Today. Its line of numbers counts what is late, what is due today, what is blocked
+and what you finished this week; each number links to its list. Below it:</p>
 <ul>
 <li><strong>Needs you</strong>: questions agents asked you, until you answer. A task&#39;s question also has
 <strong>Dismiss</strong>.</li>
@@ -75,21 +75,21 @@ above shows.</li>
 <td>Tasks you mean to do.</td>
 </tr>
 <tr>
-<td>Waiting</td>
-<td>Tasks that wait on someone else. The row names who.</td>
-</tr>
-<tr>
 <td>Review</td>
 <td>Tasks that wait for you to look them over.</td>
+</tr>
+<tr>
+<td>Blocked</td>
+<td>Tasks that wait on someone or something else. The row names who.</td>
 </tr>
 <tr>
 <td>Backlog</td>
 <td>Work put aside. Only a star brings a backlog task into Focus.</td>
 </tr>
 </tbody></table>
-<p>A task you add without a project lands in the Inbox, unless it waits on someone or repeats. Its row
-there has a <strong>Move to Open</strong> button (or Waiting, Review or Backlog, as its status is): press it when
-the task is sorted. A task&#39;s window changes its status at any time.</p>
+<p>A task you add without a project or a status is New and lands in the Inbox, unless it repeats. Its
+row there has a <strong>Move to Open</strong> button (or Review, Blocked or Backlog, as its status is): press it
+when the task is sorted. Choosing a status in a task&#39;s window or its row&#39;s menu sorts it too.</p>
 <h2 id="the-other-views">The other views</h2>
 <ul>
 <li><strong>Routines</strong>: tasks that come back on a schedule. See <a href="routines.html">Routines</a>.</li>
@@ -103,7 +103,7 @@ the task is sorted. A task&#39;s window changes its status at any time.</p>
 <p>A project in the side menu opens its own screen with every open task under it. See
 <a href="projects.html">Projects</a>.</p>
 <h2 id="keys">Keys</h2>
-<p>Press <code>g</code>, then a view&#39;s letter: <code>t</code> Today, <code>i</code> Inbox, <code>o</code> Open, <code>w</code> Waiting, <code>r</code> Review, <code>b</code>
+<p>Press <code>g</code>, then a view&#39;s letter: <code>t</code> Today, <code>i</code> Inbox, <code>o</code> Open, <code>w</code> Blocked, <code>r</code> Review, <code>b</code>
 Backlog, <code>u</code> Routines, <code>c</code> Completed, <code>a</code> Agents, <code>v</code> Activity, <code>l</code> Library, <code>x</code> Trash. <code>g</code> then
 <code>p</code> moves into the projects. <code>j</code> and <code>k</code> move through a list. <code>?</code> shows every key, and so does
 <a href="keys.html">Keys</a>.</p>

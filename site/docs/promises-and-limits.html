@@ -93,9 +93,10 @@ are told who changed what, and that step leaves your history.</li>
 it took back or made again.</li>
 <li>A task&#39;s updates in its window start with who made it and when, and say who changed its title,
 brief or description, added a source or a page, or moved it to another project.</li>
-<li>Your undo history survives a restart and is shared by your windows and the command line. In the
-page, Undo reaches only what that tab did since it opened and since your last change Undo does not
-cover, so it never takes back something you did not expect; <code>ttasks undo</code> reaches the rest.</li>
+<li>Your undo history survives a restart and an upgrade of the data format, and is shared by your
+windows and the command line. In the page, Undo reaches only what that tab did since it opened
+and since your last change Undo does not cover, so it never takes back something you did not
+expect; <code>ttasks undo</code> reaches the rest.</li>
 <li>One Undo opens again a task finished with its open subtasks, and all of them.</li>
 <li>Wrapping up a task keeps its description, notes, activity and sources. Reopening keeps the earlier
 outcome and what was learned.</li>
@@ -111,8 +112,7 @@ each under the agent&#39;s name, with Restore.</li>
 </ul>
 <p><strong>Limits</strong></p>
 <ul>
-<li>Undo steps back through your own changes only, and nothing from before the last upgrade of the
-data format.</li>
+<li>Undo steps back through your own changes only.</li>
 <li>A finish that also adds a follow-up task, or gives an outcome to a task already finished, has no
 Undo.</li>
 <li>A new project whose creation you undid is archived, not gone.</li>
