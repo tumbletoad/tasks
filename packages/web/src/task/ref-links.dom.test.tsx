@@ -100,12 +100,28 @@ describe("[A5.3.26.web.refs] a reference the space holds is a link to it", () =>
       text: a.textContent,
       href: a.getAttribute("href"),
       tip: a.dataset["tip"],
+      description: a.getAttribute("aria-description"),
     }));
     expect(links).toEqual([
-      { text: "M-14", href: `/s/${SPACE}/task/M-14`, tip: "Fix appointment time zones" },
-      { text: "M-9", href: `/s/${SPACE}/page/M-9`, tip: "Glue times" },
-      { text: "the M-14 fix", href: "https://example.com/M-14", tip: "https://example.com/M-14" },
-      { text: "M-14", href: `/s/${SPACE}/task/M-14`, tip: "Fix appointment time zones" },
+      {
+        text: "M-14",
+        href: `/s/${SPACE}/task/M-14`,
+        tip: "Fix appointment time zones",
+        description: "Fix appointment time zones",
+      },
+      { text: "M-9", href: `/s/${SPACE}/page/M-9`, tip: "Glue times", description: "Glue times" },
+      {
+        text: "the M-14 fix",
+        href: "https://example.com/M-14",
+        tip: "https://example.com/M-14",
+        description: null,
+      },
+      {
+        text: "M-14",
+        href: `/s/${SPACE}/task/M-14`,
+        tip: "Fix appointment time zones",
+        description: "Fix appointment time zones",
+      },
     ]);
     expect(shown.querySelector("code")?.textContent).toBe("M-14");
     expect(shown.textContent).toContain("PROJ-14; M-999 was never made.");

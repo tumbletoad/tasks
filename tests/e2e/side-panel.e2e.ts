@@ -9,6 +9,7 @@ import { lose, png, written } from "./files.ts";
 import { test } from "./fixture.ts";
 import {
   atRest,
+  axeFound,
   controlsAt,
   eachTheme,
   expectWords,
@@ -1898,6 +1899,107 @@ test.describe("[A7.3.13.e2e.own-links] a link in a text to a thing of this space
     await expect(page).toHaveURL(new RegExp(`/project/${tree.worktop.id}$`, "u"));
     expect(page.context().pages()).toHaveLength(1);
     expect(await violations(page)).toEqual([]);
+  });
+
+  test("a bare reference the space holds links to it with its title as the tip and opens in place; another system's key and code stay text", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = treeOf(world);
+    const own = await ownTask(world, tree, "Fixture sand the legs");
+    const done = await ownTask(world, tree, "Fixture square the frame");
+    const read = (await world.op(tree.id, "task.get", { task: done })) as { as_of: string };
+    await world.op(tree.id, "task.finish", { task: done, base: read.as_of });
+    const sheet = (
+      (await world.op(tree.id, "page.write", {
+        action: "create",
+        on: own,
+        title: "Fixture glue times",
+        body: "Fixture: an hour.",
+      })) as { target: string }
+    ).target;
+    await world.op(tree.id, "entry.add", {
+      task: own,
+      kind: "note",
+      text: `Fixture: same cause as ${done}, times in ${sheet}; not PROJ-14, nor \`${done}\`.`,
+    });
+    await worktop(page, world, 1920);
+    const window = await openRow(page, own);
+    const note = window.locator('[data-entry="note"]', { hasText: "same cause as" });
+    const toDone = note.getByRole("link", { name: done, exact: true });
+    await expect(toDone).toHaveAttribute("data-tip", "Fixture square the frame", {
+      timeout: SLOW_MS,
+    });
+    await expect(note.getByRole("link", { name: sheet, exact: true })).toHaveAttribute(
+      "data-tip",
+      "Fixture glue times",
+    );
+    await expect(note.getByRole("link")).toHaveCount(2);
+    await expect(note.locator("code")).toHaveText(done);
+
+    await toDone.click();
+    await expect(taskWindow(page, done)).toBeVisible({ timeout: SLOW_MS });
+    expect(page.context().pages()).toHaveLength(1);
+  });
+
+  test("pictures: a description, a note and a page full of references, and a reference's title on hover, in both themes, axe clean", async ({
+    page,
+    tree: world,
+  }) => {
+    test.setTimeout(180_000);
+    const tree = treeOf(world);
+    const own = await ownTask(world, tree, "Fixture fit the drawer runners");
+    const done = await ownTask(world, tree, "Fixture square the carcass");
+    const next = await ownTask(world, tree, "Fixture plane the drawer fronts");
+    const read = (await world.op(tree.id, "task.get", { task: done })) as { as_of: string };
+    await world.op(tree.id, "task.finish", { task: done, base: read.as_of });
+    const sheet = (
+      (await world.op(tree.id, "page.write", {
+        action: "create",
+        on: own,
+        title: "Fixture runner clearances",
+        body:
+          `Fixture: the runners bind since ${done} left the carcass a hair out of square.\n\n` +
+          `- ${done}: the carcass\n- ${next}: the fronts, after this\n- PROJ-212: the supplier's ticket`,
+      })) as { target: string }
+    ).target;
+    const base = (await world.op(tree.id, "task.get", { task: own })) as { as_of: string };
+    await world.op(tree.id, "task.update", {
+      task: own,
+      base: base.as_of,
+      description: {
+        mode: "replace",
+        text: `Fixture: blocked by ${done}. The clearances are in ${sheet}; the supplier's ticket is PROJ-212.`,
+      },
+    });
+    await world.op(tree.id, "entry.add", {
+      task: own,
+      kind: "note",
+      text: `Fixture: same cause as ${done}, fixed the same way. Follow-up in ${next}, see also ${sheet}. Not PROJ-14.`,
+    });
+    await worktop(page, world, 1440);
+    const window = await openRow(page, own);
+    const note = window.locator('[data-entry="note"]', { hasText: "same cause as" });
+    await expect(note.getByRole("link")).toHaveCount(3, { timeout: SLOW_MS });
+    await expect(window.locator('[data-part="context"]').getByRole("link")).toHaveCount(2);
+    await pictures(page, world, "ref-links-task", [1440, 390]);
+    expect(await axeFound(page)).toEqual([]);
+
+    await eachTheme(world, async (theme) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.mouse.move(0, 0);
+      await note.getByRole("link", { name: done, exact: true }).hover();
+      await expect(page.locator('[role="tooltip"]')).toHaveText("Fixture square the carcass", {
+        timeout: SLOW_MS,
+      });
+      await picture(page, `ref-links-hover-${theme}-1440.png`);
+    });
+
+    await page.goto(new URL(`/s/${tree.id}/page/${sheet}`, page.url()).href);
+    const body = page.locator('[data-part="page-body"]');
+    await expect(body.getByRole("link")).toHaveCount(3, { timeout: SLOW_MS });
+    await pictures(page, world, "ref-links-page", [1440, 390]);
+    expect(await axeFound(page)).toEqual([]);
   });
 
   test("a link in the Preview of a page being edited opens outside, and the editor stays open with what was typed", async ({

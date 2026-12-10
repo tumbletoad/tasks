@@ -28,10 +28,14 @@ import { isPicture, useFileFacts, type EntryFile } from "../files/files.ts";
 import { PageLink } from "../library/parts.tsx";
 import { linkWay, usePanel, usePanelClick } from "../panel/context.ts";
 import { safeHref } from "../row/model.ts";
+import { classes } from "../app/css.ts";
 import { asked } from "../store/asked.ts";
 import { useLive } from "../store/hooks.ts";
 import { addressed, withWindow, type Addressed } from "../window/address.ts";
 import { WindowLink } from "../window/WindowLink.tsx";
+import css from "./Task.module.css";
+
+const styles = classes(css, ["reference"]);
 
 /** A source or content link opens with no opener and no referrer. */
 export const LINK_REL = ["noopener", "noreferrer"].join(" ");
@@ -74,8 +78,11 @@ function TextLink({
   readonly address: string;
   readonly label: ReactNode;
   readonly tip?: string;
-  /** What it names in the space, when the text says it by reference rather than by address. */
-  readonly names?: Addressed;
+  /**
+   * What it names in the space, with its title, when the text says it by reference rather than by
+   * address: the title is the tip, and a screen reader says it after the reference.
+   */
+  readonly names?: Addressed & { readonly title: string };
 }) {
   // A text drawn outside a space's session (a test's) has no space of its own.
   const space = (useContext(Session) as SessionValue | undefined)?.live.spaceId;
@@ -86,12 +93,28 @@ function TextLink({
       : (names ?? addressed(href, space, location.hostname));
   if (space === undefined || own === undefined) {
     return (
-      <a href={href} target="_blank" rel={LINK_REL} data-tip={tip}>
+      <a
+        href={href}
+        target="_blank"
+        rel={LINK_REL}
+        className={names === undefined ? undefined : styles.reference}
+        data-tip={tip}
+        aria-description={names?.title}
+      >
         {label ?? address}
       </a>
     );
   }
-  return <OwnLink space={space} own={own} address={address} tip={tip} label={label} />;
+  return (
+    <OwnLink
+      space={space}
+      own={own}
+      address={address}
+      tip={tip}
+      description={names?.title}
+      label={label}
+    />
+  );
 }
 
 /** What a reference names that the space holds, with its title. */
@@ -129,12 +152,14 @@ function OwnLink({
   own,
   address,
   tip,
+  description,
   label,
 }: {
   readonly space: string;
   readonly own: Addressed;
   readonly address: string;
   readonly tip: string;
+  readonly description: string | undefined;
   readonly label: ReactNode;
 }) {
   const click = usePanelClick();
@@ -157,12 +182,16 @@ function OwnLink({
     );
   }
   const { kind, ref } = own;
+  // A link that shows its thing's reference keeps it whole.
+  const whole = label === undefined && kind !== "project" ? styles.reference : undefined;
   if (kind === "task") {
     return (
       <Link
         to="/s/$space/task/$task"
         params={{ space, task: ref }}
+        className={whole}
         data-tip={tip}
+        aria-description={description}
         onClick={(event) => {
           click(event, { kind, ref });
         }}
@@ -173,14 +202,19 @@ function OwnLink({
   }
   if (kind === "page") {
     return (
-      <PageLink page={{ ref, title: ref }} tip={tip}>
+      <PageLink
+        page={{ ref, title: description ?? ref }}
+        className={whole}
+        tip={tip}
+        description={description}
+      >
         {label ?? ref}
       </PageLink>
     );
   }
   const shown = kind === "project" ? (nodes.get(ref)?.title ?? address) : ref;
   return (
-    <WindowLink of={kind} value={ref} tip={tip}>
+    <WindowLink of={kind} value={ref} className={whole} tip={tip} description={description}>
       {label ?? shown}
     </WindowLink>
   );

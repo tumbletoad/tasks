@@ -1041,3 +1041,8 @@ a + .muted,
   outline: 2px solid var(--k-focus);
   outline-offset: -2px;
 }
+
+/* A reference in a text, such as M-14, reads as one word: it never breaks at its hyphen. */
+.reference {
+  white-space: nowrap;
+}
