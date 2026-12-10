@@ -412,6 +412,8 @@ describe("[S2.replay.reads] what the page and an agent read of a space, held to 
         agents,
         machine: w.service.ops.machine.id,
         times: () => ({ wallMs: 600_000, idleMs: 600_000 }),
+        models: () => undefined,
+        asking: () => false,
       };
       for (const at of [now[0], now[0] + 86_400_000, now[0] + 86_400_000]) {
         now[0] = at;

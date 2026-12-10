@@ -13,9 +13,11 @@ import {
 } from "@ttasks/contracts/preferences";
 import {
   FINAL_RUN_STATES,
+  lastUsed,
   ROUTINE_RETRIED,
   type Instance,
   type LastUsed,
+  type RoutineChoice,
 } from "@ttasks/contracts/runs";
 
 export interface TaskRow {
@@ -661,6 +663,8 @@ export interface RoutineRow {
   readonly run_extra?: true;
   /** An agent's routine's words: what its agent does each time. */
   readonly words?: string;
+  /** An agent's routine's choice for its runs: none is the app's defaults and full access. */
+  readonly choice?: RoutineChoice;
   /** A question waits for the person on it, by the writer's rule: a reply or a dismissal ends it. */
   readonly asks?: true;
   /** The space's Refresh: the top bar's button runs it. */
@@ -719,12 +723,17 @@ function routineRow(value: unknown): RoutineRow | undefined {
     !optional(v["run_ended"], isNumber) ||
     !optional(v["run_extra"], (x) => x === true) ||
     !optional(v["words"], isString) ||
+    !optional(v["choice"], isRecord) ||
     !optional(v["asks"], (x) => x === true) ||
     !optional(v["role"], (x) => x === "refresh")
   ) {
     return undefined;
   }
-  return v as unknown as RoutineRow;
+  const choice = isRecord(v["choice"])
+    ? lastUsed({ ...v["choice"], open: undefined, run: undefined })
+    : undefined;
+  const row = v as unknown as RoutineRow;
+  return choice === undefined ? row : { ...row, choice };
 }
 
 /** The checker for each kind of row the working set holds. */

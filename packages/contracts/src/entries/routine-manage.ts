@@ -3,8 +3,8 @@
 // priority or schedule; `pause` and `resume`; `done` and `skip` log its open time, and `extra` an
 // entry with no due time; `finish` ends it for good and `reopen` brings it back; `to_task` makes it a
 // plain task again, its reference, words and notes kept. Only on a space on
-// the new storage. An agent's routine names its agent and its words, and is the person's alone to
-// make or change; `role` refresh makes it the space's Refresh, the top bar's. Agents set a routine
+// the new storage. An agent's routine names its agent, its words and what each run starts with (a
+// model, its effort, options and access), and is the person's alone to make or change; `role` refresh makes it the space's Refresh, the top bar's. Agents set a routine
 // you do with `repeat` on add_tasks and update_task.
 import { z } from "zod";
 import { defineEntry } from "../define.ts";
@@ -14,6 +14,7 @@ import {
   Priority,
   Replayed,
   RequestId,
+  RunOptionsShape,
   BriefInput,
   TaskId,
   TaskRef,
@@ -22,7 +23,7 @@ import {
   WriteAsOf,
   patterns,
 } from "../schemas.ts";
-import { RUN_REQUEST_MAX_BYTES } from "../runs.ts";
+import { MODEL_ID, RUN_PERMISSIONS, RUN_REQUEST_MAX_BYTES } from "../runs.ts";
 import { requestId } from "./fixture.ts";
 
 const ROUTINE_ACTIONS = [
@@ -73,12 +74,26 @@ export const Routine = z
       .string()
       .max(200)
       .describe("Who does it: you, or the agent instance that runs it, such as codex-work"),
+    model: z
+      .string()
+      .describe("The model its runs ask for, as the agent app names it; absent: the app's default")
+      .optional(),
     state: z.enum(["active", "paused", "finished"]).describe("Coming back, paused, or finished"),
     next: RoutineTime.describe("Its open time: the next, or the one still to do"),
     entries: z.int().min(0).max(1_000_000).describe("How many times it was done or skipped"),
     last: RoutineEntry.describe("Its newest entry").optional(),
   })
   .describe("The routine");
+
+const ModelName = z.string().max(200).regex(MODEL_ID);
+
+/** What each run of an agent's routine starts with: as a run from a task's window. */
+const RoutineChoiceInput = z.strictObject({
+  model: ModelName.describe("The model, as the agent app names it; absent: its default").optional(),
+  effort: ModelName.describe("The model's effort level; absent: the app's own").optional(),
+  options: RunOptionsShape.describe("The options it switches on or off").optional(),
+  permission: z.enum(RUN_PERMISSIONS).describe("Its access; absent: full access").optional(),
+});
 
 const RoutineManageInput = z.strictObject({
   action: z.enum(ROUTINE_ACTIONS).describe("What to do"),
@@ -106,6 +121,9 @@ const RoutineManageInput = z.strictObject({
     .max(RUN_REQUEST_MAX_BYTES)
     .describe("make, change: what the agent does each time; an agent's routine only")
     .optional(),
+  choice: RoutineChoiceInput.describe(
+    "make, change: what an agent's routine's runs start with; {}: the app's defaults",
+  ).optional(),
   role: z
     .enum(["refresh"])
     .describe("make: the space's Refresh, an agent's routine; at most one per space")
