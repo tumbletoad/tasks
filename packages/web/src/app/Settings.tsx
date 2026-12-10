@@ -62,7 +62,6 @@ const styles = classes(css, [
   "button",
   "description",
   "dot",
-  "flush",
   "folder",
   "group",
   "label",
@@ -450,9 +449,7 @@ function Scale() {
         <span id={`${note}-label`} className={styles.label}>
           {t("settings.scale")}
         </span>
-        <p className={`${styles.description} ${styles.flush}`}>
-          {t("settings.scaleBrowser", keys)}
-        </p>
+        <p className={styles.description}>{t("settings.scaleBrowser", keys)}</p>
       </div>
     );
   }
@@ -478,7 +475,7 @@ function Scale() {
           ))}
         </div>
       </RadioGroup>
-      <p id={note} className={`${styles.description} ${styles.flush}`}>
+      <p id={note} className={styles.description}>
         {t("settings.scaleNote", keys)}
       </p>
     </div>

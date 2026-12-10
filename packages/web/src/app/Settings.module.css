@@ -305,6 +305,13 @@
   max-width: 360px;
 }
 
+/* A control with a hover ground: the ground reaches past the column, the control's start stands
+   at its edge, flush with the heading as every text of a section does. */
+.option,
+.switch {
+  margin-inline: -10px;
+}
+
 .option {
   display: flex;
   align-items: center;
@@ -509,21 +516,14 @@
 .description,
 .status {
   margin: 0;
-  padding-inline: 10px;
   color: var(--k-muted);
   font-size: 0.8125rem;
   line-height: 1.25rem;
 }
 
-/* Under a control that starts at the column's edge, its help starts there too. */
-.description.flush {
-  padding-inline: 0;
-}
-
 /* Where the readable files are: a path, broken anywhere on a narrow screen. */
 .folder {
   margin: 0;
-  padding-inline: 10px;
   color: var(--k-text);
   font-family: var(--k-font-mono);
   font-size: 0.8125rem;
@@ -534,7 +534,6 @@
 .button {
   min-height: 32px;
   padding: 0 12px;
-  margin-inline-start: 10px;
   border: 1px solid var(--k-line-strong);
   border-radius: 8px;
   background: transparent;
@@ -600,7 +599,6 @@
   gap: 6px 16px;
   align-self: stretch;
   margin: 0;
-  padding-inline: 10px;
   font-size: 0.8125rem;
   line-height: 1.25rem;
 }

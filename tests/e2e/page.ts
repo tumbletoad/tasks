@@ -557,3 +557,70 @@ export async function controlsAt(page: Page, area: { x: number; width: number })
     }
   }, area);
 }
+
+/**
+ * How a window's `content` stands to its heading, in px from the start of the heading's words: where
+ * its first line starts, and every line set in a few px from that edge. A line starts at its first
+ * ink: a text, or an element drawn with a border, a ground or a picture of its own (taken whole,
+ * its insides apart). A line under a switch's or a radio's words is not set in, and a hovered
+ * control's ground reaches out past the edge. Left to right only.
+ */
+export async function insetFromHeading(
+  content: Locator,
+): Promise<{ readonly first: number; readonly apart: readonly number[] }> {
+  const starts = await content.evaluate((root) => {
+    const heading = root.closest("[data-window]")?.querySelector('[data-part="window-heading"]');
+    if (heading === null || heading === undefined) throw new Error("no window heading");
+    const words = document.createRange();
+    words.selectNodeContents(heading);
+    const edge = words.getClientRects()[0]?.left ?? NaN;
+    const clear = (colour: string) => colour === "transparent" || colour === "rgba(0, 0, 0, 0)";
+    const drawn = (element: Element): boolean => {
+      const style = getComputedStyle(element);
+      return (
+        (parseFloat(style.borderInlineStartWidth) > 0 && style.borderInlineStartStyle !== "none") ||
+        !clear(style.backgroundColor) ||
+        ["svg", "img", "canvas", "input", "select", "textarea"].includes(
+          element.tagName.toLowerCase(),
+        )
+      );
+    };
+    const ink: DOMRect[] = [];
+    const walk = (node: Node): void => {
+      if (node.nodeType === Node.TEXT_NODE) {
+        if ((node.textContent ?? "").trim() === "") return;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        ink.push(...[...range.getClientRects()].filter((r) => r.width > 0));
+        return;
+      }
+      if (!(node instanceof Element)) return;
+      const box = node.getBoundingClientRect();
+      if (box.width === 0 || box.height === 0 || getComputedStyle(node).visibility === "hidden") {
+        return;
+      }
+      if (node !== root && drawn(node)) {
+        ink.push(box);
+        return;
+      }
+      for (const child of node.childNodes) walk(child);
+    };
+    walk(root);
+    // A line is the ink that shares its height: the first of it in the page's order begins it.
+    const lines: { top: number; bottom: number; left: number }[] = [];
+    for (const r of [...ink].sort((a, b) => a.top - b.top)) {
+      const line = lines.find((l) => r.top < l.bottom - 2 && r.bottom > l.top + 2);
+      if (line === undefined) lines.push({ top: r.top, bottom: r.bottom, left: r.left });
+      else {
+        line.top = Math.min(line.top, r.top);
+        line.bottom = Math.max(line.bottom, r.bottom);
+        line.left = Math.min(line.left, r.left);
+      }
+    }
+    return lines.map((l) => Math.round(l.left - edge));
+  });
+  return {
+    first: starts[0] ?? NaN,
+    apart: starts.filter((start) => start > 1 && start < 24),
+  };
+}
