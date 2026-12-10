@@ -9,6 +9,7 @@ import { CLI_NAME, PRODUCT_NAME, PRODUCT_ID } from "../../packages/brand/src/ind
 import { FAKE_INSTANCE } from "./fake-terminal.ts";
 import { test } from "./fixture.ts";
 import {
+  quickAdd,
   eachTheme,
   answerOf,
   taskWindow,
@@ -332,7 +333,7 @@ test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note with and wit
     });
     const scrolled = await page.evaluate(() => window.scrollY);
     expect(scrolled).toBeGreaterThan(0);
-    const field = page.getByRole("textbox", { name: "New task" });
+    const field = await quickAdd(page);
     await field.click();
     await page.keyboard.type("Buy nails");
     await expect(field).toHaveValue("Buy nails");
@@ -682,28 +683,35 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
     const { origin, mira, studio } = world;
     await signIn(page, world, `/s/${mira.id}/today`);
     await showsSpace(page, mira.name);
-    const field = page.getByRole("textbox", { name: "New task" });
+    const field = await quickAdd(page);
     const text = `Call the plumber about the leak (${tag})`;
     await field.fill(text);
     await page.reload();
+    await showsSpace(page, mira.name);
+    // A load starts in Search; the draft is one switch away.
+    await expect(page.getByRole("textbox", { name: "Search" })).toHaveValue("");
+    await quickAdd(page);
     await expect(field).toHaveValue(text, { timeout: SLOW_MS });
 
     // Another space keeps its own; a second tab keeps its own, also through its own reload.
     await page.goto(`${origin}/s/${studio.id}/today`);
     await showsSpace(page, studio.name);
+    await quickAdd(page);
     await expect(field).toHaveValue("");
     await field.fill(`Studio's own (${tag})`);
     const second = await page.context().newPage();
     await second.goto(`${origin}/s/${mira.id}/today`);
     await showsSpace(second, mira.name);
-    const secondField = second.getByRole("textbox", { name: "New task" });
+    const secondField = await quickAdd(second);
     await expect(secondField).toHaveValue("");
     await secondField.fill(`The second tab's own (${tag})`);
     await second.reload();
     await showsSpace(second, mira.name);
+    await quickAdd(second);
     await expect(secondField).toHaveValue(`The second tab's own (${tag})`);
     await page.goto(`${origin}/s/${mira.id}/today`);
     await showsSpace(page, mira.name);
+    await quickAdd(page);
     await expect(field).toHaveValue(text);
 
     // Added: the text is gone, here and after a reload; the second tab keeps its own.
@@ -713,11 +721,12 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
     await expect(field).toHaveValue("");
     await page.reload();
     await showsSpace(page, mira.name);
-    await expect(field).toHaveValue("");
+    await expect(page.getByRole("textbox", { name: "Search" })).toHaveValue("");
     await expect(secondField).toHaveValue(`The second tab's own (${tag})`);
     const left = Object.keys(await kept(page)).filter((key) => key.includes(".top."));
     expect(left).toEqual([`${PRODUCT_ID}.top.${studio.id}`]);
     await page.goto(`${origin}/s/${studio.id}/today`);
+    await quickAdd(page);
     await expect(field).toHaveValue(`Studio's own (${tag})`, { timeout: SLOW_MS });
     await field.fill("");
     await expect.poll(async () => Object.keys(await kept(page))).toEqual([]);
@@ -814,7 +823,7 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
     const title = `Order the padlock (${tag})`;
     await signIn(page, world, `/s/${world.mira.id}/today`);
     await showsSpace(page, world.mira.name);
-    const field = page.getByRole("textbox", { name: "New task" });
+    const field = await quickAdd(page);
     // Each add reaches the service late: the first one is still on its way when the page reloads.
     const added = calls(page, "task.add");
     let answered = 0;
@@ -828,6 +837,7 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
     await page.keyboard.press("Enter");
     await page.reload();
     await showsSpace(page, world.mira.name);
+    await quickAdd(page);
     await expect(field).toHaveValue(title);
     await field.focus();
     await page.keyboard.press("Enter");

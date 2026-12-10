@@ -3,7 +3,16 @@
 // Enter in the top field takes the marked project before it adds. Made-up text.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { eachTheme, picture, showsSpace, signIn, taskOn, taskWindow, threadDrawn } from "./page.ts";
+import {
+  quickAdd,
+  eachTheme,
+  picture,
+  showsSpace,
+  signIn,
+  taskOn,
+  taskWindow,
+  threadDrawn,
+} from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 interface Added {
@@ -116,7 +125,7 @@ test.describe("[A5.capture.suggest.enter.e2e] Enter in the top field takes the m
     const tag = test.info().project.name;
     await signIn(page, world, `/s/${world.mira.id}/inbox`);
     await showsSpace(page, world.mira.name);
-    const field = page.getByRole("textbox", { name: "New task" });
+    const field = await quickAdd(page);
     const marked = page.locator('#top-capture button[data-marked="true"]');
 
     await field.fill(`Rake the leaves (${tag}) #gard`);

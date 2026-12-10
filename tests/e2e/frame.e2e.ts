@@ -245,7 +245,7 @@ test.describe("[A7.frame.e2e] the main view centred, the field over it, the pane
     });
   });
 
-  test("in a narrow window the panel takes the view's place with its tabs in the title bar, clear of the side menu's button; the field's keys give the view back with the field", async ({
+  test("in a narrow window the panel takes the view's place with its tabs in the title bar, clear of the side menu's button; its search key gives the view back with the field", async ({
     page,
     tree: world,
   }) => {
@@ -255,7 +255,7 @@ test.describe("[A7.frame.e2e] the main view centred, the field over it, the pane
     await expect(panel(page)).toHaveAttribute("data-panel", "cover");
     const button = await menuButton(page).boundingBox();
     const first = await tabs(page).first().boundingBox();
-    const field = page.getByRole("textbox", { name: "New task" });
+    const field = page.locator("header input").first();
     if (button === null || first === null) throw new Error("not drawn");
     expect(first.y + first.height).toBeLessThanOrEqual(48);
     expect(first.x).toBeGreaterThanOrEqual(button.x + button.width);

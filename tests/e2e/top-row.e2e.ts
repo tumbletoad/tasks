@@ -9,6 +9,7 @@
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import {
+  quickAdd,
   atRest,
   eachTheme,
   openRow,
@@ -57,7 +58,7 @@ test.describe("[A5.3.3.e2e.top-row] the top row: the side menu's button and key,
     await expect(menuButton(page)).toHaveAttribute("aria-expanded", "false");
     // The view takes the room, and the field stays clear of the button.
     const button = await menuButton(page).boundingBox();
-    const field = await page.getByRole("textbox", { name: "New task" }).boundingBox();
+    const field = await page.getByRole("textbox", { name: "Search" }).boundingBox();
     expect(button !== null && field !== null && field.x > button.x + button.width).toBe(true);
     await eachTheme(world, async (theme) => {
       await shown(page, theme);
@@ -65,11 +66,11 @@ test.describe("[A5.3.3.e2e.top-row] the top row: the side menu's button and key,
     });
 
     await page.reload();
-    await expect(page.getByRole("textbox", { name: "New task" })).toBeEnabled({ timeout: SLOW_MS });
+    await expect(page.getByRole("textbox", { name: "Search" })).toBeEnabled({ timeout: SLOW_MS });
     await expect(sideMenu(page)).toBeHidden();
 
     // The key is the page's in a text field: it neither types nor moves the caret.
-    const top = page.getByRole("textbox", { name: "New task" });
+    const top = await quickAdd(page);
     await top.fill("Water the plants");
     await top.evaluate((input: HTMLInputElement) => {
       input.setSelectionRange(5, 5);
@@ -275,7 +276,6 @@ test.describe("[A5.3.3.e2e.top-row] the top row: the side menu's button and key,
   }) => {
     await page.addInitScript(inWindow);
     await open(page, world);
-    const field = page.getByRole("textbox", { name: "New task" });
     const slot = page.locator('[data-slot="top-end"] button');
     // The page's width in the least window at a scale, with Windows' caption buttons (138 points)
     // at its end.
@@ -288,6 +288,7 @@ test.describe("[A5.3.3.e2e.top-row] the top row: the side menu's button and key,
     };
     for (const scale of SCALES) {
       const area = await least(scale);
+      const field = await quickAdd(page);
       await field.fill("Pay the rent");
       // The title's width in the field's font, and the room the field shows text in.
       const shows = await field.evaluate((input: HTMLInputElement) => {

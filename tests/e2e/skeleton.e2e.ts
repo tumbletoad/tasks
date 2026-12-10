@@ -10,7 +10,15 @@ import { expect, type Request } from "@playwright/test";
 import { CLI_NAME, PRODUCT_ID, PRODUCT_NAME } from "../../packages/brand/src/index.ts";
 import { FAKE_INSTANCE } from "./fake-terminal.ts";
 import { test } from "./fixture.ts";
-import { picture, showsSpace, signIn, violations, watchViolations, taskOn } from "./page.ts";
+import {
+  quickAdd,
+  picture,
+  showsSpace,
+  signIn,
+  violations,
+  watchViolations,
+  taskOn,
+} from "./page.ts";
 import { SLOW_MS } from "./world.ts";
 
 const TOKEN_KEY = `${PRODUCT_ID}.token`;
@@ -221,7 +229,7 @@ test.describe("[A5.3.7.e2e.show-folder] the folder button opens the task's folde
       });
       const show = row
         .locator('[data-part="window-tools"]')
-        .getByRole("button", { name: "Open in the file manager" });
+        .getByRole("button", { name: "Open folder" });
       await show.click();
       await expect.poll(() => world.folders().length, { timeout: SLOW_MS }).toBe(before + 2);
       expect(await violations(page)).toEqual([]);
@@ -437,10 +445,12 @@ test.describe("[A7.3.9.m2-13.e2e.two-tabs] Each tab keeps its own space", () => 
     const project = test.info().project.name;
     const forStudio = `Frame the poster proofs (${project})`;
     const forMira = `Book the clinic visit (${project})`;
-    await studio.getByRole("textbox", { name: "New task" }).fill(forStudio);
-    await studio.getByRole("textbox", { name: "New task" }).press("Enter");
-    await mira.getByRole("textbox", { name: "New task" }).fill(forMira);
-    await mira.getByRole("textbox", { name: "New task" }).press("Enter");
+    const studioField = await quickAdd(studio);
+    await studioField.fill(forStudio);
+    await studioField.press("Enter");
+    const miraField = await quickAdd(mira);
+    await miraField.fill(forMira);
+    await miraField.press("Enter");
     await expect(studio.locator('[data-part="title"]', { hasText: forStudio })).toBeVisible();
     await expect(mira.locator('[data-part="title"]', { hasText: forMira })).toBeVisible();
     await expect(studio.locator('[data-part="title"]', { hasText: forMira })).toHaveCount(0);

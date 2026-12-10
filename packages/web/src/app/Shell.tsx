@@ -322,15 +322,16 @@ export function Shell({ space }: { readonly space: string }) {
         now.moves.setWide(!now.state.wide);
       } else if (action === "undo") void edits.undo();
       else if (action === "redo") void edits.redo();
-      else if (action === "new" || action === "search") {
+      else if (action === "new") askField({ kind: "new" });
+      else if (action === "search") {
         // The field is the main view's: a panel in the view's place gives it back first.
         const now = panelNow.current;
         if (now.mode === "cover") {
           now.leave();
           requestAnimationFrame(() => {
-            askField({ kind: action });
+            askField({ kind: "search" });
           });
-        } else askField({ kind: action });
+        } else askField({ kind: "search" });
       } else if (action === "sheet") setSheet(true);
       else if (action === "side-menu") toggleSideMenu();
       // The window has no browser to go back: a browser tab's own keys do it there.

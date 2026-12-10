@@ -56,11 +56,11 @@ routine that stops repeating, stays in its tab.
 
 Drag the panel's left edge to make it wider or narrower; double-click it for the usual width. The
 list keeps room for itself, and the side menu narrows first. The button beside the panel's, or
-Ctrl+Alt+E, gives the panel the whole view, and back. There, Esc gives the list back, and so do
-`/` and `n`, which go on to the top field.
+Ctrl+Alt+E, gives the panel the whole view, and back. There, Esc gives the list back, and so does
+`/`, which goes on to the search.
 
 In a narrow window the panel takes the list's place, so it has the whole view already. Going to a
-view, Esc, `/` or `n`, or opening the page that narrow puts it away until there is room beside the
+view, Esc, `/`, or opening the page that narrow puts it away until there is room beside the
 list again; its button brings it back.
 
 The panel's tabs are kept in this browser for each space, also after a reload.
