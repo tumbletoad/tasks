@@ -1222,6 +1222,8 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
         spaces: hub.spaces,
         copyOf: (entry) => hosted.copyOf(entry),
         blocking: () => runs.blocking(),
+        ops: hub.ops,
+        defaults,
       });
       const apps = agentAppVerbs({
         platform,
@@ -1286,6 +1288,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
           again: (input) => pageSpaces.again(input, "ui"),
           recover: (input) => pageSpaces.recover(input, "ui"),
           close: (input) => pageSpaces.close(input, "ui"),
+          tutorial: (input) => pageSpaces.tutorial(input, "ui"),
         },
         apps: {
           view: (input) => apps.view(input, "ui"),

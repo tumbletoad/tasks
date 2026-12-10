@@ -255,10 +255,12 @@ function wayOutAnswer(value: unknown): WayOutAnswer {
 }
 
 /** A space folder this machine does not list, in the folder new spaces go to. */
-interface FoundSpace {
+export interface FoundSpace {
   readonly name: string;
   /** As the person reads it: the home as `~`. */
   readonly folder: string;
+  /** A space that comes with the app, such as the tutorial: none of the person's own. */
+  readonly shipped?: true;
 }
 
 export interface FoundSpaces {
@@ -647,6 +649,11 @@ export class Api {
     );
   }
 
+  /** The tutorial: its space as it is, or made and filled the first time. */
+  async tutorial(): Promise<MadeSpace> {
+    return madeSpace(await this.#result("/api/v1/space/tutorial", {}));
+  }
+
   /** Open folder: a space folder on this machine, served from now on. */
   async openSpace(folder: string): Promise<MadeSpace> {
     return madeSpace(await this.#result("/api/v1/space/open", { folder }));
@@ -714,8 +721,10 @@ export class Api {
     const spaces = Array.isArray(reply.spaces) ? (reply.spaces as unknown[]) : [];
     return {
       spaces: spaces.flatMap((value) => {
-        const { name, folder } = (value ?? {}) as Record<string, unknown>;
-        return typeof name === "string" && typeof folder === "string" ? [{ name, folder }] : [];
+        const { name, folder, shipped } = (value ?? {}) as Record<string, unknown>;
+        return typeof name === "string" && typeof folder === "string"
+          ? [{ name, folder, ...(shipped === true ? { shipped } : {}) }]
+          : [];
       }),
     };
   }

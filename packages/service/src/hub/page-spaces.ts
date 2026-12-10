@@ -7,10 +7,13 @@
 // the space is still in the state the button is for. Close: `space/close` of the copy the page
 // shows, which first answers with the space's background runs it would cut short, as Update does,
 // and closes only with `stop`; a closed space in the spaces folder is then offered again by name. And Settings' readable
-// files: where they are, and their refresh, the same `view/rebuild` as the command line.
+// files: where they are, and their refresh, the same `view/rebuild` as the command line. The
+// tutorial: its folder in the spaces folder opened, or made and filled when it is not there.
+import { existsSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { posix, win32 } from "node:path";
 import type { JsonObject } from "@ttasks/bridge/protocol";
+import { SHIPPED_FOLDERS, TUTORIAL_FOLDER, TUTORIAL_SPACE } from "@ttasks/brand";
 import { AppError } from "@ttasks/contracts";
 import { defaultRefPrefix } from "@ttasks/storage";
 import type { ConnectionClass } from "../local/index.ts";
@@ -18,6 +21,9 @@ import { defaultSpaceFolder, shownPath, type Layout } from "./paths.ts";
 import { spaceVerbs, type SpaceVerbsHost } from "./space-verbs.ts";
 import { pageWayOf, type PageWay } from "./space-ways.ts";
 import { standardSpace } from "./standard-space.ts";
+import type { OpsHost } from "../ops/index.ts";
+import type { DefaultSpace } from "./default-space.ts";
+import { fillTutorial } from "./tutorial.ts";
 
 export interface PageSpacesHost {
   readonly layout: Pick<Layout, "platform" | "spaces">;
@@ -28,6 +34,10 @@ export interface PageSpacesHost {
   readonly copyOf: (entry: number) => string | undefined;
   /** The background runs working now, with their spaces (RunService.blocking). */
   readonly blocking: () => Promise<readonly { readonly space: string }[]>;
+  /** The operations the tutorial is filled with, as the page sends them. */
+  readonly ops: OpsHost;
+  /** The machine's default space, which the tutorial keeps where it was. */
+  readonly defaults?: Pick<DefaultSpace, "get" | "make">;
 }
 
 type Verb = (params: JsonObject, cls: ConnectionClass) => Promise<unknown>;
@@ -125,6 +135,7 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
   readonly again: Verb;
   readonly recover: Verb;
   readonly close: Verb;
+  readonly tutorial: Verb;
 } {
   const { platform } = host.layout;
   const p = platform === "win32" ? win32 : posix;
@@ -266,7 +277,7 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
       };
       const here = new Set(listed.map((view) => keyOf(host.spaces.manager.folderOf(view.entry))));
       const ids = new Set<string | undefined>(listed.flatMap((view) => [view.id, view.registered]));
-      const found: { name: string; folder: string }[] = [];
+      const found: { name: string; folder: string; shipped?: true }[] = [];
       for (const entry of entries.slice(0, FOUND_MAX)) {
         if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
         const folder = p.join(spaces, entry.name);
@@ -274,7 +285,11 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
         const space = standardSpace(folder, entry.name);
         // Another copy of a space this machine lists is a space the person has here already.
         if (space === undefined || (space.id !== undefined && ids.has(space.id))) continue;
-        found.push({ name: space.name, folder: shownPath(platform, host.userHome, folder) });
+        found.push({
+          name: space.name,
+          folder: shownPath(platform, host.userHome, folder),
+          ...(SHIPPED_FOLDERS.includes(entry.name) ? { shipped: true as const } : {}),
+        });
       }
       found.sort(
         (a, b) =>
@@ -342,6 +357,35 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
         folder: shownPath(platform, host.userHome, folder),
         ...(typeof line === "string" ? { not_remembered: line } : {}),
       };
+    },
+    tutorial: async (_params, cls) => {
+      const path = p.join(host.layout.spaces, TUTORIAL_FOLDER);
+      // A machine with one space of the person's and no default opens that space in a new tab and
+      // for a command that names none. Beside the tutorial it would have two, and neither: so that
+      // one becomes the default, and the tutorial changes nothing about where a new tab or an agent
+      // goes. A space that comes with the app is not the person's.
+      const shipped = new Set(SHIPPED_FOLDERS.map((name) => p.resolve(host.layout.spaces, name)));
+      const own = host.spaces.manager
+        .list()
+        .filter((view) => view.state !== "closed" && view.forgotten !== true)
+        .filter((view) => !shipped.has(p.resolve(entryFolder(view.entry))));
+      const only = own.length === 1 ? own[0]?.id : undefined;
+      if (host.defaults?.get() === undefined && only !== undefined) {
+        await host.defaults?.make(only, "ui");
+      }
+      try {
+        // Asked again, it is the one there: opened as it was left, or as it is when open.
+        if (existsSync(path))
+          return described(await verb("space/open")({ path }, cls), host.copyOf);
+        const made = described(
+          await verb("space/create")({ name: TUTORIAL_SPACE, path }, cls),
+          host.copyOf,
+        );
+        await fillTutorial(host.ops, made.id, made.copy);
+        return made;
+      } catch (error) {
+        throw shownIn(error, host.userHome, platform);
+      }
     },
     open: async (params, cls) => {
       const path = folderOf(params, "folder");

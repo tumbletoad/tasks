@@ -15,6 +15,8 @@
 //
 // A restored copy is marked as one, with its folder, whatever else keeps it read-only.
 //
+// Tutorial, while the list does not hold it, opens the tutorial's space, or makes it the first time.
+//
 // New space and Open folder open the same form as the first start, over the page; the space it
 // makes or opens is where the tab goes next. A folder whose space is open from another folder is
 // refused there with the service's words: what is open, what the folder is, what to do. Open
@@ -23,6 +25,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { Button, Dialog, DialogTrigger, Modal, ModalOverlay, Popover } from "react-aria-components";
+import { TUTORIAL_SPACE } from "@ttasks/brand";
 import { SignedOut } from "../api.ts";
 import { useT } from "../i18n/intl.tsx";
 import { keepClosed, useSayClosed } from "./closed.tsx";
@@ -45,6 +48,7 @@ import {
   type SpaceList,
 } from "./spaces.ts";
 import css from "./SpaceSwitcher.module.css";
+import { useTutorial } from "./tutorial.ts";
 import { LANDING } from "@ttasks/client/today";
 import { classes } from "./css.ts";
 import { dimMotion, surfaceMotion } from "../theme/motion.ts";
@@ -95,6 +99,7 @@ export function SpaceSwitcher({
   const [list, setList] = useState<SpaceList | "failed" | undefined>(undefined);
   const [busy, setBusy] = useState<string | undefined>(undefined);
   const [adding, setAdding] = useState<SpaceFormMode | undefined>(undefined);
+  const tutorial = useTutorial(say);
   const [asking, setAsking] = useState<{ item: SpaceItem; runs: number } | undefined>(undefined);
   const found = useFoundSpaces(api, adding !== undefined);
   const navigate = useNavigate();
@@ -224,7 +229,11 @@ export function SpaceSwitcher({
                           {served ? (
                             <Link
                               to="/s/$space/$view"
-                              params={{ space: item.id, view: LANDING }}
+                              params={{
+                                space: item.id,
+                                // The tutorial's steps stand in Open, where Start lands too.
+                                view: item.name === TUTORIAL_SPACE ? "open" : LANDING,
+                              }}
                               className={styles.pick}
                               {...(current ? { "aria-current": "page" as const } : {})}
                               onClick={close}
@@ -332,6 +341,18 @@ export function SpaceSwitcher({
                         {t(mode === "new" ? "space.new" : "space.openFolder")}
                       </Button>
                     ))}
+                    {list?.spaces.some((item) => item.name === TUTORIAL_SPACE) === true ? null : (
+                      <Button
+                        className={styles.add}
+                        isDisabled={tutorial.busy}
+                        onPress={() => {
+                          close();
+                          tutorial.start();
+                        }}
+                      >
+                        {TUTORIAL_SPACE}
+                      </Button>
+                    )}
                   </div>
                 </>
               )

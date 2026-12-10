@@ -53,6 +53,19 @@ The first opening takes four short steps:
 
 Then you are in your Inbox, ready for a first task. [Add a task](./add-tasks.md) shows how.
 
+## The tutorial
+
+When this computer has no space of yours yet, TTasks recommends its tutorial at the end of the first
+start: a space of its own, called Tutorial, where each task is a step to follow, from adding a task
+to letting an agent work in the background. It takes about half an hour, and nothing in it is at
+stake. **Start the tutorial** opens it, and **Skip it and go to your list** goes to your Inbox.
+When the computer has a space of yours already, a line under the look offers it instead. The
+tutorial, and the sample and demo of a test build, are not spaces of yours.
+
+Whenever you want it later, choose **Tutorial** in the space menu, at the top of the side menu. The
+tutorial is your own space: what you do in it stays, and you close it as any space, in the same
+menu. **Tutorial** then opens it again as you left it.
+
 ## Later
 
 To update TTasks, go back to an earlier version or remove it, see

@@ -4,7 +4,9 @@
 //
 // Only an explicit act of the person changes it: "Make default" in the UI (`POST
 // /api/v1/space/default`, the UI's grant is the person) or `ttasks space use <space>` (`space/use`,
-// the user's classes only). Both come here. The edit goes through `prepareEdit`/`commitEdit`:
+// the user's classes only). Both come here. The one other change keeps the person's choice as it
+// was: making the tutorial beside a machine's one space makes that space the default
+// (page-spaces.ts). The edit goes through `prepareEdit`/`commitEdit`:
 // one key set in `[service]`, every other byte of the file kept, written only if
 // the file is still the one checked. The service holds the value it read at start and each value it
 // wrote since (reloading the whole file on change is not built).

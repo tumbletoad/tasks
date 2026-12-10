@@ -189,6 +189,8 @@ lists only what is built; each section ends with its limits.
   restored since it loaded.
 - A space on a network drive opens read-only, and so does one in a synced folder until you confirm
   it is excluded from sync, because a live database there can be damaged.
+- The tutorial is made only when you ask for it, and then it is your own space: an update of TTasks
+  never changes it, and asking for it again opens it as you left it.
 
 **Limits**
 
@@ -197,6 +199,8 @@ lists only what is built; each section ends with its limits.
 - Two copies of one space that both take changes, such as a restored copy and its original, give out
   references on their own, so two tasks can share one.
 - After a claim, a folder that is elsewhere on this computer must be set again in its window.
+- **Tutorial** opens the space in the folder `tutorial` of the spaces folder, also a space of your own
+  that you named Tutorial.
 
 ## Projects and folders
 

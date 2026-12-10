@@ -25,7 +25,7 @@
 // It loads the service's install code, and with it storage, only for this command.
 import { existsSync, readdirSync, rmdirSync } from "node:fs";
 import { join } from "node:path";
-import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
+import { CLI_NAME, DEMO_FOLDER, PRODUCT_NAME, SAMPLE_FOLDER } from "@ttasks/brand";
 import { terminalStyle, type TerminalStyle } from "@ttasks/brand/terminal";
 import { makeDir } from "@ttasks/files";
 import { shellLine } from "@ttasks/launch";
@@ -84,10 +84,10 @@ async function makeSamples(
   } catch (error) {
     return [failed(layout.spaces, error)];
   }
-  const { DEMO, seedDemo, seedMira } = sample;
+  const { seedDemo, seedMira } = sample;
   const spaces = [
-    { folder: "sample", seed: seedMira, options: { name: "Sample" } },
-    { folder: DEMO.folder, seed: seedDemo, options: {} },
+    { folder: SAMPLE_FOLDER, seed: seedMira, options: { name: "Sample" } },
+    { folder: DEMO_FOLDER, seed: seedDemo, options: {} },
   ];
   const made: SampleMade[] = [];
   for (const space of spaces) {

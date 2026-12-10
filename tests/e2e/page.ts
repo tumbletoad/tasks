@@ -43,7 +43,8 @@ export async function quickAdd(page: Page): Promise<Locator> {
   const field = page.getByRole("textbox", { name: "New task" });
   const search = page.getByRole("textbox", { name: "Search" });
   await expect(field.or(search)).toBeVisible();
-  if (await search.isVisible()) await page.getByRole("button", { name: "Quick add" }).click();
+  if (await search.isVisible())
+    await page.getByRole("button", { name: "Quick add", exact: true }).click();
   return field;
 }
 
