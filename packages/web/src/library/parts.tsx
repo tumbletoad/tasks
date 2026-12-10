@@ -233,6 +233,7 @@ export function PageLink({
   className,
   part,
   tip,
+  description,
   dir,
   children,
 }: {
@@ -242,6 +243,8 @@ export function PageLink({
   readonly className?: string | undefined;
   readonly part?: string | undefined;
   readonly tip?: string | undefined;
+  /** What a screen reader says after the link's name, when its tip says more. */
+  readonly description?: string | undefined;
   readonly dir?: "auto" | undefined;
   readonly children: ReactNode;
 }) {
@@ -256,6 +259,7 @@ export function PageLink({
       data-part={part}
       data-ref={page.ref}
       data-tip={tip}
+      aria-description={description}
       dir={dir}
       onClick={(event) => {
         noteFollowed(event.currentTarget);

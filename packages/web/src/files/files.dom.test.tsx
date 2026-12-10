@@ -155,7 +155,10 @@ const failures: unknown[] = [];
 
 async function draw(node: React.ReactNode, api: Api, said: string[] = []): Promise<HTMLElement> {
   failures.length = 0;
+  const state = {};
   const live = {
+    subscribe: () => () => undefined,
+    getState: () => state,
     failed: (error: unknown) => {
       failures.push(error);
       return error instanceof SignedOut;

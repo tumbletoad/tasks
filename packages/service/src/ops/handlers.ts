@@ -204,6 +204,7 @@ import {
   readEffortLevels,
   readTaskProject,
   readTaskRef,
+  readHeld,
   readTitles,
   readLaunchNode,
   notFound,
@@ -5007,6 +5008,10 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const ids = call.input["files"] as string[];
     return { files: await listAttached(readerOf(call.space), ids) };
   },
+
+  "ref.list": async (call) => ({
+    refs: await readHeld(readerOf(call.space), call.input["refs"] as string[]),
+  }),
 
   "file.get": async (call) => {
     const { space, host } = call;

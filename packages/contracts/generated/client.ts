@@ -67,6 +67,10 @@ export function createClient(transport: ClientTransport) {
       /** The stored result of a write, by its request_id, in the caller's own writer scope. */
       get: (input: InputOf<"receipt.get">): Promise<OutputOf<"receipt.get">> => call("receipt.get", input),
     },
+    ref: {
+      /** What the references a text names are: a task, a page or a routine, and its title. */
+      list: (input: InputOf<"ref.list">): Promise<OutputOf<"ref.list">> => call("ref.list", input),
+    },
     routine: {
       /** Make, change, pause, check off, skip or finish a routine: a task that comes back. Or make it a task again. */
       manage: (input: InputOf<"routine.manage">): Promise<OutputOf<"routine.manage">> => call("routine.manage", input),

@@ -8,8 +8,10 @@ width from then on, in this browser. Double-click the edge for the usual width.
 Right-click a task or a routine in a list to change its status, star it, copy its link or move it
 to the Trash without opening it.
 
-A link to a task, a page, a routine or a project of this space, pasted into a description, a note
-or a page, opens it in TTasks as its other links do, and shows its reference, such as M-14, or the
+A reference such as M-14 in a description, a note, a page or an agent's words is a link to that
+task, page or routine when this space holds it, and shows its title when you point at it. Another
+system's key of the same shape, such as PROJ-14, stays text. A link to a task, a page, a routine or
+a project of this space, pasted in, opens it in TTasks the same way and shows its reference, or the
 project's name. A link to anywhere else opens in a new browser tab.
 
 ## What a task holds
