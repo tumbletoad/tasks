@@ -138,12 +138,6 @@
   padding: 0 24px 0 40px;
 }
 
-@media (max-width: 599px) {
-  .changes > ul {
-    padding: 0 16px;
-  }
-}
-
 /* A task card's Knowledge, under its facts: its label above, as one word it is wider than theirs. */
 .knowledge {
   display: flex;
@@ -965,6 +959,11 @@
       "brief brief"
       "meta meta";
     gap: 0 10px;
+  }
+
+  /* A row with no reference, a project's, starts its title where its brief starts. */
+  .row:not(:has(> .ref)) > .title {
+    grid-column: 1 / -1;
   }
 
   .row > .meta {
