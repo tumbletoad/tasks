@@ -573,8 +573,6 @@ function Tab({
     <div
       ref={box}
       className={styles.tab}
-      // In the title bar a middle click on any part of the tab is the tab's, not the window's.
-      data-surface=""
       data-tab={tab.ref}
       data-shown={shown || undefined}
       data-part="panel-tab"

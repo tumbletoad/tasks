@@ -66,6 +66,13 @@
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
+  /* The window's controls take presses by the box a person sees: a tab scrolled out of sight would
+     still take its place out of the room that moves the window (base.css). */
+  -webkit-app-region: no-drag;
+}
+
+.strip * {
+  -webkit-app-region: initial;
 }
 
 .tab {

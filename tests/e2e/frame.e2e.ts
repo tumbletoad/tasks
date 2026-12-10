@@ -66,7 +66,10 @@ async function inTheme(page: Page, theme: string): Promise<void> {
   await atRest(page);
 }
 
-/** Whether a press at `x`, `y` is the page's in the app's window, not a drag of the window. */
+/**
+ * Whether a press at `x`, `y` is the page's in the app's window, not a drag of the window. The window
+ * takes each `no-drag` box whole, also where a scrolled row hides part of it.
+ */
 async function pressableAt(page: Page, x: number, y: number): Promise<boolean> {
   return page.evaluate(
     ({ px, py }) =>
@@ -238,7 +241,13 @@ test.describe("[A7.frame.e2e] the main view centred, the field over it, the pane
     const ending = await page.locator('[data-slot="top-end"]').boundingBox();
     if (full === null || ending === null) throw new Error("not drawn");
     expect(full.x + full.width).toBeLessThan(ending.x - 24);
-    expect(await pressableAt(page, ending.x - 12, 24)).toBe(false);
+    // Wherever the row is scrolled: a tab out of sight takes no room from the window.
+    for (const part of [0, 0.5, 1]) {
+      await strip.evaluate((row, at) => {
+        row.scrollLeft = (row.scrollWidth - row.clientWidth) * at;
+      }, part);
+      expect(await pressableAt(page, ending.x - 12, 24), `scrolled ${String(part)}`).toBe(false);
+    }
     await eachTheme(world, async (theme) => {
       await inTheme(page, theme);
       await picture(page, `frame-${theme}-tabs-windows-controls.png`);
@@ -268,6 +277,10 @@ test.describe("[A7.frame.e2e] the main view centred, the field over it, the pane
         [shown.x + shown.width / 2, shown.y + shown.height / 2],
       ),
     ).toBe(true);
+    // Its room moves the app's window.
+    expect(await pressableAt(page, shown.x + shown.width / 2, shown.y + shown.height / 2)).toBe(
+      false,
+    );
     await eachTheme(world, async (theme) => {
       await inTheme(page, theme);
       await picture(page, `frame-${theme}-900-cover.png`);

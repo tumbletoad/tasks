@@ -3,7 +3,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
-  margin: 0 0 16px;
+  margin-block: 0 16px;
   padding: 8px 12px;
   border-radius: 8px;
   background: var(--k-raised);

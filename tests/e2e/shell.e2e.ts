@@ -1096,6 +1096,15 @@ test.describe("[A5.3.3.e2e.installed] A newer installed version, and the restart
     await expect(installed).toContainText("99.0.0");
     await expect(installed).toContainText(`${CLI_NAME} service restart`);
     await picture(page, "installed-newer.png");
+    // Wide, the note stands over the main view, as wide as it.
+    await page.setViewportSize({ width: 1920, height: 900 });
+    const [note, view] = await Promise.all([
+      installed.boundingBox(),
+      page.locator("main").boundingBox(),
+    ]);
+    if (note === null || view === null) throw new Error("not drawn");
+    expect(Math.abs(note.x - view.x)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(note.width - view.width)).toBeLessThanOrEqual(0.5);
 
     // The service restarts into another build: the page's feed closes, and the service refuses
     // the page's build when it asks to come back.

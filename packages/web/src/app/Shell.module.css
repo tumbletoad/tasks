@@ -124,6 +124,11 @@
   --k-row-end: 0px;
 }
 
+/* Under a panel in the view's place the field takes no press, and no room from the window's grip. */
+.frame[data-panel="cover"] .top * {
+  -webkit-app-region: initial;
+}
+
 /* The end group: the panel's buttons at the title bar's end, before the system's controls, over the
    panel while it shows. Under a window's dim, which leaves the panel lit (Window.module.css). */
 .end {
@@ -227,7 +232,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  margin: 0 0 16px;
+  margin-block: 0 16px;
   padding: 8px 12px;
   border-radius: 8px;
   background: var(--k-raised);
