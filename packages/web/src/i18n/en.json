@@ -231,6 +231,7 @@
   "trash.restoreThese": "Restore these {count}",
   "trash.restore": "Restore",
   "trash.restoreLabel": "Restore {ref}",
+  "trash.subtaskOf": "Subtask of {ref}",
   "trash.noMatch": "Nothing in the Trash matches.",
   "trash.failed": "The Trash could not be read.",
   "trash.notYet": "This space does not show its Trash yet.",

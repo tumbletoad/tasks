@@ -109,6 +109,33 @@ async function closeWindow(page: Page): Promise<void> {
   await expect(routineWindow(page)).toHaveCount(0);
 }
 
+/**
+ * The dates in the routines' lines, such as Thu 3 Dec, that a wrapped line splits; it fails when
+ * the page shows no date at all.
+ */
+async function splitDates(page: Page): Promise<string[]> {
+  const found = await page.evaluate(() => {
+    const date =
+      /(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s\d{1,2}\s(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/gu;
+    const dates: { text: string; lines: number }[] = [];
+    for (const part of document.querySelectorAll('main [data-part="routine-part"]')) {
+      const walker = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+        for (const match of (node.textContent ?? "").matchAll(date)) {
+          const range = document.createRange();
+          range.setStart(node, match.index);
+          range.setEnd(node, match.index + match[0].length);
+          const tops = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top)));
+          dates.push({ text: match[0], lines: tops.size });
+        }
+      }
+    }
+    return dates;
+  });
+  expect(found.length, "dates in the routines' lines").toBeGreaterThan(0);
+  return found.filter((one) => one.lines > 1).map((one) => one.text);
+}
+
 test.describe("[A5.routines.e2e] a routine a person does, through three weeks on a tree space", () => {
   test.describe.configure({ mode: "serial" });
 
@@ -470,7 +497,7 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
     await expect(section(page, "paused")).toHaveCount(0, { timeout: SLOW_MS });
   });
 
-  test("the Routines page, its card, its dialog and Today at 1,440 and 390 px: nothing sideways, no violation", async ({
+  test("the Routines page, its card, its dialog and Today at 1,440 and 390 px: nothing sideways, no date split by a wrapped line, no violation", async ({
     browser,
     routines: world,
   }) => {
@@ -507,6 +534,7 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
           await picture(page, name("page"), { fullPage: true });
           expect(await sideways(page)).toBe(0);
           expect(await axeFound(page, ["main"])).toEqual([]);
+          if (width === 390) expect(await splitDates(page)).toEqual([]);
           const opened = await card(page);
           await expect(opened.locator('[data-part="routine-entry"]')).toHaveCount(2);
           await picture(page, name("card"), { fullPage: true });
@@ -610,15 +638,18 @@ test.describe("[A5.routines.e2e.agent] a routine an agent does, made on the page
     const tree = treeOf(world);
     await openRoutines(page, world, 0);
     await main(page).locator('[data-part="routine-new"]').click();
-    await main(page).locator('[data-part="routine-new-title"]').fill(MAIL);
-    await main(page).locator('[data-part="routine-new-schedule"]').fill("every day at 7");
-    await main(page).locator('[data-part="routine-new-who"]').selectOption({ label: "An agent" });
+    // Each field is found by the name that stands above it.
+    const field = (role: "textbox" | "combobox", name: string) =>
+      main(page).getByRole(role, { name, exact: true });
+    await field("textbox", "What comes back").fill(MAIL);
+    await field("textbox", "When").fill("every day at 7");
+    await field("combobox", "Who does it").selectOption({ label: "An agent" });
     const save = main(page).locator('[data-part="routine-new-save"]');
     // An agent's routine takes its words before it is made.
     await expect(save).toBeDisabled();
-    await main(page)
-      .locator('[data-part="routine-new-words"]')
-      .fill("Read the new mail and add a task for what needs me.");
+    await field("textbox", "What the agent does each time").fill(
+      "Read the new mail and add a task for what needs me.",
+    );
     // The chip under the words is the prompt bar's: its agent, and the model its runs start with.
     await expect(main(page).locator('[data-part="agent"]')).toHaveText(CODEX_INSTANCE.label);
     await main(page).locator('[data-part="agent"]').click();

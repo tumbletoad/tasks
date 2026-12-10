@@ -43,7 +43,9 @@ test.describe("[A5.text.escape.e2e] Escape in a description keeps the words type
     const addDescription = window.getByRole("button", { name: "Add a description" });
 
     await addDescription.click();
-    await page.keyboard.type("Two boxes for the letters, one for the photos");
+    await page.keyboard.type("Two boxes for the letters,");
+    await page.keyboard.press("Shift+Enter");
+    await page.keyboard.type("one for the photos");
     await page.keyboard.press("Escape");
     await expect(box).toHaveCount(0);
     await expect(window).toBeVisible();
@@ -52,8 +54,10 @@ test.describe("[A5.text.escape.e2e] Escape in a description keeps the words type
     // The closed box says its words wait, with them, Copy and Discard.
     const kept = window.locator('[data-part="draft-kept"]');
     await expect(kept).toContainText("Draft kept");
-    await expect(kept.locator('[data-part="draft-kept-value"]')).toHaveText(
-      "Two boxes for the letters, one for the photos",
+    // The words stand as typed, their line break kept.
+    await expect(kept.locator('[data-part="draft-kept-value"]')).toHaveJSProperty(
+      "innerText",
+      "Two boxes for the letters,\none for the photos",
     );
     await expect(kept.locator('[data-part="discard-draft"]')).toBeVisible();
     await eachTheme(world, async (theme) => {
@@ -64,7 +68,7 @@ test.describe("[A5.text.escape.e2e] Escape in a description keeps the words type
     await page.keyboard.press("Escape");
     await expect(window).toHaveCount(0);
     await taskOn(page, ref).locator('[data-part="title"]').click();
-    await expect(box).toHaveValue("Two boxes for the letters, one for the photos", {
+    await expect(box).toHaveValue("Two boxes for the letters,\none for the photos", {
       timeout: SLOW_MS,
     });
     await box.focus();

@@ -22,7 +22,7 @@ import { useClock } from "../row/useClock.ts";
 import { useLive, usePagedQuery, useServes } from "../store/hooks.ts";
 import { affects } from "../store/queries.ts";
 import type { Nodes, TaskRow } from "@ttasks/client/store";
-import { placeTitles } from "../task/place.ts";
+import { parentRef, placeTitles } from "../task/place.ts";
 import { pathText } from "../task/PlacePath.tsx";
 import { onKept } from "../kept.ts";
 import { whoWords } from "../actor.ts";
@@ -129,8 +129,10 @@ function changeTitle(
     : t("trash.changeWhy", { ...values, why: removal.reason });
 }
 
-/** Where a task in the Trash was: its projects from the top, else the list it was in. */
+/** Where a task in the Trash was: its parent task, its projects from the top, else its list. */
 function whereOf(row: TrashedRow, nodes: Nodes, t: Translate): string {
+  const parent = parentRef(row.under);
+  if (parent !== undefined) return t("trash.subtaskOf", { ref: parent });
   const titles = placeTitles(nodes, row.under);
   if (titles.length > 0) return pathText(titles, 0, t);
   if (row.lifecycle !== "active") return t("nav.completed");

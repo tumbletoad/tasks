@@ -569,13 +569,11 @@ class Week {
       [
         "## Ada Wren",
         "",
-        "Owns both shops. Decides on money, prices and anything a customer sees. A short mail with",
-        "one question gets the quickest answer.",
+        "Owns both shops. Decides on money, prices and anything a customer sees. A short mail with one question gets the quickest answer.",
         "",
         "## Tom Bakker",
         "",
-        "Runs the shop at the station, and the till system in both. Ask him about stock and",
-        "opening hours.",
+        "Runs the shop at the station, and the till system in both. Ask him about stock and opening hours.",
         "",
       ].join("\n"),
     );
@@ -590,8 +588,8 @@ class Week {
         "",
         "| Client | What | Rate |",
         "| --- | --- | --- |",
-        "| Wrenfield Books | Upkeep of the web shop | € 900 a month |",
-        "| Wrenfield Books | New work, by quote | € 95 an hour |",
+        "| Wrenfield Books | Upkeep of the web shop | €900 a month |",
+        "| Wrenfield Books | New work, by quote | €95 an hour |",
         "",
         "The numbering runs on from the last invoice: never reuse a number.",
         "",
@@ -965,7 +963,6 @@ class Week {
     this.set(me, "giftcards", {
       status: "blocked",
       blocked_on: "Ada: printed cards, or by mail only",
-      brief: "Waiting for Ada: printed cards, or by mail only",
     });
     this.note(
       me,
@@ -1083,7 +1080,7 @@ class Week {
           effort: "medium",
           permission: "read-only",
           request:
-            "Find three flats for two in Lisbon, five nights, near a tram stop and under € 150 a night. Compare them on a page.",
+            "Find three flats for two in Lisbon, five nights, near a tram stop and under €150 a night. Compare them on a page.",
           at: this.#cal.at(day, "15:00"),
           minutes: 18,
           work: (as, minute) => {
@@ -1099,9 +1096,9 @@ class Week {
                 "",
                 "| Flat | Area | A night | Lift |",
                 "| --- | --- | --- | --- |",
-                "| Terrace flat | Graça | € 128 | Yes |",
-                "| Flat by the viewpoint | Graça | € 141 | Yes |",
-                "| Flat by the river | Alfama | € 135 | No |",
+                "| Terrace flat | Graça | €128 | Yes |",
+                "| Flat by the viewpoint | Graça | €141 | Yes |",
+                "| Flat by the river | Alfama | €135 | No |",
                 "",
                 "The terrace flat is the best value, and the quietest street of the three.",
                 "",
@@ -1124,7 +1121,7 @@ class Week {
           answer:
             "Three flats fit, all near tram 28: two in Graça and one in Alfama. They are compared " +
             "on {places}, each with its listing as a source on the project. The terrace flat in " +
-            "Graça is the best value at € 128 a night; the one in Alfama is by the river but has no lift.",
+            "Graça is the best value at €128 a night; the one in Alfama is by the river but has no lift.",
         });
         this.at(day, "16:00");
         this.tasks(me, "shop", {
@@ -1249,8 +1246,7 @@ class Week {
                 "",
                 "## Refunds",
                 "",
-                "A refund starts from the order in the shop's admin, and reaches the customer in three",
-                "to five working days. A refund of more than € 200 needs Ada's yes.",
+                "A refund starts from the order in the shop's admin, and reaches the customer in three to five working days. A refund of more than €200 needs Ada's yes.",
                 "",
                 "## What the shop keeps",
                 "",
@@ -1275,7 +1271,7 @@ class Week {
           },
           answer:
             "The shop takes cards and refunds through the new provider since this morning. I paid " +
-            "and refunded a test order of € 1 in the live shop. How refunds work, and what the shop " +
+            "and refunded a test order of €1 in the live shop. How refunds work, and what the shop " +
             "keeps, is on {paypage}, and the release checklist ({checklist}) now ends with a test " +
             "payment. Left for you: Ada signs the letter that closes the old account.",
         });

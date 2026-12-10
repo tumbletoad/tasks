@@ -322,19 +322,16 @@ a + .muted,
   color: var(--k-accent);
 }
 
+/* The facts of an entry's head flow as words do, so a long one wraps inside itself, not below the
+   others. Each dot is held to the fact before it, so a wrapped line starts with a fact. */
 .meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 6px;
   font-size: 0.75rem;
   line-height: 1.125rem;
   color: var(--k-muted);
 }
 
 .meta > * + *::before {
-  content: "·";
-  margin-inline-end: 6px;
+  content: "\00a0\00a0·\00a0 ";
 }
 
 .who {
@@ -357,19 +354,18 @@ a + .muted,
 }
 
 .change {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 0.3em;
   margin: 0;
   font-size: 0.75rem;
   line-height: 1.125rem;
   color: var(--k-muted);
 }
 
+.change > * + *::before {
+  content: " ";
+}
+
 .change > time::before {
-  content: "·";
-  margin-inline-end: 0.3em;
+  content: "\00a0· ";
 }
 
 .text {
