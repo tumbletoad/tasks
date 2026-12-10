@@ -516,8 +516,9 @@ test.describe("[A7.3.12.new-task.e2e.suggest] The new task's title suggests proj
       title: `Prune the roses (${tag})`,
       under: "Home/Garden",
     });
-    await page.keyboard.press("Escape");
-    await expect(taskWindow(page, refIn(page))).toHaveCount(0);
+    const made = taskWindow(page, refIn(page));
+    await made.locator('[data-part="window-close"]').click();
+    await expect(made).toHaveCount(0);
 
     await page.locator('[data-part="top-new"]').click();
     await title.pressSequentially("Tie up the beans #");
