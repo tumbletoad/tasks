@@ -182,6 +182,19 @@ test.describe("[A5.row-menu.e2e] A right click on a row opens its menu", () => {
     // Held while it has focus, as every row a change moves out of a view is; gone once focus leaves.
     await rowOf(page, second).locator('[data-part="title"]').focus();
     await expect(sorted).toHaveCount(0, { timeout: SLOW_MS });
+    // Undo puts it back New, with the status it had.
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect
+      .poll(
+        async () =>
+          (
+            (await world.op(tree.id, "task.get", { task: third })) as {
+              task: { status: string; inbox: boolean };
+            }
+          ).task,
+      )
+      .toMatchObject({ status: "open", inbox: true });
+    await expect(sorted).toBeVisible({ timeout: SLOW_MS });
 
     // The keys alone: Shift+F10 on a row, the first entry focused, the star by Enter.
     await row.locator('[data-part="title"]').focus();

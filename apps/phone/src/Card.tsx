@@ -121,7 +121,7 @@ export function Card(props: {
   const crumbs = [...trail(nodes, task.parent).map((node) => node.title), task.ref];
   const level = levelOf(task.priority);
   const properties = [
-    [WORDS.fact.status, task.inbox ? WORDS.tab.inbox : statusWord(task.status)],
+    [WORDS.fact.status, task.inbox ? WORDS.new : statusWord(task.status)],
     [WORDS.fact.due, dueWhen(task, clock)],
     [
       WORDS.fact.planned,

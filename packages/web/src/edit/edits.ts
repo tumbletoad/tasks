@@ -441,12 +441,12 @@ const STEP_FIELDS: ReadonlySet<string> = new Set(["title", "brief", "under"]);
 
 /**
  * Whether an edit of `task` is an undoable step, as the service decides it: words, a move, or the
- * Inbox left, whose old value the page offers no way to choose again. Any other value is put back
- * by choosing it again.
+ * end of New (a status chosen ends it too), whose old value the page offers no way to choose
+ * again. Any other value is put back by choosing it again.
  */
 function isStep(task: Pick<TaskRow, "inbox">, change: Change): boolean {
   if (change.fields.every((field) => STEP_FIELDS.has(field))) return true;
-  return task.inbox && change.set?.["inbox"] === false;
+  return task.inbox && change.overlay.set["inbox"] === false;
 }
 
 /** The key of a task's field in the maps of unsaved edits and others' changes. */

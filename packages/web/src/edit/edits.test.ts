@@ -237,6 +237,16 @@ const unanswered = async () => {
 };
 
 describe("[A5.3.11.web.edits] one path for a person's edit: base, overlay, refusals kept, undo by commit", () => {
+  test("a status chosen on a New task ends New in one step its toast can undo; on a sorted task it is no step", () => {
+    const fresh = task(1, { inbox: true });
+    const w = new World([fresh, task(2)]);
+    w.edits.edit(fresh, statusChange("open"));
+    expect(w.row("t_00001")).toMatchObject({ status: "open", inbox: false });
+    expect(w.lastToast()).toMatchObject({ kind: "undo", action: { label: { id: "toast.undo" } } });
+    w.edits.edit(task(2), statusChange("blocked"));
+    expect(w.lastToast()).toBeUndefined();
+  });
+
   test("an edit shows at once and carries the applied cursor as its base; a title's toast's Undo names its commit, a priority shows no toast", async () => {
     const w = new World([task(1)]);
     w.answer("task.update", () => ({
@@ -533,11 +543,11 @@ describe("[A5.3.11.web.edits] one path for a person's edit: base, overlay, refus
       as_of: w.asOf(12),
       warnings: [],
     }));
-    // Waiting, then out of the Inbox at once, both seeing seq 10; the feed brings neither yet.
+    // Blocked, then out of the Inbox at once, both seeing seq 10; the feed brings neither yet.
     w.edits.edit(inbox, statusChange("blocked"));
     w.edits.edit(inbox, triageChange("blocked"));
     await flush();
-    // The Waiting commit is seq 11, the next after what the person saw: nobody else wrote between.
+    // The Blocked commit is seq 11, the next after what the person saw: nobody else wrote between.
     answerFirst({
       result: "updated",
       task: "M-1",

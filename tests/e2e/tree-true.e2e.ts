@@ -49,7 +49,7 @@ async function pictures(page: Page, name: string): Promise<void> {
 }
 
 test.describe("[P1.tree.e2e] what the person just did stays true on a tree space", () => {
-  test("a task in the Inbox given the status Blocked leaves the Inbox as Blocked in that one step", async ({
+  test("a task in the Inbox given a status leaves the Inbox with it in one step, which Undo takes back", async ({
     page,
     tree: world,
   }) => {
@@ -62,21 +62,26 @@ test.describe("[P1.tree.e2e] what the person just did stays true on a tree space
     await row(page, title).locator('[data-part="title"]').click();
     const task = page.locator('[data-part="window-dialog"]');
     await expect(chip(task, "status")).toHaveText("New", { timeout: SLOW_MS });
+    const held = async () =>
+      (
+        (await world.op(treeOf(world).id, "task.get", { task: ref })) as {
+          task: { status: string; inbox: boolean };
+        }
+      ).task;
+    // Choosing Open ends New in one step, which Undo takes back.
+    await choose(task, "status", "Open");
+    await expect(chip(task, "status")).toHaveText("Open", { timeout: SLOW_MS });
+    await expect.poll(held, { timeout: SLOW_MS }).toMatchObject({ status: "open", inbox: false });
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(chip(task, "status")).toHaveText("New", { timeout: SLOW_MS });
+    await expect.poll(held, { timeout: SLOW_MS }).toMatchObject({ status: "open", inbox: true });
     await choose(task, "status", "Blocked");
     await expect(chip(task, "status")).toHaveText("Blocked", { timeout: SLOW_MS });
     await expect(task.locator('[data-part="triage"]')).toHaveCount(0);
     await pictures(page, "inbox-exit-blocked");
     // The chip shows as the page sends the change: the service holds it a moment later.
     await expect
-      .poll(
-        async () =>
-          (
-            (await world.op(treeOf(world).id, "task.get", { task: ref })) as {
-              task: { status: string; inbox: boolean };
-            }
-          ).task,
-        { timeout: SLOW_MS },
-      )
+      .poll(held, { timeout: SLOW_MS })
       .toMatchObject({ status: "blocked", inbox: false });
     await task.locator('[data-part="window-close"]').click();
     await expect(task).toHaveCount(0);

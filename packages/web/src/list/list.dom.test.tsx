@@ -602,7 +602,7 @@ describe("[A5.3.11.web.row-base] a row's action goes with the base of the task a
 describe("[A5.3.11.web.inbox-exit] the Inbox's exit files the task with the status the person chose", () => {
   const INBOX = (t: TaskRow) => t.inbox && t.lifecycle === "active";
 
-  test("a task set to Waiting in the Inbox offers Move to Blocked, and taking it leaves the status as it is", () => {
+  test("a task set to Blocked in the Inbox offers Move to Blocked, and taking it leaves the status as it is", () => {
     const waiting = task(1, { inbox: true, status: "blocked", blocked_on: "Timber yard" });
     mount(<TaskList view="inbox" filter={INBOX} empty="" />);
     apply(
