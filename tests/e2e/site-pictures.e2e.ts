@@ -99,6 +99,21 @@ async function toLastRun(window: Locator): Promise<void> {
   await run.evaluate((entry) => {
     entry.scrollIntoView({ block: "end" });
   });
+  // No line cut in half under the window's head: the rule over Updates stands right under it.
+  await window.locator("hr").last().evaluate((rule) => {
+    let scroller = rule.parentElement;
+    while (scroller !== null && scroller.scrollHeight <= scroller.clientHeight) {
+      scroller = scroller.parentElement;
+    }
+    if (scroller === null) return;
+    const head = Math.max(
+      scroller.getBoundingClientRect().top,
+      ...[...scroller.querySelectorAll("*")]
+        .filter((element) => getComputedStyle(element).position === "sticky")
+        .map((element) => element.getBoundingClientRect().bottom),
+    );
+    scroller.scrollBy(0, rule.getBoundingClientRect().top - head - 8);
+  });
 }
 
 /** Opens the row's window, and returns it once its thread is drawn. */
