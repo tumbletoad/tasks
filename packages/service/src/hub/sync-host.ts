@@ -19,10 +19,10 @@
 // - Linux: `fs.statfs`'s type and /proc/self/mountinfo (bounded). macOS: /sbin/mount's output.
 import { spawn } from "node:child_process";
 import { lstat, open, readdir, realpath, stat, statfs } from "node:fs/promises";
-import os from "node:os";
 import { win32 } from "node:path";
 import { base64Text, isBase64, REGISTRY_READS, scriptOutput } from "@ttasks/launch";
 import { system32 } from "./identity.ts";
+import { homeFolder, hostFacts } from "./paths.ts";
 import {
   CHECK_TIMEOUT_MS,
   type PathKind,
@@ -353,9 +353,7 @@ export function windowsFactsOnce(
 export function realSyncHost(options: RealSyncHostOptions = {}): SyncHost {
   const platform = options.platform ?? process.platform;
   const env = options.env ?? process.env;
-  const home =
-    options.home ??
-    (platform === "win32" ? (env["USERPROFILE"] ?? os.homedir()) : os.userInfo().homedir);
+  const home = options.home ?? homeFolder(hostFacts(env, platform));
   const windows =
     platform === "win32"
       ? (options.windowsFacts ?? windowsFactsOnce())

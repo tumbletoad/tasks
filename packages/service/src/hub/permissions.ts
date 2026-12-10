@@ -33,6 +33,7 @@ import { createConnection } from "node:net";
 import { userInfo } from "node:os";
 import { dirname, resolve } from "node:path";
 import { PRODUCT_NAME } from "@ttasks/brand";
+import { homeFolder, hostFacts } from "./paths.ts";
 import { currentPerson, groupMayWrite, type Person } from "@ttasks/files/person";
 import { MAX_LINE_BYTES, shellWord } from "@ttasks/launch/shell-line";
 
@@ -378,7 +379,7 @@ export function shellPath(path: string, home: string | undefined = homeOrUndefin
 
 function homeOrUndefined(): string | undefined {
   try {
-    return userInfo().homedir;
+    return homeFolder(hostFacts());
   } catch {
     return undefined;
   }

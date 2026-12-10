@@ -1,8 +1,8 @@
 // What the CLI touches of its process, as one value: the real process in bin.ts, a recording in
 // tests. Output for people goes to stdout, diagnostics to stderr.
-import { homedir } from "node:os";
 import { isAgentMarker } from "@ttasks/bridge/protocol";
 import { AppError } from "@ttasks/contracts";
+import { homeFolder, hostFacts } from "@ttasks/service/paths";
 
 /** Whether this command runs in an agent's shell: an agent marker in the environment. */
 export const agentShell = (io: Pick<Io, "env">): boolean =>
@@ -28,7 +28,8 @@ export function currentFolder(io: Pick<Io, "cwd">): string {
 }
 
 /** Where a helper program runs: the current folder, or the home folder once that is gone. */
-export const helperFolder = (io: Pick<Io, "cwd">): string => io.cwd ?? homedir();
+export const helperFolder = (io: Pick<Io, "cwd" | "env" | "platform">): string =>
+  io.cwd ?? homeFolder(hostFacts(io.env, io.platform));
 
 export interface Io {
   readonly argv: readonly string[];

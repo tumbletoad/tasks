@@ -12,6 +12,9 @@ export const PRODUCT_NAME = "TTasks";
 /** A separate install's root. */
 export const HOME_VAR = "TTASKS_HOME";
 
+/** The home folder in place of the account's, on every OS: the tests' scratch home. */
+export const USER_HOME_VAR = "TTASKS_USER_HOME";
+
 /** The package identity the Windows launcher passes. */
 export const PACKAGE_VAR = "TTASKS_PACKAGE";
 
