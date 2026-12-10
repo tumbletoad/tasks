@@ -474,7 +474,7 @@ function folderOf(place: PlaceFact | undefined): RowModel["folder"] {
     case undefined:
       return { state: "empty" };
     case "here":
-      return { state: "here", tip: msg("row.folderOpen") };
+      return { state: "here", tip: msg("folder.open") };
     case "missing":
       return { state: "missing", tip: msg("row.folderMissing") };
     case "elsewhere":

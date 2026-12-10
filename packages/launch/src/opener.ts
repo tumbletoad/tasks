@@ -1,8 +1,9 @@
 // Opening a URL through the OS: the link routes (`claude-cli://`), and T3's thread link.
-// The same openers show a task's folder in the file manager. The URL is one argv element of a program started without a shell, never a command string, and
-// never through `cmd /c start`, which mangles `&`. The only text that reaches the URL is the one
-// specified for the route, each value percent-encoded once (routes/argv.ts expandUrl), so it holds
-// no space or quote that a command line could re-split.
+// The same openers show a task's folder in the file manager. The URL is one argv element of a
+// program started without a shell, never a command string, and never through `cmd /c start`,
+// which mangles `&`. The only text that reaches the URL is the one specified for the route, each
+// value percent-encoded once (routes/argv.ts expandUrl), so it holds no space or quote that a
+// command line could re-split.
 //
 // Each outcome is defined, so the launch it opens for ends in a defined state:
 // - `opened`: the opener took the URL. The launch is Dispatched.
@@ -85,7 +86,9 @@ function candidates(
       const root = systemRootOf(options.env);
       if (root === undefined) return [];
       const target = folder === undefined ? url : pathToFileURL(folder, { windows: true }).href;
-      // Both go through ShellExecute, which activates MSIX handlers. Neither gives a useful code.
+      // Both go through ShellExecute, which activates MSIX handlers. Neither gives a useful code,
+      // and for a folder nothing says whether Explorer's window came up.
+      const exit = folder === undefined ? undefined : () => "unknown" as const;
       return [
         {
           name: "rundll32",
@@ -94,8 +97,13 @@ function candidates(
             "url.dll,FileProtocolHandler",
             target,
           ],
+          ...(exit === undefined ? {} : { exit }),
         },
-        { name: "explorer", argv: [win32.join(root, "explorer.exe"), url] },
+        {
+          name: "explorer",
+          argv: [win32.join(root, "explorer.exe"), url],
+          ...(exit === undefined ? {} : { exit }),
+        },
       ];
     }
     case "linux": {
@@ -113,9 +121,12 @@ function candidates(
       return [
         {
           name: "open",
-          // A folder is revealed: opened, an application bundle or a document package would
-          // start its application.
-          argv: folder === undefined ? ["/usr/bin/open", url] : ["/usr/bin/open", "-R", folder],
+          // Finder opens the folder itself, also one named like a bundle, which `open` alone would
+          // start as its application.
+          argv:
+            folder === undefined
+              ? ["/usr/bin/open", url]
+              : ["/usr/bin/open", "-a", "Finder", folder],
           exit: (code) => (code === 0 ? "opened" : "unknown"),
         },
       ];
@@ -135,23 +146,30 @@ export function openUrl(
   url: string,
   options: OpenerOptions,
 ): Promise<{ readonly result: OpenResult; readonly opener: OpenerName }> {
-  return run(candidates(url, options), options);
+  return run(candidates(url, options), options, true);
 }
 
 /**
  * Shows the absolute folder `folder` in the machine's file manager: Explorer, what the desktop
- * opens a folder with on Linux, Finder with the folder selected. The caller has checked that it is a folder. Never throws.
+ * opens a folder with on Linux, Finder. The caller has checked that it is a folder. On Windows the
+ * answer is `unknown` at best: nothing says whether a window came up. Never throws.
  */
 export function openFolder(
   folder: string,
   options: OpenerOptions,
 ): Promise<{ readonly result: OpenResult; readonly opener: OpenerName }> {
-  return run(candidates(folder, options, folder), options);
+  return run(candidates(folder, options, folder), options, false);
 }
 
+/**
+ * `hidden` is Windows' show state for the opener, which ShellExecute hands on to the window it
+ * opens: Explorer then makes a folder's window and never shows it. An app that takes a URL shows
+ * its own window.
+ */
 async function run(
   list: Candidate[] | "no_session",
   options: OpenerOptions,
+  hidden: boolean,
 ): Promise<{ readonly result: OpenResult; readonly opener: OpenerName }> {
   if (list === "no_session") return { result: "no_session", opener: "none" };
   for (const candidate of list) {
@@ -162,7 +180,7 @@ async function run(
       // Never tied to the service: in a session of its own on Linux and macOS, and on Windows
       // outside the kill-on-close job that ends a normal child when the service exits.
       detached: true,
-      hidden: true,
+      ...(hidden ? { hidden } : {}),
     };
     let started: Awaited<ReturnType<Spawner>>;
     try {

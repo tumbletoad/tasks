@@ -121,7 +121,7 @@ describe("[A4.5.routes.opener] the OS's URL opener: one element, defined outcome
     expect((await openUrl(URL_, wayland.options)).result).toBe("opened");
   });
 
-  test("a folder goes to the file manager: on Windows as its file URL, so a comma or a space stays in its name", async () => {
+  test("a folder goes to the file manager: on Windows as its file URL, so a comma or a space stays in its name, and with an unknown answer, as Explorer may take it and show nothing", async () => {
     const r = recorder({ "C:\\Windows\\System32\\rundll32.exe": 1 });
     const options: OpenerOptions = {
       platform: "win32",
@@ -130,7 +130,7 @@ describe("[A4.5.routes.opener] the OS's URL opener: one element, defined outcome
       cwd: "C:\\Users\\mira",
     };
     const folder = "C:\\work\\lumen\\portal, old #2";
-    expect(await openFolder(folder, options)).toEqual({ result: "opened", opener: "rundll32" });
+    expect(await openFolder(folder, options)).toEqual({ result: "unknown", opener: "rundll32" });
     expect(r.calls.map((c) => c.argv)).toEqual([
       [
         "C:\\Windows\\System32\\rundll32.exe",
@@ -140,7 +140,7 @@ describe("[A4.5.routes.opener] the OS's URL opener: one element, defined outcome
     ]);
     const explorer = recorder({ "C:\\Windows\\explorer.exe": 1 });
     expect(await openFolder(folder, { ...options, spawn: explorer.spawn })).toEqual({
-      result: "opened",
+      result: "unknown",
       opener: "explorer",
     });
     expect(explorer.calls.at(-1)?.argv).toEqual(["C:\\Windows\\explorer.exe", folder]);
@@ -159,7 +159,7 @@ describe("[A4.5.routes.opener] the OS's URL opener: one element, defined outcome
     );
   });
 
-  test("macOS: a folder is shown in Finder, never opened, so an application bundle is not started", async () => {
+  test("macOS: Finder opens the folder itself, so a folder named like an application bundle is not started", async () => {
     for (const folder of ["/Users/mira/work/portal", "/Users/mira/work/build/Lumen.app"]) {
       const r = recorder({ "/usr/bin/open": 0 });
       const options: OpenerOptions = {
@@ -169,23 +169,24 @@ describe("[A4.5.routes.opener] the OS's URL opener: one element, defined outcome
         cwd: "/Users/mira",
       };
       expect(await openFolder(folder, options)).toEqual({ result: "opened", opener: "open" });
-      expect(r.calls.map((c) => c.argv)).toEqual([["/usr/bin/open", "-R", folder]]);
+      expect(r.calls.map((c) => c.argv)).toEqual([["/usr/bin/open", "-a", "Finder", folder]]);
     }
   });
 
-  test("an opener is never tied to the service: detached on every OS, and on Linux in a scope of its own when scopes work, so a stop or update of the service leaves what it opened", async () => {
-    // Windows: outside the kill-on-close job a normal child is in. macOS: a session of its own.
+  test("an opener is never tied to the service: detached on every OS, a folder's never hidden, and on Linux in a scope of its own when scopes work, so a stop or update of the service leaves what it opened", async () => {
+    // Windows: outside the kill-on-close job a normal child is in, and a folder's shown, as a
+    // hidden start reaches the window Explorer opens. macOS: a session of its own.
     for (const [platform, program, env] of [
       ["win32", "C:\\Windows\\System32\\rundll32.exe", { SystemRoot: "C:\\Windows" }],
       ["darwin", "/usr/bin/open", {}],
     ] as const) {
       const r = recorder({ [program]: 0 });
       const options = { platform, env, spawn: r.spawn, cwd: "/" };
-      expect((await openFolder("/work", options)).result).toBe("opened");
+      await openFolder("/work", options);
       expect((await openUrl(URL_, options)).result).toBe("opened");
-      expect(r.calls.map((c) => [c.argv[0], c.detached])).toEqual([
-        [program, true],
-        [program, true],
+      expect(r.calls.map((c) => [c.argv[0], c.detached, c.hidden])).toEqual([
+        [program, true, undefined],
+        [program, true, true],
       ]);
     }
 
