@@ -272,8 +272,9 @@ export interface StartOptions {
   /** Background runs: the process groups, ttasks-run.exe and the host's times, for tests. */
   readonly runs?: RunSetup;
   /**
-   * The page's agent apps: the environment and home folder they are looked for in, the home the
-   * page shows as `~`, and how long each app's version and status command may take, for tests.
+   * The agent apps: the environment and home folder the page and the background runs look for them
+   * in, the home the page shows as `~`, and how long each app's version and status command may
+   * take, for tests.
    * Default: the person's own, as Open's agents get them, and 3 s.
    */
   readonly agentApps?: {
@@ -628,12 +629,16 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
       // environment as Open's agents get it, and TTasks's own command for the bridge its agent is given.
       agents: {
         platform,
-        home: runHome,
+        home: options.agentApps?.home ?? runHome,
         version: BUILD.version,
         instances: () => instances,
         folder: async (space, folder) =>
           (await launching.service?.runFolder(space, folder)) ?? { refused: "folder_missing" },
-        base: async () => launching.service?.environment.base(),
+        base: async () => {
+          const given = options.agentApps?.env;
+          if (given !== undefined) return { kind: "user", env: given };
+          return launching.service?.environment.base();
+        },
         command: () =>
           options.launch?.shimCommand ??
           defaultShimCommand({ commandFolder: layout.bin, platform }),
@@ -1230,6 +1235,8 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
         spaces: hub.spaces,
         copyOf: (entry) => hosted.copyOf(entry),
         blocking: () => runs.blocking(),
+        ops: hub.ops,
+        defaults,
       });
       const apps = agentAppVerbs({
         platform,
@@ -1294,6 +1301,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
           again: (input) => pageSpaces.again(input, "ui"),
           recover: (input) => pageSpaces.recover(input, "ui"),
           close: (input) => pageSpaces.close(input, "ui"),
+          tutorial: (input) => pageSpaces.tutorial(input, "ui"),
         },
         apps: {
           view: (input) => apps.view(input, "ui"),

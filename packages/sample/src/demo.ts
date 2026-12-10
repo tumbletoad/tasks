@@ -16,6 +16,7 @@ import {
   type RunResultRow,
   type WriteResult,
 } from "@ttasks/storage";
+import { DEMO_FOLDER } from "@ttasks/brand";
 import { buildSpace, Builder, type SeededSpace } from "./builder.ts";
 import { Rng } from "./rng.ts";
 import { CHECKOUT_JPEG } from "./demo-picture.ts";
@@ -23,8 +24,7 @@ import { CHECKOUT_JPEG } from "./demo-picture.ts";
 /** The demo's person, space and machine. */
 export const DEMO = {
   name: "Maren",
-  /** The demo's folder among the spaces. */
-  folder: "maren",
+  folder: DEMO_FOLDER,
   owner: "Maren Holt",
   machine: { name: "maren-laptop", os: "macos" },
 } as const;

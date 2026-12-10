@@ -189,6 +189,8 @@ lists only what is built; each section ends with its limits.
   restored since it loaded.
 - A space on a network drive opens read-only, and so does one in a synced folder until you confirm
   it is excluded from sync, because a live database there can be damaged.
+- The tutorial is made only when you ask for it, and then it is your own space: an update of TTasks
+  never changes it, and asking for it again opens it as you left it.
 
 **Limits**
 
@@ -197,6 +199,8 @@ lists only what is built; each section ends with its limits.
 - Two copies of one space that both take changes, such as a restored copy and its original, give out
   references on their own, so two tasks can share one.
 - After a claim, a folder that is elsewhere on this computer must be set again in its window.
+- **Tutorial** opens the space in the folder `tutorial` of the spaces folder, also a space of your own
+  that you named Tutorial.
 
 ## Projects and folders
 
@@ -332,7 +336,8 @@ lists only what is built; each section ends with its limits.
   app said it ran on, and Fast only when the app said it served the run that way. To list an app's
   models and what each offers, TTasks asks the app itself, as that app entry's account, at most
   every half hour while the page is open: the ask starts no conversation, adds nothing to the app's
-  history and leaves its settings as they were.
+  history and leaves its settings as they were. A model you switch off in Settings is only left out
+  of the picker: a task or routine that already uses it keeps running on it.
 - A run never has more access than you last chose for its task, unless you choose it: Run keeps the
   access of the run before it until you choose another, and Reply to a run's question takes the
   narrower of the asking run's access and the one you chose. A run starts only when you press Run,

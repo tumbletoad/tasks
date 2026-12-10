@@ -99,6 +99,7 @@
 /* The tabs, and the actions together at the far end of their line; a line too narrow for both
    moves the actions under the tabs, starting where they start. */
 .bar {
+  container: actions / inline-size;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -110,13 +111,46 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 8px;
+  min-width: 0;
   margin-inline-start: -8px;
+}
+
+/* Open and Run with their menus, then the icons: each group keeps to one line, and a bar too
+   narrow for both puts the icons under Open and Run. */
+.launch,
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* A bar under its full width names the agent by its mark alone, as the menu beside it does. */
+.short {
+  display: none;
+}
+
+.long,
+.short {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@container actions (max-width: 679px) {
+  .long {
+    display: none;
+  }
+
+  .short {
+    display: inline;
+  }
 }
 
 .add {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  min-width: 0;
   padding: 4px 8px;
   border: 0;
   border-radius: 8px;

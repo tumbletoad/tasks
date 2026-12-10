@@ -31,6 +31,18 @@ const cases: HostFacts[] = [
   },
   { platform: "darwin", env: {}, accountHome: "/Users/mira", uid: 501 },
   {
+    platform: "darwin",
+    env: { TTASKS_TEST_HOME: "/tmp/ttasks-home-1" },
+    accountHome: "/Users/mira",
+    uid: 501,
+  },
+  {
+    platform: "win32",
+    env: { TTASKS_TEST_HOME: "C:\\Temp\\ttasks-home-1", USERPROFILE: "C:\\Users\\mira" },
+    accountHome: "C:\\Users\\mira",
+    uid: undefined,
+  },
+  {
     platform: "win32",
     env: { USERPROFILE: "C:\\Users\\mira" },
     accountHome: "C:\\Users\\other",

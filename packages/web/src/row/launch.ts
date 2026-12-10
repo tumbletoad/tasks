@@ -13,6 +13,7 @@ import {
   type RunModel,
   type RunPermission,
 } from "@ttasks/contracts/runs";
+import { hiddenModel } from "@ttasks/contracts/preferences";
 import type { MessageId } from "../i18n/intl.tsx";
 import type { TaskRow } from "@ttasks/client/store";
 
@@ -319,6 +320,20 @@ export const offeredModel = (
 ): RunModel | undefined =>
   model === undefined ? undefined : instance.models?.find((m) => m.id === model);
 
+/**
+ * The models of `instance` a picker or a Run menu offers: all but those switched off in Settings
+ * (`hidden`, the machine's `agents.hidden_models`), and `chosen` whatever it is, so a choice made
+ * before it was switched off still shows and runs. Every place that offers a model offers these.
+ */
+export const offeredModels = (
+  instance: Instance,
+  hidden: readonly string[],
+  chosen: string | undefined,
+): readonly RunModel[] =>
+  (instance.models ?? []).filter(
+    (m) => m.id === chosen || !hidden.includes(hiddenModel(instance.key, m.id)),
+  );
+
 /** The account part of an instance's name ("work" of "Codex · work"); none when it is the app's only one. */
 export const accountOf = ({ app, label }: Instance): string | undefined =>
   label.startsWith(`${app} · `) ? label.slice(app.length + 3) : undefined;
@@ -326,21 +341,27 @@ export const accountOf = ({ app, label }: Instance): string | undefined =>
 /**
  * What Run starts without a choice, of the instances in `list`: the instance with the model and
  * effort the task's last run named, else the space's last run here, else the first instance on
- * the app's default (`agentFor`). The access is the task's last run's, whichever instance it ran
- * on, else the space's last run's, else the default: a run never has more than the person last
- * chose.
+ * the app's default (`agentFor`). A model switched off in Settings (`hidden`) passes only from the
+ * task's own run: from the space's, the run takes the app's default. The access is the task's
+ * last run's, whichever instance it ran on, else the space's last run's, else the default: a run
+ * never has more than the person last chose.
  */
 export function runFor(
   list: readonly Instance[],
   task: { readonly last?: LastUsed },
   space: LastUsed,
+  hidden: readonly string[],
 ): RunChoice | undefined {
   const instance = agentFor(list, "run", task, space);
   if (instance === undefined) return undefined;
   const from = [task.last, space].find((last) => last?.run === instance.key);
+  const switchedOff =
+    from === space &&
+    from.model !== undefined &&
+    hidden.includes(hiddenModel(instance.key, from.model));
   return {
     instance,
-    ...stillOffered(instance, from),
+    ...stillOffered(instance, switchedOff ? undefined : from),
     permission: task.last?.permission ?? space.permission ?? DEFAULT_RUN_PERMISSION,
   };
 }
@@ -355,6 +376,7 @@ export function chosenRun(
   kept: LastUsed | undefined,
   task: { readonly last?: LastUsed },
   space: LastUsed,
+  hidden: readonly string[],
 ): RunChoice | undefined {
   const instance = list.find((one) => one.key === kept?.run);
   const permission = kept?.permission;
@@ -362,10 +384,11 @@ export function chosenRun(
     return {
       instance,
       ...stillOffered(instance, kept),
-      permission: permission ?? runFor(list, task, space)?.permission ?? DEFAULT_RUN_PERMISSION,
+      permission:
+        permission ?? runFor(list, task, space, hidden)?.permission ?? DEFAULT_RUN_PERMISSION,
     };
   }
-  const choice = runFor(list, task, space);
+  const choice = runFor(list, task, space, hidden);
   return choice === undefined || permission === undefined ? choice : { ...choice, permission };
 }
 

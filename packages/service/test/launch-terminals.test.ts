@@ -37,6 +37,7 @@ import {
   FakeSpawner,
   interactiveAgentArgv,
   readJsonLines,
+  testEnv,
   type InteractiveAgentReport,
 } from "@ttasks/testkit";
 import { readLog, waitFor } from "./harness.ts";
@@ -823,7 +824,7 @@ function folderEnvironment(): {
   asked: { folder: string; dev: string; ino: string }[];
 } {
   const asked: { folder: string; dev: string; ino: string }[] = [];
-  const base: AgentBase = { kind: "service", env: { ...process.env } };
+  const base: AgentBase = { kind: "service", env: testEnv() };
   const environment: EnvironmentSource = {
     prepare: () => Promise.resolve(),
     base: () => Promise.resolve(base),
@@ -832,8 +833,8 @@ function folderEnvironment(): {
       return Promise.resolve({
         kind: "user",
         env: {
-          PATH: process.env["PATH"] ?? "",
-          HOME: process.env["HOME"] ?? "",
+          PATH: base.env["PATH"] ?? "",
+          HOME: base.env["HOME"] ?? "",
           FROM_FOLDER: "1",
           NODE_OPTIONS: "--require /nowhere/profile.js",
           CODEX_HOME: "/nowhere/codex",
@@ -879,6 +880,8 @@ describe("[A4.5.environment.login-shell] via_login_shell: a fresh snapshot in th
           expect(seen.envNames, name).not.toContain(name);
         }
       }
+      // The agent's home is the test's scratch one, never the person's.
+      expect(seen.home).toBe(testEnv()[envVar("TEST_HOME")]);
       writeFileSync(release, "");
     },
   );

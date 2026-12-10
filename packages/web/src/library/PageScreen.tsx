@@ -155,10 +155,19 @@ function Back({ page, row }: { readonly page: PageView; readonly row: PageRow | 
   );
 }
 
-/** Where the page stands: the projects above it, each to its Library. */
-function Crumb({ row }: { readonly row: PageRow | undefined }) {
+/**
+ * Where the page stands: the projects above it, each to its Library. None where the way back leads
+ * to its project's Library, which names it already.
+ */
+function Crumb({ page, row }: { readonly page: PageView; readonly row: PageRow | undefined }) {
   const { nodes } = useLive();
+  const from = useRouterState({ select: (s) => s.location.state.from });
   if (row === undefined) return null;
+  const { owner } = page;
+  const named =
+    owner.kind === "project" &&
+    (from === undefined || from.path.endsWith(`/project/${owner.id}/library`));
+  if (named) return null;
   const path = trail(nodes, row.under);
   if (path.length === 0) return null;
   return (
@@ -529,7 +538,7 @@ export function PageView({
       {inPanel ? null : (
         <div className={styles.top}>
           <Back page={view} row={row} />
-          <Crumb row={row} />
+          <Crumb page={view} row={row} />
         </div>
       )}
       <header className={styles.head}>

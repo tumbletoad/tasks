@@ -650,6 +650,7 @@ A5.3.11.web.write-late
 A5.3.12.e2e.checkoff-leaves
 A5.3.12.e2e.checkoff-pending
 A5.3.12.e2e.checkoff-reload
+A5.3.12.e2e.checkoff-window-close
 A5.3.12.e2e.press-displaced
 A5.3.12.e2e.press-held
 A5.3.12.e2e.redo-passed-over
@@ -727,6 +728,7 @@ A5.3.5.web.groups
 A5.3.5.web.view-groups
 A5.3.6.e2e.draft-mark
 A5.3.6.e2e.row-due-effort
+A5.3.6.e2e.row-title-room
 A5.3.6.http.row-children
 A5.3.6.web.draft-mark
 A5.3.6.web.render-row
@@ -886,6 +888,7 @@ A7.3.12.e2e.equals-filter
 A7.3.12.e2e.first-press
 A7.3.12.e2e.more
 A7.3.12.e2e.priority-circle
+A7.3.12.e2e.search-lands
 A7.3.12.e2e.sidebar-fixed
 A7.3.12.e2e.use-here
 A7.3.12.found.page
@@ -1050,9 +1053,11 @@ A7.site.pages
 A7.site.pictures
 A7.site.whole
 A7.testkit.clean-env
+A7.testkit.scratch-home
 A7.toast.place.e2e
 A7.top.e2e.search-first
 A7.undo.move.e2e
+M6.e2e.hidden-models
 M6.e2e.open-choice
 M6.page.busy-read
 M6.page.e2e.earlier-asks
@@ -1067,6 +1072,7 @@ M6.page.e2e.run-finished
 M6.page.e2e.run-node
 M6.page.e2e.screens
 M6.page.e2e.stop
+M6.page.hidden-models
 M6.page.last-agents
 M6.page.open-choice
 M6.page.open-folder-question
@@ -1226,3 +1232,8 @@ S5.phone.version
 S5.phones.e2e
 S5.phones.web
 S5.store.above-title
+S7.tutorial.advised
+S7.tutorial.e2e
+S7.tutorial.links
+S7.tutorial.make
+S7.tutorial.shipped

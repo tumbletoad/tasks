@@ -59,6 +59,19 @@ export const FOLDER_MARKER = `.${PRODUCT_ID}-marker`;
 /** The folder of the data folder (or of TTASKS_HOME) that holds spaces by default: `spaces/<slug>/`. */
 export const SPACES_FOLDER = "spaces";
 
+/** The space a person starts to learn the product in. */
+export const TUTORIAL_SPACE = "Tutorial";
+
+/**
+ * The folders in `spaces/` of the spaces that come with the app: the test sample, the demo, the
+ * tutorial.
+ * None of them is a space of the person's own.
+ */
+export const SAMPLE_FOLDER = "sample";
+export const DEMO_FOLDER = "maren";
+export const TUTORIAL_FOLDER = "tutorial";
+export const SHIPPED_FOLDERS: readonly string[] = [SAMPLE_FOLDER, DEMO_FOLDER, TUTORIAL_FOLDER];
+
 /**
  * The Agent Monitor, the core of TTAM that every install carries and the Agents page reads: its
  * name in text, and its program's name in a version folder's `runtime/` (with `.exe` on Windows).

@@ -599,9 +599,11 @@ a.source:hover {
   }
 }
 
+/* Narrowest, the title comes first: the due date takes only its own width, and none in a row
+   without one. */
 @container (max-width: 509px) {
   .slots {
-    grid-template-columns: 74px 24px 30px;
+    grid-template-columns: auto 24px 30px;
     column-gap: 4px;
   }
 

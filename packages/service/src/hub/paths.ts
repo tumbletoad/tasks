@@ -12,6 +12,8 @@
 // - Home comes from the account, not the environment: the passwd entry on Linux and macOS, so a
 //   snap or Flatpak parent that sets HOME to a private folder still finds the same state folder.
 //   Windows uses %USERPROFILE%, which packaged processes see unchanged. AppData is never used.
+//   TTASKS_TEST_HOME, when set, is the home on every OS in a build that is not a release: the tests
+//   give everything they start a scratch one. A release reads no such variable.
 // - XDG_CONFIG_HOME, XDG_STATE_HOME, XDG_CACHE_HOME and XDG_RUNTIME_DIR are never read. The
 //   runtime folder comes from the UID.
 // - TTASKS_HOME puts the whole install, program and data, under one folder (a test install, D18).
@@ -37,7 +39,10 @@ export const IPC_KEY = "ipc.key";
 /** What the layout depends on. Read once from the process by hostFacts(). */
 export interface HostFacts {
   readonly platform: NodeJS.Platform;
-  /** The environment. Only USERPROFILE (Windows), HOME (a last resort) and TTASKS_HOME are read. */
+  /**
+   * The environment. Only TTASKS_TEST_HOME (not in a release), USERPROFILE (Windows), HOME (a last
+   * resort) and TTASKS_HOME are read.
+   */
   readonly env: Readonly<Record<string, string | undefined>>;
   /** The account's home folder from the OS user database (os.userInfo()), when it has one. */
   readonly accountHome: string | undefined;
@@ -117,13 +122,21 @@ export function shownPath(
   return `~${p.sep}${relative}`;
 }
 
+/**
+ * The home a test gives in place of the account's. A release's bundle has this read removed
+ * (scripts/build/bundle.ts noTestHome), so no variable in a person's shell moves their data.
+ */
+const testHome = (facts: HostFacts): string | undefined => envText(facts, envVar("TEST_HOME"));
+
 /** The user's home folder. */
 export function homeFolder(facts: HostFacts): string {
   const path = pathFor(facts.platform);
-  const candidates =
-    facts.platform === "win32"
+  const candidates = [
+    testHome(facts),
+    ...(facts.platform === "win32"
       ? [envText(facts, "USERPROFILE"), facts.accountHome]
-      : [facts.accountHome, envText(facts, "HOME")];
+      : [facts.accountHome, envText(facts, "HOME")]),
+  ];
   const home = candidates.find((value) => value !== undefined && path.isAbsolute(value));
   if (home === undefined) throw new LayoutError("No home folder for this account");
   return path.resolve(home);

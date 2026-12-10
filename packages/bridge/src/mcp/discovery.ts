@@ -12,7 +12,7 @@ import { Unavailable } from "./unavailable.ts";
 /** What the folders depend on. Read once from the process by `hostFacts()`. */
 export interface HostFacts {
   readonly platform: NodeJS.Platform;
-  /** Only USERPROFILE (Windows), HOME (a last resort) and TTASKS_HOME are read. */
+  /** Only TTASKS_TEST_HOME (not in a release), USERPROFILE (Windows), HOME and TTASKS_HOME are read. */
   readonly env: Readonly<Record<string, string | undefined>>;
   /** The account's home folder from the OS user database, when it has one. */
   readonly accountHome: string | undefined;
@@ -41,11 +41,14 @@ const text = (facts: HostFacts, name: string): string | undefined => {
   return value === undefined || value === "" ? undefined : value;
 };
 
+/** The hub's testHome (paths.ts), which a release's bundle has removed the same way. */
+const testHome = (facts: HostFacts): string | undefined => text(facts, "TTASKS_TEST_HOME");
+
 /**
  * The state and cache folders: `state` and `cache` of the data folder,
  * which is TTASKS_HOME for a separate install and `~/.ttasks` otherwise, on every OS. The home
- * folder comes from the account (Linux, macOS) or USERPROFILE (Windows), never from XDG_*
- * variables. Throws when there is no home folder or TTASKS_HOME is not absolute.
+ * folder is a test's (the hub's paths.ts) when set, else the account's (Linux, macOS) or USERPROFILE (Windows),
+ * never from XDG_* variables. Throws when there is no home folder or TTASKS_HOME is not absolute.
  */
 export function installFolders(facts: HostFacts): Folders {
   const path = facts.platform === "win32" ? win32 : posix;
@@ -55,10 +58,12 @@ export function installFolders(facts: HostFacts): Folders {
     if (!path.isAbsolute(separate)) throw new Error("TTASKS_HOME is not absolute");
     data = path.resolve(separate);
   } else {
-    const candidates =
-      facts.platform === "win32"
+    const candidates = [
+      testHome(facts),
+      ...(facts.platform === "win32"
         ? [text(facts, "USERPROFILE"), facts.accountHome]
-        : [facts.accountHome, text(facts, "HOME")];
+        : [facts.accountHome, text(facts, "HOME")]),
+    ];
     const found = candidates.find((value) => value !== undefined && path.isAbsolute(value));
     if (found === undefined) throw new Error("no home folder");
     data = path.join(path.resolve(found), `.${INSTALL_NAME}`);

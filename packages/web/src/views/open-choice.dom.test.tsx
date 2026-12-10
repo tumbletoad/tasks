@@ -13,6 +13,7 @@ import { Unserved, Refused, type Api, type Busy, type Receipt, type Run } from "
 import type { Instance, LastUsed } from "@ttasks/contracts/runs";
 import { afterRun, type runAgent } from "../row/launch.ts";
 import { Session } from "../context.ts";
+import { MachineContext, type MachineControl } from "../app/machine.ts";
 import { Tasks } from "../task/Tasks.tsx";
 import { I18n } from "../i18n/intl.tsx";
 import { Live } from "../live.ts";
@@ -72,6 +73,37 @@ let rows: Map<string, TaskRow>;
 let seq: number;
 /** Why the fake service refuses an Open in an instance, by its key: T3 Code's code. */
 let refusing: Map<string, string>;
+/** This machine's `agents.hidden_models`, as Settings left it. */
+let hidden: readonly string[];
+let api: Api;
+
+/** The page, with this machine's settings as `hidden` says. */
+function draw() {
+  const machine: MachineControl = {
+    theme: "system",
+    singleKeys: true,
+    hiddenModels: hidden,
+    home: undefined,
+    setTheme: () => Promise.resolve(),
+    setSingleKeys: () => Promise.resolve(),
+    changeHiddenModels: () => Promise.resolve(),
+    receive: () => undefined,
+    api: undefined,
+  };
+  act(() => {
+    root.render(
+      <I18n>
+        <MachineContext.Provider value={machine}>
+          <Session.Provider value={{ api, live }}>
+            <Tasks>
+              <TaskList view="open" filter={() => true} empty="" />
+            </Tasks>
+          </Session.Provider>
+        </MachineContext.Provider>
+      </I18n>,
+    );
+  });
+}
 
 const receipt = (instance: string): Receipt => ({
   id: `la_${instance}`,
@@ -110,6 +142,7 @@ beforeEach(() => {
   rows = new Map([TASK, OTHER].map((task) => [task.id, task]));
   seq = 10;
   refusing = new Map();
+  hidden = [];
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
     this: HTMLElement,
   ) {
@@ -126,7 +159,7 @@ beforeEach(() => {
     } as DOMRect;
   });
   Object.defineProperty(window, "innerHeight", { configurable: true, value: 800 });
-  const api = {
+  api = {
     client: {
       task: {
         get: () =>
@@ -201,17 +234,7 @@ beforeEach(() => {
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
-  act(() => {
-    root.render(
-      <I18n>
-        <Session.Provider value={{ api, live }}>
-          <Tasks>
-            <TaskList view="open" filter={() => true} empty="" />
-          </Tasks>
-        </Session.Provider>
-      </I18n>,
-    );
-  });
+  draw();
 });
 
 afterEach(() => {
@@ -725,5 +748,57 @@ describe("[M6.page.open-choice] Open and Run each name one agent, with every oth
     expect(groups()).toEqual(apps);
     expect(items()).toHaveLength(15);
     expect(items()[1]?.textContent).toContain("Claude Code · 3");
+  });
+});
+
+describe("[M6.page.hidden-models] the picker leaves out the models hidden in Settings, and never a choice made before", () => {
+  test("a hidden model is not offered; the one a task already runs with still shows and runs; a model the app lists anew is offered", async () => {
+    const models = [
+      { id: "model-small", name: "Model Small" },
+      { id: "model-large", name: "Model Large" },
+      { id: "model-old", name: "Model Old" },
+    ];
+    hidden = ["claude-work/model-small", "claude-work/model-old", "claude/model-large"];
+    draw();
+    const task = { ...TASK, last: { run: "claude-work", model: "model-small" } };
+    rows.set(TASK.id, task);
+    const withModels = (list: typeof models) =>
+      FIVE.map((i) => (i.key === "claude-work" ? { ...i, models: list } : i));
+    await showWith(withModels(models));
+
+    // The task's own choice of a hidden model stays, shows, and runs.
+    expect(part("agent")?.textContent).toBe("work · Model Small");
+    click(part("agent"));
+    await settle();
+    expect(options("models")).toEqual([
+      ["Default model", "false"],
+      ["Model Small", "true"],
+      ["Model Large", "false"],
+    ]);
+    await pickRun("models", "model-small");
+    click(part("run"));
+    await settle();
+    expect(asked.at(-1)).toEqual(
+      expect.objectContaining({ instance: "claude-work", model: "model-small" }),
+    );
+
+    // Once another model is chosen, the hidden one is no longer offered.
+    await pickRun("models", "model-large");
+    click(part("agent"));
+    await settle();
+    expect(options("models").map(([name]) => name)).toEqual(["Default model", "Model Large"]);
+    press(document.activeElement, "Escape");
+    await settle();
+
+    // A model the app lists for the first time is offered.
+    serve(withModels([...models, { id: "model-new", name: "Model New" }]));
+    await settle();
+    click(part("agent"));
+    await settle();
+    expect(options("models").map(([name]) => name)).toEqual([
+      "Default model",
+      "Model Large",
+      "Model New",
+    ]);
   });
 });

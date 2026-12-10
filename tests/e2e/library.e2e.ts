@@ -102,6 +102,9 @@ test.describe("[A5.pages.e2e.library] the library in the page", () => {
     await row(page, ref).click();
     await expect(body(page)).toContainText("Fixture first rule.");
     await expect(page.locator('[data-part="page-changed"]')).toContainText("fixture page");
+    // The way back names the project: no trail names it again.
+    await expect(page.locator('[data-part="page-back"]')).toContainText(project.name);
+    await expect(page.locator('[data-part="page-crumb"]')).toHaveCount(0);
     await page.locator('[data-part="page-back"]').click();
     await expect(row(page, ref)).toBeFocused();
   });

@@ -382,3 +382,31 @@ test.describe("[A5.3.12.e2e.press-held] A press holds the list still until it ha
     });
   }
 });
+
+test.describe("[A5.3.12.e2e.checkoff-window-close] A task checked off in its window and closed at once leaves its list", () => {
+  test("a check-off and Esc in one movement: the window closes, the row leaves, and focus is on the next row", async ({
+    page,
+    world,
+  }) => {
+    const add = async (title: string) => {
+      const added = (await world.op(world.mira.id, "task.add", {
+        tasks: [{ title, inbox: true }],
+      })) as { tasks: { ref: string }[] };
+      const ref = added.tasks[0]?.ref;
+      if (ref === undefined) throw new Error("the task was not added");
+      return ref;
+    };
+    // The Inbox shows the newest first: the task to check off stands above the next one.
+    const next = await add("Repot the basil");
+    const done = await add("Sow the radishes");
+    await signIn(page, world, `/s/${world.mira.id}/inbox`);
+    await showsSpace(page, world.mira.name);
+    await rowOf(page, done).locator('[data-part="title"]').click({ timeout: SLOW_MS });
+    const window = taskWindow(page, done);
+    await window.locator('[data-part="check"]').first().click();
+    await page.keyboard.press("Escape");
+    await expect(window).toHaveCount(0);
+    await expect(rowOf(page, done)).toHaveCount(0);
+    await expect(rowOf(page, next).locator('[data-part="title"]')).toBeFocused();
+  });
+});

@@ -465,6 +465,9 @@ importers:
 
   packages/sample:
     dependencies:
+      '@ttasks/brand':
+        specifier: workspace:*
+        version: link:../brand
       '@ttasks/contracts':
         specifier: workspace:*
         version: link:../contracts

@@ -32,9 +32,10 @@ import { runName, unansweredRuns } from "../views/unanswered.ts";
 import { AppMark } from "./AppMark.tsx";
 import css from "./ProjectScreen.module.css";
 import { classes } from "./css.ts";
+import { useMachine } from "./machine.ts";
 import { useToast } from "./frame.ts";
 
-const styles = classes(css, ["add", "runs"]);
+const styles = classes(css, ["add", "runs", "long", "short"]);
 
 /** How often the runs are read again while one may still work, or a read failed. */
 const RUNS_REREAD_MS = 60_000;
@@ -100,7 +101,8 @@ export function NodeRunButton({
   const list = runners(useLive().instances);
   const start = useStartRun(on);
   const [busy, setBusy] = useState(false);
-  const choice = runFor(list, {}, last);
+  const { hiddenModels } = useMachine();
+  const choice = runFor(list, {}, last, hiddenModels);
   if (choice === undefined) return null;
   const first = choice.instance;
   const run = (chosen: RunChoice): void => {
@@ -129,7 +131,8 @@ export function NodeRunButton({
         }}
       >
         <AppMark target={first.target} app={first.app} />
-        {t("composer.run", { label })}
+        <span className={styles.long}>{t("composer.run", { label })}</span>
+        <span className={styles.short}>{t("node.runShort")}</span>
       </Button>
       <AgentMenu
         part="run-other"

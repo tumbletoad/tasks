@@ -7,7 +7,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { inject } from "vitest";
-import { alive } from "./run-builds-setup.ts";
+import { alive } from "./leftovers.ts";
 
 declare module "vitest" {
   export interface ProvidedContext {

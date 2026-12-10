@@ -60,7 +60,7 @@ export function FoundSpaces({
 }: {
   readonly api: Pick<Api, "openSpace">;
   readonly found: Found | undefined;
-  readonly onMade: (space: MadeSpace) => void;
+  readonly onMade: (space: MadeSpace, opened?: string) => void;
   /** A space of the form is opening: no second press starts another. */
   readonly busy: boolean;
   readonly onBusy: (busy: boolean) => void;
@@ -78,9 +78,14 @@ export function FoundSpaces({
     setError(undefined);
     api
       .openSpace(folder)
-      .then(onMade, (failed: unknown) => {
-        setError(failure(failed, t("start.openFailed")));
-      })
+      .then(
+        (made) => {
+          onMade(made, folder);
+        },
+        (failed: unknown) => {
+          setError(failure(failed, t("start.openFailed")));
+        },
+      )
       .finally(() => {
         onBusy(false);
       });

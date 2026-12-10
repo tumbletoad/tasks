@@ -7,6 +7,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@ttasks/brand": "workspace:*",
     "@ttasks/contracts": "workspace:*",
     "@ttasks/files": "workspace:*",
     "@ttasks/storage": "workspace:*"

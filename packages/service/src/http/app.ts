@@ -203,6 +203,8 @@ export interface UiSpaces {
   readonly recover: UiVerb;
   /** Close: `space/close` of the copy the page shows. */
   readonly close: UiVerb;
+  /** The tutorial: its space opened, or made and filled. */
+  readonly tutorial: UiVerb;
 }
 
 /** This machine's agent apps: what was found and each switch, and the switches turned over. */
@@ -1081,7 +1083,8 @@ export class HttpApp {
         action === "claim" ||
         action === "again" ||
         action === "recover" ||
-        action === "close"
+        action === "close" ||
+        action === "tutorial"
       ) {
         const verbs = this.options.spaces;
         if (verbs === undefined) {
@@ -1093,7 +1096,7 @@ export class HttpApp {
         }
         const result = await verbs[action](input);
         // A space opened, claimed, recovered or closed: tabs of it look again.
-        if (["create", "open", "claim", "again", "recover", "close"].includes(action)) {
+        if (["create", "open", "claim", "again", "recover", "close", "tutorial"].includes(action)) {
           this.feed.poke();
         }
         this.#json(res, port, 200, { result });
