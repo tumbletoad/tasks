@@ -60,7 +60,7 @@ const INSTALL_HELP = `Usage: ${CLI_NAME} install --finish [--created <path>]... 
 
 Finishes an install. The install scripts run it through the new version's own launcher: it
 checks the version and switches to it. A person does not run it. --sample, which the scripts
-pass on, also makes a space to try a test or rehearsal build on.
+pass on, also makes two spaces to try a test or rehearsal build on: a test sample and a demo.
 `;
 
 const UNINSTALL_HELP = `Usage: ${CLI_NAME} uninstall [--yes] [--delete-settings | --delete-data]

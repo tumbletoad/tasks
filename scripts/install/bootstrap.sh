@@ -17,7 +17,7 @@
 #      nothing when a check fails. A first install ends with @@PRODUCT_NAME@@ open in its window
 #      when there is a display.
 # `--source <folder>` takes these files from a folder instead of the release page. `--sample`, for a
-# test or rehearsal build (`| sh -s -- --sample`), also makes a space to try it on.
+# test or rehearsal build (`| sh -s -- --sample`), also makes a test sample and a demo to try it on.
 # Everything is in functions that the last line runs: a download cut off before it runs nothing.
 
 PRODUCT='@@PRODUCT@@'
