@@ -49,7 +49,7 @@ const openFolder = async (page: Page, folder: string) => {
   await page.getByRole("button", { name: /Switch space$/u }).click();
   await listed;
   await page
-    .getByRole("dialog", { name: "Spaces on this machine" })
+    .getByRole("dialog", { name: "Spaces on this computer" })
     .getByRole("button", { name: "Open folder" })
     .click();
   const form = page.getByRole("dialog", { name: "Open a space folder" });
@@ -123,7 +123,7 @@ test.describe("[A2.3.10.5.copies.e2e] a person looks inside a backup on the page
     });
     // The switcher says it too, with the copy's folder.
     await spaceSwitcher(page, name).click();
-    const list = page.getByRole("dialog", { name: "Spaces on this machine" });
+    const list = page.getByRole("dialog", { name: "Spaces on this computer" });
     await expect(list.locator('a[aria-current="page"]')).toContainText("Restored copy, read-only");
     await expect(list).toContainText("copy-1");
     await picture(page, "copy-switcher-1440.png");

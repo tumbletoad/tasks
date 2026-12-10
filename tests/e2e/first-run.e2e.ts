@@ -837,7 +837,7 @@ test.describe("[A7.3.12.m5-12.e2e.settings] A second visit in Settings: removing
     await flip(page, toolsFor("Codex"), true);
     fresh.addCodexServer();
     await page.getByRole("button", { name: "Apply" }).click();
-    await expect(page.getByRole("alert")).toContainText("Something changed on this machine");
+    await expect(page.getByRole("alert")).toContainText("Something changed on this computer");
     await picture(page, "settings-apps-changed-1440.png");
     const bare = fresh.codexConfig();
     expect(bare).not.toContain("[mcp_servers.ttasks]");
@@ -1037,7 +1037,7 @@ test.describe("[A7.3.12.m5-12.e2e.switcher] The space switcher's New space, Open
     // Close of another space: it leaves the list, the tab stays where it is, and the toast's Open
     // again brings it back.
     await page.emulateMedia({ reducedMotion: "reduce" });
-    const list = page.getByRole("dialog", { name: "Spaces on this machine" });
+    const list = page.getByRole("dialog", { name: "Spaces on this computer" });
     const toast = page.locator('[data-part="toast-text"]');
     const again = page.getByRole("button", { name: "Open again" });
     const close = async (shown: string, name: string) => {

@@ -320,7 +320,7 @@ test.describe("[A5.e2e.motion.window] A window or a menu takes keys while it ope
     await endMotion(page);
 
     await page.getByRole("button", { name: /^Space .*Switch space$/u }).click();
-    const spaces = page.getByRole("dialog", { name: "Spaces on this machine" });
+    const spaces = page.getByRole("dialog", { name: "Spaces on this computer" });
     await expect(spaces).toBeVisible();
     expect(await moving(page)).toBeGreaterThan(0);
     await page.keyboard.press("Escape");

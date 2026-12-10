@@ -309,4 +309,10 @@ describe("[A5.3.23.web.catalogue] the page's message catalogue", () => {
     expect(intl.formatTime(day, { timeStyle: "short", timeZone: "UTC" })).toBe("12:00");
   });
 
+  test("[A5.3.23.web.catalogue.computer] the page calls the person's computer by one name", () => {
+    const machine = Object.entries(CATALOGUE).filter(([, text]) =>
+      /\bmachines?\b(?!\.toml)/i.test(text.replace(/\{[a-z]+\}|\bmachine(?:_[a-z]+)? \{/g, "")),
+    );
+    expect(machine).toEqual([]);
+  });
 });
