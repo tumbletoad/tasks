@@ -775,6 +775,64 @@ describe("[A3.3.7.binding.space] one bridge process works in one space", () => {
   );
 });
 
+describe("[A3.3.7.binding.same-ref] a session writes only into its launch's space, also beside a task of the same reference", () => {
+  test(
+    "with M-1 in two spaces and the other one the default, the launch's bridge and its shell write on its own M-1 and never on the other",
+    { timeout: LONG },
+    async () => {
+      const person = await classSession(w.home, w.path, "cli-interactive");
+      const call = (method: string, params: Json) =>
+        person.call(method, params, { timeoutMs: 60_000 });
+      const twin = (
+        (await call("space/create", {
+          name: "Mars",
+          path: join(w.root, "spaces", "mars"),
+          ref_prefix: "M",
+        })) as { space: { id: string } }
+      ).space.id;
+      try {
+        await user("task.add", { tasks: [{ title: "Fixture twin task" }], request_id: rid() }, twin);
+        await call("space/use", { space: twin });
+        const logged = async (space: string): Promise<string[]> => {
+          const read = await user("task.get", { task: "M-1", sections: ["log"] }, space);
+          return (((read["sections"] as Json)["log"] as Json[] | undefined) ?? []).map((e) =>
+            String(e["text"]),
+          );
+        };
+
+        const launch = await w.launch("M-1");
+        const agent = await launched(launch);
+        const sh = await shell(w, { TTASKS_TICKET: launch.ticket });
+        try {
+          expect(agent.binding).toEqual({ space: w.space, state: "bound" });
+          await agent.call("entry.add", {
+            kind: "progress",
+            text: "Fixture progress of the bridge.",
+            request_id: rid(),
+          });
+          await sh.call("entry.add", {
+            task: "M-1",
+            kind: "progress",
+            text: "Fixture progress of the shell.",
+            request_id: rid(),
+          });
+        } finally {
+          await sh.close();
+          await agent.close();
+        }
+        expect(await logged(w.space)).toEqual(
+          expect.arrayContaining(["Fixture progress of the bridge.", "Fixture progress of the shell."]),
+        );
+        expect(await logged(twin)).toEqual([]);
+      } finally {
+        await call("space/use", { space: w.space });
+        await call("space/close", { space: twin });
+        person.close();
+      }
+    },
+  );
+});
+
 describe("[A3.3.7.binding.wire] the same over real ttasks-local/1 mcp mode connections", () => {
   test(
     "the bind result is the space and the state, with no handle",

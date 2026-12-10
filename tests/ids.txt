@@ -434,6 +434,7 @@ A3.3.7.binding.model
 A3.3.7.binding.named
 A3.3.7.binding.reference
 A3.3.7.binding.rule
+A3.3.7.binding.same-ref
 A3.3.7.binding.session-name
 A3.3.7.binding.space
 A3.3.7.binding.ticket
