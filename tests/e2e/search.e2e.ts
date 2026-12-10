@@ -279,7 +279,7 @@ test.describe("[A7.3.12.m5-10.e2e.search] Search results are a list like any oth
     await expect(draft).toHaveValue("A draft kept while searching");
   });
 
-  test("finished tasks are their own group; a search with words offers to add it as a task in the new task's window", async ({
+  test("finished tasks are their own group; a search with words offers to add it as a task in the new task's window, or in the quick add while the window holds a draft", async ({
     page,
     world,
   }) => {
@@ -342,6 +342,18 @@ test.describe("[A7.3.12.m5-10.e2e.search] Search results are a list like any oth
     await expect(win.locator('[data-part="new-title"]')).toHaveValue(`${word} pesto`);
     await expect(win.locator('[data-part="new-title"]')).toBeFocused();
     await expect(chip(win, "priority")).toHaveText("P1");
+
+    // Left with its draft, the window keeps it: the next words go to the quick add.
+    await page.keyboard.press("Escape");
+    await expect(win).toHaveCount(0);
+    await searching(page).fill(`${word} chutney`);
+    await page.getByRole("button", { name: `Add “${word} chutney” as a task` }).click();
+    await expect(win).toHaveCount(0);
+    const field = await quickAdd(page);
+    await expect(field).toHaveValue(`${word} chutney`);
+    await expect(field).toBeFocused();
+    await page.locator('[data-part="top-new"]').click();
+    await expect(win.locator('[data-part="new-title"]')).toHaveValue(`${word} pesto`);
   });
 
   test("a page is found by its title, with the project that holds it, and opens with the way back to the search, which focuses its row again", async ({

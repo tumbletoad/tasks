@@ -5,14 +5,14 @@
 // quiet; Enter or the down arrow moves to the first result; Escape goes back to where the person
 // was. `/` and Ctrl+K bring the focus here.
 // The switch at the field's start turns it into the quick add, a mode a person chooses: type, Enter.
-// It stays while it holds a draft, also after a reload; Escape, or leaving it empty, turns it back
-// to search. The text's shortcuts (a date, p1 to p4, effort:<level>, #area/project, @person, *)
+// It lasts until Escape, the field left empty, or its words handed to the new-task window; a load
+// starts in search. Its draft is kept apart from the mode, and shows again at the next switch. The text's shortcuts (a date, p1 to p4, effort:<level>, #area/project, @person, *)
 // show under the field as what they became, each with a cross that keeps its words as text, and the
 // title they leave. In an area's view the task lands in that area unless the person turns that off.
 // An archived area or project takes no new task here: `#` does not offer it, a `#name` of one says
 // it is archived and leaves its words in the title (an area's name never falls through to a live
 // project of that name), and an archived area's own view adds to no area. The switch takes the text
-// along: a draft becomes the search, a search the draft when there is none.
+// along: a draft is copied into the search and stays, a search becomes the draft when there is none.
 //
 // The draft is kept per space for the tab (kept.ts), so it survives a switch to another space and
 // back, and a reload; another tab keeps its own. A draft typed while an add was on its way stays. An add's text stays in
@@ -245,8 +245,8 @@ export function TopBar({
   const searching = location.pathname === `/s/${space}/search`;
   const routeQuery = searching ? searchQueryOf(location) : "";
 
-  /** The person switched to the quick add; a draft kept from before is shown in it. */
-  const [quick, setQuick] = useState(() => readTop(space) !== undefined);
+  /** The person switched to the quick add. */
+  const [quick, setQuick] = useState(false);
   const adds = quick && !searching;
   const [text, setText] = useState(() => readTop(space)?.text ?? "");
   /** What pastes brought beyond the title, for the new task's description. */
@@ -374,17 +374,12 @@ export function TopBar({
     field.current?.focus();
   };
 
-  /** The switch at the field's start: the text goes along. */
+  /** The switch at the field's start: the text goes along, and the draft stays for the way back. */
   const toggle = () => {
     if (searching) endSearch(query);
     else if (!adds) setQuick(true);
     else if (text.trim() === "") setQuick(false);
-    else {
-      const draft = text;
-      setText("");
-      setRest("");
-      startSearch(draft);
-    }
+    else startSearch(text);
     field.current?.focus();
   };
 
@@ -451,17 +446,21 @@ export function TopBar({
     return true;
   };
 
-  /** The new-task window, with the quick add's words unless they are on their way as an add. */
+  /**
+   * The new-task window, with the quick add's words unless they are on their way as an add. Words
+   * handed over end the quick add, however they went.
+   */
   const openWindow = () => {
     if (adds && !sending.current.has(text) && carry(text, rest, kept)) {
       setText("");
       setRest("");
+      setQuick(false);
     }
     windows.open();
   };
 
-  const request = useRef({ searching, openWindow, carry, windows });
-  request.current = { searching, openWindow, carry, windows };
+  const request = useRef({ searching, openWindow, carry, windows, endSearch });
+  request.current = { searching, openWindow, carry, windows, endSearch };
   useEffect(
     () =>
       onFieldRequest((asked) => {
@@ -471,9 +470,11 @@ export function TopBar({
           field.current?.focus();
         } else if (asked.kind === "new") {
           now.openWindow();
-        } else {
-          now.carry(asked.text, "", new Set());
+        } else if (now.carry(asked.text, "", new Set())) {
           now.windows.open();
+        } else {
+          // The window holds a draft of its own, which stays: the words go to the quick add.
+          now.endSearch(asked.text);
         }
       }),
     [],

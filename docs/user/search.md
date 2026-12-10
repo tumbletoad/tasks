@@ -5,7 +5,8 @@ whole space as you type: projects, open tasks, finished ones, and the pages and 
 Library. A task whose notes hold the words says **In its notes**.
 
 Press ↓ to go into the results, and Esc to go back to where you were. **Add "…" as a task**, above
-the results, opens the new task's window with what you typed, unless a draft waits there already.
+the results, opens the new task's window with what you typed. While a draft waits in the window,
+it puts what you typed in the quick add instead.
 
 ## Words
 

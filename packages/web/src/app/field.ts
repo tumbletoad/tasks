@@ -1,6 +1,6 @@
 // What the page asks of the top field (TopBar.tsx) from elsewhere, and the field of the results:
 // the search results' "Add … as a task" hands its words to the new-task window, its shortcuts read
-// as the task's facts; the page's keys ask for the window or the search; Enter in the search field
+// as the task's facts, or to the quick add while the window holds a draft; the page's keys ask for the window or the search; Enter in the search field
 // asks the results of that search for focus. One listener per mounted top bar
 // and result list; a tab has one of each.
 type Request =

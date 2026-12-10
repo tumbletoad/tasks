@@ -94,6 +94,7 @@ test.describe("[A7.3.12.m5-01.e2e.space-per-tab] Each tab keeps its space; a new
 
     // Back to Mira in tab A: its draft is still there, and B's add is in Mira's Inbox.
     await switchTo(a, studio.name, mira.name);
+    await quickAdd(a);
     await expect(fieldA).toHaveValue(draftA);
     await a.getByRole("link", { name: /^Inbox, \d+ tasks?$/ }).click();
     await expect(a.locator('[data-part="title"]', { hasText: draftB })).toBeVisible();

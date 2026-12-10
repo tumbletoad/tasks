@@ -43,8 +43,7 @@ test.describe("[A5.top.e2e.paste] a paste that is more than a title loses no wor
     await expect(rest).toContainText("The times in the weekly export");
 
     await page.reload();
-    await expect(field).toBeEnabled({ timeout: SLOW_MS });
-    await field.focus();
+    await quickAdd(page);
     await expect(field).toHaveValue("Fixture: the clinic's export shifts by an hour", {
       timeout: SLOW_MS,
     });
@@ -75,6 +74,31 @@ test.describe("[A5.top.e2e.paste] a paste that is more than a title loses no wor
     await field.fill("");
     await paste(field, "Fixture one short line");
     await expect(page.locator('[data-part="top-rest"]')).toHaveCount(0);
+  });
+
+  test("a switch to Search and back keeps the whole draft: the title, the rest of the paste and a shortcut kept as text", async ({
+    page,
+    world,
+  }) => {
+    const title = "Fixture: the clinic's export shifts by an hour p2";
+    await signIn(page, world, `/s/${world.mira.id}/inbox`);
+    await showsSpace(page, world.mira.name);
+    const field = await quickAdd(page);
+    await paste(field, MAIL);
+    await page.keyboard.type(" p2");
+    await page.getByRole("button", { name: "Keep p2 as text" }).click();
+    await page.getByRole("button", { name: "Search instead" }).click();
+    const search = page.getByRole("textbox", { name: "Search" });
+    await expect(search).toHaveValue(title);
+    await search.fill("weekly export");
+    await expect(page).toHaveURL(/\/search$/u);
+
+    await page.getByRole("button", { name: "Quick add" }).click();
+    await expect(field).toHaveValue(title);
+    await expect(page.locator('[data-part="top-rest"]')).toContainText(
+      "The times in the weekly export",
+    );
+    await expect(page.locator("#top-capture li")).toHaveCount(0);
   });
 
   test("the field with the rest of a paste at 1,440 and 390 px in both themes", async ({

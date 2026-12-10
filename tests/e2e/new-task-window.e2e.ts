@@ -149,6 +149,24 @@ test.describe("[A7.3.12.new-task.e2e.add] A new task written in its window", () 
     await expect(win).toHaveCount(0);
   });
 
+  test("New task takes the quick add's words into the window and ends the quick add, as Ctrl+Enter does", async ({
+    page,
+    world,
+  }) => {
+    await signIn(page, world, `/s/${world.mira.id}/inbox`);
+    await showsSpace(page, world.mira.name);
+    const field = await quickAdd(page);
+    await field.fill("Sweep the porch");
+    await page.keyboard.press("Tab");
+    await expect(page.locator('[data-part="top-new"]')).toBeFocused();
+    await page.keyboard.press("Enter");
+    const win = newWindow(page);
+    await expect(win.locator('[data-part="new-title"]')).toHaveValue("Sweep the porch");
+    await page.keyboard.press("Escape");
+    await expect(win).toHaveCount(0);
+    await expect(search(page)).toHaveValue("");
+  });
+
   test("a task checked off in the window it was written in leaves the list once the window closes", async ({
     page,
     world,
