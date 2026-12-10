@@ -91,7 +91,17 @@ describe("[S7.tutorial.make] The tutorial is made once, in the person's name, an
         pages?: { title: string }[];
       };
       expect(JSON.stringify(library)).toContain(TUTORIAL_PAGE.title);
-      expect(JSON.stringify(library)).toContain("For the agent");
+      // An agent's step asks through the person's note to agents, as a person asks any agent.
+      for (const asked of TUTORIAL_CHAPTERS.flatMap((chapter) => chapter.steps)) {
+        if (asked.toAgents === undefined) continue;
+        const key = rows.find((row) => row.title === asked.title)?.key;
+        const got = (await op("task.get", { task: key })) as {
+          task: { instructions: { text: string; for_agents: boolean; author: string }[] };
+        };
+        expect(got.task.instructions).toEqual([
+          expect.objectContaining({ text: asked.toAgents, for_agents: true, author: "user" }),
+        ]);
+      }
 
       // What the person does in it stays: a step checked off is still checked off.
       const first = TUTORIAL_CHAPTERS[0]?.steps[0]?.title ?? "";
@@ -128,4 +138,45 @@ describe("[S7.tutorial.links] Every link of the tutorial reaches a page of the d
       if (at !== undefined) expect(html, `${page ?? ""}#${at}`).toContain(`id="${at}"`);
     }
   });
+});
+
+describe("[S7.tutorial.shipped] The spaces that come with the app are none of the person's own", () => {
+  let w: HttpWorld;
+  let page: (path: string, body: unknown) => Promise<{ result?: unknown; error?: unknown }>;
+  beforeAll(async () => {
+    w = await httpWorld("tutorial-shipped", {}, { space: false });
+    const { token } = await signIn(w);
+    page = async (path, body) =>
+      JSON.parse((await post(w.port(), path, body, { token })).body) as {
+        result?: unknown;
+        error?: unknown;
+      };
+  }, SLOW);
+  afterAll(async () => {
+    await w.close();
+  }, SLOW);
+
+  test(
+    "beside the test sample alone the tutorial makes no default; found, both are marked as the app's, and a space of the person's is not",
+    async () => {
+      const sample = (await page("/api/v1/space/create", { name: "Sample" })).result as Made;
+      const made = (await page("/api/v1/space/tutorial", {})).result as Made;
+      const listed = (await page("/api/v1/space/list", {})).result as { default: string | null };
+      expect(listed.default).toBeNull();
+
+      const work = (await page("/api/v1/space/create", { name: "Work" })).result as Made;
+      for (const space of [sample, made, work])
+        await page("/api/v1/space/close", { space: space.id });
+      const found = (await page("/api/v1/space/found", {})).result as {
+        spaces: { name: string; shipped?: true }[];
+      };
+      expect(found.spaces).toEqual([
+        expect.objectContaining({ name: "Sample", shipped: true }),
+        expect.objectContaining({ name: TUTORIAL_SPACE, shipped: true }),
+        expect.not.objectContaining({ shipped: true }),
+      ]);
+      expect(found.spaces[2]?.name).toBe("Work");
+    },
+    SLOW,
+  );
 });

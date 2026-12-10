@@ -28,9 +28,22 @@ export async function fillTutorial(ops: OpsHost, space: string, copy?: string): 
   for (const chapter of TUTORIAL_CHAPTERS) {
     await write("group.manage", { action: "create", path: chapter.name });
     await write("page.write", { action: "set", target: chapter.name, brief: chapter.brief });
-    await write("task.add", {
-      tasks: chapter.steps.map((step) => ({ ...step, under: chapter.name, status: "open" })),
-    });
+    const added = (await write("task.add", {
+      tasks: chapter.steps.map(({ title, brief, description }) => ({
+        title,
+        brief,
+        description,
+        under: chapter.name,
+        status: "open",
+      })),
+    })) as { tasks: readonly { ref?: string }[] };
+    // A list puts the task touched last first: the notes go last step first, so the steps keep
+    // their written order.
+    for (const [i, step] of [...chapter.steps.entries()].reverse()) {
+      const task = added.tasks[i]?.ref;
+      if (step.toAgents === undefined || task === undefined) continue;
+      await write("entry.add", { task, kind: "note", text: step.toAgents, for_agents: true });
+    }
   }
   await write("task.add", { tasks: [{ ...TUTORIAL_LAST, status: "open" }] });
   await write("page.write", { action: "create", on: "space", ...TUTORIAL_PAGE });
