@@ -71,6 +71,20 @@
   color: var(--k-text);
 }
 
+/* While a tab is dragged along the strip the tabs it passes make room, and it stands over them. */
+.strip[data-moving] .tab {
+  transition:
+    color var(--k-quick) var(--k-quick-ease),
+    translate var(--k-quick-move) var(--k-quick-ease);
+}
+
+.strip[data-moving] .tab[data-dragged] {
+  z-index: 1;
+  background: var(--k-bg);
+  color: var(--k-text);
+  transition: none;
+}
+
 .tab > [role="tab"] {
   display: flex;
   align-items: center;

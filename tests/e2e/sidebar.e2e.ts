@@ -136,8 +136,8 @@ test.describe("[A5.3.3.e2e.sidebar-folds] an area folds in the side menu and cou
       .click();
     await expect(page).toHaveURL(/\/project\//);
     expect(await places(page)).toEqual(before);
-    await sidebar(page).locator('a[data-view="backlog"]').click();
-    await expect(page).toHaveURL(/\/backlog$/);
+    await sidebar(page).locator('a[data-view="open"]').click();
+    await expect(page).toHaveURL(/\/open$/);
     expect(await places(page)).toEqual(before);
   });
 

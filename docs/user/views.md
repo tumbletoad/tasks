@@ -1,8 +1,10 @@
 # Today and the other views
 
 The side menu lists the views of your space, always in the same order, and your projects below
-them under **Projects**. Each open task shows in exactly one of Inbox, Open, Waiting, Review and Backlog; the number
-beside each is how many it holds.
+them under **Projects**. At the top are Today, Inbox and Open. **More** opens the other lists in
+place and closes them again, and stays as you left it; going to one of its lists opens it. Below a
+gap are Routines, Agents, Activity and the Library. The number beside a list is how many tasks it
+holds.
 
 The button at the top left, or Ctrl+B, hides the side menu and shows it again; TTasks keeps it
 hidden until you show it. On a narrow window the same button opens the menu over the page.
@@ -26,20 +28,23 @@ A section with nothing in it is left out. An empty day is simply empty.
 
 | View | What it holds |
 |---|---|
-| Inbox | New tasks that wait to be sorted. |
+| Inbox | What is new and what waits in Review, under those two names. |
 | Open | Tasks you mean to do. |
+| All | Every task that is not completed and not in the Trash. |
+| New | New tasks that wait to be sorted. |
 | Waiting | Tasks that wait on someone else. The row names who. |
 | Review | Tasks that wait for you to look them over. |
 | Backlog | Work put aside. Only a star brings a backlog task into Focus. |
 
-A task you add without a project lands in the Inbox, unless it waits on someone or repeats. Its row
-there has a **Move to Open** button (or Waiting, Review or Backlog, as its status is): press it when
-the task is sorted. A task's window changes its status at any time.
+A task you add without a project is new, unless it waits on someone or repeats. A new task stands in
+New and the Inbox, not yet in the list of its status. Its row there has a **Move to Open** button (or
+Waiting, Review or Backlog, as its status is): press it when the task is sorted. A task in Review
+has **Back to Open**, in Review and in the Inbox. A task's window changes its status at any time.
 
 ## The other views
 
 - **Routines**: tasks that come back on a schedule. See [Routines](./routines.md).
-- **Completed**: finished tasks, newest first. **Back to open** reopens one.
+- **Completed**: finished tasks, newest first. **Reopen** in its window opens one again.
 - **Agents**: what agents work on now, and what needs you:
   [See what agents do](./agents-at-work.md).
 - **Activity**: what agents and routines did, one line per change, newest first.
@@ -51,7 +56,7 @@ A project in the side menu opens its own screen with every open task under it. S
 
 ## Keys
 
-Press `g`, then a view's letter: `t` Today, `i` Inbox, `o` Open, `w` Waiting, `r` Review, `b`
-Backlog, `u` Routines, `c` Completed, `a` Agents, `v` Activity, `l` Library, `x` Trash. `g` then
-`p` moves into the projects. `j` and `k` move through a list. `?` shows every key, and so does
+Press `g`, then a view's letter: `t` Today, `i` Inbox, `o` Open, `z` All, `e` New, `w` Waiting, `r`
+Review, `b` Backlog, `c` Completed, `x` Trash, `u` Routines, `a` Agents, `v` Activity, `l` Library.
+`g` then `p` moves into the projects. `j` and `k` move through a list. `?` shows every key, and so does
 [Keys](./keys.md).

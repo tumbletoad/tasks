@@ -28,15 +28,17 @@ Press `g`, then:
 | `t` | Today |
 | `i` | Inbox |
 | `o` | Open |
+| `z` | All |
+| `e` | New |
 | `w` | Waiting |
 | `r` | Review |
 | `b` | Backlog |
-| `u` | Routines |
 | `c` | Completed |
+| `x` | Trash |
+| `u` | Routines |
 | `a` | Agents |
 | `v` | Activity |
 | `l` | Library |
-| `x` | Trash |
 | `p` | The side menu's projects: ↑ and ↓ move between them, Enter opens one |
 
 ## On a task in a list
@@ -58,6 +60,7 @@ Press `g`, then:
 |---|---|
 | ← and → | Previous tab, next tab |
 | Home, End | First tab, last tab |
+| Ctrl+Shift+← and Ctrl+Shift+→ | Move the tab a place to the left or the right |
 | Delete | Close the tab |
 | Esc | Back to the list |
 

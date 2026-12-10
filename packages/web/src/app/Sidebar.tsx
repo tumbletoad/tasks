@@ -1,11 +1,15 @@
-// The sidebar, top to bottom: the space switcher, the views, the Projects header with the projects
-// and Archived under it, and at the foot Settings and Plan usage. The views and the projects scroll
-// between the switcher and the foot, so the foot stays in sight however long the tree is. Every view
-// is always there, each in its fixed place, while the page loads, after an error, in an empty space
-// and in the narrow drawer: people find these by position, so an entry that came and went with its
-// content would break that. Counts sit at the inline end of Inbox, Open, Waiting, Review and
-// Backlog; a count is part of its link's name ("Waiting, 2 tasks"). A counted view that holds
-// nothing shows no count and a quieter label, and its name says so ("Inbox, no tasks").
+// The sidebar, top to bottom: the space switcher; Today, Inbox and Open, then More, which opens in
+// place to the other lists of tasks; after a gap the pages that are not lists; the Projects header
+// with the projects and Archived under it; and at the foot Settings and Plan usage. The views and the
+// projects scroll between the switcher and the foot, so the foot stays in sight however long the tree
+// is. Every view is always there, each in its fixed place, while the page loads, after an error, in
+// an empty space and in the narrow drawer: people find these by position, so an entry that came and
+// went with its content would break that. Counts sit at the inline end of each list of open tasks; a
+// count is part of its link's name ("Waiting, 2 tasks"). A list that holds nothing shows no count and
+// a quieter label, and its name says so ("Inbox, no tasks"). More opens when the person goes to one
+// of its lists (Shell.tsx), and stays open or closed as the person leaves it. Closed, it shows no
+// count; it carries the Trash's mark for what agents moved there, and when it holds the page on
+// screen it is the way back to it and says so.
 //
 // The projects are the space's tree, at whatever depth it has. Each lists the projects beneath it
 // unless it is folded: projects that opened and closed with a page would move every entry below
@@ -41,10 +45,13 @@ import { useIntl } from "react-intl";
 import { NewProjectWindow } from "../folder/NewProjectWindow.tsx";
 import {
   groupCounts,
+  isView,
+  MENU,
   sidebarEntries,
   sidebarTree,
   VIEW_LABEL,
   viewCounts,
+  type SidebarEntry,
   type ShelvedEntry,
   type TreeEntry,
   type View,
@@ -65,7 +72,7 @@ import { useMovedByOthers } from "../views/Trash.tsx";
 import { linkWay, usePanel } from "../panel/context.ts";
 import { isPanelKey } from "../panel/state.ts";
 import { ContextMenu, useRowMenu, type MenuEntry } from "./ContextMenu.tsx";
-import { useFolds } from "./folds.ts";
+import { useFolds, useMore } from "./folds.ts";
 import { classes } from "./css.ts";
 import { arrive, leave, moveWith } from "../theme/motion.ts";
 import { UsageWindow } from "./UsageWindow.tsx";
@@ -84,6 +91,7 @@ const styles = classes(css, [
   "item",
   "label",
   "list",
+  "more",
   "offer",
   "offerAction",
   "projects",
@@ -413,6 +421,68 @@ interface NewPlace {
   readonly before?: string | undefined;
 }
 
+/**
+ * More: the lists of tasks a person needs less often, under one line that opens and closes them in
+ * place. Closed, it carries the Trash's mark, and the way back to a list of it on screen.
+ */
+function More({
+  id,
+  open,
+  onToggle,
+  within,
+  moved,
+  children,
+}: {
+  readonly id: string;
+  readonly open: boolean;
+  readonly onToggle: () => void;
+  /** The name of its list on screen, when one is. */
+  readonly within: string | undefined;
+  /** What agents moved to the Trash since the person last looked. */
+  readonly moved: number | undefined;
+  readonly children: ReactNode;
+}) {
+  const t = useT();
+  const intl = useIntl();
+  const mark = open ? undefined : moved;
+  const holds = open ? undefined : within;
+  return (
+    <li className={styles.more} data-folded={!open || undefined}>
+      <button
+        type="button"
+        className={styles.item}
+        data-part="more"
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        aria-describedby={holds === undefined ? undefined : `${id}-holds`}
+        data-within={holds === undefined ? undefined : true}
+        {...(mark === undefined ? {} : { "aria-label": t("nav.moreMoved", { count: mark }) })}
+        onClick={(event) => {
+          toggleIn(event.currentTarget, onToggle);
+        }}
+      >
+        <ChevronIcon />
+        <span className={styles.label}>{t("nav.more")}</span>
+        {holds === undefined ? null : (
+          <span id={`${id}-holds`} hidden>
+            {t("nav.moreHolds", { view: holds })}
+          </span>
+        )}
+        {mark === undefined ? null : (
+          <span className={styles.count} data-mark aria-hidden="true">
+            {intl.formatNumber(mark)}
+          </span>
+        )}
+      </button>
+      {open ? (
+        <ul className={styles.list} id={id}>
+          {children}
+        </ul>
+      ) : null}
+    </li>
+  );
+}
+
 /** What every line of the tree reads. */
 interface TreeProps {
   readonly space: string;
@@ -611,7 +681,29 @@ export function Sidebar({
   const [usage, setUsage] = useState(false);
   const here = useParams({ strict: false });
   const shown = "project" in here ? here.project : undefined;
-  const moved = useMovedByOthers("view" in here && here.view === "trash");
+  const view = "view" in here ? here.view : undefined;
+  // The Trash counts only what agents moved there since the person last had it open.
+  const moved = useMovedByOthers(view === "trash");
+  const trashMark = moved > 0 ? moved : undefined;
+  const [moreOpen, setMore] = useMore();
+  // The list under More on screen, if one is.
+  const inMore =
+    view !== undefined && isView(view) && (MENU.more as readonly View[]).includes(view)
+      ? view
+      : undefined;
+  const item = (key: View) => {
+    const { count, empty }: SidebarEntry = entries.get(key) ?? { empty: false };
+    return (
+      <ViewItem
+        key={key}
+        space={space}
+        view={key}
+        count={count}
+        empty={empty}
+        moved={key === "trash" ? trashMark : undefined}
+      />
+    );
+  };
   const tree: TreeProps = {
     space,
     menu,
@@ -633,17 +725,21 @@ export function Sidebar({
       <SpaceSwitcher space={space} name={state.space?.name} named={showsNothing(state)} />
       <div className={styles.scroll} data-tree="" onKeyDown={toProject}>
         <ul className={styles.list}>
-          {[...entries].map(([view, { count, empty }]) => (
-            <ViewItem
-              key={view}
-              space={space}
-              view={view}
-              count={count}
-              empty={empty}
-              // The Trash counts only what agents moved there since the person last had it open.
-              moved={view === "trash" && moved > 0 ? moved : undefined}
-            />
-          ))}
+          {MENU.top.map(item)}
+          <More
+            id={`${menu}-more`}
+            open={moreOpen}
+            onToggle={() => {
+              setMore(!moreOpen);
+            }}
+            within={inMore === undefined ? undefined : t(VIEW_LABEL[inMore])}
+            moved={trashMark}
+          >
+            {MENU.more.map(item)}
+          </More>
+        </ul>
+        <ul className={styles.list} data-group="pages">
+          {MENU.pages.map(item)}
         </ul>
         <div className={styles.projects} data-folded={allFolded || undefined} data-branch="">
           <div

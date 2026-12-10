@@ -431,7 +431,9 @@ lists only what is built; each section ends with its limits.
   press it.
 - The side panel holds tasks, routines, projects, pages, Activity, Agents, the Library and the
   files attached to notes: a task list or a project's screen you open from it opens in the main
-  view. Its tabs are kept in this browser, so another browser starts with none.
+  view. Its tabs, their order and its width are kept in this browser, so another browser starts
+  with none and at half. A tab is dragged within the row in sight: past its end the row does not
+  scroll, and a finger on the row scrolls it rather than dragging.
 - A file's tab in the side panel shows the first 200 KB of Markdown and the first 1 MB of text;
   Save gives the whole file. It reads only files attached in the space: a file on your computer
   that a task names by its path opens in its own program, as before.

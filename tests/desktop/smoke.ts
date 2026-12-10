@@ -281,14 +281,14 @@ async function titleBar(page: WindowPage, electron: ElectronApplication): Promis
     }, command);
   await page.getByRole("link", { name: /^Inbox/ }).click();
   await page.waitForURL(/\/inbox$/);
-  await page.getByRole("link", { name: /^Waiting/ }).click();
-  await page.waitForURL(/\/waiting$/);
+  await page.getByRole("link", { name: /^Open/ }).click();
+  await page.waitForURL(/\/open$/);
   await press("browser-backward");
   await page.waitForTimeout(1_000);
   check("a side button steps back once", page.url().endsWith("/inbox"), shown(page.url()));
   await press("browser-forward");
   await page.waitForTimeout(1_000);
-  check("the other steps forward once", page.url().endsWith("/waiting"), shown(page.url()));
+  check("the other steps forward once", page.url().endsWith("/open"), shown(page.url()));
 }
 
 /**
