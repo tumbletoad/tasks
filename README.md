@@ -34,6 +34,11 @@ pnpm ttasks open --browser
 
 The other commands are in `package.json`.
 
+## The spaces we make
+
+- **Tutorial**: steps a person follows to learn TTasks, agents at work included. Every release carries it, and a person makes it from the first opening or the space menu ([`tutorial-steps.ts`](packages/service/src/hub/tutorial-steps.ts)).
+- **Mira**, the test sample: invented work that puts every table through an upgrade, for tests and for a look at the page full of work. Only development builds make it: `pnpm seed` ([`packages/sample`](packages/sample)).
+
 ## More to read
 
 - [`docs/promises-and-limits.md`](docs/promises-and-limits.md): what a person can count on, and where the protection stops.

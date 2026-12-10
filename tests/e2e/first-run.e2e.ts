@@ -150,10 +150,13 @@ async function firstStart(page: Page, fresh: FreshWorld): Promise<void> {
   await expect(nameField(page)).toBeFocused();
 }
 
-/** The look, the first opening's last step, left as it is: on to the list. */
+/** The look left as it is, and past the tutorial a new space is advised: on to the list. */
 async function toList(page: Page): Promise<void> {
   await expect(page.getByRole("heading", { name: "Choose a look" })).toBeVisible();
-  await page.getByRole("button", { name: "Go to your list" }).click();
+  const next = page.getByRole("button", { name: /^(?:Go to your list|Continue)$/u });
+  const advised = (await next.textContent()) === "Continue";
+  await next.click();
+  if (advised) await page.getByRole("button", { name: "Skip it and go to your list" }).click();
 }
 
 /** The page's animations that take any time at all, running or already done. */
@@ -330,6 +333,11 @@ test.describe("[A7.3.12.m5-12.e2e.first-keyboard] The first opening by keyboard 
     await expect(page.getByRole("button", { name: "Skip for now" })).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("heading", { name: "Choose a look" })).toBeVisible();
+    await page.keyboard.press("Enter");
+    // The tutorial is advised, with the focus on starting it; the person passes it by.
+    await expect(page.getByRole("button", { name: "Start the tutorial" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Skip it and go to your list" })).toBeFocused();
     await page.keyboard.press("Enter");
     await showsSpace(page, "Atlas");
     await expect(page.getByRole("button", { name: "New task" })).toBeFocused();
