@@ -2,7 +2,8 @@
 // `ttasks open <task>` named. A machine without a default opens its one space. Else the page between
 // spaces (Between.tsx) leads with what keeps the tab from a space: the space this tab just closed,
 // the default closed or not open, a link to a space this computer does not have, or the choice of a
-// space; nothing is chosen for the person. A machine with no space open is the first opening
+// space; nothing is chosen for the person. So does a machine with no space open whose default is
+// closed: the person is not new. Any other machine with no space open is the first opening
 // (FirstOpening), led by a space of the person's that did not open, when there is one.
 import { Navigate, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -55,7 +56,12 @@ export function Landing({
       ? navigate({ to: "/s/$space/$view", params: { space: answer.id, view: LANDING } })
       : navigate({ to: "/s/$space/task/$task", params: { space: answer.id, task } }));
   };
-  if (list.spaces.some(isServed)) {
+  // The default closed, and nothing open: it leads, as where other spaces are open.
+  const closedDefault =
+    unknown || justClosed !== undefined
+      ? undefined
+      : list.closed.find((s) => s.id === list.default);
+  if (list.spaces.some(isServed) || closedDefault !== undefined) {
     return (
       <Between
         list={list}

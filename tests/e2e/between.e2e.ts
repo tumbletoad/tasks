@@ -1,11 +1,13 @@
 // The page between spaces: a tab of a space closed on this computer names it and opens it again
-// where the tab was, and a new tab on a computer with several spaces of the person's and no default
-// asks which, with Make default beside each so the question does not come back. Neither shows
-// anything that needs an open space. Pictures in both themes at 1,440 and 390 px. Fixture data only.
+// where the tab was (a tab that had it loaded keeps its rows, with Open again above them), a new
+// tab with every space closed leads with the closed default, and a new tab on a computer with
+// several spaces of the person's and no default asks which, with Make default beside each so the
+// question does not come back. None shows anything that needs an open space. Pictures in both
+// themes at 1,440 and 390 px. Fixture data only.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import { answerOf, eachTheme, linkTab, picture, showsSpace, signIn } from "./page.ts";
-import { SLOW_MS } from "./world.ts";
+import { SLOW_MS, type World } from "./world.ts";
 
 /** Nothing of a space: no side menu, no search, no quick add, no New project. */
 async function offersNoSpace(page: Page): Promise<void> {
@@ -23,6 +25,23 @@ async function pictures(page: Page, name: string, theme: string): Promise<void> 
   await page.setViewportSize({ width: 1440, height: 900 });
 }
 
+/**
+ * Each theme, in a tab whose space was closed: it has no feed to learn the theme from, so it is set
+ * as the feed would set it.
+ */
+async function inEachTheme(
+  page: Page,
+  world: World,
+  run: (theme: string) => Promise<void>,
+): Promise<void> {
+  await eachTheme(world, async (theme) => {
+    await page.evaluate((choice) => {
+      document.documentElement.dataset["theme"] = choice;
+    }, theme);
+    await run(theme);
+  });
+}
+
 test.describe("[A7.3.12.e2e.between] The page between spaces", () => {
   test("a tab of a closed space names it, offers nothing of it, and Open again brings it back in place", async ({
     page,
@@ -32,8 +51,26 @@ test.describe("[A7.3.12.e2e.between] The page between spaces", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await signIn(page, world, `/s/${studio.id}/inbox`);
     await showsSpace(page, studio.name);
-    await world.space("close", { space: studio.id });
+    const inbox = `${world.origin}/s/${studio.id}/inbox`;
 
+    // Closed while the tab shows it: the rows stay, under a line that says so, with Open again.
+    await world.space("close", { space: studio.id });
+    const banner = page.locator('[data-part="gone"]');
+    await expect(banner).toContainText(`${studio.name} was closed since this page loaded it.`, {
+      timeout: SLOW_MS,
+    });
+    await expect(banner.getByRole("button")).toHaveText(["Open again"]);
+    await inEachTheme(page, world, async (theme) => {
+      await pictures(page, "closed-loaded", theme);
+    });
+    await banner.getByRole("button", { name: "Open again" }).click();
+    await showsSpace(page, studio.name);
+    await expect(page).toHaveURL(inbox);
+    await expect(banner).toHaveCount(0, { timeout: SLOW_MS });
+
+    // Closed again, and the tab loaded afresh: the page between spaces.
+    await world.space("close", { space: studio.id });
+    await expect(banner).toBeVisible({ timeout: SLOW_MS });
     const open = page.getByRole("button", { name: "Open again" });
     await eachTheme(world, async (theme) => {
       await page.reload();
@@ -52,7 +89,39 @@ test.describe("[A7.3.12.e2e.between] The page between spaces", () => {
 
     await page.keyboard.press("Enter");
     await showsSpace(page, studio.name);
-    await expect(page).toHaveURL(`${world.origin}/s/${studio.id}/inbox`);
+    await expect(page).toHaveURL(inbox);
+  });
+
+  test("a new tab with every space closed leads with the closed default and opens it again, never with the welcome", async ({
+    page,
+    world,
+  }) => {
+    const { mira, studio, quiet } = world;
+    const listed = (await world.space("list", {})) as {
+      spaces: { id?: string; folder: string }[];
+    };
+    const folderOf = (id: string) => listed.spaces.find((s) => s.id === id)?.folder ?? "";
+    for (const space of [mira, studio, quiet]) await world.space("close", { space: space.id });
+    try {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await signIn(page, world, "/");
+      const lead = page.getByRole("heading", { name: `${mira.name} is closed on this computer` });
+      await eachTheme(world, async (theme) => {
+        await page.reload();
+        await expect(lead).toBeVisible({ timeout: SLOW_MS });
+        await pictures(page, "closed-default", theme);
+      });
+      await expect(page.getByText("Welcome to")).toHaveCount(0);
+      await offersNoSpace(page);
+      const open = page.getByRole("button", { name: "Open again" });
+      await expect(open).toBeFocused();
+      await open.click();
+      await showsSpace(page, mira.name);
+    } finally {
+      for (const space of [studio, quiet]) {
+        await world.space("open", { path: folderOf(space.id) });
+      }
+    }
   });
 
   test("several spaces and no default: the choice goes to that space, and Make default ends the question", async ({
