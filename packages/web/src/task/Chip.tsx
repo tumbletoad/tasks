@@ -86,7 +86,19 @@ export function useChipMenu(
   const has = entries !== undefined && entries.length > 0;
   return {
     ref,
-    props: has ? rowProps : {},
+    props: has
+      ? {
+          ...rowProps,
+          // React Aria stops every key a control's own onKeyDown hears: all but the menu key go on,
+          // so Escape still closes the window and the editor's keys still reach it.
+          onKeyDown: (event) => {
+            rowProps.onKeyDown(event);
+            if (!event.defaultPrevented && "continuePropagation" in event) {
+              (event as { continuePropagation: () => void }).continuePropagation();
+            }
+          },
+        }
+      : {},
     menu:
       has && at !== undefined ? (
         <ContextMenu at={at} home={home} label={label} entries={entries} onClose={close} />
