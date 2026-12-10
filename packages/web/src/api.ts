@@ -647,6 +647,11 @@ export class Api {
     );
   }
 
+  /** The tutorial: its space as it is, or made and filled the first time. */
+  async tutorial(): Promise<MadeSpace> {
+    return madeSpace(await this.#result("/api/v1/space/tutorial", {}));
+  }
+
   /** Open folder: a space folder on this machine, served from now on. */
   async openSpace(folder: string): Promise<MadeSpace> {
     return madeSpace(await this.#result("/api/v1/space/open", { folder }));

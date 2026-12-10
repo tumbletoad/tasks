@@ -1,6 +1,8 @@
 // The first opening of TTasks on a machine with no space open: a welcome, the space's name (or the
 // folder of one the person has), the agent apps, the look, and then the Inbox with the New task
-// field ready, where the first task shows as soon as it is written. One step at a time, in the
+// field ready, where the first task shows as soon as it is written. A person who made a new space
+// is advised the tutorial first, and may skip it; one who opened a space they had is offered it in
+// a line under the look. One step at a time, in the
 // middle of the window, each arriving with the same calm movement. A step takes the focus as it
 // starts to show; only the first welcome's button that makes a new space waits, for its lines to
 // be read. Enter goes on, Escape goes back where there is a way back. The space switcher's New
@@ -39,6 +41,7 @@ import { SpaceForm } from "./SpaceForm.tsx";
 import setup from "./Setup.module.css";
 import type { NotOpen } from "./spaces.ts";
 import { ThemeCards } from "./ThemeCards.tsx";
+import { useTutorial } from "./tutorial.ts";
 import { UseHere } from "./UseHere.tsx";
 import { WayOut, withFolders } from "./WayOut.tsx";
 
@@ -68,10 +71,15 @@ type Step =
   | {
       readonly kind: "apps";
       readonly made: MadeSpace;
+      readonly own: Own;
       /** Back from the look: the choice was made, and what is in effect shows. */
       readonly back?: true;
     }
-  | { readonly kind: "look"; readonly made: MadeSpace };
+  | { readonly kind: "look"; readonly made: MadeSpace; readonly own: Own }
+  | { readonly kind: "tutorial"; readonly made: MadeSpace };
+
+/** Whether the space of the opening is new, or one the person had: the tutorial is advised to the first. */
+type Own = "new" | "had";
 
 /** Where Back and Escape lead: before the space exists, and from the look to the apps. */
 function backOf(step: Step): Step | undefined {
@@ -80,7 +88,9 @@ function backOf(step: Step): Step | undefined {
     case "open":
       return { kind: "welcome" };
     case "look":
-      return { kind: "apps", made: step.made, back: true };
+      return { kind: "apps", made: step.made, own: step.own, back: true };
+    case "tutorial":
+      return { kind: "look", made: step.made, own: "new" };
     default:
       return undefined;
   }
@@ -179,7 +189,7 @@ export function FirstOpening({
                 onBusy={setOpening}
                 className={styles.found}
                 onMade={(made) => {
-                  go({ kind: "apps", made });
+                  go({ kind: "apps", made, own: "had" });
                 }}
               />
             }
@@ -200,7 +210,7 @@ export function FirstOpening({
               mode={step.kind === "name" ? "new" : "open"}
               found={all}
               onMade={(made) => {
-                go({ kind: "apps", made });
+                go({ kind: "apps", made, own: step.kind === "name" ? "new" : "had" });
               }}
             />
           </>
@@ -219,17 +229,25 @@ export function FirstOpening({
               titled={false}
               headingLevel={1}
               onDone={() => {
-                go({ kind: "look", made: step.made });
+                go({ kind: "look", made: step.made, own: step.own });
               }}
             />
           </>
-        ) : (
+        ) : step.kind === "look" ? (
           <Look
+            own={step.own}
             onDone={() => {
-              toList(step.made);
+              if (step.own === "new") go({ kind: "tutorial", made: step.made });
+              else toList(step.made);
             }}
             onBack={() => {
-              go({ kind: "apps", made: step.made, back: true });
+              go({ kind: "apps", made: step.made, own: step.own, back: true });
+            }}
+          />
+        ) : (
+          <Advised
+            onSkip={() => {
+              toList(step.made);
             }}
           />
         )}
@@ -415,7 +433,15 @@ function NotOpenLead({
  * The three looks; the chosen one shows at once, and Enter goes on to the list. The cards keep the
  * keys they are pressed with to themselves, so Enter and Escape are taken before they reach them.
  */
-function Look({ onDone, onBack }: { readonly onDone: () => void; readonly onBack: () => void }) {
+function Look({
+  own,
+  onDone,
+  onBack,
+}: {
+  readonly own: Own;
+  readonly onDone: () => void;
+  readonly onBack: () => void;
+}) {
   const t = useT();
   return (
     <div
@@ -433,9 +459,64 @@ function Look({ onDone, onBack }: { readonly onDone: () => void; readonly onBack
       <ThemeCards label={{ hidden: t("start.lookTitle") }} focused />
       <div className={styles.go}>
         <Button className={buttons.primary} onPress={onDone}>
-          {t("start.toList")}
+          {t(own === "new" ? "start.next" : "start.toList")}
         </Button>
       </div>
+      {own === "had" ? <Invited /> : null}
+    </div>
+  );
+}
+
+/**
+ * The tutorial, advised to a person who just made their first space: its own step, with the way
+ * past it beside. Enter starts it, as the button that has the focus.
+ */
+function Advised({ onSkip }: { readonly onSkip: () => void }) {
+  const t = useT();
+  const { start, busy, failed } = useTutorial();
+  const first = useFocusOnOpen<HTMLButtonElement>();
+  return (
+    <>
+      <header className={styles.head}>
+        <p className={styles.greeting}>{t("tutorial.recommended")}</p>
+        <h1 className={styles.title}>{t("tutorial.title")}</h1>
+        <p className={styles.lead}>{t("tutorial.lead")}</p>
+      </header>
+      <div className={styles.go}>
+        <Button ref={first} className={buttons.primary} isDisabled={busy} onPress={start}>
+          {t(busy ? "tutorial.starting" : "tutorial.start")}
+        </Button>
+        <Button className={buttons.quiet} isDisabled={busy} onPress={onSkip}>
+          {t("tutorial.skip")}
+        </Button>
+      </div>
+      {failed === undefined ? null : (
+        <p className={buttons.error} role="alert">
+          {failed}
+        </p>
+      )}
+      <p className={styles.notes}>{t("tutorial.later")}</p>
+    </>
+  );
+}
+
+/** The tutorial, offered in a line to a person who opened a space they had. */
+function Invited() {
+  const t = useT();
+  const { start, busy, failed } = useTutorial();
+  return (
+    <div className={styles.notes} data-part="tutorial-invite">
+      <p>
+        {t("tutorial.invite")}{" "}
+        <Button className={buttons.quiet} isDisabled={busy} onPress={start}>
+          {t(busy ? "tutorial.starting" : "tutorial.start")}
+        </Button>
+      </p>
+      {failed === undefined ? null : (
+        <p className={buttons.error} role="alert">
+          {failed}
+        </p>
+      )}
     </div>
   );
 }
