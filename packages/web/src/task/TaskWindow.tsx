@@ -873,8 +873,8 @@ function TaskPath({
 
 /**
  * Up to the previous task in the list beneath and down to the next, as `k` and `j` move in the
- * list. Both stand while the list shows the task, so the header holds still through a walk; the
- * way past an end is off.
+ * list. Both stand while the list shows the task, after the task's own tools, so they keep their
+ * place through a walk however those change; the way past an end is off.
  */
 function Walk({
   previous,
@@ -1204,7 +1204,6 @@ export function TaskWindow({
         }
         menu={
           <>
-            {walk === undefined ? null : <Walk previous={walk.previous} next={walk.next} />}
             {hidden ? null : (
               <TaskTools
                 task={task}
@@ -1214,6 +1213,7 @@ export function TaskWindow({
                 actions={actions}
               />
             )}
+            {walk === undefined ? null : <Walk previous={walk.previous} next={walk.next} />}
             <TaskMenu task={task} still={still} />
           </>
         }

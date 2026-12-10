@@ -1052,7 +1052,7 @@ a + .muted,
 .walk {
   display: flex;
   gap: 2px;
-  margin-inline-end: 8px;
+  margin-inline-start: 8px;
 }
 
 .walk > :first-child svg {
