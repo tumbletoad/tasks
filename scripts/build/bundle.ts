@@ -191,6 +191,24 @@ const NO_SAMPLE: SourceEdit = {
   replace: "undefined;",
 };
 
+/** The read of a test's home, which a release has none of (hub/paths.ts, the bridge's discovery.ts). */
+const TEST_HOME_READS = {
+  hub: {
+    file: "packages/service/src/hub/paths.ts",
+    find: 'envText(facts, envVar("TEST_HOME"));',
+    replace: "undefined;",
+  },
+  bridge: {
+    file: "packages/bridge/src/mcp/discovery.ts",
+    find: 'text(facts, "TTASKS_TEST_HOME");',
+    replace: "undefined;",
+  },
+} as const satisfies Record<string, SourceEdit>;
+
+/** The test home's reads a release's build of these sources removes. */
+const noTestHome = (id: BuildIdentity, reads: readonly SourceEdit[]): SourceEdit[] =>
+  isTestVersion(id.version) ? [] : [...reads];
+
 /**
  * The edits of the split build (lib/chunks/): the build identity, the worker entries, and for a
  * release no sample.
@@ -219,8 +237,13 @@ export function chunkEdits(id: BuildIdentity): SourceEdit[] {
       replace: `new URL(${literal(`./${w.name}.mjs`)}, import.meta.url)`,
     })),
     ...(isTestVersion(id.version) ? [] : [NO_SAMPLE]),
+    ...noTestHome(id, [TEST_HOME_READS.hub]),
   ];
 }
+
+/** The edits of the entry's build: for a release, no test home. */
+export const entryEdits = (id: BuildIdentity): SourceEdit[] =>
+  noTestHome(id, [TEST_HOME_READS.hub]);
 
 /** The edits of the bridge's build: its identity, and its offline file beside it. */
 export function bridgeEdits(id: BuildIdentity): SourceEdit[] {
@@ -235,6 +258,7 @@ export function bridgeEdits(id: BuildIdentity): SourceEdit[] {
       find: 'new URL("../../lib/mcp-offline.json", import.meta.url)',
       replace: 'new URL("./mcp-offline.json", import.meta.url)',
     },
+    ...noTestHome(id, [TEST_HOME_READS.bridge]),
   ];
 }
 
@@ -246,6 +270,7 @@ export function shimEdits(id: BuildIdentity): SourceEdit[] {
       find: 'const SHIM_BUILD = { version: "0.0.0", build: "source" } as const;',
       replace: `const SHIM_BUILD = { version: ${literal(id.version)}, build: ${literal(id.build)} } as const;`,
     },
+    ...noTestHome(id, [TEST_HOME_READS.bridge]),
   ];
 }
 
@@ -708,7 +733,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
         ]),
       ],
     },
-    [],
+    entryEdits(identity),
   );
   const chunks = await run(
     "the CLI and worker build",
@@ -801,6 +826,9 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
       unresolved.push(`${file}: needs require(), which an ES module does not have`);
     }
     unresolved.push(...outputLoadProblems(file, text, isLibFile, file === `lib/${PRODUCT_ID}.mjs`));
+    if (!isTestVersion(identity.version) && text.includes("TEST_HOME")) {
+      unresolved.push(`${file}: a release reads a test's home`);
+    }
   }
   if (unresolved.length > 0) {
     fail("a bundle loads at run time what the build cannot vouch for", unresolved);

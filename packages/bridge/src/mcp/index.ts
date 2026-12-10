@@ -9,7 +9,6 @@ export {
   PACKAGE_VAR,
   PRODUCT_NAME,
   SERVICE_FILE,
-  USER_HOME_VAR,
 } from "./names.ts";
 export { offlineReply, parseOffline } from "./offline.ts";
 export { runMcp } from "./run.ts";

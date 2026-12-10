@@ -12,13 +12,12 @@ import {
   PACKAGE_VAR,
   PRODUCT_NAME as BRIDGE_PRODUCT_NAME,
   SERVICE_FILE,
-  USER_HOME_VAR,
   installFolders,
 } from "@ttasks/bridge/mcp";
 import { describe, expect, test } from "vitest";
 import { TTASKS_PACKAGE } from "../src/hub/identity.ts";
 import { KEY_FILE as HUB_KEY_FILE } from "../src/hub/key.ts";
-import { TTASKS_HOME, TTASKS_USER_HOME, resolveLayout, type HostFacts } from "../src/hub/paths.ts";
+import { TTASKS_HOME, resolveLayout, type HostFacts } from "../src/hub/paths.ts";
 import { BUILD, SERVICE_FILE as HUB_SERVICE_FILE } from "../src/hub/service.ts";
 
 const cases: HostFacts[] = [
@@ -33,13 +32,13 @@ const cases: HostFacts[] = [
   { platform: "darwin", env: {}, accountHome: "/Users/mira", uid: 501 },
   {
     platform: "darwin",
-    env: { TTASKS_USER_HOME: "/tmp/ttasks-home-1" },
+    env: { TTASKS_TEST_HOME: "/tmp/ttasks-home-1" },
     accountHome: "/Users/mira",
     uid: 501,
   },
   {
     platform: "win32",
-    env: { TTASKS_USER_HOME: "C:\\Temp\\ttasks-home-1", USERPROFILE: "C:\\Users\\mira" },
+    env: { TTASKS_TEST_HOME: "C:\\Temp\\ttasks-home-1", USERPROFILE: "C:\\Users\\mira" },
     accountHome: "C:\\Users\\mira",
     uid: undefined,
   },
@@ -64,8 +63,6 @@ describe("[A2.3.7.bridge.discovery] the bridge's names and folders are the produ
     expect(BRIDGE_PRODUCT_NAME).toBe(PRODUCT_NAME);
     expect(HOME_VAR).toBe(envVar("HOME"));
     expect(HOME_VAR).toBe(TTASKS_HOME);
-    expect(USER_HOME_VAR).toBe(envVar("USER_HOME"));
-    expect(USER_HOME_VAR).toBe(TTASKS_USER_HOME);
     expect(PACKAGE_VAR).toBe(TTASKS_PACKAGE);
     expect(SERVICE_FILE).toBe(HUB_SERVICE_FILE);
     expect(KEY_FILE).toBe(HUB_KEY_FILE);

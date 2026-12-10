@@ -14,7 +14,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { userInfo } from "node:os";
 import { delimiter, join } from "node:path";
-import { USER_HOME } from "./scratch-home.ts";
+import { TEST_HOME } from "./scratch-home.ts";
 
 const NSS_WRAPPER = [
   "/usr/lib/x86_64-linux-gnu/libnss_wrapper.so",
@@ -89,7 +89,7 @@ export function throwawayAccount(
   );
   const env = {
     // The product's home is the account's: `home`, as the account database answers.
-    [USER_HOME]: home,
+    [TEST_HOME]: home,
     LD_PRELOAD: library,
     NSS_WRAPPER_PASSWD: passwd,
     NSS_WRAPPER_GROUP: groups,

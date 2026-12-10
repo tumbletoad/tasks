@@ -8,7 +8,7 @@
 // It also names an Agent Monitor that does not exist, so no service a test starts in its own
 // process runs the `ttam` of the machine the tests run on (a child started with a clean
 // environment gets the same from testEnv). A test of the monitor starts the test kit's fake. And it
-// gives the worker the run's scratch home, which the product takes for the account's (TTASKS_USER_HOME), so
+// gives the worker the run's scratch home, which the product takes for the account's (TTASKS_TEST_HOME), so
 // a service a test starts in its own process, or a child that inherits this environment, never
 // names the person's home. The worker's own HOME stays: tools such as Playwright find their caches
 // there.

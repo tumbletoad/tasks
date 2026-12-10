@@ -7,21 +7,21 @@ import { tmpdir } from "node:os";
 import { join, win32 } from "node:path";
 import { envVar } from "@ttasks/brand";
 
-/** The product's home in place of the account's, on every OS (packages/service hub/paths.ts). */
-export const USER_HOME = envVar("USER_HOME");
+/** The home a build that is not a release takes for the account's (packages/service hub/paths.ts). */
+export const TEST_HOME = envVar("TEST_HOME");
 
 /**
  * This process's scratch home: the run's (`given`, or the one this environment names), else one
  * made now and removed when the process exits, for a process that no test run started.
  */
 export function scratchHome(given?: string): string {
-  const named = given ?? process.env[USER_HOME];
+  const named = given ?? process.env[TEST_HOME];
   if (named !== undefined && named !== "") {
-    process.env[USER_HOME] = named;
+    process.env[TEST_HOME] = named;
     return named;
   }
   const home = mkdtempSync(join(tmpdir(), "ttasks-home-"));
-  process.env[USER_HOME] = home;
+  process.env[TEST_HOME] = home;
   process.on("exit", () => {
     rmSync(home, { recursive: true, force: true });
   });
@@ -33,7 +33,7 @@ export function homeVariables(home: string): Record<string, string> {
   if (process.platform === "win32") {
     const { root } = win32.parse(home);
     return {
-      [USER_HOME]: home,
+      [TEST_HOME]: home,
       USERPROFILE: home,
       HOMEDRIVE: root.replace(/\\$/u, ""),
       HOMEPATH: home.slice(root.length - 1),
@@ -43,7 +43,7 @@ export function homeVariables(home: string): Record<string, string> {
     };
   }
   return {
-    [USER_HOME]: home,
+    [TEST_HOME]: home,
     HOME: home,
     XDG_CONFIG_HOME: join(home, ".config"),
     XDG_DATA_HOME: join(home, ".local", "share"),
