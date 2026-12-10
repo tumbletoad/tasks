@@ -663,23 +663,24 @@ export class RunService {
     if (cannot !== undefined) {
       throw refusal("option", `A run of ${instance.label} cannot use ${cannot}.`);
     }
-    const models = this.models(instance.id);
     // A routine's run starts with its choice; on another agent only its access holds, since a
     // model names one app's.
-    const wanted =
+    const saved =
       routine === undefined
-        ? asked
-        : routineRun(
-            instance.id === routine.instance
-              ? routine.choice
-              : {
-                  ...(routine.choice?.permission === undefined
-                    ? {}
-                    : { permission: routine.choice.permission }),
-                },
-            asked,
-            models,
-          );
+        ? undefined
+        : instance.id === routine.instance
+          ? routine.choice
+          : {
+              ...(routine.choice?.permission === undefined
+                ? {}
+                : { permission: routine.choice.permission }),
+            };
+    // Only a model named needs the list: reading it may start the agent's program to ask.
+    const models =
+      asked.model !== undefined || saved?.model !== undefined
+        ? this.models(instance.id)
+        : undefined;
+    const wanted = routine === undefined ? asked : routineRun(saved, asked, models);
     // An option the model's known list does not offer goes, as the page drops it.
     const listed =
       wanted.model === undefined ? undefined : models?.find((m) => m.id === wanted.model);

@@ -110,7 +110,8 @@ export async function claimRoutines(served: ServedSpace, look: RoutineLook): Pro
     const ref = formatTaskRef(prefix, Number(row["ref"]));
     const adapter = runAdapter(instance);
     const choice = routineChoiceOf(row["choice"]);
-    const models = look.models(instance.id);
+    // Only a model chosen needs the list: reading it may start the agent's program to ask.
+    const models = choice?.model === undefined ? undefined : look.models(instance.id);
     // Just after a start, the first ask of the models decides whether the model chosen is still
     // offered: a time missed overnight would otherwise ask for a model gone since, and fail.
     if (choice?.model !== undefined && models === undefined && look.asking(instance.id)) continue;
