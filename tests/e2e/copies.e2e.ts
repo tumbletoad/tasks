@@ -8,6 +8,7 @@
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import {
+  quickAdd,
   answerOf,
   openTask,
   picture,
@@ -186,7 +187,7 @@ test.describe("[A2.3.10.5.copies.e2e] a person looks inside a backup on the page
     await expect(row).toHaveCount(0);
 
     // Words typed in the top field and not added yet.
-    const top = page.getByRole("textbox", { name: "New task" });
+    const top = await quickAdd(page);
     await top.fill("Fixture words not added yet");
 
     // The copy is claimed: the tab says so, offers to load it as it is now, and writes nothing

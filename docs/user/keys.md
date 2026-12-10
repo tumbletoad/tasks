@@ -7,8 +7,8 @@ Cmd stands where these pages say Ctrl, and Option where they say Alt.
 
 | Key | Does |
 |---|---|
-| `n` | New task |
-| `/` or Ctrl+K | Search |
+| `n` | New task, in its window |
+| `/` or Ctrl+K | Go to the search |
 | `?` | Every key |
 | Ctrl+Z | Undo |
 | Ctrl+Shift+Z or Ctrl+Y | Redo |
@@ -58,17 +58,19 @@ Press `g`, then:
 |---|---|
 | ← and → | Previous tab, next tab |
 | Home, End | First tab, last tab |
+| Ctrl+Shift+← and Ctrl+Shift+→ | Move the tab a place to the left or the right |
 | Delete | Close the tab |
 | Esc | Back to the list |
 
-## In the New task field
+## In the top field
 
 | Key | Does |
 |---|---|
-| Enter | Add the task; take the project marked in the suggestions; while you search, go to the results |
-| Ctrl+Enter | Write the new task in its window, with what the field holds |
+| Enter | In a search, go to the results; in the quick add, add the task or take the project marked in the suggestions |
+| Ctrl+Enter | Write the new task in its window, with what the quick add holds |
 | ↓ | Go to the search's results |
 | Tab | Take the suggestion |
+| Esc | Back to search from the quick add |
 
 ## In a task's note or request
 

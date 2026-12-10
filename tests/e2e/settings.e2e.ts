@@ -8,6 +8,7 @@
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import {
+  quickAdd,
   answerOf,
   axeFound,
   eachTheme,
@@ -33,7 +34,8 @@ const sections = (page: Page) =>
 const heading = (page: Page) => settings(page).locator('[data-part="window-heading"]');
 const keysSwitch = (page: Page) => page.getByRole("switch", { name: "Single-letter keys" });
 const sheet = (page: Page) => page.getByRole("dialog", { name: "Keyboard shortcuts" });
-const addField = (page: Page) => page.getByRole("textbox", { name: "New task" });
+const newTitle = (page: Page) =>
+  page.locator('[data-part="window-dialog"][data-ref="new"] [data-part="new-title"]');
 const searchField = (page: Page) => page.getByRole("textbox", { name: "Search" });
 
 /** Chooses a radio the way a person does: a press on its label (the radio itself is hidden). */
@@ -164,37 +166,43 @@ test.describe("[A7.3.12.m5-11.e2e.terminal] Open's terminal: which one and why, 
 });
 
 test.describe("[A7.3.12.m5-11.e2e.keys] The keys: each where it works, never where a person types", () => {
-  test("n, / and Ctrl+K reach the top field, ? the sheet, and none fires while typing, composing or with Alt", async ({
+  test("n opens the new task's window, / and Ctrl+K reach the search, ? the sheet, and none fires while typing, composing or with Alt", async ({
     page,
     world,
   }) => {
     await open(page, world, "/inbox");
     const mod = process.platform === "darwin" ? "Meta" : "Control";
 
-    // n: a new task, from anywhere outside a field.
+    // n: a new task's window, from anywhere outside a field.
     await rest(page);
     await page.keyboard.press("n");
-    await expect(addField(page)).toBeFocused();
-    // Typed into the field, n, / and ? are text.
+    await expect(newTitle(page)).toBeFocused();
+    // Typed into a field, n, / and ? are text.
     await page.keyboard.type("n/?");
-    await expect(addField(page)).toHaveValue("n/?");
+    await expect(newTitle(page)).toHaveValue("n/?");
     await expect(page).toHaveURL(/\/inbox$/u);
     await expect(sheet(page)).toHaveCount(0);
+    await newTitle(page).fill("");
+    await page.keyboard.press("Escape");
+    await expect(newTitle(page)).toHaveCount(0);
 
-    // Ctrl+K searches from inside the field; the draft stays the add mode's.
+    // Ctrl+K searches from inside the quick add; its draft waits there.
+    const field = await quickAdd(page);
+    await field.fill("n/?");
     await page.keyboard.press(`${mod}+k`);
-    await expect(page).toHaveURL(/\/search$/u);
     await expect(searchField(page)).toBeFocused();
+    await page.keyboard.type("lease");
+    await expect(page).toHaveURL(/\/search$/u);
     await page.keyboard.press("Escape");
     await expect(page).toHaveURL(/\/inbox$/u);
-    await expect(addField(page)).toHaveValue("n/?");
-    await addField(page).fill("");
+    await quickAdd(page);
+    await expect(field).toHaveValue("n/?");
+    await field.fill("");
 
-    // / from the page searches.
+    // / from the page goes to the search.
     await rest(page);
     await page.keyboard.press("/");
     await expect(searchField(page)).toBeFocused();
-    await page.keyboard.press("Escape");
     await expect(page).toHaveURL(/\/inbox$/u);
 
     // A composition, or Alt held: nothing.
@@ -226,7 +234,7 @@ test.describe("[A7.3.12.m5-11.e2e.keys] The keys: each where it works, never whe
     await expect(sheet(page).locator('[data-action="search"]')).toContainText("/");
     // Inside the sheet, the page's keys wait.
     await page.keyboard.press("n");
-    await expect(addField(page)).not.toBeFocused();
+    await expect(newTitle(page)).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(sheet(page)).toHaveCount(0);
   });
@@ -245,7 +253,7 @@ test.describe("[A7.3.12.m5-11.e2e.keys] The keys: each where it works, never whe
       await showsSpace(page, world.mira.name);
       // The field's hint names the key that searches now.
       await expect(page.locator("header kbd")).toHaveText(/Ctrl K|⌘ K/u);
-      await expect(addField(page)).toHaveAttribute("aria-keyshortcuts", /^(Control|Meta)\+K$/u);
+      await expect(searchField(page)).toHaveAttribute("aria-keyshortcuts", /^(Control|Meta)\+K$/u);
       await rest(page);
       // g and a view's letter first: after "/", Firefox's quick find takes the keys.
       for (const key of ["g", "o", "n", "/", "?", "j"]) await page.keyboard.press(key);
@@ -277,7 +285,7 @@ test.describe("[A7.3.12.m5-11.e2e.keys] The keys: each where it works, never whe
       await expect(settings(page)).toHaveCount(0);
       await rest(page);
       await page.keyboard.press("n");
-      await expect(addField(page)).toBeFocused();
+      await expect(newTitle(page)).toBeFocused();
     } finally {
       await world.machine("ui.single_keys", null);
     }
@@ -303,13 +311,13 @@ test.describe("[A7.3.12.m5-11.e2e.keys] The keys: each where it works, never whe
     await page.mouse.move(600, 600);
     await expect(tip).toHaveCount(0);
     // By keyboard: the field's mode button carries a label too.
-    await addField(page).focus();
+    await searchField(page).focus();
     await page.keyboard.press("Shift+Tab");
-    await expect(page.getByRole("button", { name: "Search instead" })).toBeFocused();
-    await expect(tip).toHaveText("Search instead");
+    await expect(page.getByRole("button", { name: "Quick add" })).toBeFocused();
+    await expect(tip).toHaveText("Quick add");
     await page.keyboard.press("Escape");
     await expect(tip).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Search instead" })).toBeFocused();
+    await expect(page.getByRole("button", { name: "Quick add" })).toBeFocused();
     await expect(page).toHaveURL(/\/inbox$/u);
     // The label is placed under the strict CSP without an inline style the policy blocks.
     expect(await violations(page)).toEqual([]);
