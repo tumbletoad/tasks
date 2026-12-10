@@ -61,6 +61,11 @@ export interface SpaceInfo {
   readonly name: string;
 }
 
+/** The demo in a world, with the references of its agents' routines, which it leaves paused. */
+export interface DemoInfo extends SpaceInfo {
+  readonly agentRoutines: readonly string[];
+}
+
 interface FixtureTask {
   readonly id: string;
   readonly ref: string;
@@ -78,7 +83,7 @@ export interface World {
   /** A space with no open task, area or project. Tests leave its views empty. */
   readonly quiet: SpaceInfo;
   /** The demo space, made today, in a world asked for it (`WorldOptions.demo`). */
-  readonly demo: SpaceInfo | undefined;
+  readonly demo: DemoInfo | undefined;
   /** The four-level tree space (tree.ts), in a world asked for one (`WorldOptions.tree`). */
   readonly tree: (TreeSpace & SpaceInfo) | undefined;
   /**
@@ -382,10 +387,20 @@ export async function startWorld(
       options.demo === true
         ? await seedDemo(spacesRoot, { now: Date.now(), machine: { id: machine, os: OS } })
         : undefined;
-    let demoSpace: SpaceInfo | undefined;
+    let demoSpace: DemoInfo | undefined;
     if (demo !== undefined) {
       const read = openSpace(await checkedDriver(), demo.folder, { role: "reader" });
-      demoSpace = { id: read.space.spaceId, name: read.space.name };
+      const prefix = String(
+        read.conn.prepare("SELECT ref_prefix FROM space").get()?.["ref_prefix"],
+      );
+      const agentRoutines = read.conn
+        .prepare(
+          "SELECT t.ref FROM routines r JOIN tasks t ON t.id = r.id " +
+            "WHERE r.instance IS NOT NULL ORDER BY t.ref",
+        )
+        .all()
+        .map((row) => `${prefix}-${String(row["ref"])}`);
+      demoSpace = { id: read.space.spaceId, name: read.space.name, agentRoutines };
       read.conn.close();
     }
     if (options.finished !== undefined) {

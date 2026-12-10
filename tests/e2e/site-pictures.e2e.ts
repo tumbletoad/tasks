@@ -7,7 +7,9 @@
 // with a run's answer, and Activity, into site/pictures/. The second takes every screen of the demo
 // into the test's results, for the docs and for a pull request that changes the demo's look. The
 // phone's picture on the site is one the phone's emulator tests took.
-import { copyFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { DEMO_TITLES } from "../../packages/sample/src/index.ts";
@@ -26,6 +28,52 @@ const demoOf = (world: World): string => {
   return world.demo.id;
 };
 
+/** The demo's projects with a folder in the pictures, under a home of the run's own. */
+const FOLDERS = {
+  "Wrenfield Books": ["code", "wrenfield"],
+  "Wrenfield Books/Web shop": ["code", "wrenfield", "shop"],
+  "Wrenfield Books/Stock sync": ["code", "wrenfield", "stock-sync"],
+  Studio: ["Documents", "studio"],
+  "Studio/Meetup talk": ["Documents", "studio", "meetup-talk"],
+} as const;
+
+/**
+ * A world with the demo as a person has it. The demo sets no folders, since no other machine has
+ * them: here its projects get folders under the run's own home, which the pictures show as ~. Its
+ * agents are the world's stand-ins, so their routines are switched on, each at its first time from
+ * now, so none runs.
+ */
+async function demoWorld(): Promise<{ world: World; home: string; close: () => Promise<void> }> {
+  const home = mkdtempSync(join(tmpdir(), "demo-home-"));
+  const world = await startWorld(built(), { demo: true });
+  const close = async () => {
+    await world.close();
+    rmSync(home, { recursive: true, force: true });
+  };
+  try {
+    const space = demoOf(world);
+    const base = async () =>
+      ((await world.op(space, "space.status", {})) as { as_of: string }).as_of;
+    for (const [project, path] of Object.entries(FOLDERS)) {
+      const folder = join(home, ...path);
+      mkdirSync(folder, { recursive: true });
+      await world.op(space, "folder.manage", {
+        action: "set",
+        project,
+        folder,
+        base: await base(),
+      });
+    }
+    for (const routine of world.demo?.agentRoutines ?? []) {
+      await world.op(space, "routine.manage", { action: "resume", routine, base: await base() });
+    }
+  } catch (error) {
+    await close();
+    throw error;
+  }
+  return { world, home, close };
+}
+
 /** Waits for the page's fonts and for what moves to settle: a window fades in. */
 async function settled(page: Page): Promise<void> {
   await page.evaluate(async () => {
@@ -42,6 +90,12 @@ const row = (page: Page, title: string): Locator =>
 async function toLastRun(window: Locator): Promise<void> {
   const run = window.locator('[data-entry="run"]').last();
   await expect(run).toBeVisible({ timeout: SLOW_MS });
+  // A picture above it that loads later would push it down again.
+  await window
+    .locator("img")
+    .evaluateAll((images) =>
+      Promise.all((images as HTMLImageElement[]).map((image) => image.decode().catch(() => null))),
+    );
   await run.evaluate((entry) => {
     entry.scrollIntoView({ block: "end" });
   });
@@ -69,7 +123,7 @@ async function projectId(world: World, name: string): Promise<string> {
 test("[A7.site.pictures] the site's pictures of the demo, in Washi and Sumi @one-browser", async ({
   page,
 }) => {
-  const world = await startWorld(built(), { demo: true });
+  const { world, home, close } = await demoWorld();
   try {
     const space = demoOf(world);
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -77,7 +131,7 @@ test("[A7.site.pictures] the site's pictures of the demo, in Washi and Sumi @one
     await showsSpace(page, DEMO_TITLES.space);
     const save = async (name: string) => {
       await settled(page);
-      await picture(page, name, { unmasked: true });
+      await picture(page, name, { home });
       copyFileSync(test.info().outputPath(name), `${SITE_PICTURES}${name}`);
     };
     await eachTheme(
@@ -97,7 +151,7 @@ test("[A7.site.pictures] the site's pictures of the demo, in Washi and Sumi @one
       ["washi", "sumi"],
     );
   } finally {
-    await world.close();
+    await close();
   }
 });
 
@@ -105,7 +159,7 @@ test("[A7.site.demo] every screen of the demo, at the width of a desk and of a p
   page,
 }) => {
   test.setTimeout(600_000);
-  const world = await startWorld(built(), { demo: true });
+  const { world, home, close } = await demoWorld();
   try {
     const space = demoOf(world);
     const wrenfield = await projectId(world, DEMO_TITLES.project);
@@ -123,7 +177,7 @@ test("[A7.site.demo] every screen of the demo, at the width of a desk and of a p
         await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
         await open();
         await settled(page);
-        await picture(page, `${name}-${theme}-${String(width)}.png`, { unmasked: true });
+        await picture(page, `${name}-${theme}-${String(width)}.png`, { home });
       }
       await page.setViewportSize({ width: 1440, height: 900 });
     };
@@ -202,6 +256,6 @@ test("[A7.site.demo] every screen of the demo, at the width of a desk and of a p
       ["washi", "sumi"],
     );
   } finally {
-    await world.close();
+    await close();
   }
 });

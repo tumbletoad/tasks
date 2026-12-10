@@ -1,6 +1,6 @@
 // What the e2e tests do and read on the page: the sign-in, the space a tab shows, a task's card,
 // CSP violations, and the screens tests' pictures and axe scans. Tests only.
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import {
@@ -431,13 +431,26 @@ export async function picture(
   name: string,
   options: {
     readonly fullPage?: boolean;
-    /** The page shows no folder of this machine, only a fixture's under a test home: no mask. */
-    readonly unmasked?: true;
+    /**
+     * The page shows no folder of this machine, only a fixture's under this home of the test's
+     * own: no mask, and the home reads as ~, as a person's own does.
+     */
+    readonly home?: string;
   } = {},
 ): Promise<void> {
   if (!pictures()) return;
-  const { unmasked, ...shot } = options;
-  if (unmasked === true) {
+  const { home, ...shot } = options;
+  if (home !== undefined) {
+    const page = "goto" in target ? target : target.page();
+    await page.evaluate(
+      (homes) => {
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+          for (const at of homes) node.nodeValue = node.nodeValue?.split(at).join("~") ?? null;
+        }
+      },
+      [...new Set([realpathSync(home), home])],
+    );
     const path = test.info().outputPath(name);
     if ("goto" in target) await target.screenshot({ path, ...shot });
     else await target.screenshot({ path });
