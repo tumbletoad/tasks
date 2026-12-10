@@ -4,7 +4,7 @@
 // agent's text: Markdown that is never HTML, links made safe (markdown.tsx), a long one folded at
 // ten lines until More. The state line is announced politely as it changes, so Stop's outcome is
 // heard where Stop was pressed.
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { Run } from "../api.ts";
 import { classes } from "../app/css.ts";
 import { FileStrip, withFiles } from "../files/Files.tsx";
@@ -12,6 +12,7 @@ import type { EntryFile } from "../files/files.ts";
 import { useT } from "../i18n/intl.tsx";
 import { sayMsg } from "../row/say.ts";
 import css from "./Task.module.css";
+import { useFold } from "./fold.tsx";
 import { Markdown } from "./markdown.tsx";
 import { runView, type RunOn } from "./runs.ts";
 
@@ -22,7 +23,6 @@ const styles = classes(css, [
   "stop",
   "said",
   "question",
-  "more",
   "error",
   "text",
   "again",
@@ -44,53 +44,23 @@ export interface RunBodyProps {
   readonly reply?: ((more: ReactNode) => ReactNode) | undefined;
 }
 
-/** `text`, drawn by `children`, clamped at ten lines with More when it is longer. */
+/** A text drawn by `children`, folded with More when it is long. */
 function Folded({
-  text,
   className,
   part,
   children,
 }: {
-  readonly text: string;
   readonly className: string;
   readonly part: string;
   readonly children: ReactNode;
 }) {
-  const t = useT();
-  const box = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
-  const [long, setLong] = useState(false);
-  useLayoutEffect(() => {
-    const element = box.current;
-    if (element === null || open) return;
-    const measure = () => {
-      setLong(element.scrollHeight > element.clientHeight + 1);
-    };
-    measure();
-    // A narrower window wraps the same text onto more lines.
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => {
-      observer.disconnect();
-    };
-  }, [text, open]);
+  const { box, more } = useFold();
   return (
     <div className={className}>
-      <div ref={box} data-clamped={!open} data-part={part}>
+      <div {...box} data-part={part}>
         {children}
       </div>
-      {long || open ? (
-        <button
-          type="button"
-          className={styles.more}
-          aria-expanded={open}
-          onClick={() => {
-            setOpen(!open);
-          }}
-        >
-          {t(open ? "task.less" : "task.more")}
-        </button>
-      ) : null}
+      {more}
     </div>
   );
 }
@@ -118,7 +88,7 @@ export function Asked({
   const [before, after] = t("run.asked", { words: "\u0000" }).split("\u0000");
   return (
     <>
-      <Folded text={words ?? ""} className={styles.askedBox} part={part}>
+      <Folded className={styles.askedBox} part={part}>
         <p className={styles.asked} dir="auto">
           {words === null ? (
             t(node ? "run.askedNode" : "run.askedTask")
@@ -220,7 +190,6 @@ export function RunBody({ run, label, onStop, onContinue, on = "task", reply }: 
             </p>
           )}
           <Folded
-            text={said.text}
             className={said.kind === "question" ? styles.question : styles.said}
             part="run-said"
           >

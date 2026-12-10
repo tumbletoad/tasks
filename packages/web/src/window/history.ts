@@ -71,20 +71,30 @@ export function standWindowsOnTheirViews(router: {
 }
 
 /**
- * The task's window: `(task)` opens it, or follows to another task when one is open; `()` closes
- * it; `(undefined, true)` drops a task that does not exist from the URL.
+ * How the window's task changes: `follow` (the default) stands a new entry on the one before, so
+ * Back returns to it; `walk` (to the next task in the list) takes the entry's place, so Back still
+ * closes the window however far the person walked; `gone` drops a task that does not exist.
  */
-export function useTaskWindow(): (task: Pick<TaskRow, "ref"> | undefined, gone?: boolean) => void {
+export type WindowStep = "follow" | "walk" | "gone";
+
+/**
+ * The task's window: `(task)` opens it, or follows to another task when one is open; `()` closes
+ * it; `(undefined, "gone")` drops a task that does not exist from the URL.
+ */
+export function useTaskWindow(): (
+  task: Pick<TaskRow, "ref"> | undefined,
+  step?: WindowStep,
+) => void {
   const navigate = useNavigate();
   const router = useRouter();
 
   return useCallback(
-    (task, gone = false) => {
+    (task, step = "follow") => {
       const now = router.state.location;
       const search = now.search as Search;
       const depth = now.state.window ?? 0;
       if (task === undefined) {
-        if (!gone && depth > 0) {
+        if (step !== "gone" && depth > 0) {
           router.history.go(-depth);
           return;
         }
@@ -98,15 +108,17 @@ export function useTaskWindow(): (task: Pick<TaskRow, "ref"> | undefined, gone?:
         return;
       }
       if (search["task"] === task.ref) return;
-      const from = search["task"];
+      const walk = step === "walk";
+      const from = walk ? now.state.behind : search["task"];
       void navigate({
         to: ".",
         search: (prev: Search) => ({ ...withoutTask(prev), task: task.ref }),
         state: {
           ...kept(now.state),
-          window: depth + 1,
+          window: walk ? depth : depth + 1,
           ...(typeof from === "string" ? { behind: from } : {}),
         },
+        replace: walk,
         // The list stays where it is under the window.
         resetScroll: false,
       } as never);

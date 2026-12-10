@@ -778,3 +778,23 @@ export const lastUsed = ({
       : {}),
   };
 };
+
+/**
+ * What every run of an agent's routine starts with besides its agent: the model, effort, options
+ * and access the person chose for it. Each one absent is the app's own, and full access.
+ */
+export type RoutineChoice = Omit<LastUsed, "open" | "run">;
+
+/** A routine's choice from its stored JSON text: none when there is none. */
+export function routineChoiceOf(text: unknown): RoutineChoice | undefined {
+  if (typeof text !== "string") return undefined;
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
+  const choice = lastUsed({ ...value, open: undefined, run: undefined });
+  return Object.keys(choice).length === 0 ? undefined : choice;
+}

@@ -22,7 +22,7 @@ import {
   type PlannedRequest,
   type RoundPlan,
 } from "./protocol.ts";
-import { REVISION_1_3 } from "./steps.ts";
+import { REVISION_1_4 } from "./steps.ts";
 
 const SESSIONS = 10;
 
@@ -40,7 +40,7 @@ const STATUSES = ["open", "review", "blocked", "backlog"] as const;
 
 /** How the round ends, before the plan is built (the plan makes the chosen point reachable). */
 export function chooseKill(rng: Rng, ledger: Ledger): Kill {
-  if (ledger.revision === REVISION_1_3 && rng.chance(0.75)) {
+  if (ledger.revision === REVISION_1_4 && rng.chance(0.75)) {
     // The space migrates when the writer opens: kill inside the migration or its barrier backup.
     // A space migrates once (and again after a restore of its barrier backup), so most of those
     // rounds stop inside it.

@@ -2733,9 +2733,21 @@ const ROUTINE_FIELDS: Readonly<Record<string, readonly string[]>> = {
     "tz",
     "agent",
     "words",
+    "choice",
     "role",
   ],
-  change: ["title", "brief", "description", "priority", "rule", "start", "tz", "agent", "words"],
+  change: [
+    "title",
+    "brief",
+    "description",
+    "priority",
+    "rule",
+    "start",
+    "tz",
+    "agent",
+    "words",
+    "choice",
+  ],
 };
 
 /** The command routine.manage's call sends, with the routine it is for. */
@@ -2762,7 +2774,7 @@ async function routineCommand(call: Call): Promise<{ id: string; sent: TreeComma
   // An empty agent is the person: their routine takes no words for an agent.
   const agent =
     input["agent"] === "" ? { instance: null, instruction: null } : given("agent", "instance");
-  const who = { ...agent, ...given("words", "instruction") };
+  const who = { ...agent, ...given("words", "instruction"), ...given("choice") };
   if (action === "make") {
     if (rule === undefined) throw invalid("rule", "make takes a schedule");
     const made = { ...schedule, tz: typeof input["tz"] === "string" ? input["tz"] : zoneOf(call) };

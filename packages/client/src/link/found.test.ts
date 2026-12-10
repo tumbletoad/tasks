@@ -85,6 +85,22 @@ describe("[S5.phone.search-all] what the computer found is shown under the phone
     expect(shown).toEqual([]);
   });
 
+  test("a finished subtask is the subtask of its task while the phone holds that task, by the reference the answer names", () => {
+    const found = foundOf(
+      searchAnswerOf(
+        reply(2, [
+          task("5", "completed", { under: "M-1" }),
+          task("6", "completed", { under: "M-9" }),
+        ]),
+      ),
+    );
+    const shown = foundShown(found, new Map([["1", liveRow("1")]]), new Set(), new Map(), nodes);
+    expect(shown.map((f) => [f.row.id, f.row.above, f.row.parent])).toEqual([
+      ["5", "1", "sp_1"],
+      ["6", undefined, "sp_1"],
+    ]);
+  });
+
   test("the answer goes with the link and with the words it was asked for", () => {
     const asked = { q: "lantern", answer: searchAnswerOf(reply(0, [])) };
     expect(answerFor(asked, " lantern ", true)).toBe(asked.answer);

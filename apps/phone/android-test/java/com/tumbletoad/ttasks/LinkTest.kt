@@ -714,11 +714,15 @@ class LinkTest {
   }
 
   /**
-   * What only the computer found stands under the phone's own: a finished task, and an open one by
-   * a word in its description, with where it matched. The finished one opens read-only, done.
+   * What only the computer found stands under the phone's own: a finished task, a dropped one, and
+   * an open one by a word in its description, with where it matched. The finished one opens
+   * read-only, done, its status Checked off; the dropped one's says Dropped. Moved to the Trash on
+   * the computer, the finished one leaves the results at once, and restored, it comes back.
    */
   @Test
   fun searchesAll() {
+    unmark("found-shown")
+    unmark("found-gone")
     val device = launch()
     shown(device, "Connected")
     place(device, "Search").click()
@@ -735,8 +739,132 @@ class LinkTest {
     device.wait(Until.findObject(By.desc("Done: Fixture lantern finished").checked(true)), WAIT_MS)
       ?: failed(device, "the finished task's card does not show it done")
     if (device.hasObject(By.desc("Write a note"))) failed(device, "a finished task found on the computer takes a note")
+    device.wait(Until.findObject(inCard(By.text("Checked off"))), WAIT_MS)
+      ?: failed(device, "the finished task's status does not say Checked off")
     device.pressBack()
     if (!device.wait(Until.gone(By.text("Close")), WAIT_MS)) failed(device, "the card stayed open")
+    tap(device, By.text("Fixture lantern dropped"))
+    device.wait(Until.findObject(inCard(By.text("Dropped"))), WAIT_MS)
+      ?: failed(device, "the dropped task's status does not say Dropped")
+    device.pressBack()
+    if (!device.wait(Until.gone(By.text("Close")), WAIT_MS)) failed(device, "the dropped task's card stayed open")
+    // The harness moves it to the Trash once this is marked, and restores it once it is gone.
+    shown(device, "Fixture lantern finished")
+    mark("found-shown")
+    if (!device.wait(Until.gone(By.text("Fixture lantern finished")), WAIT_MS)) {
+      failed(device, "a task moved to the Trash on the computer stayed in the results")
+    }
+    shown(device, "Fixture open task with a word inside")
+    picture(device, "search-trashed.png")
+    mark("found-gone")
+    shown(device, "Fixture lantern finished")
+  }
+
+  /**
+   * A subtask's own subtask, three cards deep in one sheet: each card's path names the task it is
+   * part of, and Back goes one card at a time, then closes the sheet. Checked off on its card, its
+   * status says so at once, and Undo takes it back. Found by Search, a subtask's card opens its task
+   * from that name, and Back returns to the subtask. Checked off there and its task opened from its
+   * name before Undo is over, the subtask's card leaves alone: the task stays, and Back closes.
+   */
+  @Test
+  fun subtaskTrail() {
+    val device = launch()
+    shown(device, "Connected")
+    place(device, "Search").click()
+    val field = device.wait(Until.findObject(By.clazz("android.widget.EditText")), WAIT_MS)
+      ?: failed(device, "no search field")
+    field.text = "move house"
+    tap(device, By.text(HOUSE))
+    expand(device)
+    (device.wait(Until.findObject(inSteps(By.text(KITCHEN))), WAIT_MS) ?: failed(device, "no subtask to open")).click()
+    (device.wait(Until.findObject(inSteps(By.text(PLATES))), WAIT_MS) ?: failed(device, "no subtask of the subtask to open")).click()
+    holds(device, "the subtask's subtask did not open over its task", frontIs(PLATES))
+    // Its path names its task, the subtask it was opened from.
+    device.wait(Until.findObject(inCard(By.text(KITCHEN))), WAIT_MS) ?: failed(device, "the card does not name its task")
+    picture(device, "subtask-trail.png")
+
+    // Checked off on its card: the status says so at once, and Undo takes it back.
+    val status = listOf("Open", "New").firstOrNull { device.hasObject(inCard(By.text(it))) }
+      ?: failed(device, "the card shows no status")
+    (device.wait(Until.findObject(inCard(By.desc("Done: $PLATES"))), WAIT_MS) ?: failed(device, "no check on the card")).click()
+    device.wait(Until.findObject(inCard(By.text("Checked off"))), WAIT_MS)
+      ?: failed(device, "the status did not say Checked off at the check-off")
+    if (device.hasObject(inCard(By.text(status)))) failed(device, "the status still says $status")
+    picture(device, "card-checked.png")
+    (device.wait(Until.findObject(inCard(By.text("Undo"))), WAIT_MS) ?: failed(device, "no Undo on the card")).click()
+    device.wait(Until.findObject(inCard(By.text(status))), WAIT_MS)
+      ?: failed(device, "the status did not go back to $status at Undo")
+    if (device.hasObject(inCard(By.text("Checked off")))) failed(device, "the status still says Checked off after Undo")
+
+    // Back, one card at a time.
+    device.pressBack()
+    holds(device, "Back from the subtask's subtask did not return to the subtask", frontIs(KITCHEN))
+    device.wait(Until.findObject(inCard(By.text(HOUSE))), WAIT_MS) ?: failed(device, "the subtask's card does not name its task")
+    picture(device, "trail-back.png")
+    device.pressBack()
+    holds(device, "the next Back did not return to the task", frontIs(HOUSE))
+    device.pressBack()
+    holds(device, "Back at the first card did not close the sheet") { bar(device) == -1 }
+    shown(device, "move house")
+
+    // Found by Search, a subtask's card names its task, which opens over it; Back takes it off.
+    field.text = "plates"
+    tap(device, By.text(PLATES))
+    holds(device, "the found subtask did not open", frontIs(PLATES))
+    (device.wait(Until.findObject(inCard(By.text(KITCHEN))), WAIT_MS) ?: failed(device, "the found subtask does not name its task")).click()
+    holds(device, "the name did not open the task", frontIs(KITCHEN))
+    device.pressBack()
+    holds(device, "Back from the task did not return to the subtask", frontIs(PLATES))
+    (device.wait(Until.findObject(inCard(By.desc("Done: $PLATES"))), WAIT_MS) ?: failed(device, "no check on the found subtask")).click()
+    device.wait(Until.findObject(inCard(By.text("Undo"))), WAIT_MS) ?: failed(device, "no Undo on the card")
+    (device.wait(Until.findObject(inCard(By.text(KITCHEN))), WAIT_MS) ?: failed(device, "the checked-off subtask does not name its task")).click()
+    holds(device, "the name did not open the task during Undo", frontIs(KITCHEN))
+    holds(device, "Undo did not end") { !device.hasObject(By.text("Undo")) }
+    if (bar(device) == -1) failed(device, "the sheet closed when the subtask under the task left")
+    holds(device, "the task did not stay in front when the subtask under it left", frontIs(KITCHEN))
+    device.pressBack()
+    holds(device, "Back from the task did not close the sheet") { bar(device) == -1 }
+    shown(device, "plates")
+  }
+
+  /**
+   * Whether the card in front is `title`'s, of the three in the trail: each one's Subtasks list the
+   * next, and a card under the front one is not on the screen.
+   */
+  private fun frontIs(title: String): () -> Boolean = {
+    val trail = listOf(HOUSE, KITCHEN, PLATES)
+    val next = trail.getOrNull(trail.indexOf(title) + 1)
+    val device = UiDevice.getInstance(instrumentation)
+    device.hasObject(inCard(By.desc("Done: $title"))) &&
+      trail.all { it == next || !device.hasObject(inSteps(By.text(it))) } &&
+      (next == null || device.hasObject(inSteps(By.text(next))))
+  }
+
+  /**
+   * Taps what `selector` finds, found again when the list drew it anew in between, as Search's
+   * results are when the computer's answer arrives.
+   */
+  private fun tap(device: UiDevice, selector: androidx.test.uiautomator.BySelector) {
+    repeat(3) {
+      val target = device.wait(Until.findObject(selector), WAIT_MS) ?: failed(device, "nothing to tap")
+      try {
+        target.click()
+        return
+      } catch (stale: androidx.test.uiautomator.StaleObjectException) {
+        device.waitForIdle()
+      }
+    }
+    failed(device, "what was to be tapped kept being drawn anew")
+  }
+
+  /** A file the harness waits for, to act on the computer at that moment. */
+  private fun mark(name: String) {
+    instrumentation.targetContext.getExternalFilesDir(null)?.let { java.io.File(it, name).writeText("") }
+  }
+
+  private fun unmark(name: String) {
+    instrumentation.targetContext.getExternalFilesDir(null)?.let { java.io.File(it, name).delete() }
   }
 
   /** With the computer away, Search finds what the phone holds and says what waits for the computer. */
@@ -838,5 +966,10 @@ class LinkTest {
 
     /** The head of a question that waits for the person, at the top of its card. */
     const val ASKS = "Question from An agent"
+
+    /** A task, its subtask and the subtask's own, as the harness adds them. */
+    const val HOUSE = "Fixture move house"
+    const val KITCHEN = "Fixture pack the kitchen"
+    const val PLATES = "Fixture wrap the plates"
   }
 }

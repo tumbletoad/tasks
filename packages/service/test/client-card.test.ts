@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import {
   forgetReads,
+  foundShown,
   Outbox,
   spaceSession,
   type Keep,
@@ -200,6 +201,35 @@ describe("[S5.phone.card] a task's card on the phone reads its detail, its Knowl
       await until(() => s.seen.view?.left.get(trashed.id) === "trash");
       expect(s.seen.view?.tasks.has(done.id)).toBe(false);
       expect(s.seen.view?.tasks.has(trashed.id)).toBe(false);
+      s.live.stop();
+    },
+  );
+
+  test(
+    "[S5.phone.search-all] a finished task Search found on the computer goes as it moves to the Trash, and comes back as it is restored",
+    { timeout: 120_000 },
+    async () => {
+      const { key, saved } = await pairedPhone(w, "Found trashed");
+      const task = await w.added("Fixture marigold finished");
+      const base = async () => (await w.op("task.get", { task: task.ref })).result?.["as_of"];
+      await op("task.finish", { task: task.ref, base: await base() });
+      const s = started(key, saved);
+      await until(() => s.seen.view?.live === true);
+      const answer = await s.live.searchAll("marigold");
+      if (answer?.kind !== "found") throw new Error("the computer did not answer the search");
+      /** The titles Search shows from that one answer, against the phone's rows now. */
+      const shown = () => {
+        const view = s.seen.view;
+        if (view === undefined) return [];
+        return foundShown(answer.found, view.tasks, new Set(), view.left, view.nodes).map(
+          (f) => f.row.title,
+        );
+      };
+      expect(shown()).toEqual(["Fixture marigold finished"]);
+      await op("task.delete", { tasks: [task.ref], base: await base() });
+      await until(() => shown().length === 0);
+      await op("task.delete", { tasks: [task.ref], restore: true, base: await base() });
+      await until(() => shown().length === 1);
       s.live.stop();
     },
   );

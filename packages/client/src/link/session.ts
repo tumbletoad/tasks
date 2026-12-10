@@ -81,7 +81,10 @@ export interface SpaceView {
   readonly landing: readonly Landing[];
   /** The last capture the computer took: its request ID and what it asked for. */
   readonly added: { readonly request: string; readonly draft: CaptureDraft } | undefined;
-  /** How each task that left lately went, as the feed showed it: finished, or to the Trash. */
+  /**
+   * How each task that left lately went, as the feed showed it: finished, or to the Trash, until it
+   * comes back. A finished task the feed does not show is told too as it goes to the Trash.
+   */
   readonly left: ReadonlyMap<string, "done" | "trash">;
   /** What agents changed lately, newest first, as the page's Changes reads it. */
   readonly changes: readonly TaskChange[];
@@ -401,11 +404,16 @@ export function spaceSession(options: SessionOptions): SpaceSession {
     }
     if (outcome.kind === "applied") {
       frame({ changes: outcome.changes, reset: false });
+      // Any task, the finished ones the feed does not show too: one that Search found on the
+      // computer goes as it moves to the Trash, and comes back as it is restored.
       for (const change of outcome.changes) {
         const after = change.after as TaskRow | undefined;
-        if (change.type !== "task" || change.before === undefined || after === undefined) continue;
+        if (change.type !== "task" || after === undefined) continue;
+        left.delete(change.id);
         if (after.deleted_at !== undefined) left.set(change.id, "trash");
-        else if (after.lifecycle !== "active") left.set(change.id, "done");
+        else if (change.before !== undefined && after.lifecycle !== "active") {
+          left.set(change.id, "done");
+        }
       }
       // The last few are enough: a card open on one of them hears it at once.
       for (const id of [...left.keys()].slice(0, Math.max(0, left.size - 50))) left.delete(id);

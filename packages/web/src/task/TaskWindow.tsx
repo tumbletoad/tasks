@@ -52,6 +52,7 @@ import { FolderChip, folderHere } from "./FolderChip.tsx";
 import { AreaPicker } from "./AreaPicker.tsx";
 import { moverOf, PathEnd, WindowPath } from "./WindowPath.tsx";
 import { TaskTools, useOpener } from "./TaskTools.tsx";
+import { useFold } from "./fold.tsx";
 import { LINK_REL, Markdown } from "./markdown.tsx";
 import { useSourceWrites, type SourceWrites } from "./sourceWrites.ts";
 import { useNoteWrites, type NoteWrites } from "./noteWrites.ts";
@@ -73,7 +74,10 @@ import { KeptActions } from "../edit/KeptActions.tsx";
 import { Unsaved } from "../edit/Unsaved.tsx";
 import { useEditState, useEdits } from "../edit/useEdits.ts";
 import { KeptTitles } from "../row/KeptTitles.tsx";
-import { MoreIcon } from "../app/Icons.tsx";
+import { ChevronIcon, MoreIcon } from "../app/Icons.tsx";
+import { useMachine } from "../app/machine.ts";
+import { actionOf, ariaKeys, isMac, keysOf } from "../keys/keymap.ts";
+import { useKeyLabel } from "../keys/labels.ts";
 import { WindowFrame, toolClass, type FrameMove } from "../window/Window.tsx";
 import { Reply } from "./Reply.tsx";
 import { Thread } from "./Thread.tsx";
@@ -97,7 +101,6 @@ const styles = classes(css, [
   "outcome",
   "description",
   "penned",
-  "more",
   "links",
   "link",
   "icon",
@@ -107,6 +110,7 @@ const styles = classes(css, [
   "acts",
   "hairline",
   "line",
+  "walk",
 ]);
 const line = classes(folderCss, ["act"]);
 const chip = classes(chipCss, ["facts"]);
@@ -145,6 +149,13 @@ export interface TaskWindowProps {
   readonly onClose?: (() => void) | undefined;
   /** Into the side panel from a window, or out of it as a window. */
   readonly move?: FrameMove | undefined;
+  /**
+   * The way to the task before and after it in the list beneath the window, none at an end; none
+   * at all for a task the list does not show.
+   */
+  readonly walk?:
+    | { readonly previous: (() => void) | undefined; readonly next: (() => void) | undefined }
+    | undefined;
 }
 
 /** Two texts a person reads as the same: case, spacing and a closing full stop aside. */
@@ -500,9 +511,7 @@ export function Description({
   readonly partial: boolean;
 }) {
   const t = useT();
-  const box = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
-  const [long, setLong] = useState(false);
+  const fold = useFold();
   const { live } = useContext(Session);
   const space = live.spaceId ?? "";
   // The pen or Add that opens the box: a box closed by a key gives the focus back to it.
@@ -515,26 +524,6 @@ export function Description({
     write !== undefined && !partial,
   );
   const [text, saved] = useSaved(read, base);
-  useLayoutEffect(() => {
-    const element = box.current;
-    const words = element?.firstElementChild ?? null;
-    if (element === null || words === null || open) return;
-    const measure = () => {
-      // Folded only when half a line or more would be hidden: a line drawn a little taller than
-      // the rest (inline code, a list's bullet in Firefox) is no reason for More.
-      const style = getComputedStyle(element);
-      const lines = Number(style.getPropertyValue("--fold")) + 0.5;
-      setLong(words.getBoundingClientRect().height > lines * parseFloat(style.lineHeight));
-    };
-    measure();
-    // The words' own size, which the fold does not cap: it changes with what makes them fit or
-    // not, a picture that loads or fails and a window of another width included.
-    const observer = new ResizeObserver(measure);
-    observer.observe(words);
-    return () => {
-      observer.disconnect();
-    };
-  }, [text, open, editing]);
   // The person's refused words, kept in sight while the box is open again to put them in.
   const notSaved =
     write === undefined ? null : (
@@ -589,7 +578,7 @@ export function Description({
     <>
       <div className={styles.description} data-part="context" {...asks(onAsk, t("ask.tip"))}>
         <div className={styles.penned}>
-          <div ref={box} data-clamped={long && !open} data-fact="">
+          <div {...fold.box} data-fact="">
             <Markdown text={text} />
           </div>
           {write === undefined ? null : (
@@ -603,18 +592,7 @@ export function Description({
             />
           )}
         </div>
-        {long || open ? (
-          <button
-            type="button"
-            className={styles.more}
-            aria-expanded={open}
-            onClick={() => {
-              setOpen(!open);
-            }}
-          >
-            {t(open ? "task.less" : "task.more")}
-          </button>
-        ) : null}
+        {fold.more}
       </div>
       {notSaved}
     </>
@@ -860,6 +838,68 @@ function TaskPath({
   );
 }
 
+/**
+ * Up to the previous task in the list beneath and down to the next, as `k` and `j` move in the
+ * list. Both stand while the list shows the task, after the task's own tools, so they keep their
+ * place through a walk however those change; the way past an end is off.
+ */
+function Walk({
+  previous,
+  next,
+}: {
+  readonly previous: (() => void) | undefined;
+  readonly next: (() => void) | undefined;
+}) {
+  const t = useT();
+  const { singleKeys } = useMachine();
+  const keyLabel = useKeyLabel();
+  const ways = useRef({ previous, next });
+  ways.current = { previous, next };
+  // On the window and after the page's own handlers: a key a field or a menu took is theirs.
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      const action = actionOf(event, "window", singleKeys);
+      if (action !== "next-task" && action !== "previous-task") return;
+      event.preventDefault();
+      ways.current[action === "next-task" ? "next" : "previous"]?.();
+    };
+    window.addEventListener("keydown", key);
+    return () => {
+      window.removeEventListener("keydown", key);
+    };
+  }, [singleKeys]);
+  const button = (
+    way: "previous" | "next",
+    id: "previous-task" | "next-task",
+    go: (() => void) | undefined,
+  ) => {
+    const label = t(way === "next" ? "window.next" : "window.previous");
+    const keys = keysOf(id, singleKeys);
+    const first = keys[0];
+    return (
+      <button
+        type="button"
+        className={toolClass}
+        data-part={`window-${way}`}
+        aria-label={label}
+        aria-keyshortcuts={ariaKeys(keys, isMac())}
+        data-tip={first === undefined ? label : t("keys.tip", { tip: label, key: keyLabel(first) })}
+        disabled={go === undefined}
+        onClick={go}
+      >
+        <ChevronIcon />
+      </button>
+    );
+  };
+  return (
+    <span className={styles.walk} data-part="window-walk">
+      {button("previous", "previous-task", previous)}
+      {button("next", "next-task", next)}
+    </span>
+  );
+}
+
 /** The rare actions: the task's link to the clipboard, and the move to the Trash. */
 function TaskMenu({ task, still }: { readonly task: TaskRow; readonly still: boolean }) {
   const t = useT();
@@ -915,6 +955,7 @@ export function TaskWindow({
   onBack,
   onClose,
   move,
+  walk,
 }: TaskWindowProps) {
   const t = useT();
   const clock = useClock(false);
@@ -1139,6 +1180,7 @@ export function TaskWindow({
                 actions={actions}
               />
             )}
+            {walk === undefined ? null : <Walk previous={walk.previous} next={walk.next} />}
             <TaskMenu task={task} still={still} />
           </>
         }

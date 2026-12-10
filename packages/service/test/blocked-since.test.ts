@@ -112,7 +112,7 @@ describe("[A5.3.5.service.blocked-step] the step to Blocked between a move to Op
       { backupDir: backups, now: () => THURSDAY - DAY },
       {},
     );
-    expect(migrated).toMatchObject({ state: "migrated", to: { major: 1, minor: 3 } });
+    expect(migrated).toMatchObject({ state: "migrated", to: { major: 1, minor: 4 } });
     const older = await treeHost(folder, Date.now, { made: true });
     try {
       const stored = () =>

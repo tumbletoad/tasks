@@ -6,10 +6,12 @@ import { TREE_STEP } from "../src/tree/schema.ts";
 import { NODE_LAUNCHES_STEP } from "./1001-node-launches.ts";
 import { ATTACHMENTS_STEP } from "./1002-attachments.ts";
 import { BLOCKED_STEP } from "./1003-blocked.ts";
+import { ROUTINE_CHOICE_STEP } from "./1004-routine-choice.ts";
 
 export const SCHEMA_STEPS: readonly SchemaStep[] = [
   TREE_STEP,
   NODE_LAUNCHES_STEP,
   ATTACHMENTS_STEP,
   BLOCKED_STEP,
+  ROUTINE_CHOICE_STEP,
 ];

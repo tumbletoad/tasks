@@ -100,7 +100,8 @@ function scenarioOf(chosen: FakeCodexCase): {
 const folder = process.env["FAKE_CODEX_CASES"];
 const task = process.env[ADDED.task];
 const chosen = take(folder, task);
-const scenario = { ...scenarioOf(chosen), cwd: process.cwd() };
+// An ask of the models runs with no task: it lists the fixture's models, as Codex lists its own.
+const scenario = { ...scenarioOf(chosen), cwd: process.cwd(), models: task === undefined };
 // The request reaches the server in `turn/start`, never on its command line: the answer is made
 // from it as it arrives, before the replay sends the answer.
 const input = new PassThrough();

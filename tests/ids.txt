@@ -514,6 +514,7 @@ A4.3.11.9.run.crash
 A4.3.11.9.run.folder
 A4.3.11.9.run.queue
 A4.3.11.9.run.restored
+A4.3.11.9.run.routine-choice
 A4.3.11.9.run.routine-look
 A4.3.11.9.run.service
 A4.3.11.9.run.stop-unknown
@@ -819,6 +820,7 @@ A5.routines.store
 A5.routines.today
 A5.routines.web.agent-line
 A5.routines.web.card
+A5.routines.web.choice
 A5.routines.web.lists
 A5.routines.web.new
 A5.routines.web.places
@@ -907,6 +909,7 @@ A7.3.12.m5-06.e2e.outside
 A7.3.12.m5-06.e2e.screens
 A7.3.12.m5-06.e2e.settled
 A7.3.12.m5-06.e2e.task-links
+A7.3.12.m5-06.e2e.walk
 A7.3.12.m5-07.e2e.keys
 A7.3.12.m5-07.e2e.reload
 A7.3.12.m5-07.e2e.screens
@@ -986,6 +989,7 @@ A7.3.12.settings.e2e.menu
 A7.3.12.settings.e2e.restore
 A7.3.12.settings.e2e.scale
 A7.3.12.settings.find
+A7.3.12.web.walk
 A7.3.12.welcome.e2e.tempo
 A7.3.12.window-width.e2e
 A7.3.13.e2e.own-links
@@ -1137,6 +1141,7 @@ S2.tree.routines
 S2.tree.routines.agent-reads
 S2.tree.routines.agent-rights
 S2.tree.routines.agent-runs
+S2.tree.routines.choice
 S2.tree.routines.run-start
 S2.tree.routines.service
 S2.tree.run-ends

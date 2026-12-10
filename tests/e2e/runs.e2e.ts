@@ -110,7 +110,12 @@ test.describe("[M6.page.e2e.run] Run from the page, with and without words, and 
     );
     await expect(first.locator('[data-part="run-said"]')).toContainText(`Asked: ${WORK_ON_IT}`);
     // The agent's list is Markdown, rendered as the thread renders text.
-    await expect(first.locator('[data-part="run-said"] li')).toHaveText("They match since Sunday.");
+    await expect(first.locator('[data-part="run-said"] li').first()).toHaveText(
+      "They match since Sunday.",
+    );
+    // Nine lines, six drawn a little taller by their inline code: nothing is hidden, so no More.
+    await expect(first.locator('[data-part="run-said"] li')).toHaveCount(7);
+    await expect(first.getByRole("button", { name: "More" })).toHaveCount(0);
 
     // With words, from the keyboard: the field clears once the service queued the run.
     const composer = composerOf(page, ref);
@@ -140,13 +145,16 @@ test.describe("[M6.page.e2e.run] Run from the page, with and without words, and 
     await said.locator("li").last().scrollIntoViewIfNeeded();
     await expect(said.locator("li").last()).toBeInViewport();
 
-    // The person's other agent is one click away, on the chip beside Run.
+    // The person's other agent is one click away, on the chip beside Run; its models stay open
+    // beside it, and Escape closes the menu.
     const pick = async (account: string) => {
       await stripOf(page, ref).locator('[data-part="agent"]').click();
       await page
         .getByRole("listbox", { name: "Agents" })
         .getByRole("option", { name: account, exact: true })
         .click();
+      await page.keyboard.press("Escape");
+      await expect(page.locator('[data-part="agent-menu"]')).toHaveCount(0);
     };
     await pick(OTHER_LABEL.replace(/^.* · /u, ""));
     await expect(runButton(page, ref)).toHaveCount(0);
