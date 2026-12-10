@@ -1,6 +1,7 @@
 // What the side panel holds in a space: its tabs, the one shown, whether it is open and whether it
 // takes the main view's place. Kept for this browser per space, so a reload finds it as it was;
-// its width is kept once for the browser, as the side menu's. What is read back is untrusted
+// its width is kept once for the browser, as the side menu's, as a share of the room it divides with
+// the main view, so a window of any width keeps the proportion. What is read back is untrusted
 // (another page served at this origin could have written it): each tab is read by its shape.
 import { useCallback, useMemo, useState } from "react";
 import { browserKept } from "../kept.ts";
@@ -119,6 +120,8 @@ export interface PanelMoves {
   /** Closes a tab: the next one shows, else the one before it. */
   readonly close: (ref: string) => void;
   readonly closeOthers: (ref: string) => void;
+  /** Puts a tab at place `to` of the row. */
+  readonly move: (ref: string, to: number) => void;
   readonly setOpen: (open: boolean) => void;
   readonly setWide: (wide: boolean) => void;
   /** A tab's thing is known by a newer title. */
@@ -135,11 +138,12 @@ export function usePanelState(space: string): readonly [PanelState, PanelMoves] 
   if (state.space !== space) setState({ space, panel });
   const change = useCallback(
     (next: (before: PanelState) => PanelState) => {
-      setState((known) => {
-        const before = known.space === space ? known.panel : readPanel(space);
+      setState(() => {
+        // Made to what is kept, not to what this page last read: another of the browser's tabs on
+        // this space may have changed it since, and its change stays.
+        const before = readPanel(space);
         const after = next(before);
-        if (after === before) return known;
-        browserKept.keep(nameOf(space), JSON.stringify(after));
+        if (after !== before) browserKept.keep(nameOf(space), JSON.stringify(after));
         return { space, panel: after };
       });
     },
@@ -181,6 +185,14 @@ export function usePanelState(space: string): readonly [PanelState, PanelMoves] 
           return tabs.length === before.tabs.length ? before : { ...before, tabs, shown: ref };
         });
       },
+      move: (ref, to) => {
+        change((before) => {
+          const tab = before.tabs.find((t) => t.ref === ref);
+          if (tab === undefined || before.tabs.indexOf(tab) === to) return before;
+          const rest = before.tabs.filter((t) => t !== tab);
+          return { ...before, tabs: [...rest.slice(0, to), tab, ...rest.slice(to)] };
+        });
+      },
       setOpen: (open) => {
         change((before) =>
           before.open === open ? before : { ...before, open, wide: open && before.wide },
@@ -220,22 +232,23 @@ export function usePanelState(space: string): readonly [PanelState, PanelMoves] 
   return [panel, moves];
 }
 
-/** In CSS pixels: the narrowest a tab's task reads at, the usual, and the room the list keeps. */
+/** In CSS pixels: the narrowest a tab's task reads at, and the room the list keeps. */
 export const PANEL_LEAST = 400;
-export const PANEL_USUAL = 560;
 export const LIST_LEAST = 640;
-const WIDTH_NAME = "panel.width";
+const SHARE_NAME = "panel.width";
 
-/** The person's width for the panel, kept once for the browser. */
-export function usePanelWidth(): readonly [number, (width: number | undefined) => void] {
+/** The share of the room the person gave the panel, kept once for the browser; none for half. */
+export function usePanelShare(): readonly [
+  number | undefined,
+  (share: number | undefined) => void,
+] {
   const [kept, setKept] = useState(() => {
-    const value = Number(browserKept.read(WIDTH_NAME));
-    return Number.isFinite(value) && value >= PANEL_LEAST ? Math.round(value) : PANEL_USUAL;
+    const value = Number(browserKept.read(SHARE_NAME));
+    return value > 0 && value < 1 ? value : undefined;
   });
-  const set = useCallback((width: number | undefined) => {
-    const next = width === undefined ? PANEL_USUAL : Math.max(PANEL_LEAST, Math.round(width));
-    setKept(next);
-    browserKept.keep(WIDTH_NAME, width === undefined ? undefined : String(next));
+  const set = useCallback((share: number | undefined) => {
+    setKept(share);
+    browserKept.keep(SHARE_NAME, share === undefined ? undefined : String(share));
   }, []);
   return [kept, set];
 }

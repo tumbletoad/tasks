@@ -60,6 +60,7 @@ Press `g`, then:
 |---|---|
 | ← and → | Previous tab, next tab |
 | Home, End | First tab, last tab |
+| Ctrl+Shift+← and Ctrl+Shift+→ | Move the tab a place to the left or the right |
 | Delete | Close the tab |
 | Esc | Back to the list |
 

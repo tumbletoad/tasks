@@ -51,7 +51,7 @@
   "file.unread": "{name} could not be read.",
   "panel.unread": "{ref} could not be read. It is read again in a minute.",
   "panel.width": "Side panel width",
-  "panel.widthTip": "Drag to change the side panel's width. Double-click for the usual width.",
+  "panel.widthTip": "Drag to change the side panel's width. Double-click for half the room.",
   "nav.today": "Today",
   "nav.inbox": "Inbox",
   "nav.open": "Open",

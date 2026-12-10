@@ -2,16 +2,18 @@
 // order), or its first row's when no row is current yet. A key or a link outside the list lands
 // there, so j, k and the arrows work at once.
 
+/** Whether `element` is in the side panel or in its row of tabs, wherever the row stands. */
+export const inPanel = (element: Element | null | undefined): boolean =>
+  element?.closest('aside[data-panel], [data-part="panel-tabs"]') != null;
+
 /**
  * The pane `element` stands in: the side panel's shown tab, or else the main view. Keys and the
  * focus stay in the pane they start in.
  */
 export function paneOf(element: Element | null): HTMLElement | null {
-  const panel = element?.closest("aside[data-panel]");
-  if (panel !== null && panel !== undefined) {
-    return panel.querySelector<HTMLElement>("[data-pane]");
-  }
-  return document.getElementById("main");
+  return inPanel(element)
+    ? document.querySelector<HTMLElement>("aside[data-panel] [data-pane]")
+    : document.getElementById("main");
 }
 
 /**
