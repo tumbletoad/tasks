@@ -204,7 +204,7 @@ async function uploaded(window: Locator, count: number): Promise<void> {
 }
 
 test.describe("[A1.5.attachments.bar.e2e] The prompt bar takes files", () => {
-  test("a pasted picture stands as a chip at the caret and a preview above the text; taking either away takes both; the note keeps the file where its chip stood", async ({
+  test("a pasted picture stands as a chip at the caret and a preview above the text; taking either away takes both; the note shows the picture where its chip stood", async ({
     page,
     world,
   }) => {
@@ -249,12 +249,15 @@ test.describe("[A1.5.attachments.bar.e2e] The prompt bar takes files", () => {
     await expectWords(composer, /^See \[\]\(attachment:\d\) for the frame$/u);
     await uploaded(window, 1);
 
-    // Enter saves the note with the file where its chip stood, shown there and under the note.
+    // Enter saves the note with the picture where its chip stood, shown there and only there.
     await page.keyboard.press("Enter");
     await expectWords(composer, "", { timeout: SLOW_MS });
     await expect(tilesOf(window)).toHaveCount(0);
     const saved = noteWith(window, "for the frame");
-    await expect(saved.locator('[data-md] [data-part="file"]')).toContainText("frame-sketch.png");
+    await expect(saved.locator('[data-md] [data-part="placed"]')).toHaveAccessibleName(
+      /^Show frame-sketch\.png, /u,
+    );
+    await expect(saved.locator('[data-part="files"]')).toHaveCount(0);
     // The service names a kept file by its own ID.
     expect(await notes(world, ref)).toEqual([
       expect.stringMatching(

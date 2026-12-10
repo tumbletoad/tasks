@@ -12,14 +12,15 @@
   display: none;
 }
 
-/* The description: the agent's understanding, in text-2, clamped at ten lines until More. */
+/* The description: the agent's understanding, in text-2, folded at ten lines until More. */
 .description {
+  --fold: 10;
   color: var(--k-text-2);
   line-height: 1.3125rem;
 }
 
-.description > [data-clamped="true"] {
-  max-height: calc(10 * 1.3125rem);
+.description [data-clamped="true"] {
+  max-height: calc(var(--fold) * 1.3125rem);
   overflow: hidden;
 }
 
@@ -1040,4 +1041,9 @@ a + .muted,
 .menuItem[data-focus-visible] {
   outline: 2px solid var(--k-focus);
   outline-offset: -2px;
+}
+
+/* A reference in a text, such as M-14, reads as one word: it never breaks at its hyphen. */
+.reference {
+  white-space: nowrap;
 }

@@ -12,6 +12,7 @@ import { browserKept } from "./kept.ts";
 import {
   forgetTask,
   keepDraft,
+  keepDraftFiles,
   keepNote,
   keepRefusedText,
   keepTextDraft,
@@ -19,8 +20,10 @@ import {
   keptTitles,
   letGo,
   onUnsent,
+  readDraftFiles,
   readTextDraft,
   readTitleDraft,
+  textHolder,
   unsavedKeeper,
   unsentOf,
   unsentTasks,
@@ -174,6 +177,46 @@ describe("[A5.trash.web.unsent] every unsent word goes through one module", () =
     expect(listed()).toEqual(["text: Call him today", "text: Call the landlord first"]);
     forgetTask(SPACE, TASK);
     expect(unsentOf(SPACE)).toEqual([]);
+  });
+
+  test("a text's pictures stay while a draft of it names them, of any tab, and go with the last one or with the task", () => {
+    const holder = textHolder(TASK, "description");
+    const file = (slot: number) => ({
+      id: `0b6f7f3e-6a1c-4c55-9d3e-2f7f5f1d9a1${String(slot)}`,
+      slot,
+      name: `shot ${String(slot)}.png`,
+      type: "image/png",
+      size: 1000,
+      inline: true,
+    });
+    keepDraftFiles(SPACE, holder, [file(1), file(2)]);
+    keepTextDraft(SPACE, TASK, "description", {
+      typed: "Before ![](attachment:1) and ![](attachment:2)",
+      before: "Before",
+    });
+    keepRefusedText(SPACE, TASK, "description", {
+      typed: "Refused ![](attachment:2)",
+      before: "Before",
+    });
+    // The draft went with its save: the refused words still name the second picture.
+    letGo(SPACE, {
+      kind: "text",
+      task: TASK,
+      part: "description",
+      text: "Before ![](attachment:1) and ![](attachment:2)",
+    });
+    expect(readDraftFiles(SPACE, holder).map((one) => one.slot)).toEqual([2]);
+    letGo(SPACE, {
+      kind: "text",
+      task: TASK,
+      part: "description",
+      text: "Refused ![](attachment:2)",
+      refused: true,
+    });
+    expect(readDraftFiles(SPACE, holder)).toEqual([]);
+    keepDraftFiles(SPACE, holder, [file(3)]);
+    forgetTask(SPACE, TASK);
+    expect(readDraftFiles(SPACE, holder)).toEqual([]);
   });
 
   test("a change of any kind, made here or in another tab, is heard; a kept edit let go anywhere is told to the tab that kept it", () => {

@@ -584,12 +584,12 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Use when an entry of a task lists a file you need, such as a screenshot: copies it to a folder of its own on this computer and returns its path to read.",
+      "description": "Use when an entry lists a file you need, or a text names one as (attachment:at_…), such as a screenshot: copies it to a folder of its own on this computer and returns its path to read.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
           "file": {
-            "description": "The file's ID, as the entry that carries it lists it",
+            "description": "The file's ID, as an entry lists it or a text names it",
             "maxLength": 29,
             "pattern": "^at_[0-9a-hjkmnp-tv-z]{26}$",
             "type": "string"

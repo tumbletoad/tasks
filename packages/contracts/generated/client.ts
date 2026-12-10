@@ -19,6 +19,10 @@ export function createClient(transport: ClientTransport) {
       /** Correct the words of a note or a log entry. The words before stay in the history. */
       edit: (input: InputOf<"entry.edit">): Promise<OutputOf<"entry.edit">> => call("entry.edit", input),
     },
+    file: {
+      /** The name, type and size of the files a text names by ID. */
+      list: (input: InputOf<"file.list">): Promise<OutputOf<"file.list">> => call("file.list", input),
+    },
     folder: {
       /** Give a project or a task its folder on this machine, or make a project for a folder. */
       manage: (input: InputOf<"folder.manage">): Promise<OutputOf<"folder.manage">> => call("folder.manage", input),
@@ -62,6 +66,10 @@ export function createClient(transport: ClientTransport) {
     receipt: {
       /** The stored result of a write, by its request_id, in the caller's own writer scope. */
       get: (input: InputOf<"receipt.get">): Promise<OutputOf<"receipt.get">> => call("receipt.get", input),
+    },
+    ref: {
+      /** What the references a text names are: a task, a page or a routine, and its title. */
+      list: (input: InputOf<"ref.list">): Promise<OutputOf<"ref.list">> => call("ref.list", input),
     },
     routine: {
       /** Make, change, pause, check off, skip or finish a routine: a task that comes back. Or make it a task again. */

@@ -30,7 +30,8 @@
 //   POST /api/v1/machine/project_folder  a project's folder here, and the machines with one
 //   POST /api/v1/files/upload    a file's bytes into the space's store, before the write that
 //                                attaches it (files.ts)
-//   POST /api/v1/files/read      an attached file's bytes, which the page shows from a blob:
+//   POST /api/v1/files/read      a file's bytes, typed as a picture or plain bytes, which the page
+//                                shows from a blob: address
 //
 // A connection counts as unauthenticated until a request on it presents a live token (or its
 // upgrade a live ticket); then it counts against that token, and a revocation of the token closes
@@ -918,8 +919,8 @@ export class HttpApp {
     }
     const input = await this.#readBody(req, res);
     try {
-      const bytes = await readFileBytes(spaces, space, copy, input);
-      this.#send(res, port, 200, bytes, "application/octet-stream");
+      const { bytes, type } = await readFileBytes(spaces, space, copy, input);
+      this.#send(res, port, 200, bytes, type);
     } catch (error) {
       this.#failed(res, port, "files", error);
     }

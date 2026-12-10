@@ -12,6 +12,7 @@
 // write nothing: the answer says which, with the start of the page and a cursor to read it all.
 import { z } from "zod";
 import { defineEntry, under } from "../define.ts";
+import { FileId, Uploads } from "../files.ts";
 import { safeLine, safeText } from "../safe-text.ts";
 import { EXCERPT_CHARS, LIBRARY_BUDGET, PAGE_LIMITS, ReadCursor } from "../pages.ts";
 import {
@@ -60,6 +61,9 @@ const PageWriteInput = z.strictObject({
   body: safeText(user.body).describe("create, set: Markdown").optional(),
   source: SourceInput.describe("create: a source on `on`, not a page").optional(),
   description: safeText(user.body).describe("set on a node: its description, whole").optional(),
+  uploads: Uploads.describe(
+    "set: files uploaded first, named in the body or description as attachment:N",
+  ).optional(),
   old: safeText(agent.words)
     .describe("edit: the exact words in the page now, standing once")
     .optional(),
@@ -102,6 +106,10 @@ export const PageWriteResult = z.strictObject({
       ref: z.string().max(40).describe("A task's reference, a project's ID, or space"),
     })
     .describe("What holds the page now, as a read names it")
+    .optional(),
+  files: z
+    .array(FileId)
+    .describe("set: the IDs of the files the text placed, in the order given")
     .optional(),
   found: z
     .int()
@@ -160,7 +168,7 @@ export const pageWrite = defineEntry({
   input: PageWriteInput,
   agent: {
     required: ["why"],
-    hidden: ["from_seq"],
+    hidden: ["from_seq", "uploads"],
     max: [
       ["title", agent.title],
       ["brief", agent.brief],
@@ -173,7 +181,7 @@ export const pageWrite = defineEntry({
   output: PageWriteResult,
   faces: {
     ui: true,
-    cli: { verb: "page", positional: ["action", "target"], exclude: ["task"] },
+    cli: { verb: "page", positional: ["action", "target"], exclude: ["task", "uploads"] },
     mcp: {
       tool: "write_page",
       title: "Write a page",

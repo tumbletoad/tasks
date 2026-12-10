@@ -4,6 +4,7 @@
 // Undo or Ctrl+Z puts the words before back: words are a nuisance to type again.
 import { useContext, useMemo } from "react";
 import type { Client } from "@ttasks/contracts/generated/client.ts";
+import type { UploadedFile } from "../api.ts";
 import { Session } from "../context.ts";
 import type { Edits } from "../edit/edits.ts";
 import { useEdits } from "../edit/useEdits.ts";
@@ -19,7 +20,13 @@ type TextWrite = (task: Task, words: string, base: string | undefined) => Promis
 
 export interface TextWrites {
   readonly brief: TextWrite;
-  readonly description: TextWrite;
+  /** With the pictures the words name as `attachment:N`. */
+  readonly description: (
+    task: Task,
+    words: string,
+    base: string | undefined,
+    uploads?: readonly UploadedFile[],
+  ) => Promise<unknown>;
   /** A note's or a log entry's words, by its reference (n3, l4). */
   readonly entry: (task: Task, entry: string, words: string, base: string) => Promise<unknown>;
 }
@@ -43,12 +50,13 @@ function textWrites(client: Client, edits: Pick<Edits, "write">): TextWrites {
         { id: "toast.taskBrief", values: { thing: task.title } },
         base,
       ),
-    description: (task, words, base) =>
+    description: (task, words, base, uploads) =>
       write(
         (request, sent) =>
           client.task.update({
             task: task.ref,
             description: { mode: "replace", text: words },
+            ...(uploads === undefined ? {} : { uploads: [...uploads] }),
             ...(sent === undefined ? {} : { base: sent }),
             request_id: request,
           }),

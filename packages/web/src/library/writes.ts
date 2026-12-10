@@ -3,6 +3,7 @@
 // page's other edits, from the base the screen read. A page's words, its Trash and a node's texts
 // are Undo's kinds, as a task's words are: their toasts offer Undo. A new page offers none.
 import { useContext, useMemo } from "react";
+import type { UploadedFile } from "../api.ts";
 import { Session } from "../context.ts";
 import { useEdits } from "../edit/useEdits.ts";
 import type { Msg } from "../row/model.ts";
@@ -16,7 +17,13 @@ export interface LibraryWrites {
   /** A page's title, brief or body, whole. */
   readonly page: (
     ref: string,
-    set: { readonly title?: string; readonly brief?: string; readonly body?: string },
+    set: {
+      readonly title?: string;
+      readonly brief?: string;
+      readonly body?: string;
+      /** The pictures the body names as `attachment:N`. */
+      readonly uploads?: readonly UploadedFile[];
+    },
     base: string | undefined,
   ) => Promise<unknown>;
   /** Writes the version change `seq` made back, as a new edit over the body read at `base`. */
@@ -26,7 +33,12 @@ export interface LibraryWrites {
   /** The space's, an area's or a project's brief or description, whole. */
   readonly node: (
     target: string,
-    set: { readonly brief?: string; readonly description?: string },
+    set: {
+      readonly brief?: string;
+      readonly description?: string;
+      /** The pictures the description names as `attachment:N`. */
+      readonly uploads?: readonly UploadedFile[];
+    },
     base: string | undefined,
   ) => Promise<unknown>;
   /** The person's text for agents on the space, an area or a project, whole; empty takes it away. */
@@ -55,13 +67,14 @@ export function useLibraryWrites(): LibraryWrites {
                 : undefined,
           )
           .then((value) => ("target" in value ? value.target : "")),
-      page: (ref, set, base) =>
+      page: (ref, { uploads, ...set }, base) =>
         write(
           (request, sent) =>
             calls.page.write({
               action: "set",
               target: ref,
               ...set,
+              ...(uploads === undefined ? {} : { uploads: [...uploads] }),
               ...(sent === undefined ? {} : { base: sent }),
               request_id: request,
             }),
@@ -92,13 +105,14 @@ export function useLibraryWrites(): LibraryWrites {
           (request) => calls.page.write({ action: "restore", target: ref, request_id: request }),
           { id: "toast.pageRestoredFromTrash", values: { ref } },
         ),
-      node: (target, set, base) =>
+      node: (target, { uploads, ...set }, base) =>
         write(
           (request, sent) =>
             calls.page.write({
               action: "set",
               target,
               ...set,
+              ...(uploads === undefined ? {} : { uploads: [...uploads] }),
               ...(sent === undefined ? {} : { base: sent }),
               request_id: request,
             }),

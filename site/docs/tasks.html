@@ -46,15 +46,18 @@ Drag either side edge of the window to make it narrower or wider: every window o
 width from then on, in this browser. Double-click the edge for the usual width.</p>
 <p>Right-click a task or a routine in a list to change its status, star it, copy its link or move it
 to the Trash without opening it.</p>
-<p>A link to a task, a page, a routine or a project of this space, pasted into a description, a note
-or a page, opens it in TTasks as its other links do, and shows its reference, such as M-14, or the
+<p>A reference such as M-14 in a description, a note, a page or an agent&#39;s words is a link to that
+task, page or routine when this space holds it, and shows its title when you point at it. Another
+system&#39;s key of the same shape, such as PROJ-14, stays text. A link to a task, a page, a routine or
+a project of this space, pasted in, opens it in TTasks the same way and shows its reference, or the
 project&#39;s name. A link to anywhere else opens in a new browser tab.</p>
 <h2 id="what-a-task-holds">What a task holds</h2>
 <ul>
 <li><strong>Title</strong>: click it to correct it.</li>
 <li><strong>Brief</strong>: one line on what the task is as it stands now, so you and an agent can tell at a
 glance whether to read on.</li>
-<li><strong>Description</strong>: what deserves more words.</li>
+<li><strong>Description</strong>: what deserves more words. A screenshot or another picture can stand in it:
+see <a href="#pictures-in-a-text">Pictures in a text</a>.</li>
 <li><strong>Subtasks</strong>: smaller tasks under the task, each checked off by itself.</li>
 <li><strong>Knowledge</strong>: the pages and sources that belong to this task. <strong>+ Page</strong> writes a new page.</li>
 <li><strong>Updates</strong>: everything on the task, oldest first: who made it, your notes, what agents logged,
@@ -81,10 +84,18 @@ the box. The box keeps your words and files when you close the window or reload.
 <pre><code class="language-sh">ttasks note M-14 &quot;The export, as the clinic sees it&quot; --files screenshot.png
 </code></pre>
 <p>An agent that works on the task reads the note&#39;s files, and attaches its own the same way.</p>
-<p>In the window, a note shows each picture as a small preview: click it to see it large, and to
-save it. Any other file shows its name and size: click it to save it. A Markdown file, a text file
+<p>In the window, a note shows a picture where its text names it, and each other picture as a small
+preview under it: click one to see it large, and to save it. Any other file shows its name and size: click it to save it. A Markdown file, a text file
 or a picture can also be read in the side panel, beside your work: see
 <a href="side-panel.html">Keep work beside the list</a>.</p>
+<h2 id="pictures-in-a-text">Pictures in a text</h2>
+<p>A task&#39;s or a project&#39;s description, a page and a new task&#39;s description can hold pictures
+(PNG, JPEG, GIF or WebP) of up to 25 MB each. While you write, paste one, drop it on the box, or
+pick it with the picture button beside <strong>Preview</strong>. It uploads at once and stands in the words
+where you put it, as <code>![its name](attachment:1)</code>: change the name in brackets to say what it
+shows, or delete the line to take it out. The text saves once its pictures are there. Saved, each
+stands where the text places it at a calm size: click it to see it large, and to save it.</p>
+<p>An agent that reads the text reads where each picture stands, and can open it.</p>
 <p>With an agent app set up, <strong>Open</strong> at the top of the window opens the task in it, and <strong>Run</strong>
 beside the field hands what you typed to an agent that works in the background. See
 <a href="open-in-an-agent.html">Hand a task to an agent</a>.</p>

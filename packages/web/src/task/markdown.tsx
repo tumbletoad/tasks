@@ -2,31 +2,53 @@
 // agents and arrive from emails, tickets and chats, so they are untrusted text. They are parsed
 // here into React elements from a small subset: paragraphs with their line breaks, `#` lines as
 // strong lines (no heading elements in the task), lists, quotes, fenced code, inline code,
-// emphasis and links. Where the text names one of its entry's files (contracts' file-references.ts),
-// the file's chip stands (files/Files.tsx). Nothing is ever HTML: raw HTML in the text shows as the
-// text it is, React escapes every string, and no string reaches `innerHTML`, so there is nothing to sanitise and
-// Trusted Types are never asked. A link opens only through an allowed scheme (`https:`, `http:`,
-// `mailto:`, `safeHref`), in a new tab with no opener and no referrer; any other link is its text.
-// A link to the space on screen opens in the page instead, as the page's own links do.
+// emphasis and links. A reference the space holds, such as M-14, links to its task, page or
+// routine with its title as the tip; the service says which (ref.list), and any other stays text,
+// so another system's key of the same shape never leads nowhere. Where the text names a file of
+// the space (contracts' file-references.ts), a picture stands as itself and any other file as its
+// chip (files/Files.tsx), by what the service says the file is; in a Preview, a picture not yet
+// saved stands by its slot. Nothing is ever HTML: raw HTML in the text shows as the text it is,
+// React escapes every string, and no string reaches `innerHTML`, so there is nothing to sanitise
+// and Trusted Types are never asked. A link opens only through an allowed scheme (`https:`,
+// `http:`, `mailto:`, `safeHref`), in a new tab with no opener and no referrer; any other link is
+// its text. A link to the space on screen opens in the page instead, as the page's own links do.
 import { Link, useRouter } from "@tanstack/react-router";
-import { createContext, useContext, type ReactNode } from "react";
-import { replaceReferences } from "@ttasks/contracts/file-references";
+import { createContext, useContext, useSyncExternalStore, type ReactNode } from "react";
+import { fileReferences, replaceReferences } from "@ttasks/contracts/file-references";
+import { REFS_PER_CALL } from "@ttasks/contracts/limits";
 import { Session, type SessionValue } from "../context.ts";
-import { FileChip } from "../files/Files.tsx";
-import type { EntryFile } from "../files/files.ts";
+import {
+  DraftPictures,
+  DraftPlaced,
+  FileChip,
+  PlacedPicture,
+  type DraftPicture,
+} from "../files/Files.tsx";
+import { isPicture, useFileFacts, type EntryFile } from "../files/files.ts";
 import { PageLink } from "../library/parts.tsx";
 import { linkWay, usePanel, usePanelClick } from "../panel/context.ts";
 import { safeHref } from "../row/model.ts";
+import { classes } from "../app/css.ts";
+import { asked } from "../store/asked.ts";
 import { useLive } from "../store/hooks.ts";
-import { addressed, type Addressed } from "../window/address.ts";
+import { addressed, withWindow, type Addressed } from "../window/address.ts";
 import { WindowLink } from "../window/WindowLink.tsx";
+import css from "./Task.module.css";
+
+const styles = classes(css, ["reference"]);
 
 /** A source or content link opens with no opener and no referrer. */
 export const LINK_REL = ["noopener", "noreferrer"].join(" ");
 
+/** A reference such as M-14 on its own, not part of a longer word. */
+const REFERENCE = /(?<![\w-])[A-Z]{1,6}-[1-9][0-9]{0,9}(?![\w-])/u;
+
 /** Inline tokens are looked for in this order at each place; the earliest match wins. */
-const INLINE =
-  /\uE000(\d{1,3})\uE001|`([^`\n]+)`|\[([^\]\n]{1,500})\]\(([^()\s]{1,2000})\)|\*\*([^*\n]+)\*\*|(?<![\w_])__([^_\n]+)__(?![\w_])|(?<![\w*])\*([^*\n]+)\*(?!\w)|(?<![\w_])_([^_\n]+)_(?!\w)|(https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"])/gu;
+const INLINE = new RegExp(
+  /\uE000(\d{1,3})\uE001|`([^`\n]+)`|\[([^\]\n]{1,500})\]\(([^()\s]{1,2000})\)|\*\*([^*\n]+)\*\*|(?<![\w_])__([^_\n]+)__(?![\w_])|(?<![\w*])\*([^*\n]+)\*(?!\w)|(?<![\w_])_([^_\n]+)_(?!\w)|(https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"])/u
+    .source + `|(${REFERENCE.source})`,
+  "gu",
+);
 
 /** How deep emphasis may nest inside emphasis: beyond it, the rest is text. */
 const MAX_DEPTH = 4;
@@ -48,24 +70,95 @@ function TextLink({
   href,
   address,
   label,
+  tip = address,
+  names,
 }: {
   readonly href: string;
+  /** What the text says: the shown words of a link without a label. */
   readonly address: string;
   readonly label: ReactNode;
+  readonly tip?: string;
+  /**
+   * What it names in the space, with its title, when the text says it by reference rather than by
+   * address: the title is the tip, and a screen reader says it after the reference.
+   */
+  readonly names?: Addressed & { readonly title: string };
 }) {
   // A text drawn outside a space's session (a test's) has no space of its own.
   const space = (useContext(Session) as SessionValue | undefined)?.live.spaceId;
   const preview = useContext(InPreview);
   const own =
-    space === undefined || preview ? undefined : addressed(href, space, location.hostname);
+    space === undefined || preview
+      ? undefined
+      : (names ?? addressed(href, space, location.hostname));
   if (space === undefined || own === undefined) {
     return (
-      <a href={href} target="_blank" rel={LINK_REL} data-tip={address}>
+      <a
+        href={href}
+        target="_blank"
+        rel={LINK_REL}
+        className={names === undefined ? undefined : styles.reference}
+        data-tip={tip}
+        aria-description={names?.title}
+      >
         {label ?? address}
       </a>
     );
   }
-  return <OwnLink space={space} own={own} address={address} label={label} />;
+  return (
+    <OwnLink
+      space={space}
+      own={own}
+      address={address}
+      tip={tip}
+      description={names?.title}
+      label={label}
+    />
+  );
+}
+
+/** What a reference names that the space holds, with its title. */
+type Held = {
+  readonly kind: "task" | "page" | "routine";
+  readonly ref: string;
+  readonly title: string;
+};
+
+/**
+ * What the references the texts name are, as the space holds them. What one names can change (a
+ * routine stops repeating, a task is renamed), so a text drawn anew asks again.
+ */
+const useHeld = asked<Held>(
+  async (api, refs) =>
+    new Map((await api.client.ref.list({ refs: [...refs] })).refs.map((held) => [held.ref, held])),
+  REFS_PER_CALL,
+  true,
+);
+
+const NO_CHANGES = () => () => undefined;
+
+/**
+ * The references of the space on screen that `text` names, loosely: which of them link is the
+ * renderer's to decide, so code or emphasis around one costs at most a question.
+ */
+function useOwnRefs(text: string): string[] {
+  const live = (useContext(Session) as SessionValue | undefined)?.live;
+  const prefixNow = () => live?.getState().space?.ref_prefix;
+  const prefix = useSyncExternalStore(live?.subscribe ?? NO_CHANGES, prefixNow, prefixNow);
+  if (prefix === undefined) return [];
+  return [...new Set(text.match(new RegExp(`(?<![A-Z])${prefix}-[1-9][0-9]{0,9}`, "gu")))];
+}
+
+/** A reference the space holds: a link to its task, page or routine, as its address would be. */
+function RefLink({ held }: { readonly held: Held }) {
+  const space = (useContext(Session) as SessionValue | undefined)?.live.spaceId ?? "";
+  const href =
+    held.kind === "routine"
+      ? withWindow(location.href, "routine", held.ref)
+      : `/s/${space}/${held.kind}/${held.ref}`;
+  return (
+    <TextLink href={href} address={held.ref} label={undefined} tip={held.title} names={held} />
+  );
 }
 
 /**
@@ -76,11 +169,15 @@ function OwnLink({
   space,
   own,
   address,
+  tip,
+  description,
   label,
 }: {
   readonly space: string;
   readonly own: Addressed;
   readonly address: string;
+  readonly tip: string;
+  readonly description: string | undefined;
   readonly label: ReactNode;
 }) {
   const click = usePanelClick();
@@ -91,7 +188,7 @@ function OwnLink({
     return (
       <a
         href={own.href}
-        data-tip={address}
+        data-tip={tip}
         onClick={(event) => {
           if (linkWay(event, panel !== undefined) === "browser") return;
           event.preventDefault();
@@ -103,12 +200,16 @@ function OwnLink({
     );
   }
   const { kind, ref } = own;
+  // A link that shows its thing's reference keeps it whole.
+  const whole = label === undefined && kind !== "project" ? styles.reference : undefined;
   if (kind === "task") {
     return (
       <Link
         to="/s/$space/task/$task"
         params={{ space, task: ref }}
-        data-tip={address}
+        className={whole}
+        data-tip={tip}
+        aria-description={description}
         onClick={(event) => {
           click(event, { kind, ref });
         }}
@@ -119,40 +220,75 @@ function OwnLink({
   }
   if (kind === "page") {
     return (
-      <PageLink page={{ ref, title: ref }} tip={address}>
+      <PageLink
+        page={{ ref, title: description ?? ref }}
+        className={whole}
+        tip={tip}
+        description={description}
+      >
         {label ?? ref}
       </PageLink>
     );
   }
   const shown = kind === "project" ? (nodes.get(ref)?.title ?? address) : ref;
   return (
-    <WindowLink of={kind} value={ref} tip={address}>
+    <WindowLink of={kind} value={ref} className={whole} tip={tip} description={description}>
       {label ?? shown}
     </WindowLink>
   );
 }
 
-/** The files the text names, in the order of the marks that stand in their places. */
-type Files = readonly EntryFile[];
+/** What stands where the text names a file. */
+type Place =
+  | { readonly kind: "file"; readonly file: EntryFile; readonly label: string }
+  | { readonly kind: "draft"; readonly picture: DraftPicture }
+  /** The service is asked what the file is. */
+  | { readonly kind: "asked" };
+
+/** The places, in the order of the marks that stand in them. */
+type Files = readonly Place[];
+
+/** What the text names that the space holds: its files by place, and its references. */
+interface Known {
+  readonly places: Files;
+  /** By reference: null for one the space holds nothing by, undefined while it is asked. */
+  readonly refs: ReadonlyMap<string, Held | null>;
+}
 
 /**
- * The text with a mark where it names one of `files`, to be drawn as that file's chip: the rule of
- * what is a reference is the one storage reads by, so code stays text.
+ * The text with a mark where it names a file `find` knows, to be drawn as that file: the rule of
+ * what is a reference is the one storage reads by, so code stays text. Any other stays as written.
  */
-function placeFiles(text: string, files: Files): { text: string; placed: Files } {
-  const placed: EntryFile[] = [];
-  if (files.length === 0) return { text, placed };
-  const marked = replaceReferences(text, ({ target }) => {
-    const file = files.find((one) => one.id === target);
-    if (file === undefined) return undefined;
-    placed.push(file);
+function placeFiles(
+  text: string,
+  find: (target: string, label: string) => Place | undefined,
+): { text: string; placed: Files } {
+  const placed: Place[] = [];
+  const marked = replaceReferences(text, ({ target, opening }) => {
+    const place = find(target, opening.replace(/^!?\[/u, ""));
+    if (place === undefined) return undefined;
+    placed.push(place);
     return `\uE000${String(placed.length - 1)}\uE001`;
   });
   return { text: marked, placed };
 }
 
-/** The inline content of one line of text. */
-function inline(text: string, files: Files, key = "i", depth = 0): ReactNode[] {
+/** A place in the text: a picture as itself, any other file as its chip. */
+function Placed({ place }: { readonly place: Place }) {
+  if (place.kind === "asked") return null;
+  if (place.kind === "draft") return <DraftPlaced picture={place.picture} />;
+  return isPicture(place.file) ? (
+    <PlacedPicture file={place.file} label={place.label} />
+  ) : (
+    <FileChip file={place.file} />
+  );
+}
+
+/**
+ * The inline content of one line of text. Inside a link's label (`linked`), a reference stays text:
+ * a link holds no link.
+ */
+function inline(text: string, known: Known, key = "i", depth = 0, linked = false): ReactNode[] {
   const out: ReactNode[] = [];
   let at = 0;
   let n = 0;
@@ -160,17 +296,20 @@ function inline(text: string, files: Files, key = "i", depth = 0): ReactNode[] {
     const start = match.index;
     if (start > at) out.push(text.slice(at, start));
     const k = `${key}.${String((n += 1))}`;
-    const [whole, place, code, label, url, bold1, bold2, em1, em2, bare] = match;
-    const inner = (s: string) => (depth >= MAX_DEPTH ? [s] : inline(s, files, k, depth + 1));
-    const file = place === undefined ? undefined : files[Number(place)];
-    if (file !== undefined) out.push(<FileChip key={k} file={file} />);
+    const [whole, place, code, label, url, bold1, bold2, em1, em2, bare, ref] = match;
+    const inner = (s: string, inLink = linked) =>
+      depth >= MAX_DEPTH ? [s] : inline(s, known, k, depth + 1, inLink);
+    const file = place === undefined ? undefined : known.places[Number(place)];
+    const held = ref === undefined || linked ? undefined : known.refs.get(ref);
+    if (file !== undefined) out.push(<Placed key={k} place={file} />);
     else if (code !== undefined) out.push(<code key={k}>{code}</code>);
-    else if (label !== undefined && url !== undefined) out.push(link(inner(label), url, k));
+    else if (label !== undefined && url !== undefined) out.push(link(inner(label, true), url, k));
     else if (bold1 !== undefined || bold2 !== undefined)
       out.push(<strong key={k}>{inner(bold1 ?? bold2 ?? "")}</strong>);
     else if (em1 !== undefined || em2 !== undefined)
       out.push(<em key={k}>{inner(em1 ?? em2 ?? "")}</em>);
     else if (bare !== undefined) out.push(link(undefined, bare, k));
+    else if (held !== undefined && held !== null) out.push(<RefLink key={k} held={held} />);
     else out.push(whole);
     at = start + whole.length;
   }
@@ -179,11 +318,11 @@ function inline(text: string, files: Files, key = "i", depth = 0): ReactNode[] {
 }
 
 /** Lines joined with line breaks, each line's inline content. */
-function lines(list: readonly string[], files: Files, key: string): ReactNode[] {
+function lines(list: readonly string[], known: Known, key: string): ReactNode[] {
   const out: ReactNode[] = [];
   list.forEach((line, i) => {
     if (i > 0) out.push(<br key={`${key}.br${String(i)}`} />);
-    out.push(...inline(line, files, `${key}.${String(i)}`));
+    out.push(...inline(line, known, `${key}.${String(i)}`));
   });
   return out;
 }
@@ -219,7 +358,7 @@ function headingOf(line: string): string | undefined {
  * The blocks of a Markdown text, as React elements. With `headings`, a `#` line is a heading one
  * level below the screen's own (a page's title is its h1); otherwise a strong line, as in a task.
  */
-function markdown(text: string, headings: boolean, files: Files): ReactNode[] {
+function markdown(text: string, headings: boolean, known: Known): ReactNode[] {
   const all = text.replace(/\r\n?/gu, "\n").split("\n");
   const out: ReactNode[] = [];
   let i = 0;
@@ -253,15 +392,15 @@ function markdown(text: string, headings: boolean, files: Files): ReactNode[] {
       out.push(
         headings ? (
           level === 2 ? (
-            <h2 key={k}>{inline(heading, files, k)}</h2>
+            <h2 key={k}>{inline(heading, known, k)}</h2>
           ) : level === 3 ? (
-            <h3 key={k}>{inline(heading, files, k)}</h3>
+            <h3 key={k}>{inline(heading, known, k)}</h3>
           ) : (
-            <h4 key={k}>{inline(heading, files, k)}</h4>
+            <h4 key={k}>{inline(heading, known, k)}</h4>
           )
         ) : (
           <p key={k}>
-            <strong>{inline(heading, files, k)}</strong>
+            <strong>{inline(heading, known, k)}</strong>
           </p>
         ),
       );
@@ -277,7 +416,7 @@ function markdown(text: string, headings: boolean, files: Files): ReactNode[] {
       const k = key();
       out.push(
         <blockquote key={k}>
-          <p>{lines(body, files, k)}</p>
+          <p>{lines(body, known, k)}</p>
         </blockquote>,
       );
       continue;
@@ -297,7 +436,7 @@ function markdown(text: string, headings: boolean, files: Files): ReactNode[] {
       }
       const k = key();
       const children = items.map((item, j) => (
-        <li key={`${k}.${String(j)}`}>{lines(item, files, `${k}.${String(j)}`)}</li>
+        <li key={`${k}.${String(j)}`}>{lines(item, known, `${k}.${String(j)}`)}</li>
       ));
       out.push(ordered ? <ol key={k}>{children}</ol> : <ul key={k}>{children}</ul>);
       continue;
@@ -319,7 +458,7 @@ function markdown(text: string, headings: boolean, files: Files): ReactNode[] {
       i += 1;
     }
     const k = key();
-    out.push(<p key={k}>{lines(body, files, k)}</p>);
+    out.push(<p key={k}>{lines(body, known, k)}</p>);
   }
   return out;
 }
@@ -336,16 +475,32 @@ export function Markdown({
   readonly className?: string | undefined;
   /** A page's body: its `#` lines are headings. */
   readonly headings?: boolean;
-  /** The entry's files, which its text may name at a place. */
+  /** The entry's files, which its text may name at a place; the service is asked of any other. */
   readonly files?: readonly EntryFile[] | undefined;
   /** The Preview of a text being edited. */
   readonly preview?: boolean;
 }) {
-  const { text: marked, placed } = placeFiles(text, files ?? []);
+  const api = (useContext(Session) as SessionValue | undefined)?.api;
+  const drafts = useContext(DraftPictures);
+  const own = files ?? [];
+  const other = fileReferences(text)
+    .map((reference) => reference.target)
+    .filter((target) => target.startsWith("at_") && !own.some((file) => file.id === target));
+  const facts = useFileFacts(api, other);
+  const refs = useHeld(api, useOwnRefs(text));
+  const { text: marked, placed } = placeFiles(text, (target, label): Place | undefined => {
+    if (!target.startsWith("at_")) {
+      const picture = drafts.get(Number(target));
+      return picture === undefined ? undefined : { kind: "draft", picture };
+    }
+    const file = own.find((one) => one.id === target) ?? facts.get(target);
+    if (file === null || (file === undefined && api === undefined)) return undefined;
+    return file === undefined ? { kind: "asked" } : { kind: "file", file, label };
+  });
   return (
     <InPreview.Provider value={preview}>
       <div className={className} dir="auto" data-md="">
-        {markdown(marked, headings, placed)}
+        {markdown(marked, headings, { places: placed, refs })}
       </div>
     </InPreview.Provider>
   );

@@ -513,6 +513,22 @@ function keptTexts(space: string, owner: string): KeptText[] {
     });
 }
 
+/** Who keeps the pictures of `owner`'s text `part` beside its drafts (files/textPictures.tsx). */
+export const textHolder = (owner: string, part: TextPart): string => `${owner}.${part}`;
+
+/** Lets go of the pictures of `owner`'s text `part` that no draft of it, of any tab, still names. */
+function prunePictures(space: string, owner: string, part: TextPart): void {
+  const holder = textHolder(owner, part);
+  const files = readDraftFiles(space, holder);
+  if (files.length === 0) return;
+  const named = keptTexts(space, owner)
+    .filter((text) => text.part === part)
+    .map((text) => text.draft.typed)
+    .join("\n");
+  const left = shownFiles(named, files);
+  if (left.length !== files.length) keepDraftFiles(space, holder, left);
+}
+
 /** Words kept for `part` of `owner` outside an open editor: what the service refused, and drafts. */
 export interface KeptWords {
   readonly tab: string;
@@ -1054,7 +1070,9 @@ export function letGo(space: string, held: Held): void {
     }
     case "text": {
       const name = textName(space, held.task, held.part, held.tab, held.refused);
-      if (textOf(browserKept.json(name))?.typed === held.text) keep(name, undefined);
+      if (textOf(browserKept.json(name))?.typed !== held.text) return;
+      keep(name, undefined);
+      prunePictures(space, held.task, held.part);
       return;
     }
     case "edit": {
@@ -1081,8 +1099,11 @@ export function unsentTasks(space: string): string[] {
 /** Lets go of everything kept under `task`: a name that is no task's at all (leftovers.ts). */
 export function forgetTask(space: string, task: string): void {
   browserKept.keep(draftName(space, task), undefined);
-  browserKept.keep(filesName(space, task), undefined);
-  for (const name of browserKept.names(`${notePrefix(space, task)}.`)) {
+  for (const name of [
+    filesName(space, task),
+    ...browserKept.names(`${filesName(space, task)}.`),
+    ...browserKept.names(`${notePrefix(space, task)}.`),
+  ]) {
     browserKept.keep(name, undefined);
   }
   for (const name of [

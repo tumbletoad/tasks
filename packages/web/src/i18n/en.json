@@ -595,6 +595,8 @@
   "text.addBrief": "Add a brief",
   "text.addDescription": "Add a description",
   "text.preview": "Preview",
+  "text.addPicture": "Add a picture",
+  "text.notPicture": "{name} was not added: only a picture stands in a text.",
   "text.notSaved": "The words were not saved: they wait under the text.",
   "text.partial": "Only part of this is loaded here, so it is not corrected here",
   "thread.requestRemoved": "Request removed",

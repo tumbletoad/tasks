@@ -21,11 +21,15 @@ import {
   Warnings,
   UnderOutput,
 } from "../schemas.ts";
+import { Uploads } from "../files.ts";
 import { AS_OF_NEXT, M14, M31, PORTAL, requestId } from "./fixture.ts";
 
 const AddDraft = TaskDraft.extend({
   repeat: RepeatWords.describe(
     'Makes it a routine you do: "every saturday"; alone in its call',
+  ).optional(),
+  uploads: Uploads.describe(
+    "Files uploaded first, named in the description as attachment:N",
   ).optional(),
 });
 
@@ -83,11 +87,17 @@ export const taskAdd = defineEntry({
     "tasks.add",
   ],
   input: TaskAddInput,
-  agent: { max: under("tasks[]", DRAFT_AGENT_MAX) },
+  agent: { hidden: ["tasks[].uploads"], max: under("tasks[]", DRAFT_AGENT_MAX) },
   output: TaskAddResult,
   faces: {
     ui: true,
-    cli: { verb: "add", positional: ["title"], item: "tasks", short: { priority: "p" } },
+    cli: {
+      verb: "add",
+      positional: ["title"],
+      item: "tasks",
+      short: { priority: "p" },
+      exclude: ["uploads"],
+    },
     mcp: {
       tool: "add_tasks",
       title: "Add tasks",

@@ -12,6 +12,7 @@ export function WindowLink({
   className,
   part,
   tip,
+  description,
   children,
 }: {
   readonly of: "routine" | "project";
@@ -19,6 +20,8 @@ export function WindowLink({
   readonly className?: string | undefined;
   readonly part?: string | undefined;
   readonly tip?: string | undefined;
+  /** What a screen reader says after the link's name, when its tip says more. */
+  readonly description?: string | undefined;
   readonly children: ReactNode;
 }) {
   const href = useRouterState({ select: (s) => withWindow(s.location.href, of, value) });
@@ -31,6 +34,7 @@ export function WindowLink({
       data-part={part}
       data-ref={value}
       data-tip={tip}
+      aria-description={description}
       dir="auto"
       onClick={(event: MouseEvent<HTMLAnchorElement>) => {
         noteFollowed(event.currentTarget);

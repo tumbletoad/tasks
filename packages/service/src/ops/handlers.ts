@@ -170,7 +170,7 @@ import {
   type Face,
   type PathOf,
 } from "./errors.ts";
-import { handOut, readAttached, readPaths, type Upload } from "./files.ts";
+import { handOut, listAttached, readAttached, readPaths, type Upload } from "./files.ts";
 import type { FolderMarkers } from "./marker.ts";
 import { repoName } from "./repo.ts";
 import { SearchCursors } from "../search/cursors.ts";
@@ -204,6 +204,7 @@ import {
   readEffortLevels,
   readTaskProject,
   readTaskRef,
+  readHeld,
   readTitles,
   readLaunchNode,
   notFound,
@@ -2479,6 +2480,7 @@ function draftOf(
     if (typeof draft[key] === "string") out[key] = draft[key];
   }
   if (typeof draft["priority"] === "number") out["priority"] = draft["priority"];
+  if (draft["uploads"] !== undefined) out["uploads"] = draft["uploads"];
   // A star is for today, as task.update's.
   if (draft["focus"] === true) out["focus"] = today;
   const date = due(draft["due"], today, `${path}.due`);
@@ -3408,6 +3410,7 @@ const updateAnswer: Answer = async (view, stored) => {
     ...(updated && fields.includes("description")
       ? { description: appended ? ("appended" as const) : ("replaced" as const) }
       : {}),
+    ...(updated && record["files"] === true ? await madeFiles(view, stored) : {}),
     as_of: result.as_of,
     ...movedOf(result, names === undefined ? undefined : projectNames(names)),
     warnings: [...sourceWarnings(result, sources), ...result.warnings],
@@ -3983,6 +3986,7 @@ const pageAnswer: Answer = async (view, stored) => {
     ...(unapplied ? { found: done.found, excerpt } : {}),
     ...(unapplied && excerpt.endsWith(" chars)") ? { cursor: "b0" } : {}),
     ...(over === undefined || over.length === 0 ? {} : { over }),
+    ...(!unapplied && stored.answer?.["files"] === true ? await madeFiles(view, stored) : {}),
     as_of: stored.as_of,
     ...replayed(stored),
   };
@@ -4188,6 +4192,10 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
   "page.write": async (call) => {
     const { input } = call;
     const action = String(input["action"]);
+    // Files go with a set's text: any other action refuses them.
+    if (input["uploads"] !== undefined && action !== "set") {
+      throw invalid("uploads", "Files go with the body or the description that names them");
+    }
     const reader = readerOf(call.space);
     const space = await readSpace(reader);
     const text = (key: string): string | undefined =>
@@ -4253,6 +4261,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       case "set": {
         const found = await target();
         const from = input["from_seq"];
+        const uploads = input["uploads"] === undefined ? {} : { uploads: input["uploads"] };
         if ("page" in found) {
           sent = {
             command: "page.set",
@@ -4262,6 +4271,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
               ...(text("brief") === undefined ? {} : { brief: needs("brief") }),
               ...(text("body") === undefined ? {} : { body: needs("body") }),
               ...(typeof from === "number" ? { from_seq: from } : {}),
+              ...uploads,
             },
           };
           break;
@@ -4283,6 +4293,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
             node: nodeKeyOf(textNode(node)),
             ...(brief === undefined ? {} : { brief }),
             ...(description === undefined ? {} : { description }),
+            ...uploads,
           },
         };
         break;
@@ -4313,7 +4324,11 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
               ["read", read],
             ),
           };
-    return answerOf(call, await submit(call, sent, { answer: { action }, ...reason, ...hints }));
+    const files = input["uploads"] === undefined ? {} : { files: true };
+    return answerOf(
+      call,
+      await submit(call, sent, { answer: { action, ...files }, ...reason, ...hints }),
+    );
   },
 
   "page.history": async (call) => {
@@ -4768,16 +4783,24 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const description = isRecord(input["description"]) ? input["description"] : undefined;
     const append = description?.["mode"] === "append";
     if (description !== undefined && !append) values["description"] = description["text"];
+    const uploads = input["uploads"] as Upload[] | undefined;
+    if (uploads !== undefined && values["description"] === undefined) {
+      throw invalid("uploads", "Files go with the description that names them");
+    }
     // A cleared text is empty, a cleared priority is none (4), any other cleared field has no value.
     for (const field of emptied) {
       values[field] = field === "priority" ? 4 : TEXTS.has(field) ? "" : null;
     }
     if (Object.keys(values).length > 0) {
       parts.push({
-        command: { command: "task.patch", input: { task, set: values } },
+        command: {
+          command: "task.patch",
+          input: { task, set: values, ...(uploads === undefined ? {} : { uploads }) },
+        },
         path: "set",
-        // The tree names a field of the patch as `set.status` or as `status`.
+        // The tree names a field of the patch as `set.status` or as `status`, a file as `uploads.N`.
         at: (field) => {
+          if (field?.startsWith("uploads") === true) return field;
           const name = field?.replace(/^set\./u, "");
           if (name === undefined || !/^[a-z_]+$/u.test(name)) return undefined;
           if (emptied.includes(name)) return "clear";
@@ -4924,6 +4947,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
             ...stayedOf(move),
             fields: [...new Set(fields)],
             paths: parts.map((part) => part.path),
+            ...(uploads === undefined ? {} : { files: true }),
           },
           // A refusal of the task itself (in the Trash, finished, no such task) names it, whichever
           // command met it; the tree names it as each command does.
@@ -4979,6 +5003,15 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const answer = { kind, ...holder, ...(uploads.length === 0 ? {} : { files: true }) };
     return answerOf(call, await submit(call, sent, { answer }));
   },
+
+  "file.list": async (call) => {
+    const ids = call.input["files"] as string[];
+    return { files: await listAttached(readerOf(call.space), ids) };
+  },
+
+  "ref.list": async (call) => ({
+    refs: await readHeld(readerOf(call.space), call.input["refs"] as string[]),
+  }),
 
   "file.get": async (call) => {
     const { space, host } = call;

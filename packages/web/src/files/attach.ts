@@ -56,7 +56,7 @@ export const nextSlot = (files: readonly DraftFile[]): number =>
   files.reduce((top, file) => Math.max(top, file.slot), 0) + 1;
 
 /** A label the reference recogniser reads whole, or none: a name with brackets is said by the file. */
-const labelOf = (name: string): string => (/^[^[\]\n]{0,500}$/u.test(name) ? name : "");
+export const labelOf = (name: string): string => (/^[^[\]\n]{0,500}$/u.test(name) ? name : "");
 
 /**
  * The words and the files a draft sends: each chip becomes `![name](attachment:N)`, or `[name](…)`

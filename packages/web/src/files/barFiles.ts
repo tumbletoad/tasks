@@ -143,6 +143,9 @@ export function loseUpload(api: Api, space: string, owner: string, id: string): 
   else tell();
 }
 
+/** The bytes this tab holds of the file `id`, while it holds them. */
+export const heldBytes = (id: string): Blob | undefined => held.get(id)?.bytes;
+
 /** The files went with a note or a run, or were discarded with one: this tab lets go of their bytes. */
 export function dropBytes(ids: readonly string[]): void {
   for (const id of ids) held.delete(id);

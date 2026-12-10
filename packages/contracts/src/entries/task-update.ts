@@ -25,6 +25,7 @@ import {
   USER_LIMITS,
   Warnings,
 } from "../schemas.ts";
+import { FileId, Uploads } from "../files.ts";
 import { AS_OF, AS_OF_NEXT, requestId } from "./fixture.ts";
 
 /** The fields a task change can clear. */
@@ -84,6 +85,9 @@ export const TaskUpdateInput = z.strictObject({
     })
     .describe("Change the description")
     .optional(),
+  uploads: Uploads.describe(
+    "With a replaced description: files uploaded first, named in it as attachment:N",
+  ).optional(),
   add_sources: z.array(SourceInput).max(10).describe("Sources to link").optional(),
   remove_sources: z
     .array(z.string().max(USER_LIMITS.url))
@@ -111,6 +115,10 @@ export const TaskUpdateResult = z.strictObject({
   description: z
     .enum(["appended", "replaced"])
     .describe("How it changed the description")
+    .optional(),
+  files: z
+    .array(FileId)
+    .describe("The IDs of the files the description placed, in the order given")
     .optional(),
   as_of: WriteAsOf,
   ...InsideFolders,
@@ -141,7 +149,7 @@ export const taskUpdate = defineEntry({
   ],
   input: TaskUpdateInput,
   agent: {
-    hidden: ["set.reviewed"],
+    hidden: ["set.reviewed", "uploads"],
     max: [
       ["set.title", AGENT_LIMITS.title],
       ["set.brief", AGENT_LIMITS.brief],
@@ -157,6 +165,7 @@ export const taskUpdate = defineEntry({
       positional: ["task"],
       keyValue: "set",
       flags: { remove_sources: "remove-source", put_back_sources: "put-back-source" },
+      exclude: ["uploads"],
     },
     mcp: {
       tool: "update_task",

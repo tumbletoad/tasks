@@ -1,8 +1,11 @@
-// The files an entry carries, as the page shows them. Their bytes come from the service with the
-// tab's sign-in (`Api.readFile`) and are shown from `blob:` addresses. A file's ID always names the
+// The files an entry carries or a text places, as the page shows them. Their bytes come from the
+// service with the tab's sign-in (`Api.readFile`), typed as the picture they are or as plain bytes,
+// and are shown from `blob:` addresses. A file's ID always names the
 // same bytes, so what was read is kept for the tab, never more than KEPT_BYTES, and a read nobody
 // waits for any more is dropped.
+import { FILES_PER_CALL } from "@ttasks/contracts/limits";
 import type { Api } from "../api.ts";
+import { asked } from "../store/asked.ts";
 
 /** A file as an entry lists it. */
 export interface EntryFile {
@@ -68,13 +71,13 @@ const tabs = new WeakMap<Api, Tab>();
 
 /** A file's bytes as one caller waits for them, and its way to stop waiting. */
 export interface FileRead {
-  /** The bytes, typed as the file is. A file the space lost rejects with the service's `not_found`. */
+  /** The bytes, typed as the service serves them. A file the space lost rejects with `not_found`. */
   readonly blob: Promise<Blob>;
   /** The caller no longer waits: a read nobody else waits for is dropped. */
   readonly leave: () => void;
 }
 
-export function readFile(api: Api, id: string, type: string): FileRead {
+export function readFile(api: Api, id: string): FileRead {
   let tab = tabs.get(api);
   if (tab === undefined) tabs.set(api, (tab = { kept: new Map(), reading: new Map() }));
   const { kept, reading } = tab;
@@ -88,7 +91,7 @@ export function readFile(api: Api, id: string, type: string): FileRead {
   let under = reading.get(id);
   if (under === undefined) {
     const stop = new AbortController();
-    const blob = api.readFile(id, stop.signal).then((bytes) => new Blob([bytes], { type }));
+    const blob = api.readFile(id, stop.signal);
     const started: Reading = { blob, stop, waiting: 0 };
     under = started;
     reading.set(id, started);
@@ -151,3 +154,13 @@ export function saveBlob(blob: Blob, name: string): void {
     URL.revokeObjectURL(url);
   }, 60_000);
 }
+
+/**
+ * The files the IDs name, as the space holds them: undefined while it is asked, null for an ID
+ * the space has no file for.
+ */
+export const useFileFacts = asked<EntryFile>(
+  async (api, ids) =>
+    new Map((await api.client.file.list({ files: [...ids] })).files.map((file) => [file.id, file])),
+  FILES_PER_CALL,
+);

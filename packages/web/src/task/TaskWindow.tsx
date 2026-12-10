@@ -477,7 +477,7 @@ function asks(
 }
 
 /**
- * The description, clamped at ten lines with More when it is longer, with its pen at its end: the
+ * The description, folded at ten lines with More when it is longer, with its pen at its end: the
  * person corrects it in place, whoever wrote it. A task or a routine without one has its Add where
  * it would stand.
  */
@@ -514,12 +514,26 @@ export function Description({
     read,
     write !== undefined && !partial,
   );
-  // Saved words show at once, until the next read brings them.
-  const [text, saved] = useSaved(read);
+  const [text, saved] = useSaved(read, base);
   useLayoutEffect(() => {
     const element = box.current;
-    if (element === null || open) return;
-    setLong(element.scrollHeight > element.clientHeight + 1);
+    const words = element?.firstElementChild ?? null;
+    if (element === null || words === null || open) return;
+    const measure = () => {
+      // Folded only when half a line or more would be hidden: a line drawn a little taller than
+      // the rest (inline code, a list's bullet in Firefox) is no reason for More.
+      const style = getComputedStyle(element);
+      const lines = Number(style.getPropertyValue("--fold")) + 0.5;
+      setLong(words.getBoundingClientRect().height > lines * parseFloat(style.lineHeight));
+    };
+    measure();
+    // The words' own size, which the fold does not cap: it changes with what makes them fit or
+    // not, a picture that loads or fails and a window of another width included.
+    const observer = new ResizeObserver(measure);
+    observer.observe(words);
+    return () => {
+      observer.disconnect();
+    };
   }, [text, open, editing]);
   // The person's refused words, kept in sight while the box is open again to put them in.
   const notSaved =
@@ -538,9 +552,10 @@ export function Description({
           paragraphs
           clears
           preview={(typed) => <Markdown text={typed} preview />}
+          pictures
           max={TEXT_MAX}
           base={base}
-          save={(words, from) => write(task, words, from)}
+          save={(words, from, uploads) => write(task, words, from, uploads)}
           onDone={(words) => {
             saved(words);
             setEditing(false);
@@ -574,7 +589,7 @@ export function Description({
     <>
       <div className={styles.description} data-part="context" {...asks(onAsk, t("ask.tip"))}>
         <div className={styles.penned}>
-          <div ref={box} data-clamped={!open} data-fact="">
+          <div ref={box} data-clamped={long && !open} data-fact="">
             <Markdown text={text} />
           </div>
           {write === undefined ? null : (
@@ -993,7 +1008,7 @@ export function TaskWindow({
   const ownBrief = task.brief ?? "";
   const [editingBrief, setEditingBrief] = useEditing(space, task.id, "brief", ownBrief, editable);
   const briefPen = useRef<HTMLButtonElement>(null);
-  const [savedBrief, setSavedBrief] = useSaved(ownBrief);
+  const [savedBrief, setSavedBrief] = useSaved(ownBrief, String(task.version));
   const ending =
     !active && task.ending !== undefined && task.ending !== "" ? task.ending : undefined;
   const brief = ending ?? (savedBrief === "" ? undefined : savedBrief);

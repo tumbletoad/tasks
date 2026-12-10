@@ -250,6 +250,13 @@ export function typeOf(head: Uint8Array): string {
 }
 
 /**
+ * The type a file is served as: a picture's own when it is one of PICTURES, else FILE_TYPE, whatever
+ * a row says (its column takes any string).
+ */
+export const servedType = (type: string): string =>
+  PICTURES.some((p) => p.type === type) ? type : FILE_TYPE;
+
+/**
  * A file in the store of `root` as a row would name it: its size and its type by its first bytes,
  * or undefined when no regular file is there. For the space's writer, in the request that names it.
  */

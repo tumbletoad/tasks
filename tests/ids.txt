@@ -36,6 +36,8 @@ A1.5.attachments.run
 A1.5.attachments.run-brief
 A1.5.attachments.service
 A1.5.attachments.store
+A1.5.attachments.text.e2e
+A1.5.attachments.text.e2e.screens
 A1.5.attachments.view
 A1.5.attachments.view.e2e
 A1.5.backup.bundle-limits
@@ -689,7 +691,9 @@ A5.3.23.web.catalogue
 A5.3.24.web.build-paths
 A5.3.25.web.items
 A5.3.25.web.render-count
+A5.3.26.service.refs
 A5.3.26.web.markdown
+A5.3.26.web.refs
 A5.3.26.web.stored-token
 A5.3.3.e2e.backup-trouble
 A5.3.3.e2e.installed
@@ -897,6 +901,7 @@ A7.3.12.m5-05.e2e.screens
 A7.3.12.m5-05.e2e.views
 A7.3.12.m5-06.e2e.escape
 A7.3.12.m5-06.e2e.expanded
+A7.3.12.m5-06.e2e.fold
 A7.3.12.m5-06.e2e.keyboard
 A7.3.12.m5-06.e2e.outside
 A7.3.12.m5-06.e2e.screens
