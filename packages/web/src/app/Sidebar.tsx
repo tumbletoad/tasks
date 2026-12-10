@@ -747,9 +747,7 @@ export function Sidebar({
             data-part="projects-header"
             data-within={(allFolded && shown !== undefined) || undefined}
           >
-            <h2 className={styles.heading} id={`${projects}-heading`}>
-              {t("nav.projects")}
-            </h2>
+            <h2 className={styles.heading}>{t("nav.projects")}</h2>
             {anyProject ? (
               <>
                 <button
@@ -787,12 +785,11 @@ export function Sidebar({
             </button>
           ) : allFolded ? null : (
             <div id={projects} data-body="">
+              {/* Named by aria-label, not through the heading: Firefox before 163 crashes the page
+                  when two scripts' worlds read a name given by aria-labelledby (Mozilla bug
+                  2090055), as an extension beside the page or a browser test does. */}
               {groups.live.length === 0 ? null : (
-                <ul
-                  className={styles.list}
-                  data-group="projects"
-                  aria-labelledby={`${projects}-heading`}
-                >
+                <ul className={styles.list} data-group="projects" aria-label={t("nav.projects")}>
                   {groups.live.map((entry) => (
                     <Branch key={entry.node.id} entry={entry} level={1} tree={tree} />
                   ))}
