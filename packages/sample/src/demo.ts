@@ -1,4 +1,4 @@
-// The demo space: the product as it is meant to be used, for the site's pictures and the tutorials.
+// The demo space: the product as it is meant to be used, for the site's pictures and for trying it.
 // One invented person, Maren Holt, an independent developer, with a week of believable work: the
 // web shop she builds for two bookshops, her own studio, and home. Every word is written by hand.
 // Its dates hang on the local day it is made: the week before it is history, and due dates fall
@@ -23,8 +23,21 @@ import { CHECKOUT_JPEG } from "./demo-picture.ts";
 /** The demo's person, space and machine. */
 export const DEMO = {
   name: "Maren",
+  /** The demo's folder among the spaces. */
+  folder: "maren",
   owner: "Maren Holt",
   machine: { name: "maren-laptop", os: "macos" },
+} as const;
+
+/** What the pictures of the demo open: its rows by their titles, and a word to search for. */
+export const DEMO_TITLES = {
+  space: DEMO.name,
+  project: "Wrenfield Books",
+  page: "How the shop takes payments",
+  answered: "Fix the checkout on small phones",
+  asking: "Stop preorders showing as sold out",
+  routine: "Read the morning's mail",
+  search: "till",
 } as const;
 
 /**
@@ -40,16 +53,16 @@ export interface DemoOptions {
   fresh?: boolean;
   /** The app version written into space.json. */
   appVersion?: string;
-  /** The space's authority machine, as far as given. Its OS decides the form of its folders. */
+  /** The space's authority machine, as far as given. */
   machine?: Partial<MachineInfo>;
 }
 
-/** Builds the demo at `<spacesRoot>/maren`, which must not exist yet. */
+/** Builds the demo at `<spacesRoot>/maren` (`DEMO.folder`), which must not exist yet. */
 export async function seedDemo(
   spacesRoot: string,
   options: DemoOptions = {},
 ): Promise<SeededSpace> {
-  return buildSpace(spacesRoot, DEMO.name.toLowerCase(), (folder) => fill(folder, options));
+  return buildSpace(spacesRoot, DEMO.folder, (folder) => fill(folder, options));
 }
 
 const MINUTE = 60_000;
@@ -116,7 +129,7 @@ async function fill(folder: string, options: DemoOptions): Promise<Omit<SeededSp
   });
   try {
     const picture = await receiveFile(b.folder, Readable.from([CHECKOUT_JPEG]));
-    new Week(b, cal, os, picture).play();
+    new Week(b, cal, picture).play();
     return b.close();
   } catch (error) {
     b.abandon();
@@ -171,7 +184,6 @@ const LIMITS = { max_turns: 50 };
 class Week {
   readonly #b: Builder;
   readonly #cal: Calendar;
-  readonly #sep: string;
   readonly #ids = new Map<string, string>();
   readonly #refs = new Map<string, string>();
   #pid = 40_210;
@@ -180,11 +192,10 @@ class Week {
 
   readonly #screenshot: Received;
 
-  constructor(b: Builder, cal: Calendar, os: MachineInfo["os"], picture: Received) {
+  constructor(b: Builder, cal: Calendar, picture: Received) {
     this.#b = b;
     this.#screenshot = picture;
     this.#cal = cal;
-    this.#sep = os === "windows" ? "\\" : "/";
   }
 
   /** A request that saw everything before it: the demo is the space's one writer. */
@@ -247,7 +258,7 @@ class Week {
           ...(t.inbox === true ? { inbox: true } : { status: t.status ?? "open" }),
           ...(t.priority === undefined ? {} : { priority: t.priority }),
           ...(t.effort === undefined ? {} : { effort: t.effort }),
-          ...(t.due === undefined ? {} : { due: { date: this.#cal.date(t.due) } }),
+          ...(t.due === undefined ? {} : { due: { date: this.#cal.date(this.#workday(t.due)) } }),
           ...(t.star === undefined ? {} : { focus: this.#cal.date(t.star) }),
           ...(t.blockedOn === undefined ? {} : { blocked_on: t.blockedOn }),
           ...(t.sources === undefined ? {} : { sources: t.sources }),
@@ -259,7 +270,14 @@ class Week {
   }
 
   set(by: Credential, task: string, set: Record<string, unknown>, run?: Id<"ru">): void {
-    this.#send(this.#as(by, run), { command: "task.patch", input: { task: this.words(`{${task}}`), set } });
+    for (const field of ["brief", "description"]) {
+      const text = set[field];
+      if (typeof text === "string") set[field] = this.words(text);
+    }
+    this.#send(this.#as(by, run), {
+      command: "task.patch",
+      input: { task: this.words(`{${task}}`), set },
+    });
   }
 
   /** A note of the person's, or an agent's log entry of `kind`. */
@@ -275,6 +293,13 @@ class Week {
       input: { id, on: this.id(on), title, brief, body: this.words(body) },
     });
     this.#remember(key, id, "pages");
+  }
+
+  /** A due date ahead that falls on a weekend moves to the Monday after it. */
+  #workday(days: number): number {
+    if (days <= 0) return days;
+    const weekday = this.#cal.weekday(days);
+    return weekday === "SA" ? days + 2 : weekday === "SU" ? days + 1 : days;
   }
 
   /** A source on a project or a task. */
@@ -294,13 +319,6 @@ class Week {
         input: { task: this.id(task), outcome: this.words(outcome) },
       });
     }
-  }
-
-  folder(command: "project.folder_set" | "task.folder_set", node: string, path: string[]): void {
-    this.#send(this.#b.human, {
-      command,
-      input: { node: this.id(node), path: ["~", ...path].join(this.#sep) },
-    });
   }
 
   /** The credential of an agent at work in a run: what it writes names the run. */
@@ -447,7 +465,7 @@ class Week {
     });
     this.project(
       "wrenfield",
-      "Wrenfield Books",
+      DEMO_TITLES.project,
       "Two bookshops in town; I build and run their web shop",
     );
     this.project(
@@ -493,9 +511,6 @@ class Week {
         },
       ],
     });
-    this.folder("project.folder_set", "shop", ["code", "wrenfield-shop"]);
-    this.folder("project.folder_set", "sync", ["code", "wrenfield-stock"]);
-    this.folder("project.folder_set", "talk", ["Documents", "talks", "agents-in-a-studio"]);
 
     this.page(
       me,
@@ -767,7 +782,7 @@ class Week {
       command: "routine.set",
       input: {
         id: sweep,
-        title: "Read the morning's mail",
+        title: DEMO_TITLES.routine,
         brief: "Claude turns each mail that needs me into a task",
         rule: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=7;BYMINUTE=0",
         tz: zone,
@@ -887,55 +902,6 @@ class Week {
           "Lena gave me the second slot of the evening: twenty minutes, then questions.",
         );
         this.run({
-          task: "skipped",
-          agent: "codex",
-          effort: "medium",
-          request: "Find why the sync skipped a night, and make sure it cannot happen again.",
-          at: this.#cal.at(day, "11:05"),
-          minutes: 26,
-          work: (as, minute) => {
-            minute(6);
-            this.note(
-              as,
-              "skipped",
-              "The till's export came 40 minutes late that night, and the sync had given up after 30.",
-              { kind: "evidence" },
-            );
-            minute(14);
-            this.note(
-              as,
-              "skipped",
-              "The sync now waits up to 90 minutes for the export, and tries once more at 04:00.",
-              { kind: "decision" },
-            );
-            minute(20);
-            this.#send(as, {
-              command: "page.append",
-              input: {
-                page: this.id("till"),
-                text:
-                  "\n## Timing\n\nAfter a till update the export can come up to an hour late. " +
-                  "The sync waits 90 minutes for it, then tries again at 04:00.\n",
-              },
-            });
-            minute(24);
-            this.complete(
-              as,
-              "skipped",
-              "The sync waits for a late export now, and tries again at 04:00. A test replays the late night.\n\nLibrary: {till}",
-            );
-          },
-          answer:
-            "The export came 40 minutes late after the till's update, and the sync gave up after 30. " +
-            "It now waits up to 90 minutes, then tries once more at 04:00; a test replays that night's " +
-            "late file. The timing is on {till} now.",
-        });
-        break;
-      }
-      case -5: {
-        this.at(day, "10:05");
-        this.complete(me, "hours");
-        this.run({
           task: "outline",
           agent: "claude",
           effort: "high",
@@ -983,110 +949,7 @@ class Week {
         });
         break;
       }
-      case -4: {
-        this.run({
-          task: "payments",
-          agent: "claude",
-          effort: "high",
-          request:
-            "Move the shop to the new payment provider, cards and refunds. Keep the old one working until the switch.",
-          at: this.#cal.at(day, "09:40"),
-          minutes: 52,
-          work: (as, minute) => {
-            minute(12);
-            this.note(
-              as,
-              "payments",
-              "Cards go through the new provider in the test shop. Refunds next.",
-              {
-                kind: "progress",
-              },
-            );
-            minute(30);
-            this.page(
-              as,
-              "paypage",
-              "wrenfield",
-              "How the shop takes payments",
-              "Cards and refunds, and what the shop keeps",
-              [
-                "Cards are paid on the provider's own checkout page: the shop never sees a card number.",
-                "",
-                "## Refunds",
-                "",
-                "A refund starts from the order in the shop's admin, and reaches the customer in three",
-                "to five working days. A refund of more than € 200 needs Ada's yes.",
-                "",
-                "## What the shop keeps",
-                "",
-                "The order, the amount and the provider's payment ID. Nothing else.",
-                "",
-              ].join("\n"),
-            );
-            minute(44);
-            this.#send(as, {
-              command: "page.append",
-              input: {
-                page: this.id("checklist"),
-                text: "5. Pay with a test card, and refund it.",
-              },
-            });
-            minute(50);
-            this.complete(
-              as,
-              "payments",
-              "Cards and refunds go through the new provider since this morning. The old account closes at the end of the month; Ada has the letter to sign.\n\nLibrary: {paypage}, {checklist}",
-            );
-          },
-          answer:
-            "The shop takes cards and refunds through the new provider since this morning. I paid " +
-            "and refunded a test order of € 1 in the live shop. How refunds work, and what the shop " +
-            "keeps, is on {paypage}, and the release checklist ({checklist}) now ends with a test " +
-            "payment. Left for you: Ada signs the letter that closes the old account.",
-        });
-        this.at(day, "16:00");
-        this.tasks(me, "shop", {
-          pickup: {
-            title: "Name the pickup shop in the order mail",
-            brief: "Customers come to the wrong shop to collect",
-            description:
-              "Tom had three customers this week at the station for books waiting at the market " +
-              "shop. The mail says *ready to collect*, but not where.",
-            priority: 2,
-            effort: "S",
-          },
-        });
-        break;
-      }
-      case -3: {
-        this.run({
-          task: "pickup",
-          agent: "codex",
-          effort: "medium",
-          permission: "auto-edit",
-          request:
-            "Name the pickup shop in the order confirmation, in its subject and its first line.",
-          at: this.#cal.at(day, "10:30"),
-          minutes: 14,
-          work: (as, minute) => {
-            minute(9);
-            this.note(
-              as,
-              "pickup",
-              "Put the shop's name and address in the first line, and its name in the subject: *Ready to collect at Wrenfield Station*.",
-              { kind: "decision" },
-            );
-            minute(12);
-            this.set(as, "pickup", {
-              status: "review",
-              brief: "Done; read the new mail before it ships",
-            });
-          },
-          answer:
-            "The order confirmation names the pickup shop in its subject and first line now, with " +
-            "the shop's address under it. Both versions are in `mails/preview/` to read. I set the " +
-            "task to Review: the wording is yours to approve.",
-        });
+      case -5: {
         this.run({
           task: "stay",
           agent: "claude",
@@ -1136,13 +999,163 @@ class Week {
             "on {places}, each with its listing as a source on the project. The terrace flat in " +
             "Graça is the best value at € 128 a night; the one in Alfama is by the river but has no lift.",
         });
+        this.at(day, "16:00");
+        this.tasks(me, "shop", {
+          pickup: {
+            title: "Name the pickup shop in the order mail",
+            brief: "Customers come to the wrong shop to collect",
+            description:
+              "Tom had three customers this week at the station for books waiting at the market " +
+              "shop. The mail says *ready to collect*, but not where.",
+            priority: 2,
+            effort: "S",
+          },
+        });
+        break;
+      }
+      case -4: {
+        this.run({
+          task: "skipped",
+          agent: "codex",
+          effort: "medium",
+          request: "Find why the sync skipped a night, and make sure it cannot happen again.",
+          at: this.#cal.at(day, "11:05"),
+          minutes: 26,
+          work: (as, minute) => {
+            minute(6);
+            this.note(
+              as,
+              "skipped",
+              "The till's export came 40 minutes late that night, and the sync had given up after 30.",
+              { kind: "evidence" },
+            );
+            minute(14);
+            this.note(
+              as,
+              "skipped",
+              "The sync now waits up to 90 minutes for the export, and tries once more at 04:00.",
+              { kind: "decision" },
+            );
+            minute(20);
+            this.#send(as, {
+              command: "page.append",
+              input: {
+                page: this.id("till"),
+                text:
+                  "\n## Timing\n\nAfter a till update the export can come up to an hour late. " +
+                  "The sync waits 90 minutes for it, then tries again at 04:00.\n",
+              },
+            });
+            minute(24);
+            this.complete(
+              as,
+              "skipped",
+              "The sync waits for a late export now, and tries again at 04:00. A test replays the late night.\n\nLibrary: {till}",
+            );
+          },
+          answer:
+            "The export came 40 minutes late after the till's update, and the sync gave up after 30. " +
+            "It now waits up to 90 minutes, then tries once more at 04:00; a test replays that night's " +
+            "late file. The timing is on {till} now.",
+        });
+        break;
+      }
+      case -3: {
+        this.run({
+          task: "pickup",
+          agent: "codex",
+          effort: "medium",
+          permission: "auto-edit",
+          request:
+            "Name the pickup shop in the order confirmation, in its subject and its first line.",
+          at: this.#cal.at(day, "10:30"),
+          minutes: 14,
+          work: (as, minute) => {
+            minute(9);
+            this.note(
+              as,
+              "pickup",
+              "Put the shop's name and address in the first line, and its name in the subject: *Ready to collect at Wrenfield Station*.",
+              { kind: "decision" },
+            );
+            minute(12);
+            this.set(as, "pickup", {
+              status: "review",
+              brief: "Done; read the new mail before it ships",
+            });
+          },
+          answer:
+            "The order confirmation names the pickup shop in its subject and first line now, with " +
+            "the shop's address under it. Both versions are in `mails/preview/` to read. I set the " +
+            "task to Review: the wording is yours to approve.",
+        });
         break;
       }
       case -2: {
-        this.at(day, "09:00");
+        this.run({
+          task: "payments",
+          agent: "claude",
+          effort: "high",
+          request:
+            "Move the shop to the new payment provider, cards and refunds. Keep the old one working until the switch.",
+          at: this.#cal.at(day, "09:40"),
+          minutes: 52,
+          work: (as, minute) => {
+            minute(12);
+            this.note(
+              as,
+              "payments",
+              "Cards go through the new provider in the test shop. Refunds next.",
+              {
+                kind: "progress",
+              },
+            );
+            minute(30);
+            this.page(
+              as,
+              "paypage",
+              "wrenfield",
+              DEMO_TITLES.page,
+              "Cards and refunds, and what the shop keeps",
+              [
+                "Cards are paid on the provider's own checkout page: the shop never sees a card number.",
+                "",
+                "## Refunds",
+                "",
+                "A refund starts from the order in the shop's admin, and reaches the customer in three",
+                "to five working days. A refund of more than € 200 needs Ada's yes.",
+                "",
+                "## What the shop keeps",
+                "",
+                "The order, the amount and the provider's payment ID. Nothing else.",
+                "",
+              ].join("\n"),
+            );
+            minute(44);
+            this.#send(as, {
+              command: "page.append",
+              input: {
+                page: this.id("checklist"),
+                text: "5. Pay with a test card, and refund it.",
+              },
+            });
+            minute(50);
+            this.complete(
+              as,
+              "payments",
+              "Cards and refunds go through the new provider since this morning. The old account closes at the end of the month; Ada has the letter to sign.\n\nLibrary: {paypage}, {checklist}",
+            );
+          },
+          answer:
+            "The shop takes cards and refunds through the new provider since this morning. I paid " +
+            "and refunded a test order of € 1 in the live shop. How refunds work, and what the shop " +
+            "keeps, is on {paypage}, and the release checklist ({checklist}) now ends with a test " +
+            "payment. Left for you: Ada signs the letter that closes the old account.",
+        });
+        this.at(day, "13:00");
         this.tasks(me, "sync", {
           preorders: {
-            title: "Stop preorders showing as sold out",
+            title: DEMO_TITLES.asking,
             brief: "Tom: customers think new titles are sold out",
             description:
               "Since the till's update, books we have on order show as *sold out* in the shop, " +
@@ -1152,10 +1165,10 @@ class Week {
             due: -1,
           },
         });
-        this.at(day, "10:15");
+        this.at(day, "15:15");
         this.tasks(me, "shop", {
           checkout: {
-            title: "Fix the checkout on small phones",
+            title: DEMO_TITLES.answered,
             brief: "Pay falls below the fold on small screens",
             description:
               "Tom watched two customers give up at the last step on their phones. On a small " +
@@ -1166,7 +1179,7 @@ class Week {
           },
         });
         this.#picture(me, "checkout");
-        this.at(day, "11:00");
+        this.at(day, "17:00");
         this.set(me, "outline", { focus: this.#cal.date(day) });
         this.#send(me, {
           command: "page.append",
@@ -1175,15 +1188,17 @@ class Week {
             text: "Part 3: show the run's answer coming back, not the waiting.",
           },
         });
-        this.at(day, "16:20");
-        this.note(me, "stay", "Jonas would like a lift: his knee.", { for_agents: true });
         break;
       }
       case -1: {
+        this.at(day, "09:05");
+        this.complete(me, "hours");
         this.at(day, "09:10");
         this.tasks(me, undefined, {
           passport: { title: "Check my passport is valid until the autumn", inbox: true },
         });
+        this.at(day, "12:00");
+        this.note(me, "stay", "Jonas would like a lift: his knee.", { for_agents: true });
         this.run({
           task: "checkout",
           agent: "codex",
@@ -1253,15 +1268,14 @@ class Week {
               },
             });
           },
-          question: [
-            "The till marks a preorder with an `on_hand` of -1, and 14 titles have one today. How should the shop show them?",
-            "",
-            "1. **Available to order**, with the date they are expected, and take the order.",
-            "2. Hidden until the books arrive.",
-            "",
-            "I would choose 1, as Tom asked. Which do you want?",
-          ].join("\n"),
+          question:
+            "The till gives a preorder a stock of -1, and 14 titles have one today. Should the " +
+            "shop show them as available to order, with the date they are expected, or hide " +
+            "them until the books arrive? I would show them, as Tom asked.",
         });
+        this.at(day, "18:30");
+        // A demo never starts the person's agent: its routine rests after its last time.
+        this.#send(me, { command: "routine.pause", input: { routine: this.id("sweep") } });
         break;
       }
     }
