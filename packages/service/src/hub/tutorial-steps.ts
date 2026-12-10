@@ -136,7 +136,7 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
         title: "Make a project",
         brief: "A project groups the work of one goal, and can sit inside another.",
         description: [
-          `${closeFirst} press **New project** under **Projects** in the side menu. Name the project \`Garden\` and press **Add project**.`,
+          `${closeFirst} point at **Projects** in the side menu and press its **+** (**New project**). Name the project \`Garden\` and press **Add project**.`,
           "Go to **Open** and open *Buy tomato seeds*, or any task you added. Click its reference, the T- and a number at the top of its window, and choose Garden: the task moves into the project.",
           docLink("Projects", "projects"),
         ].join("\n\n"),
