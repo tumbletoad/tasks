@@ -52,6 +52,7 @@ import { FolderChip, folderHere } from "./FolderChip.tsx";
 import { AreaPicker } from "./AreaPicker.tsx";
 import { moverOf, PathEnd, WindowPath } from "./WindowPath.tsx";
 import { TaskTools, useOpener } from "./TaskTools.tsx";
+import { useFold } from "./fold.tsx";
 import { LINK_REL, Markdown } from "./markdown.tsx";
 import { useSourceWrites, type SourceWrites } from "./sourceWrites.ts";
 import { useNoteWrites, type NoteWrites } from "./noteWrites.ts";
@@ -100,7 +101,6 @@ const styles = classes(css, [
   "outcome",
   "description",
   "penned",
-  "more",
   "links",
   "link",
   "icon",
@@ -511,9 +511,7 @@ export function Description({
   readonly partial: boolean;
 }) {
   const t = useT();
-  const box = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
-  const [long, setLong] = useState(false);
+  const fold = useFold();
   const { live } = useContext(Session);
   const space = live.spaceId ?? "";
   // The pen or Add that opens the box: a box closed by a key gives the focus back to it.
@@ -526,26 +524,6 @@ export function Description({
     write !== undefined && !partial,
   );
   const [text, saved] = useSaved(read, base);
-  useLayoutEffect(() => {
-    const element = box.current;
-    const words = element?.firstElementChild ?? null;
-    if (element === null || words === null || open) return;
-    const measure = () => {
-      // Folded only when half a line or more would be hidden: a line drawn a little taller than
-      // the rest (inline code, a list's bullet in Firefox) is no reason for More.
-      const style = getComputedStyle(element);
-      const lines = Number(style.getPropertyValue("--fold")) + 0.5;
-      setLong(words.getBoundingClientRect().height > lines * parseFloat(style.lineHeight));
-    };
-    measure();
-    // The words' own size, which the fold does not cap: it changes with what makes them fit or
-    // not, a picture that loads or fails and a window of another width included.
-    const observer = new ResizeObserver(measure);
-    observer.observe(words);
-    return () => {
-      observer.disconnect();
-    };
-  }, [text, open, editing]);
   // The person's refused words, kept in sight while the box is open again to put them in.
   const notSaved =
     write === undefined ? null : (
@@ -600,7 +578,7 @@ export function Description({
     <>
       <div className={styles.description} data-part="context" {...asks(onAsk, t("ask.tip"))}>
         <div className={styles.penned}>
-          <div ref={box} data-clamped={long && !open} data-fact="">
+          <div {...fold.box} data-fact="">
             <Markdown text={text} />
           </div>
           {write === undefined ? null : (
@@ -614,18 +592,7 @@ export function Description({
             />
           )}
         </div>
-        {long || open ? (
-          <button
-            type="button"
-            className={styles.more}
-            aria-expanded={open}
-            onClick={() => {
-              setOpen(!open);
-            }}
-          >
-            {t(open ? "task.less" : "task.more")}
-          </button>
-        ) : null}
+        {fold.more}
       </div>
       {notSaved}
     </>
