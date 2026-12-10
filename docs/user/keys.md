@@ -28,15 +28,17 @@ Press `g`, then:
 | `t` | Today |
 | `i` | Inbox |
 | `o` | Open |
+| `z` | All |
+| `e` | New |
 | `w` | Waiting |
 | `r` | Review |
 | `b` | Backlog |
-| `u` | Routines |
 | `c` | Completed |
+| `x` | Trash |
+| `u` | Routines |
 | `a` | Agents |
 | `v` | Activity |
 | `l` | Library |
-| `x` | Trash |
 | `p` | The side menu's projects: ↑ and ↓ move between them, Enter opens one |
 
 ## On a task in a list

@@ -16,6 +16,7 @@ import {
   openRow,
   pathOf,
   picture,
+  showMore,
   signIn,
   taskWindow,
 } from "./page.ts";
@@ -122,6 +123,7 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     await expect(page).toHaveURL((url) => url.pathname === at(tree, tree.renovation));
 
     // The lists, each with its task.
+    await showMore(menu(page));
     for (const [view, title] of [
       ["Open", tree.handles.title],
       ["Waiting", tree.quote.title],
@@ -259,6 +261,7 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     await expect(main(page)).toContainText("Nothing yet.", { timeout: SLOW_MS });
     await expect(main(page).getByRole("button", { name: "Try again" })).toHaveCount(0);
     // The Trash reads it too.
+    await showMore(menu(page));
     await menu(page).getByRole("link", { name: "Trash" }).click();
     await expect(main(page)).toContainText("Tasks stay here until you restore them.", {
       timeout: SLOW_MS,
@@ -550,6 +553,7 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     await expect(top).toHaveCount(0);
 
     // Completed reads the finished steps as any finished task.
+    await showMore(menu(page));
     await menu(page).getByRole("link", { name: "Completed" }).click();
     await expect(
       main(page).locator("li[data-task]").filter({ hasText: "Ask the library" }),

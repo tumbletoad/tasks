@@ -2,10 +2,10 @@
 // (SidebarEdge.tsx), the top row, the status bar for service problems, the routed view centred in
 // its room, and the side panel. Views have no heading; the active sidebar item and the tab's title
 // name the view. The top row starts over the side menu with its button (StartGroup.tsx), holds the
-// top bar over the main view, and ends with the panel's buttons, over the panel's tabs while it
-// shows. Below 1,024 px the sidebar becomes a drawer behind that button. Settings opens in a window
-// over whatever is on screen (settings-address.tsx).
-import { Outlet, useRouter, useRouterState } from "@tanstack/react-router";
+// top bar over the main view, and ends with the panel's tabs while it shows, then its buttons.
+// Below 1,024 px the sidebar becomes a drawer behind that button. Settings opens in a window over
+// whatever is on screen (settings-address.tsx).
+import { Outlet, useParams, useRouter, useRouterState } from "@tanstack/react-router";
 import {
   useCallback,
   useContext,
@@ -43,6 +43,7 @@ import { showsNothing } from "../store/store.ts";
 import { useMachine } from "./machine.ts";
 import css from "./Shell.module.css";
 import { projectTarget, Sidebar } from "./Sidebar.tsx";
+import { useRevealMore } from "./folds.ts";
 import { SidebarEdge, sidebarWidth, useSidebarChoice } from "./SidebarEdge.tsx";
 import { usePageWidth } from "./viewport.ts";
 import { SpaceBar } from "./SpaceBar.tsx";
@@ -156,6 +157,8 @@ export function Shell({ space }: { readonly space: string }) {
     }),
     [],
   );
+  const here = useParams({ strict: false });
+  useRevealMore("view" in here ? here.view : undefined);
   const path = useRouterState({ select: (s) => s.location.pathname });
   const pathBefore = useRef(path);
   useEffect(() => {

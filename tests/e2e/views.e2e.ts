@@ -1,12 +1,14 @@
-// The status views, the area view, Completed and the sidebar end to end,
-// in Chromium and Firefox against the real service process with fixture data.
+// The lists, the area view, Completed and the side menu end to end, in Chromium and Firefox against
+// the real service process with fixture data.
 //
-// Verify line: counts add up across disjoint views (also a property test,
-// `A5.3.5.web.counts-add-up`), no view has a heading element that names it, and a task that starts
-// to match Completed appears there. Also: every sidebar view in its fixed place when it is empty,
-// Waiting by person, Inbox's and Review's visible moves, the area view by project, and screenshots
-// with axe in Sumi and Washi at 1,440 and 390 px. The world's other tests add tasks of their own,
-// so the assertions name this test's tasks, never a whole list.
+// Verify line: each list shows its count by its one rule (also a property test,
+// `A5.3.5.web.counts-add-up`): New and the status lists share out the open tasks, the Inbox is New
+// and Review, All every open task and no completed or removed one. No view has a heading element
+// that names it, and a task that starts to match Completed appears there. Also: the side menu's
+// groups and More, every view in its fixed place when it is empty, Waiting by person, the moves of
+// New and Review rows in the Inbox, the area view by project, and screenshots with axe in Sumi and
+// Washi at 1,440 and 390 px. The world's other tests add tasks of their own, so the assertions name
+// this test's tasks, never a whole list.
 import { expect, type Page } from "@playwright/test";
 import { DISPLACED_MS } from "../../packages/web/src/list/press.ts";
 import { test } from "./fixture.ts";
@@ -22,20 +24,25 @@ import {
 } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
-/** A tree space's views in the side menu, in their fixed order: Routines after the statuses. */
+/** The side menu with More closed: the lists used all day, then the pages that are not lists. */
+const CLOSED = ["Today", "Inbox", "Open", "Routines", "Agents", "Activity", "Library"];
+
+/** Every view in the side menu with More open, in its fixed order. */
 const VIEWS = [
   "Today",
   "Inbox",
   "Open",
+  "All",
+  "New",
   "Waiting",
   "Review",
   "Backlog",
-  "Routines",
   "Completed",
+  "Trash",
+  "Routines",
   "Agents",
   "Activity",
   "Library",
-  "Trash",
 ];
 
 interface Added {
@@ -52,6 +59,13 @@ async function add(world: World, drafts: readonly Record<string, unknown>[]): Pr
 
 const row = (page: Page, ref: string) => page.locator(`main li[data-task="${ref}"]`);
 const sidebar = (page: Page) => page.getByRole("navigation", { name: "Views and projects" });
+const more = (page: Page) => sidebar(page).locator('[data-part="more"]');
+
+/** The names of the views the side menu shows, in its order. */
+const shownViews = (page: Page) =>
+  sidebar(page)
+    .locator("a[data-view]")
+    .evaluateAll((items) => items.map((item) => item.querySelector("span")?.textContent ?? ""));
 
 async function open(page: Page, world: World, path: string, space = world.mira): Promise<void> {
   await signIn(page, world, `/s/${space.id}/${path}`);
@@ -65,14 +79,14 @@ async function noViewHeading(page: Page, name: string): Promise<void> {
   expect(headings.map((text) => text.trim())).not.toContain(name);
 }
 
-test.describe("[A7.3.12.m5-05.e2e.views] the status views, the area view, Completed and the sidebar", () => {
-  test("every view in its place, counts that add up, grouping, the moves, and Completed live", async ({
+test.describe("[A7.3.12.m5-05.e2e.views] the lists, the area view, Completed and the side menu", () => {
+  test("every view in its place, each list by its rule, grouping, the moves, and Completed live", async ({
     page,
     world,
   }) => {
     const tag = test.info().project.name;
     const person = `Tom Haas (${tag})`;
-    const [photos, invoice, other, capture, docs, lease, report] = await add(world, [
+    const [photos, invoice, other, capture, docs, lease, report, done, removed] = await add(world, [
       {
         title: `New product photos (${tag})`,
         under: "home",
@@ -94,6 +108,8 @@ test.describe("[A7.3.12.m5-05.e2e.views] the status views, the area view, Comple
       },
       { title: `Sign the lease (${tag})`, under: "home", priority: 2 },
       { title: `Send the monthly report (${tag})`, under: "lumen" },
+      { title: `Book the venue (${tag})`, under: "home" },
+      { title: `Old idea (${tag})`, inbox: true },
     ]);
     if (
       photos === undefined ||
@@ -102,22 +118,28 @@ test.describe("[A7.3.12.m5-05.e2e.views] the status views, the area view, Comple
       capture === undefined ||
       docs === undefined ||
       lease === undefined ||
-      report === undefined
+      report === undefined ||
+      done === undefined ||
+      removed === undefined
     ) {
       throw new Error("the tasks were not added");
     }
+    await world.op(world.mira.id, "task.finish", { task: done, base: await asOf(world, done) });
+    await world.op(world.mira.id, "task.delete", {
+      tasks: [removed],
+      base: await asOf(world, removed),
+    });
     await watchViolations(page);
 
-    // The sidebar of a space whose Waiting, Review and Backlog are empty: every view is there, in
-    // its fixed order, an empty one without a count and named so.
+    // The side menu of a space whose Waiting, Review and Backlog are empty: Today, Inbox and Open,
+    // More closed, then the pages that are not lists. Opened, More shows the other lists in place,
+    // an empty one without a count and named so.
     await open(page, world, "today", world.studio);
-    const links = sidebar(page).locator("a[data-view]");
-    await expect(links).toHaveCount(VIEWS.length);
-    expect(
-      await links.evaluateAll((items) =>
-        items.map((item) => item.querySelector("span")?.textContent ?? ""),
-      ),
-    ).toEqual(VIEWS);
+    expect(await shownViews(page)).toEqual(CLOSED);
+    await expect(more(page)).toHaveAttribute("aria-expanded", "false");
+    await more(page).click();
+    await expect(more(page)).toHaveAttribute("aria-expanded", "true");
+    expect(await shownViews(page)).toEqual(VIEWS);
     const backlog = sidebar(page).locator('a[data-view="backlog"]');
     await expect(backlog).toHaveAttribute("aria-label", "Backlog, no tasks");
     await expect(backlog).toHaveAttribute("data-empty", "true");
@@ -140,11 +162,14 @@ test.describe("[A7.3.12.m5-05.e2e.views] the status views, the area view, Comple
     ).toBeVisible();
     await noViewHeading(page, "Waiting");
 
-    // The counts add up: each view lists exactly its sidebar count, each task in one view.
-    const seen = new Map<string, string>();
+    // Each list shows its count, by its rule: New and the status lists share out the open tasks, the
+    // Inbox is New and Review, All every open task and no completed or removed one.
+    const listed = new Map<string, readonly string[]>();
     for (const [view, name] of [
       ["inbox", "Inbox"],
       ["open", "Open"],
+      ["all", "All"],
+      ["new", "New"],
       ["waiting", "Waiting"],
       ["review", "Review"],
       ["backlog", "Backlog"],
@@ -154,21 +179,39 @@ test.describe("[A7.3.12.m5-05.e2e.views] the status views, the area view, Comple
       const link = sidebar(page).locator(`a[data-view="${view}"]`);
       const label = (await link.getAttribute("aria-label")) ?? "";
       const count = /, no tasks$/.test(label) ? 0 : Number(/, (\d+) tasks?$/.exec(label)?.[1]);
-      const keys = page.locator("main li[data-key]");
+      const keys = page.locator("main li[data-task]");
       await expect(keys).toHaveCount(count, { timeout: SLOW_MS });
-      for (const key of await keys.evaluateAll((items) =>
-        items.map((item) => item.getAttribute("data-key") ?? ""),
-      )) {
-        expect(seen.get(key), `${key} in ${view}`).toBeUndefined();
-        seen.set(key, view);
-      }
+      listed.set(
+        view,
+        await keys.evaluateAll((items) =>
+          items.map((item) => item.getAttribute("data-task") ?? ""),
+        ),
+      );
       await noViewHeading(page, name);
     }
+    const refs = (view: string) => [...(listed.get(view) ?? [])].sort();
+    const kinds = ["new", "open", "waiting", "review", "backlog"].flatMap(refs);
+    expect(new Set(kinds).size).toBe(kinds.length);
+    expect(kinds.sort()).toEqual(refs("all"));
+    expect(refs("inbox")).toEqual([...refs("new"), ...refs("review")].sort());
+    expect(refs("new")).toContain(capture);
+    expect(refs("review")).toContain(docs);
+    expect(refs("waiting")).toEqual(expect.arrayContaining([photos, invoice, other]));
+    expect(refs("all")).toEqual(expect.arrayContaining([capture, docs, photos, lease]));
+    expect(refs("all")).not.toContain(done);
+    expect(refs("all")).not.toContain(removed);
 
-    // Inbox: "Move to Open" on the row moves the task out, with an undo toast, since the page has no
-    // way back into the Inbox; the row stays under focus until focus leaves it.
+    // The Inbox: what is new under New, what waits in Review under Review. "Move to Open" moves a
+    // new task out, with an undo toast, since the page has no way back into the Inbox; the row
+    // stays under focus until focus leaves it.
     await sidebar(page).locator('a[data-view="inbox"]').click();
     const captured = row(page, capture);
+    await expect(
+      page.getByRole("group", { name: "New", exact: true }).locator(`li[data-task="${capture}"]`),
+    ).toBeVisible({ timeout: SLOW_MS });
+    await expect(
+      page.getByRole("group", { name: "Review", exact: true }).locator(`li[data-task="${docs}"]`),
+    ).toBeVisible();
     await captured.locator('[data-part="move"]').click();
     await expect(page.getByRole("status").filter({ hasText: "Moved to Open" })).toBeVisible({
       timeout: SLOW_MS,
@@ -179,8 +222,7 @@ test.describe("[A7.3.12.m5-05.e2e.views] the status views, the area view, Comple
       (document.activeElement as HTMLElement | null)?.blur();
     });
     await expect(captured).toHaveCount(0, { timeout: SLOW_MS });
-    // Review: "Back to open".
-    await sidebar(page).locator('a[data-view="review"]').click();
+    // A task in Review: "Back to Open", in the Inbox as in Review.
     await row(page, docs).locator('[data-part="move"]').click();
     await expect(row(page, docs).locator('[data-part="move"]')).toHaveCount(0, {
       timeout: SLOW_MS,
@@ -292,27 +334,23 @@ test.describe("[A7.3.12.e2e.sidebar-fixed] every entry of the side menu keeps it
     page,
     world,
   }) => {
+    // Places are measured at rest: More's unfold would be caught on its way.
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await open(page, world, "today", world.quiet);
-    const links = sidebar(page).locator("a[data-view]");
-    await expect(links).toHaveCount(VIEWS.length);
-    expect(
-      await links.evaluateAll((items) =>
-        items.map((item) => item.querySelector("span")?.textContent ?? ""),
-      ),
-    ).toEqual(VIEWS);
-    for (const view of ["inbox", "open", "waiting", "review", "backlog"]) {
+    await more(page).click();
+    expect(await shownViews(page)).toEqual(VIEWS);
+    for (const view of ["inbox", "open", "all", "new", "waiting", "review", "backlog"]) {
       const link = sidebar(page).locator(`a[data-view="${view}"]`);
       await expect(link).toHaveAttribute("data-empty", "true");
       await expect(link).toHaveAttribute("aria-label", /, no tasks$/);
     }
     await expect(sidebar(page).getByRole("link", { name: "Settings" })).toBeVisible();
-    // The Trash, last after the Library: no count and never quieter, since the live rows do not
-    // hold what is in it, and the keyboard reaches it right after the Library.
+    // The Trash, last under More: no count and never quieter, since the live rows do not hold what
+    // is in it, and the keyboard reaches it right after Completed.
     const trash = sidebar(page).locator('a[data-view="trash"]');
-    await expect(links.last()).toHaveAttribute("data-view", "trash");
     await expect(trash).toHaveText("Trash");
     await expect(trash).not.toHaveAttribute("data-empty", /.*/u);
-    await sidebar(page).locator('a[data-view="library"]').focus();
+    await sidebar(page).locator('a[data-view="completed"]').focus();
     await page.keyboard.press(linkTab(page));
     await expect(trash).toBeFocused();
     await picture(page, "sidebar-empty-space.png");
@@ -344,6 +382,113 @@ test.describe("[A7.3.12.e2e.sidebar-fixed] every entry of the side menu keeps it
     }
     await expect(inbox).toHaveAttribute("aria-label", "Inbox, no tasks", { timeout: SLOW_MS });
     expect(await sidebarPlaces(page)).toEqual(empty);
+  });
+});
+
+test.describe("[A7.3.12.e2e.more] More opens and closes in place, is kept, and shows where a person is", () => {
+  test("closed at first; a click opens and closes it, a reload keeps it; going to one of its lists opens it, a click folds it again with the way back marked", async ({
+    page,
+    world,
+  }) => {
+    await open(page, world, "today");
+    const all = sidebar(page).locator('a[data-view="all"]');
+    await expect(more(page)).toHaveAttribute("aria-expanded", "false");
+    await expect(all).toHaveCount(0);
+    // More carries no count of its own.
+    await expect(more(page).locator("[data-mark]")).toHaveCount(0);
+
+    await more(page).click();
+    await expect(more(page)).toHaveAttribute("aria-expanded", "true");
+    await expect(all).toBeVisible();
+    await page.reload();
+    await showsSpace(page, world.mira.name);
+    await expect(more(page)).toHaveAttribute("aria-expanded", "true");
+    await more(page).click();
+    await expect(all).toHaveCount(0);
+    await page.reload();
+    await showsSpace(page, world.mira.name);
+    await expect(more(page)).toHaveAttribute("aria-expanded", "false");
+
+    // By its keys: g z goes to All, and More opens on it.
+    await page.keyboard.press("g");
+    await page.keyboard.press("z");
+    await expect(page).toHaveURL(/\/all$/u);
+    await expect(all).toHaveAttribute("aria-current", "page");
+    await expect(more(page)).toHaveAttribute("aria-expanded", "true");
+    // A click folds it again while All is on screen: More then marks the way back, and says so.
+    await more(page).click();
+    await expect(more(page)).toHaveAttribute("aria-expanded", "false");
+    await expect(more(page)).toHaveAttribute("data-within", "true");
+    await expect(more(page)).toHaveAccessibleDescription("Contains the current page, All");
+    // The narrow drawer opens again as the person left it: folded, on the same list.
+    await page.setViewportSize({ width: 390, height: 900 });
+    const drawer = page.getByRole("dialog", { name: "Views and projects" });
+    const drawerMore = drawer.locator('[data-part="more"]');
+    await page.getByRole("button", { name: "Menu" }).click();
+    await expect(drawerMore).toHaveAttribute("aria-expanded", "false");
+    await drawerMore.click();
+    await expect(drawerMore).toHaveAttribute("aria-expanded", "true");
+    await drawerMore.click();
+    await page.keyboard.press("Escape");
+    await expect(drawer).toHaveCount(0);
+    await page.getByRole("button", { name: "Menu" }).click();
+    await expect(drawerMore).toHaveAttribute("aria-expanded", "false");
+    await page.keyboard.press("Escape");
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    // A link or a reload onto one of its lists opens it.
+    await page.goto(`${world.origin}/s/${world.mira.id}/new`);
+    await showsSpace(page, world.mira.name);
+    await expect(more(page)).toHaveAttribute("aria-expanded", "true");
+    await expect(sidebar(page).locator('a[data-view="new"]')).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await expect(more(page)).not.toHaveAttribute("data-within", /.*/u);
+  });
+
+  test("pictures in Sumi and Washi: the menu with More closed and open, the Inbox, All, New, and the narrow drawer", async ({
+    browser,
+    world,
+  }) => {
+    const tag = `${test.info().project.name}-more`;
+    await add(world, [
+      { title: `Call the plumber (${tag})`, inbox: true },
+      { title: `Docs migration (${tag})`, under: "lumen/lumen-portal", status: "review" },
+    ]);
+    await eachTheme(world, async (theme) => {
+      const context = await browser.newContext({
+        bypassCSP: true,
+        viewport: { width: 1440, height: 1000 },
+        reducedMotion: "reduce",
+      });
+      try {
+        const page = await context.newPage();
+        await open(page, world, "today");
+        await expect(more(page)).toHaveAttribute("aria-expanded", "false");
+        await picture(sidebar(page), `more-closed-${theme}.png`);
+        await more(page).click();
+        await expect(sidebar(page).locator('a[data-view="all"]')).toBeVisible();
+        // Pictured at rest, without the pointer's hover.
+        await page.mouse.move(900, 600);
+        await picture(sidebar(page), `more-open-${theme}.png`);
+        for (const view of ["inbox", "all", "new"]) {
+          await sidebar(page).locator(`a[data-view="${view}"]`).click();
+          await expect(page.locator("main li[data-task]").first()).toBeVisible({
+            timeout: SLOW_MS,
+          });
+          await picture(page, `list-${view}-${theme}-1440.png`);
+          expect(await axeFound(page, ["body"]), `axe on ${view} in ${theme}`).toEqual([]);
+        }
+        await page.setViewportSize({ width: 390, height: 900 });
+        await page.getByRole("button", { name: "Menu" }).click();
+        const drawer = page.getByRole("dialog", { name: "Views and projects" });
+        await expect(drawer.locator('[data-part="more"]')).toHaveAttribute("aria-expanded", "true");
+        await picture(page, `more-drawer-${theme}-390.png`);
+        await page.keyboard.press("Escape");
+      } finally {
+        await context.close();
+      }
+    });
   });
 });
 
@@ -419,6 +564,7 @@ test.describe("[A7.3.12.m5-05.e2e.screens] the views in both themes at 1,440 and
         await page.getByRole("button", { name: "Menu" }).click();
         const drawer = page.getByRole("dialog", { name: "Views and projects" });
         const entries = drawer.locator("a[data-view]");
+        // Waiting, a list under More, opened it above.
         await expect(entries).toHaveCount(VIEWS.length);
         expect(
           await entries.evaluateAll((items) =>

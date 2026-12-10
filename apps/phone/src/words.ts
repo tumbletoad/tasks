@@ -77,7 +77,9 @@ export const WORDS = {
     waiting: "Nothing waiting.",
     review: "Nothing to review.",
     backlog: "Backlog is empty.",
-  } satisfies Record<CountedView | "today", string>,
+  } satisfies Record<Exclude<CountedView, "all" | "new"> | "today", string>,
+  // The Inbox's heading over the tasks nobody sorted yet, as the page's New list names them.
+  new: "New",
   nobody: "No one named",
   noProject: "No project",
   projects: "Projects",

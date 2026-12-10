@@ -46,6 +46,17 @@ const VIEW_SHAPES: Readonly<Record<View, ReactNode>> = {
       <path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01" />
     </>
   ),
+  // Every row: a box of three rows.
+  all: (
+    <>
+      <rect x="4" y="4" width="16" height="16" rx="2" />
+      <path d="M4 9.33h16M4 14.67h16" />
+    </>
+  ),
+  // A spark: a four-pointed star.
+  new: (
+    <path d="M12 3.5c.8 4.6 3.9 7.7 8.5 8.5-4.6.8-7.7 3.9-8.5 8.5-.8-4.6-3.9-7.7-8.5-8.5 4.6-.8 7.7-3.9 8.5-8.5Z" />
+  ),
   // Hourglass.
   waiting: (
     <>
