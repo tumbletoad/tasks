@@ -141,6 +141,11 @@
   text-align: center;
 }
 
+/* Use it on this computer stands centred in the words, as every other way out does. */
+.words [data-part="use-here"] {
+  align-items: center;
+}
+
 .title {
   margin: 0;
   color: var(--k-text);
