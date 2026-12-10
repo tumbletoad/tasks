@@ -1,6 +1,7 @@
 // What a person types goes where they meant: Escape in a description keeps its words as a draft and
 // gives the focus back to the pen; the first Down in a place picker stays on the marked match;
-// Enter in the top field takes the marked project before it adds. Made-up text.
+// Enter in the top field takes the marked project before it adds, and Escape closes its list first.
+// Made-up text.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import {
@@ -118,7 +119,7 @@ test.describe("[A5.place.picker.down.e2e] The first Down after typing stays on t
 });
 
 test.describe("[A5.capture.suggest.enter.e2e] Enter in the top field takes the marked project first", () => {
-  test("a #word that begins a project: Enter takes the marked suggestion, the next Enter adds the task there; a #word that names one adds at once; beside a project already chosen nothing is marked and Tab takes the first suggestion", async ({
+  test("a #word that begins a project: Enter takes the marked suggestion, the next Enter adds the task there; a #word that names one adds at once; Escape closes the list before the quick add", async ({
     page,
     world,
   }) => {
@@ -126,7 +127,7 @@ test.describe("[A5.capture.suggest.enter.e2e] Enter in the top field takes the m
     await signIn(page, world, `/s/${world.mira.id}/inbox`);
     await showsSpace(page, world.mira.name);
     const field = await quickAdd(page);
-    const marked = page.locator('#top-capture button[data-marked="true"]');
+    const marked = page.locator('#top-capture [role="option"][data-marked]');
 
     await field.fill(`Rake the leaves (${tag}) #gard`);
     await expect(marked).toHaveText("#garden");
@@ -143,12 +144,14 @@ test.describe("[A5.capture.suggest.enter.e2e] Enter in the top field takes the m
     await field.press("Enter");
     await expect(field).toHaveValue("");
 
-    // A second #word beside a project already chosen marks nothing: Enter would not make it the
-    // project. Tab still takes the first suggestion.
-    await field.fill(`Water the pots (${tag}) #garden #lum`);
-    await expect(page.locator("#top-capture button").first()).toHaveText("#lumen");
-    await expect(marked).toHaveCount(0);
-    await field.press("Tab");
-    await expect(field).toHaveValue(`Water the pots (${tag}) #garden #lumen `);
+    // Escape closes the list before it leaves the quick add.
+    const options = page.locator('#top-capture [role="option"]');
+    await field.fill(`Feed the hens (${tag}) #`);
+    await expect(options.first()).toHaveAttribute("data-marked", "true");
+    await field.press("Escape");
+    await expect(options).toHaveCount(0);
+    await expect(field).toHaveValue(`Feed the hens (${tag}) #`);
+    await field.press("Escape");
+    await expect(page.getByRole("textbox", { name: "Search" })).toBeFocused();
   });
 });
