@@ -539,7 +539,18 @@ function Editor({
           >
             <EyeIcon />
           </button>
-          {pics === undefined ? null : <PickPictures field={pics} className={styles.pen} />}
+          {pics === undefined ? null : (
+            <PickPictures
+              field={pics}
+              className={styles.pen}
+              onPick={() => {
+                // The picture goes in where the words are: they come back in sight.
+                if (shown === undefined) return;
+                back.current = true;
+                setShown(undefined);
+              }}
+            />
+          )}
         </div>
       )}
       {pics === undefined ? null : (

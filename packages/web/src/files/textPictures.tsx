@@ -203,9 +203,12 @@ export function usePictureField(
 export function PickPictures({
   field,
   className,
+  onPick,
 }: {
   readonly field: PictureField;
   readonly className: string | undefined;
+  /** Pictures were chosen, before they go in. */
+  readonly onPick?: () => void;
 }) {
   const t = useT();
   const picker = useRef<HTMLInputElement>(null);
@@ -232,6 +235,7 @@ export function PickPictures({
         multiple
         hidden
         onChange={(event) => {
+          onPick?.();
           field.add([...(event.currentTarget.files ?? [])]);
           event.currentTarget.value = "";
         }}
