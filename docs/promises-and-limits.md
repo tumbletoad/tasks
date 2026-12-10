@@ -143,7 +143,7 @@ lists only what is built; each section ends with its limits.
   before it changes nothing in the restored space.
 - A space is upgraded only after a backup of it has passed a trial restore. A failed upgrade leaves
   the old data as it was, and an older TTasks never writes a newer data format. Until its upgrade
-  runs, the space shows an error in place of its tasks.
+  runs, the space does not open, and says why and the one step that fixes it.
 - Backups and exports carry the files attached to notes and runs. A backup that lacks a file the
   space still holds is never counted as verified, so clean-up keeps an older one that has it.
 - A lost file never stops a restore or sends it to an older backup: every task and note comes back,
@@ -164,6 +164,8 @@ lists only what is built; each section ends with its limits.
 - A space's backups share one copy of each attached file in their folder. Clean-up never removes
   one, so the folder keeps every file the space ever held, and a single backup file is no copy of
   the files without its folder.
+- A space that waits for its upgrade cannot be read, backed up or exported until the upgrade runs.
+  Its existing backups still list and restore.
 
 ## Your spaces on this computer
 
