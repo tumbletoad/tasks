@@ -646,6 +646,13 @@ test.describe("[A5.routines.e2e.agent] a routine an agent does, made on the page
     await expect(opened.locator('[data-part="routine-words"]')).toContainText(
       "Read the new mail and add a task for what needs me.",
     );
+    // Words as wide as the window keep their pen beside their first line, as a description does.
+    await page.setViewportSize({ width: 390, height: 844 });
+    const words = opened.locator('[data-part="routine-words"]');
+    const said = (await words.locator("[dir=auto]").boundingBox()) ?? { y: 0 };
+    const pen = (await words.locator('[data-part="pen"]').boundingBox()) ?? { y: 0 };
+    expect(pen.y).toBeLessThan(said.y + 20);
+    await page.setViewportSize({ width: 1440, height: 900 });
     // Run now runs it again for that time, and it ends the same way.
     await nextRun(page, world, ref, () => opened.locator('[data-part="routine-run-now"]').click());
     await closeWindow(page);

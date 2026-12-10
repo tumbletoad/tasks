@@ -131,6 +131,12 @@
   flex-basis: 100%;
 }
 
+/* The words fill the line and the pen stands at its end, as a task's description has it. */
+.said {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
 .brief {
   display: flex;
   flex-wrap: wrap;
