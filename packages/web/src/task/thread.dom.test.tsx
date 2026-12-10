@@ -875,3 +875,41 @@ describe("[A5.task.changes.web.thread] small lines say who made the task and who
     expect(lines().at(-1)).toEqual(["You", "changed the title and the brief", "12 Nov"]);
   });
 });
+
+describe("[A5.task.thread.web.name] a reader hears Updates once, with entries or without", () => {
+  /** What a screen reader takes as the name Updates: visible words outside aria-hidden, and names. */
+  const heard = () =>
+    [...host.querySelectorAll<HTMLElement>("*")].filter(
+      (element) =>
+        element.getAttribute("aria-label") === "Updates" ||
+        (element.closest("[aria-hidden='true']") === null &&
+          [...element.childNodes].some(
+            (child) => child.nodeType === 3 && child.textContent === "Updates",
+          )),
+    ).length;
+
+  test("an empty thread, one whose runs could not be read, and one with entries each say it once", () => {
+    render([], []);
+    expect(host.textContent).toContain("Nothing logged yet.");
+    expect(heard()).toBe(1);
+    act(() => {
+      root?.render(
+        <I18n>
+          <Thread
+            notes={[]}
+            log={[]}
+            receipts={[]}
+            instances={[CLAUDE]}
+            partial={false}
+            runsFailed
+          />
+        </I18n>,
+      );
+    });
+    expect(host.querySelector("[data-part='runs-failed']")).not.toBeNull();
+    expect(heard()).toBe(1);
+    render([note("n1", "Check the clinic export first", [])], []);
+    expect(host.querySelector("ol")?.getAttribute("aria-label")).toBe("Updates");
+    expect(heard()).toBe(1);
+  });
+});

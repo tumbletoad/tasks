@@ -5,7 +5,7 @@
 // Undo. A weekly review's steps written into its description and read after a reload when it is
 // due, a note left on it, Done, and Move to Trash with its Undo. Then the screens at 1,440 and
 // 390 px in both themes. Made-up text only.
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import { day } from "./days.ts";
 import {
@@ -649,9 +649,12 @@ test.describe("[A5.routines.e2e.agent] a routine an agent does, made on the page
     // Words as wide as the window keep their pen beside their first line, as a description does.
     await page.setViewportSize({ width: 390, height: 844 });
     const words = opened.locator('[data-part="routine-words"]');
-    const said = (await words.locator("[dir=auto]").boundingBox()) ?? { y: 0 };
-    const pen = (await words.locator('[data-part="pen"]').boundingBox()) ?? { y: 0 };
-    expect(pen.y).toBeLessThan(said.y + 20);
+    const said = words.locator("[dir=auto]");
+    const pen = words.locator('[data-part="pen"]');
+    await expect(said).toBeVisible();
+    await expect(pen).toBeVisible();
+    const top = async (box: Locator) => (await box.boundingBox())?.y ?? Number.NaN;
+    expect(await top(pen)).toBeLessThan((await top(said)) + 20);
     await page.setViewportSize({ width: 1440, height: 900 });
     // Run now runs it again for that time, and it ends the same way.
     await nextRun(page, world, ref, () => opened.locator('[data-part="routine-run-now"]').click());
