@@ -386,10 +386,10 @@ export function installedMessage(facts: InstalledFacts, style: TerminalStyle): s
     ...(facts.samples === undefined
       ? []
       : [
-          [
-            "Samples",
-            facts.samples.map((sample) => sampleText(sample, style)),
-          ] as [string, string[]],
+          ["Samples", facts.samples.map((sample) => sampleText(sample, style))] as [
+            string,
+            string[],
+          ],
         ]),
     ["Remove", [`${typed("uninstall")}, which keeps your data and backups`]],
   ];

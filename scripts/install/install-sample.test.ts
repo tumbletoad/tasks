@@ -32,7 +32,10 @@ describe("[A2.3.12.4.install.sample] the install's sample space, on request only
       const sample = join(spaces, "sample");
       const demo = join(spaces, "maren");
       expectInstalled(root, install({ root }));
-      expect([existsSync(sample), existsSync(demo)], "made without --sample").toEqual([false, false]);
+      expect([existsSync(sample), existsSync(demo)], "made without --sample").toEqual([
+        false,
+        false,
+      ]);
 
       // A space of the person's own, which the sample leaves as it is.
       const own = join(spaces, "work");
