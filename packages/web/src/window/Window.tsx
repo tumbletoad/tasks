@@ -320,7 +320,7 @@ export function WindowFrame({
         onClose={onClose}
       />
       <div className={styles.title}>
-        {lead === undefined ? null : <span data-lead="">{lead}</span>}
+        {lead === undefined || lead === null ? null : <span data-lead="">{lead}</span>}
         <h2 ref={head} tabIndex={-1} data-part="window-heading" aria-label={headingLabel}>
           {heading}
         </h2>

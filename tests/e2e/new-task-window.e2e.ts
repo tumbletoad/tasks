@@ -564,7 +564,7 @@ test.describe("[A7.3.12.new-task.e2e.suggest] The new task's title suggests proj
 });
 
 test.describe("[A7.3.12.new-task.e2e.screens] The new task's window in both themes", () => {
-  test("empty, written with shortcuts and suggesting projects, at 1,440 and 390 px: axe clean, nothing sideways, the title at the text's edge, the list inside the window", async ({
+  test("empty, written with shortcuts and suggesting projects, at 1,440 and 390 px: axe clean, nothing sideways, the title at the text's edge, also a trashed task's, the list inside the window", async ({
     page,
     world,
   }) => {
@@ -617,5 +617,26 @@ test.describe("[A7.3.12.new-task.e2e.screens] The new task's window in both them
         await expect(win).toHaveCount(0);
       }
     });
+    // A task in the Trash has no check box either: its title starts where its text does.
+    const added = (await world.op(world.mira.id, "task.add", {
+      tasks: [{ title: "Screens: a task in the Trash", under: "home" }],
+    })) as { tasks: readonly { ref: string }[] };
+    const ref = added.tasks[0]?.ref ?? "";
+    const status = (await world.op(world.mira.id, "space.status", {})) as { as_of: string };
+    await world.op(world.mira.id, "task.delete", { tasks: [ref], base: status.as_of });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${world.origin}/s/${world.mira.id}/task/${ref}`);
+    const trashed = taskWindow(page, ref);
+    await expect(trashed.locator('[data-part="in-trash"]')).toBeVisible({ timeout: SLOW_MS });
+    const [heading, text] = await trashed.evaluate((frame) => {
+      const left = (part: string, inset: boolean) => {
+        const box = frame.querySelector(`[data-part="${part}"]`);
+        if (box === null) throw new Error(`no ${part}`);
+        const pad = inset ? Number.parseFloat(getComputedStyle(box).paddingLeft) : 0;
+        return box.getBoundingClientRect().left + pad;
+      };
+      return [left("window-heading", false), left("window-main", true)];
+    });
+    expect(heading, "the trashed task's title edge at 390 px").toBe(text);
   });
 });
