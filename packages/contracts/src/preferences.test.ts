@@ -11,6 +11,7 @@ import {
   effortNamesFit,
   effortTimeText,
   fitsShape,
+  hiddenModel,
   mayWrite,
   PREFERENCES,
   preferenceSpec,
@@ -65,6 +66,7 @@ describe("[A1.3.16.prefs.registry] every preference is declared once, with a sha
     expect(table).toEqual([
       ["ui.theme", "machine", "human"],
       ["ui.single_keys", "machine", "human"],
+      ["agents.hidden_models", "machine", "human"],
       ["tasks.statuses", "space", "human+agent"],
       ["tasks.effort_scale", "space", "human"],
       ["tasks.dedupe_window_days", "space", "human"],
@@ -133,6 +135,21 @@ describe("[A1.3.16.prefs.registry] every preference is declared once, with a sha
     expect(fitsShape({ type: "object", fields: { a: { type: "boolean" } } }, new Thing())).toBe(
       false,
     );
+  });
+
+  test("a hidden model is an instance's key and a model's ID, each once", () => {
+    const { shape } = spec("agents.hidden_models");
+    expect(spec("agents.hidden_models").default).toEqual([]);
+    const good = [
+      hiddenModel("claude-cli-2", "claude-opus-4-6"),
+      hiddenModel("codex", "openai/gpt-5"),
+      hiddenModel("claude-cli", "claude-fable-5-2[1m]"),
+    ];
+    expect(fitsShape(shape, good)).toBe(true);
+    for (const bad of ["opus", "Claude/opus", "claude-cli/", "claude-cli/a b", "claude-cli/-x"]) {
+      expect(fitsShape(shape, [bad]), bad).toBe(false);
+    }
+    expect(fitsShape(shape, [good[0], good[0]])).toBe(false);
   });
 
   test("a reader takes the stored value when it fits, else the default, and never a newer build's", () => {
