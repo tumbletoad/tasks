@@ -221,7 +221,7 @@ test.describe("[A5.3.7.e2e.show-folder] the folder button opens the task's folde
       });
       const show = row
         .locator('[data-part="window-tools"]')
-        .getByRole("button", { name: "Open in the file manager" });
+        .getByRole("button", { name: "Open folder" });
       await show.click();
       await expect.poll(() => world.folders().length, { timeout: SLOW_MS }).toBe(before + 2);
       expect(await violations(page)).toEqual([]);

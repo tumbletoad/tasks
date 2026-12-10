@@ -1,10 +1,10 @@
 // A project's window: the project itself, for a glance or a change from where it is mentioned (the
 // path in a task's or a routine's window, a list's heading in the views, Needs you, search), without
 // leaving the page, in a task's shape. Its name corrected in place and its brief; where it sits ends
-// the header's path, whose end moves it; its folder as a chip, with the file manager's tool in the
-// header; Archive in the header's menu and, once archived, Unarchive beside the chip that says so;
-// how it stands, and a run's question that waits with its answer's field (Needs you sends the person
-// here for it). "Open the project" goes to its screen, where its tasks, library, notes, Open and Run
+// the header's path, whose end moves it; its folder as a chip, with Open folder in the header;
+// Archive in the header's menu and, once archived, Unarchive beside the chip that says so; how it
+// stands, and a run's question that waits with its answer's field (Needs you sends the person here
+// for it). "Open the project" goes to its screen, where its tasks, library, notes, Open and Run
 // are. The tree navigates: the side menu and a project's screen, its subprojects' headings too, go
 // to the screen.
 import { Link } from "@tanstack/react-router";
@@ -14,7 +14,7 @@ import { trail, type NodeRow } from "@ttasks/client/store";
 import { ProjectFolderChip } from "../folder/ProjectFolder.tsx";
 import { useShowFolder } from "../folder/show.ts";
 import { useT } from "../i18n/intl.tsx";
-import { FolderOpenIcon, StatusIcon } from "../row/icons.tsx";
+import { FolderIcon, StatusIcon } from "../row/icons.tsx";
 import { useLive } from "../store/hooks.ts";
 import { Chips, chipClass, Still } from "../task/Chip.tsx";
 import chipCss from "../task/Chips.module.css";
@@ -122,13 +122,13 @@ export function ProjectCard({
               type="button"
               className={toolClass}
               data-part="show-folder"
-              aria-label={t("place.show")}
-              data-tip={t("place.show")}
+              aria-label={t("folder.open")}
+              data-tip={t("folder.open")}
               onClick={() => {
                 showFolder(node.id);
               }}
             >
-              <FolderOpenIcon />
+              <FolderIcon />
             </button>
           ) : null}
           {archived === undefined ? <ProjectMenu node={node} /> : null}
