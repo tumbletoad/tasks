@@ -117,11 +117,11 @@ describe("[A5.routines.web.lists] a routine's row and the Routines page's lists"
       routine({ title: "Done for good", lifecycle: "completed" }),
     ]);
     expect(lines("routines-due")).toEqual([
-      "Water the plants · Every Saturday · you · late since Sat 5 Dec · last done Fri 27 Nov",
+      "Water the plants · Every Saturday · you · late since Sat\u00a05\u00a0Dec · last done Fri\u00a027\u00a0Nov",
       "Take out the bins · Every Wednesday · you · today",
     ]);
     expect(lines("routines-coming")).toEqual([
-      "Weekly review · Every Friday · you · next Fri 11 Dec",
+      "Weekly review · Every Friday · you · next Fri\u00a011\u00a0Dec",
     ]);
     expect(lines("routines-paused")).toEqual(["Back up the photos · Every Saturday · you"]);
     expect(container.querySelector('[data-part="routines-paused"] h2')?.textContent).toBe(
@@ -147,7 +147,7 @@ describe("[A5.routines.web.lists] a routine's row and the Routines page's lists"
     expect(line(refresh({}))).toEqual(["Runs when you press Refresh · you"]);
     expect(
       line(refresh({ lifecycle: "completed", completed_at: Date.UTC(2026, 11, 7, 9) })),
-    ).toEqual(["Every Saturday · you", "finished Mon 7 Dec"]);
+    ).toEqual(["Every Saturday · you", "finished Mon\u00a07\u00a0Dec"]);
   });
 
   test("the round box checks off this time and Skip skips it; neither is offered as a finish", () => {
@@ -355,9 +355,9 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
       },
     ]);
     expect(entryLines()).toEqual([
-      "Sat 5 Dec · skipped",
-      "Wed 2 Dec · an extra time",
-      "Fri 27 Nov · for Sat 28 Nov · The fern too",
+      "Sat\u00a05\u00a0Dec · skipped",
+      "Wed\u00a02\u00a0Dec · an extra time",
+      "Fri\u00a027\u00a0Nov · for Sat\u00a028\u00a0Nov · The fern too",
     ]);
     // What the row above says is not said again: the card holds its fields instead.
     expect(container.querySelector('[data-part="routine-card"]')?.textContent).not.toContain("you");
@@ -464,7 +464,7 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
       [{ due: { date: "2026-12-04" }, state: "done", at: "2026-12-04T15:00:00.000Z", by: "user" }],
       "1. Empty the inbox",
     );
-    expect(entryLines()).toEqual(["Fri 4 Dec"]);
+    expect(entryLines()).toEqual(["Fri\u00a04\u00a0Dec"]);
     expect(container.querySelector('[data-part="routine-brief"]')?.textContent).toBe(
       "Inbox to zero",
     );
