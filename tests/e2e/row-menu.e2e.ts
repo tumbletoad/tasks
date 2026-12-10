@@ -159,28 +159,29 @@ test.describe("[A5.row-menu.e2e] A right click on a row opens its menu", () => {
     await expect(menuOf(page, secondTitle)).toHaveCount(0);
     await expect(rowOf(page, second).locator('[data-part="title"]')).toBeFocused();
 
-    // The status, from its submenu, as the window's chip sets it: the row shows it at once, and
-    // choosing again puts it back.
-    const setStatus = async (status: string) => {
-      await rightClick(page, row, 100);
-      await press(menu.getByRole("menuitem", { name: "Status" }));
-      await press(page.getByRole("menuitemradio", { name: status, exact: true }));
-      await expect(menu).toHaveCount(0);
-    };
-    await setStatus("Blocked");
-    await expect(row.locator('[data-kind="blocked"]')).toContainText("Blocked");
-    // Opened again, the menu says the status the window's chip says: Blocked.
-    await rightClick(page, row, 100);
-    await expect(menu.getByRole("menuitem", { name: "Status" })).toContainText("Blocked");
-    await page.keyboard.press("Escape");
-    await setStatus("Open");
+    // The status, from its submenu, as the window's chip sets it: the menu names a task nobody
+    // sorted New, and choosing a status sorts it, so it leaves the Inbox.
+    const third = await refOf(rows.nth(2));
+    const sorted = rowOf(page, third);
+    await rightClick(page, sorted, 100);
+    const sortedMenu = menuOf(page, await titleOf(sorted));
+    await expect(sortedMenu.getByRole("menuitem", { name: "Status" })).toContainText("New");
+    await press(sortedMenu.getByRole("menuitem", { name: "Status" }));
+    await press(page.getByRole("menuitemradio", { name: "Blocked", exact: true }));
+    await expect(sortedMenu).toHaveCount(0);
     await expect
       .poll(
         async () =>
-          ((await world.op(tree.id, "task.get", { task: first })) as { task: { status: string } })
-            .task.status,
+          (
+            (await world.op(tree.id, "task.get", { task: third })) as {
+              task: { status: string; inbox: boolean };
+            }
+          ).task,
       )
-      .toBe("open");
+      .toMatchObject({ status: "blocked", inbox: false });
+    // Held while it has focus, as every row a change moves out of a view is; gone once focus leaves.
+    await rowOf(page, second).locator('[data-part="title"]').focus();
+    await expect(sorted).toHaveCount(0, { timeout: SLOW_MS });
 
     // The keys alone: Shift+F10 on a row, the first entry focused, the star by Enter.
     await row.locator('[data-part="title"]').focus();

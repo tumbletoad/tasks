@@ -63,10 +63,10 @@ test.describe("[P1.tree.e2e] what the person just did stays true on a tree space
     const task = page.locator('[data-part="window-dialog"]');
     await expect(chip(task, "status")).toHaveText("New", { timeout: SLOW_MS });
     await choose(task, "status", "Blocked");
-    await expect(toast(page)).toHaveText("Moved to Blocked", { timeout: SLOW_MS });
+    await expect(chip(task, "status")).toHaveText("Blocked", { timeout: SLOW_MS });
     await expect(task.locator('[data-part="triage"]')).toHaveCount(0);
     await pictures(page, "inbox-exit-blocked");
-    // The toast shows as the page sends the change: the service holds it a moment later.
+    // The chip shows as the page sends the change: the service holds it a moment later.
     await expect
       .poll(
         async () =>
