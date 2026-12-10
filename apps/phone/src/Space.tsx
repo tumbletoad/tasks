@@ -151,25 +151,33 @@ function backOf(place: Place, nodes: ReadonlyMap<string, NodeRow>): Place | unde
   return place.kind === "today" ? undefined : TODAY;
 }
 
-/** One thing in the sheet: a task's card or a page to read, with its scroll for Back to find. */
-type Layer =
+/**
+ * One thing in the sheet: a task's card or a page to read, with its scroll for Back to find. Its
+ * key stays while what is under it leaves, so it is not drawn anew.
+ */
+type Layer = { readonly key: string; readonly scroll: Scroll } & (
   | {
       readonly kind: "task";
       readonly task: TaskRow;
-      readonly scroll: Scroll;
       /** Where its thread starts in its scroll, for Send to bring it into sight. */
       readonly threadAt: RefObject<number | undefined>;
     }
-  | { readonly kind: "page"; readonly page: PageLink; readonly scroll: Scroll };
+  | { readonly kind: "page"; readonly page: PageLink }
+);
 type TaskLayer = Extract<Layer, { kind: "task" }>;
 
+let layersMade = 0;
+const layerOf = () => {
+  layersMade += 1;
+  return { key: String(layersMade), scroll: createRef<ComponentRef<typeof ScrollView>>() };
+};
 const taskLayer = (task: TaskRow): Layer => ({
+  ...layerOf(),
   kind: "task",
   task,
-  scroll: createRef(),
   threadAt: { current: undefined },
 });
-const pageLayer = (page: PageLink): Layer => ({ kind: "page", page, scroll: createRef() });
+const pageLayer = (page: PageLink): Layer => ({ ...layerOf(), kind: "page", page });
 
 /** A list's section: under a group's heading (an area, a person, a project below) or none. */
 interface ListSection {
@@ -530,26 +538,26 @@ export function Space(props: {
     if (layers.length > 1) setLayers(layers.slice(0, -1));
     else close();
   };
-  const leaving = useRef<string | undefined>(undefined);
-  // A card whose task is no longer open goes with what was opened over it, saying what happened on
-  // the computer: the first closes the sheet, any other brings back the card under it. A finished
-  // task opened from Search is not in the feed and stays as it was found.
+  /** The sheet closes because every card in it left: it still shows them while it slides down. */
+  const leaving = useRef(false);
+  // A card whose task is no longer open leaves by itself: what was opened over it stays, the one
+  // under it comes back when it was in front, and the sheet closes when it was the only one. Only
+  // the card in front says what happened on the computer. A finished task opened from Search is
+  // not in the feed and stays as it was found.
   useEffect(() => {
-    if (view?.loaded !== true) return;
-    const at = layers.findIndex(
-      (l) => l.kind === "task" && l.task.lifecycle === "active" && rowOf(l.task.id) === undefined,
-    );
-    const gone = layers[at];
-    if (gone?.kind !== "task") return;
-    const id = gone.task.id;
-    if (at > 0) setLayers(layers.slice(0, at));
-    else if (leaving.current === id) return;
+    if (view?.loaded !== true || leaving.current) return;
+    const gone = (l: Layer) =>
+      l.kind === "task" && l.task.lifecycle === "active" && rowOf(l.task.id) === undefined;
+    const stay = layers.filter((l) => !gone(l));
+    if (stay.length === layers.length) return;
+    if (stay.length > 0) setLayers(stay);
     else {
-      leaving.current = id;
+      leaving.current = true;
       close();
     }
-    if (checkedHere.current.has(id)) return;
-    const why = view.left.get(id);
+    const top = layers.at(-1);
+    if (top?.kind !== "task" || !gone(top) || checkedHere.current.has(top.task.id)) return;
+    const why = view.left.get(top.task.id);
     setClosed(
       why === "trash" ? WORDS.movedToTrash : why === "done" ? WORDS.doneThere : WORDS.noLongerOpen,
     );
@@ -970,20 +978,17 @@ export function Space(props: {
           : {})}
         footerOptions={{ position: "absolute" }}
         onDidDismiss={() => {
-          leaving.current = undefined;
+          leaving.current = false;
           threadWanted.current = false;
           setLayers([]);
           setUndone(new Map());
         }}
       >
-        {layers.map((layer, at) => {
+        {layers.map((layer) => {
           const linked = session.current;
           return linked === undefined ? null : (
             // Each stays mounted under what opened over it, so Back finds it scrolled where it was.
-            <View
-              key={`${String(at)} ${layer.kind === "task" ? layer.task.id : layer.page.ref}`}
-              style={[shared.fill, layer === front ? null : styles.hidden]}
-            >
+            <View key={layer.key} style={[shared.fill, layer === front ? null : styles.hidden]}>
               {layer.kind === "task" ? (
                 cardFor(layer, linked)
               ) : (
