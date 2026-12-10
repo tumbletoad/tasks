@@ -398,6 +398,9 @@ export function TopBar({
     return { today: clock.today, areas, projects, archived, here, efforts, kept };
   }, [clock.today, areas, projects, archived, hereArea, hereProject, efforts, kept]);
   const capture = useMemo(() => parseCapture(text, reading), [text, reading]);
+  // Where a task from this view goes, as the quick add reads it: none on an archived group's page.
+  const view = parseCapture("", { ...reading, kept: new Set() }).chips[0];
+  const viewPlace = view?.kind === "area" ? (view.project ?? view.area).id : undefined;
   // On a group's page a capture usually lands in that group: one that goes to the Inbox instead (an
   // archived group, the page's chip taken off) says so.
   const toInbox =
@@ -442,7 +445,7 @@ export function TopBar({
         title: words,
         brief: "",
         description: more,
-        place: keptAs.has(HERE_KEY) ? undefined : (hereProject ?? hereArea),
+        place: keptAs.has(HERE_KEY) ? undefined : viewPlace,
         ...(keptAs.size === 0 ? {} : { kept: [...keptAs] }),
       },
       undefined,
@@ -809,7 +812,7 @@ export function TopBar({
         </Button>
       )}
       {ended ? null : <Refresh live={live} />}
-      {windowOpen && live ? <NewTaskWindow space={space} place={hereProject ?? hereArea} /> : null}
+      {windowOpen && live ? <NewTaskWindow space={space} place={viewPlace} /> : null}
     </div>
   );
 }
