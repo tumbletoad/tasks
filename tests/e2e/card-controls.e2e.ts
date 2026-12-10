@@ -110,13 +110,12 @@ test.describe("[A5.3.7.e2e.card-controls] the row's title column opens the task'
       await expect(remove).toHaveText("");
       await picture(note, `note-bin-${String(width)}.png`);
 
-      // The folder chip's icon chooses the folder; no words for it beside the path.
-      const place = body.locator('[data-part="place"]');
-      const choose = place.getByRole("button", { name: "Choose folder" });
-      await expect(choose).toHaveCount(1);
-      await expect(choose).toHaveText("");
+      // The folder's pill is one button: resting on it says what it is, and a press or Enter opens
+      // the folder window at once.
+      const choose = body.locator('[data-part="place"]');
+      await expect(choose).toHaveRole("button");
       await choose.hover();
-      await expect(tooltip).toHaveText("Choose folder");
+      await expect(tooltip).toContainText("work folder");
       await picture(page, `folder-icon-${String(width)}.png`);
       await choose.click();
       const dialog = page.getByRole("dialog", { name: `Folder for ${ref}` });

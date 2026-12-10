@@ -78,6 +78,17 @@
   white-space: nowrap;
 }
 
+/* Its facts as pills, as its window has them: its folder. A space that keeps no project folders
+   shows none, and no room for them. */
+.pills {
+  --pill-width: auto;
+  margin: 8px 0 10px;
+}
+
+.pills:not(:has([data-part="place"])) {
+  display: none;
+}
+
 .tabs {
   display: flex;
   gap: 4px;
@@ -198,11 +209,6 @@
 
   .gap {
     display: block;
-  }
-
-  /* New project keeps its plus, and its name for a screen reader. */
-  .words {
-    display: none;
   }
 }
 

@@ -212,6 +212,22 @@ export const PlusIcon = () => (
   </Icon>
 );
 
+/** An arrow that turns toward its end: put somewhere else. */
+export const MoveIcon = () => (
+  <Icon>
+    <path d="M5 19v-8a3 3 0 0 1 3-3h11" />
+    <path d="m15 4 4 4-4 4" />
+  </Icon>
+);
+
+/** A box under its lid: put away. */
+export const ArchiveIcon = () => (
+  <Icon>
+    <rect x="3.5" y="4.5" width="17" height="4.5" rx="1" />
+    <path d="M5 9v9a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 18V9M10 13h4" />
+  </Icon>
+);
+
 /** An arrow turning back on itself: put back as it came. */
 export const RestoreIcon = () => (
   <Icon>

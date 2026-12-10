@@ -276,6 +276,10 @@ test.describe("[A7.3.12.new-task.e2e.draft] What a person typed or set in the ne
     );
     await expect(marks(win)).toHaveText(["*"]);
     await expect(win.locator('[data-part="new-star"]')).toHaveAttribute("aria-pressed", "true");
+    await expect(win.locator('[data-part="new-star"]')).toHaveAttribute(
+      "data-tip",
+      "Star: Starred",
+    );
     await expect(chip(win, "due")).toHaveText("No date");
   });
 

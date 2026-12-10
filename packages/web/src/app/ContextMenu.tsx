@@ -1,5 +1,5 @@
-// The menu a right click opens on a row of a list, as Shift+F10 and the Menu key do on a focused
-// row: the page's menu in the chips' look, opened under the row where the pointer is (at the row's
+// The menu a right click opens on a row of a list or on a fact's pill, as Shift+F10 and the Menu
+// key do on a focused one: the page's menu in the chips' look, opened under the row where the pointer is (at the row's
 // start from the keys), above it when there is no room below. One is open at a time. It closes on
 // Escape, a choice, a click or a right click elsewhere (which opens the next row's) and a scroll of
 // the list. Focus goes back to the row, and a choice runs from there, so what moves focus on (a
@@ -32,14 +32,22 @@ import {
   Text,
 } from "react-aria-components";
 import { is } from "../keys/keymap.ts";
-import type { Choice } from "../task/Chip.tsx";
-import { chipClass } from "../task/Chip.tsx";
+import chipCss from "../task/Chips.module.css";
 import { surfaceMotion } from "../theme/motion.ts";
 import { CheckIcon, ChevronIcon } from "./Icons.tsx";
 import { classes } from "./css.ts";
 import css from "./ContextMenu.module.css";
 
 const styles = classes(css, ["anchor", "line", "value", "more", "check"]);
+const chipClass = classes(chipCss, ["menu", "item"]);
+
+/** One choice in a chip's menu: its words, a short word beside them, and what they mean. */
+export interface Choice {
+  readonly key: string;
+  readonly text: string;
+  readonly aside?: string | undefined;
+  readonly tip?: string;
+}
 
 /** One entry of the menu: an action, a fact with its choices, a switch, or a line between groups. */
 export type MenuEntry =

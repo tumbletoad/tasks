@@ -37,42 +37,43 @@
   line-height: 1.3125rem;
 }
 
-/* Markdown from a task: calm, small blocks; never larger than the body text. */
-.body [data-md] > :first-child {
+/* Markdown from a task, in its window and where its question waits: calm, small blocks; never
+   larger than the body text. */
+:is(.body [data-md], .md) > :first-child {
   margin-top: 0;
 }
 
-.body [data-md] > :last-child {
+:is(.body [data-md], .md) > :last-child {
   margin-bottom: 0;
 }
 
-.body [data-md] p,
-.body [data-md] ul,
-.body [data-md] ol,
-.body [data-md] blockquote,
-.body [data-md] pre {
+:is(.body [data-md], .md) p,
+:is(.body [data-md], .md) ul,
+:is(.body [data-md], .md) ol,
+:is(.body [data-md], .md) blockquote,
+:is(.body [data-md], .md) pre {
   margin: 0 0 8px;
 }
 
-.body [data-md] ul,
-.body [data-md] ol {
+:is(.body [data-md], .md) ul,
+:is(.body [data-md], .md) ol {
   padding-inline-start: 20px;
 }
 
-.body [data-md] blockquote {
+:is(.body [data-md], .md) blockquote {
   padding-inline-start: 12px;
   border-inline-start: 2px solid var(--k-line-strong);
   color: var(--k-muted);
 }
 
-.body [data-md] code,
+:is(.body [data-md], .md) code,
 .mono {
   font-family: var(--k-font-mono);
   font-size: 0.78125rem;
   font-variant-ligatures: none;
 }
 
-.body [data-md] pre {
+:is(.body [data-md], .md) pre {
   padding: 8px 12px;
   border-radius: 6px;
   background: var(--k-sunken);
@@ -81,7 +82,7 @@
 }
 
 /* A link is moss wherever it stands: one colour for every link. */
-.body [data-md] a,
+:is(.body [data-md], .md) a,
 .links a {
   color: var(--k-accent);
   text-decoration: underline;
@@ -89,7 +90,7 @@
   text-underline-offset: 2px;
 }
 
-.body [data-md] a:hover,
+:is(.body [data-md], .md) a:hover,
 .links a:hover {
   text-decoration-color: currentColor;
 }

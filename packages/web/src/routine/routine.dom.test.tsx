@@ -371,6 +371,7 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
     // A routine without a brief offers one, as a task's card does.
     expect(container.querySelector('[data-part="routine-brief"]')?.textContent).toBe("Add a brief");
     expect(field("routine-schedule")?.value).toBe("Every Saturday");
+    expect(field("routine-schedule")?.dataset["tip"]).toBe("Schedule: Every Saturday");
     type(field("routine-title"), "Water the ferns");
     await enter(field("routine-title"));
     type(field("routine-schedule"), "now and then");

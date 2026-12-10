@@ -70,6 +70,7 @@ const SAMPLE = {
   month: "Nov",
   year: "2027",
   date: "Friday 13 November",
+  late: "2d late",
   time: "10:30",
   days: 2,
   weeks: 15,
