@@ -2,12 +2,9 @@
 // attaches one. A command line or an agent names a file by its path on this computer; the page
 // uploads its bytes first and names them by their hash. Every file is at most ATTACHMENT_MAX_BYTES.
 import { z } from "zod";
-import { ATTACHMENT_MAX_BYTES, FILE_NAME_CHARS } from "./limits.ts";
+import { ATTACHMENT_MAX_BYTES, FILE_NAME_CHARS, FILES_PER_CALL } from "./limits.ts";
 import { safeLine } from "./safe-text.ts";
 import { idPattern } from "./schemas.ts";
-
-/** The most files one call attaches: a bound on a request, which a person does not meet. */
-export const FILES_PER_CALL = 100;
 
 export const FileId = z.string().max(29).regex(idPattern("at")).describe("A file's ID: at_…");
 

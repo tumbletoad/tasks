@@ -4,7 +4,7 @@
 // and so is every comment on a page. The queries name the tree's own tables (`main.`), so they run
 // in the same transaction as the read they belong to, also on a reader that names today's tables:
 // an answer's as_of then covers every note it shows.
-import { FILES_PER_CALL } from "@ttasks/contracts";
+import { FILES_PER_CALL } from "@ttasks/contracts/limits";
 import {
   formatEntryRef,
   type Query,

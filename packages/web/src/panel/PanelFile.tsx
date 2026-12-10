@@ -37,12 +37,6 @@ const KIND_WORDS = {
   picture: "file.picture",
 } as const;
 
-/** The type a picture's bytes are shown as, by its name's ending. */
-const pictureType = (name: string): string => {
-  const end = /\.([^.]+)$/u.exec(name)?.[1]?.toLowerCase() ?? "";
-  return `image/${end === "jpg" ? "jpeg" : end}`;
-};
-
 type Read =
   | { readonly state: "reading" }
   | { readonly state: "picture"; readonly url: string; readonly size: number }
@@ -68,7 +62,7 @@ export function PanelFile({
     let gone = false;
     let url: string | undefined;
     setRead({ state: "reading" });
-    const reading = readFile(api, tab.ref, view === "picture" ? pictureType(tab.title) : "");
+    const reading = readFile(api, tab.ref);
     reading.blob
       .then(async (blob) => {
         if (view === "picture") {
@@ -92,7 +86,7 @@ export function PanelFile({
     };
   }, [api, live, tab.ref, tab.title, view, round]);
   const save = () => {
-    readFile(api, tab.ref, "").blob.then(
+    readFile(api, tab.ref).blob.then(
       (blob) => {
         saveBlob(blob, tab.title);
       },

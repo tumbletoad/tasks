@@ -18,7 +18,7 @@
   line-height: 1.3125rem;
 }
 
-.description > [data-clamped="true"] {
+.description [data-clamped="true"] {
   max-height: calc(10 * 1.3125rem);
   overflow: hidden;
 }

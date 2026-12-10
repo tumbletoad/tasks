@@ -3,7 +3,8 @@
 // out. The bytes come by `POST /api/v1/files/read`.
 import { z } from "zod";
 import { defineEntry } from "../define.ts";
-import { AttachedFile, FileId, FILES_PER_CALL } from "../files.ts";
+import { AttachedFile, FileId } from "../files.ts";
+import { FILES_PER_CALL } from "../limits.ts";
 
 const FileListInput = z.strictObject({
   files: z.array(FileId).min(1).max(FILES_PER_CALL).describe("The files' IDs"),

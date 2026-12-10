@@ -131,7 +131,7 @@ export function Asked({
           )}
         </p>
       </Folded>
-      <FileStrip files={files} text={words} />
+      <FileStrip files={files} text={words} chips />
     </>
   );
 }

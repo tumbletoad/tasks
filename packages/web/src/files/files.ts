@@ -1,7 +1,10 @@
-// The files an entry carries, as the page shows them. Their bytes come from the service with the
-// tab's sign-in (`Api.readFile`) and are shown from `blob:` addresses. A file's ID always names the
+// The files an entry carries or a text places, as the page shows them. Their bytes come from the
+// service with the tab's sign-in (`Api.readFile`), typed as the picture they are or as plain bytes,
+// and are shown from `blob:` addresses. A file's ID always names the
 // same bytes, so what was read is kept for the tab, never more than KEPT_BYTES, and a read nobody
 // waits for any more is dropped.
+import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { FILES_PER_CALL } from "@ttasks/contracts/limits";
 import type { Api } from "../api.ts";
 
 /** A file as an entry lists it. */
@@ -68,13 +71,13 @@ const tabs = new WeakMap<Api, Tab>();
 
 /** A file's bytes as one caller waits for them, and its way to stop waiting. */
 export interface FileRead {
-  /** The bytes, typed as the file is. A file the space lost rejects with the service's `not_found`. */
+  /** The bytes, typed as the service serves them. A file the space lost rejects with `not_found`. */
   readonly blob: Promise<Blob>;
   /** The caller no longer waits: a read nobody else waits for is dropped. */
   readonly leave: () => void;
 }
 
-export function readFile(api: Api, id: string, type: string): FileRead {
+export function readFile(api: Api, id: string): FileRead {
   let tab = tabs.get(api);
   if (tab === undefined) tabs.set(api, (tab = { kept: new Map(), reading: new Map() }));
   const { kept, reading } = tab;
@@ -88,7 +91,7 @@ export function readFile(api: Api, id: string, type: string): FileRead {
   let under = reading.get(id);
   if (under === undefined) {
     const stop = new AbortController();
-    const blob = api.readFile(id, stop.signal).then((bytes) => new Blob([bytes], { type }));
+    const blob = api.readFile(id, stop.signal);
     const started: Reading = { blob, stop, waiting: 0 };
     under = started;
     reading.set(id, started);
@@ -150,4 +153,85 @@ export function saveBlob(blob: Blob, name: string): void {
   setTimeout(() => {
     URL.revokeObjectURL(url);
   }, 60_000);
+}
+
+/** What the space holds of the files texts name by ID, for the tab: null where it holds none. */
+interface Facts {
+  readonly known: Map<string, EntryFile | null>;
+  readonly asked: Set<string>;
+  readonly listeners: Set<() => void>;
+  version: number;
+}
+
+const facts = new WeakMap<Api, Facts>();
+
+/** Where there is no service to ask: a text drawn outside a space's session. */
+const NO_FACTS: Facts = { known: new Map(), asked: new Set(), listeners: new Set(), version: 0 };
+
+function factsOf(api: Api): Facts {
+  let found = facts.get(api);
+  if (found === undefined) {
+    found = { known: new Map(), asked: new Set(), listeners: new Set(), version: 0 };
+    facts.set(api, found);
+  }
+  return found;
+}
+
+/** Asks the service once about the IDs nobody asked about yet; an ID never names other bytes. */
+function ask(api: Api, of: Facts, ids: readonly string[]): void {
+  const fresh = [...new Set(ids)].filter((id) => !of.known.has(id) && !of.asked.has(id));
+  for (let at = 0; at < fresh.length; at += FILES_PER_CALL) {
+    const part = fresh.slice(at, at + FILES_PER_CALL);
+    for (const id of part) of.asked.add(id);
+    const settle = (files: readonly EntryFile[]) => {
+      for (const id of part) {
+        of.asked.delete(id);
+        of.known.set(id, files.find((file) => file.id === id) ?? null);
+      }
+      of.version += 1;
+      for (const listener of [...of.listeners]) listener();
+    };
+    // A read that fails says nothing of its files: their references read as the text says them.
+    api.client.file.list({ files: part }).then(
+      (said) => {
+        settle(said.files);
+      },
+      () => {
+        settle([]);
+      },
+    );
+  }
+}
+
+/**
+ * The files the IDs name, as the space holds them: undefined while it is asked, null for an ID
+ * the space has no file for.
+ */
+export function useFileFacts(
+  api: Api | undefined,
+  ids: readonly string[],
+): ReadonlyMap<string, EntryFile | null> {
+  const of = api === undefined ? NO_FACTS : factsOf(api);
+  const key = ids.join(",");
+  const version = useSyncExternalStore(
+    (listener) => {
+      of.listeners.add(listener);
+      return () => {
+        of.listeners.delete(listener);
+      };
+    },
+    () => of.version,
+  );
+  useEffect(() => {
+    if (api !== undefined && key !== "") ask(api, of, key.split(","));
+  }, [api, of, key]);
+  return useMemo(() => {
+    const out = new Map<string, EntryFile | null>();
+    for (const id of key === "" ? [] : key.split(",")) {
+      const known = of.known.get(id);
+      if (known !== undefined) out.set(id, known);
+    }
+    return out;
+    // `version` is when the tab learned more.
+  }, [of, key, version]);
 }

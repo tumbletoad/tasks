@@ -2,18 +2,25 @@
 // agents and arrive from emails, tickets and chats, so they are untrusted text. They are parsed
 // here into React elements from a small subset: paragraphs with their line breaks, `#` lines as
 // strong lines (no heading elements in the task), lists, quotes, fenced code, inline code,
-// emphasis and links. Where the text names one of its entry's files (contracts' file-references.ts),
-// the file's chip stands (files/Files.tsx). Nothing is ever HTML: raw HTML in the text shows as the
+// emphasis and links. Where the text names a file of the space (contracts' file-references.ts), a
+// picture stands as itself and any other file as its chip (files/Files.tsx), by what the service
+// says the file is; in a Preview, a picture not yet saved stands by its slot. Nothing is ever HTML: raw HTML in the text shows as the
 // text it is, React escapes every string, and no string reaches `innerHTML`, so there is nothing to sanitise and
 // Trusted Types are never asked. A link opens only through an allowed scheme (`https:`, `http:`,
 // `mailto:`, `safeHref`), in a new tab with no opener and no referrer; any other link is its text.
 // A link to the space on screen opens in the page instead, as the page's own links do.
 import { Link, useRouter } from "@tanstack/react-router";
 import { createContext, useContext, type ReactNode } from "react";
-import { replaceReferences } from "@ttasks/contracts/file-references";
+import { fileReferences, replaceReferences } from "@ttasks/contracts/file-references";
 import { Session, type SessionValue } from "../context.ts";
-import { FileChip } from "../files/Files.tsx";
-import type { EntryFile } from "../files/files.ts";
+import {
+  DraftPictures,
+  DraftPlaced,
+  FileChip,
+  PlacedPicture,
+  type DraftPicture,
+} from "../files/Files.tsx";
+import { isPicture, useFileFacts, type EntryFile } from "../files/files.ts";
 import { PageLink } from "../library/parts.tsx";
 import { linkWay, usePanel, usePanelClick } from "../panel/context.ts";
 import { safeHref } from "../row/model.ts";
@@ -132,23 +139,43 @@ function OwnLink({
   );
 }
 
-/** The files the text names, in the order of the marks that stand in their places. */
-type Files = readonly EntryFile[];
+/** What stands where the text names a file. */
+type Place =
+  | { readonly kind: "file"; readonly file: EntryFile; readonly label: string }
+  | { readonly kind: "draft"; readonly picture: DraftPicture }
+  /** The service is asked what the file is. */
+  | { readonly kind: "asked" };
+
+/** The places, in the order of the marks that stand in them. */
+type Files = readonly Place[];
 
 /**
- * The text with a mark where it names one of `files`, to be drawn as that file's chip: the rule of
- * what is a reference is the one storage reads by, so code stays text.
+ * The text with a mark where it names a file `find` knows, to be drawn as that file: the rule of
+ * what is a reference is the one storage reads by, so code stays text. Any other stays as written.
  */
-function placeFiles(text: string, files: Files): { text: string; placed: Files } {
-  const placed: EntryFile[] = [];
-  if (files.length === 0) return { text, placed };
-  const marked = replaceReferences(text, ({ target }) => {
-    const file = files.find((one) => one.id === target);
-    if (file === undefined) return undefined;
-    placed.push(file);
+function placeFiles(
+  text: string,
+  find: (target: string, label: string) => Place | undefined,
+): { text: string; placed: Files } {
+  const placed: Place[] = [];
+  const marked = replaceReferences(text, ({ target, opening }) => {
+    const place = find(target, opening.replace(/^!?\[/u, ""));
+    if (place === undefined) return undefined;
+    placed.push(place);
     return `\uE000${String(placed.length - 1)}\uE001`;
   });
   return { text: marked, placed };
+}
+
+/** A place in the text: a picture as itself, any other file as its chip. */
+function Placed({ place }: { readonly place: Place }) {
+  if (place.kind === "asked") return null;
+  if (place.kind === "draft") return <DraftPlaced picture={place.picture} />;
+  return isPicture(place.file) ? (
+    <PlacedPicture file={place.file} label={place.label} />
+  ) : (
+    <FileChip file={place.file} />
+  );
 }
 
 /** The inline content of one line of text. */
@@ -163,7 +190,7 @@ function inline(text: string, files: Files, key = "i", depth = 0): ReactNode[] {
     const [whole, place, code, label, url, bold1, bold2, em1, em2, bare] = match;
     const inner = (s: string) => (depth >= MAX_DEPTH ? [s] : inline(s, files, k, depth + 1));
     const file = place === undefined ? undefined : files[Number(place)];
-    if (file !== undefined) out.push(<FileChip key={k} file={file} />);
+    if (file !== undefined) out.push(<Placed key={k} place={file} />);
     else if (code !== undefined) out.push(<code key={k}>{code}</code>);
     else if (label !== undefined && url !== undefined) out.push(link(inner(label), url, k));
     else if (bold1 !== undefined || bold2 !== undefined)
@@ -336,12 +363,27 @@ export function Markdown({
   readonly className?: string | undefined;
   /** A page's body: its `#` lines are headings. */
   readonly headings?: boolean;
-  /** The entry's files, which its text may name at a place. */
+  /** The entry's files, which its text may name at a place; the service is asked of any other. */
   readonly files?: readonly EntryFile[] | undefined;
   /** The Preview of a text being edited. */
   readonly preview?: boolean;
 }) {
-  const { text: marked, placed } = placeFiles(text, files ?? []);
+  const api = (useContext(Session) as SessionValue | undefined)?.api;
+  const drafts = useContext(DraftPictures);
+  const own = files ?? [];
+  const asked = fileReferences(text)
+    .map((reference) => reference.target)
+    .filter((target) => target.startsWith("at_") && !own.some((file) => file.id === target));
+  const facts = useFileFacts(api, asked);
+  const { text: marked, placed } = placeFiles(text, (target, label): Place | undefined => {
+    if (!target.startsWith("at_")) {
+      const picture = drafts.get(Number(target));
+      return picture === undefined ? undefined : { kind: "draft", picture };
+    }
+    const file = own.find((one) => one.id === target) ?? facts.get(target);
+    if (file === null || (file === undefined && api === undefined)) return undefined;
+    return file === undefined ? { kind: "asked" } : { kind: "file", file, label };
+  });
   return (
     <InPreview.Provider value={preview}>
       <div className={className} dir="auto" data-md="">
