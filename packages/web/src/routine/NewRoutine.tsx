@@ -30,6 +30,7 @@ const styles = classes(css, [
   "add",
   "ask",
   "askWords",
+  "label",
 ]);
 // The page's own quiet buttons, as a task's window has them. Not the filled one: the top bar's "+"
 // is the screen's one filled button.
@@ -155,21 +156,26 @@ export function NewRoutine({
         });
       }}
     >
+      <label className={styles.label} htmlFor="routine-new-title">
+        {t("routine.newTitle")}
+      </label>
       <input
+        id="routine-new-title"
         className={styles.field}
         data-part="routine-new-title"
-        aria-label={t("routine.newTitle")}
-        placeholder={t("routine.newTitle")}
         autoFocus
         value={title}
         onChange={(event) => {
           change({ title: event.target.value });
         }}
       />
+      <label className={styles.label} htmlFor="routine-new-schedule">
+        {t("routine.newSchedule")}
+      </label>
       <input
+        id="routine-new-schedule"
         className={styles.field}
         data-part="routine-new-schedule"
-        aria-label={t("routine.newSchedule")}
         aria-describedby="routine-new-preview"
         placeholder={t("routine.newSchedulePlaceholder")}
         value={words}
@@ -192,48 +198,58 @@ export function NewRoutine({
             : scheduleWords(rule, { t, list, locale: clock.locale })}
       </p>
       {agents.length === 0 && !missing ? null : (
-        <select
-          className={styles.field}
-          data-part="routine-new-who"
-          aria-label={t("routine.who")}
-          value={who === "" ? "" : "agent"}
-          onChange={(event) => {
-            change({ who: event.target.value === "" ? "" : (agents[0]?.key ?? ""), choice: {} });
-          }}
-        >
-          <option value="">{t("routine.whoYou")}</option>
-          <option value="agent">{t("routine.whoAgent")}</option>
-        </select>
+        <>
+          <label className={styles.label} htmlFor="routine-new-who">
+            {t("routine.who")}
+          </label>
+          <select
+            id="routine-new-who"
+            className={styles.field}
+            data-part="routine-new-who"
+            value={who === "" ? "" : "agent"}
+            onChange={(event) => {
+              change({ who: event.target.value === "" ? "" : (agents[0]?.key ?? ""), choice: {} });
+            }}
+          >
+            <option value="">{t("routine.whoYou")}</option>
+            <option value="agent">{t("routine.whoAgent")}</option>
+          </select>
+        </>
       )}
       {who === "" ? null : (
-        <div className={`${styles.field} ${styles.ask}`}>
-          <textarea
-            className={styles.askWords}
-            data-part="routine-new-words"
-            aria-label={t("routine.words")}
-            placeholder={t("routine.wordsPlaceholder")}
-            rows={3}
-            value={task}
-            onChange={(event) => {
-              change({ task: event.target.value });
-            }}
-          />
-          {missing ? (
-            <p className={`${styles.preview} ${styles.late}`} data-part="routine-new-missing">
-              {t("routine.newAgentMissing")}
-            </p>
-          ) : null}
-          {run === undefined ? null : (
-            <AgentPicker
-              below
-              list={agents}
-              choice={run}
-              onChoose={(next) => {
-                change({ who: next.instance.key, choice: keptChoice(next) });
+        <>
+          <label className={styles.label} htmlFor="routine-new-words">
+            {t("routine.words")}
+          </label>
+          <div className={`${styles.field} ${styles.ask}`}>
+            <textarea
+              id="routine-new-words"
+              className={styles.askWords}
+              data-part="routine-new-words"
+              placeholder={t("routine.wordsPlaceholder")}
+              rows={3}
+              value={task}
+              onChange={(event) => {
+                change({ task: event.target.value });
               }}
             />
-          )}
-        </div>
+            {missing ? (
+              <p className={`${styles.preview} ${styles.late}`} data-part="routine-new-missing">
+                {t("routine.newAgentMissing")}
+              </p>
+            ) : null}
+            {run === undefined ? null : (
+              <AgentPicker
+                below
+                list={agents}
+                choice={run}
+                onChoose={(next) => {
+                  change({ who: next.instance.key, choice: keptChoice(next) });
+                }}
+              />
+            )}
+          </div>
+        </>
       )}
       <div className={styles.actions}>
         <button

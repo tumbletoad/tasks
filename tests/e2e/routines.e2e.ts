@@ -613,6 +613,13 @@ test.describe("[A5.routines.e2e.agent] a routine an agent does, made on the page
     await main(page).locator('[data-part="routine-new-title"]').fill(MAIL);
     await main(page).locator('[data-part="routine-new-schedule"]').fill("every day at 7");
     await main(page).locator('[data-part="routine-new-who"]').selectOption({ label: "An agent" });
+    // Each field stands under its name, also once it holds words.
+    await expect(main(page).locator('[data-part="routine-new-form"] label')).toHaveText([
+      "What comes back",
+      "When",
+      "Who does it",
+      "What the agent does each time",
+    ]);
     const save = main(page).locator('[data-part="routine-new-save"]');
     // An agent's routine takes its words before it is made.
     await expect(save).toBeDisabled();

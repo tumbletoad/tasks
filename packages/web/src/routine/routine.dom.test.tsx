@@ -672,7 +672,7 @@ describe("[A5.routines.web.new] + New routine reads its schedule as the person t
     });
   };
 
-  test("the words read as a schedule, words that are none say so, and Make sends the rule", async () => {
+  test("each field stands under its name, the words read as a schedule, words that are none say so, and Make sends the rule", async () => {
     const made: string[] = [];
     act(() => {
       root.render(
@@ -695,6 +695,9 @@ describe("[A5.routines.web.new] + New routine reads its schedule as the person t
       container.querySelector<HTMLInputElement>(`[data-part="${part}"]`);
     const preview = () => container.querySelector('[data-part="routine-new-preview"]')?.textContent;
     const save = () => container.querySelector<HTMLButtonElement>('[data-part="routine-new-save"]');
+    const name = (part: string) => [...(field(part)?.labels ?? [])].map((l) => l.textContent);
+    expect(name("routine-new-title")).toEqual(["What comes back"]);
+    expect(name("routine-new-schedule")).toEqual(["When"]);
     type(field("routine-new-title"), "Water the plants");
     type(field("routine-new-schedule"), "now and then");
     expect(preview()).toBe("Not a schedule: try every saturday or weekdays at 7");
