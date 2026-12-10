@@ -866,6 +866,7 @@ describe("[A5.routines.web.choice] an agent's routine chooses its model and acce
       finish: () => undefined,
       toTask: () => undefined,
       trash: () => undefined,
+      run: () => undefined,
       change: (_r: RoutineRow, change: unknown) => {
         changed.push(change);
         return Promise.resolve(true);

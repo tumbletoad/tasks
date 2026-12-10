@@ -755,7 +755,7 @@ const checkSet: Check = (f) => {
       // options a run switches, an access a run has.
       const whole =
         read !== undefined &&
-        Object.entries(given as object).every(
+        Object.entries(given as Record<string, unknown>).every(
           ([key, value]) =>
             Object.hasOwn(read, key) ||
             (key === "options" &&

@@ -681,7 +681,8 @@ function useSave(
 ): (change: RoutineChange) => void {
   const sending = useRef(new Map<string, string>());
   return (change) => {
-    const [[field, value] = ["", ""]] = Object.entries(change);
+    const [[field, given] = ["", ""]] = Object.entries(change);
+    const value = JSON.stringify(given);
     if (sending.current.get(field) === value) return;
     sending.current.set(field, value);
     void actions.change(routine, change).finally(() => {
