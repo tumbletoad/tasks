@@ -73,6 +73,7 @@ const SPACE_ACTIONS: readonly string[] = [
   "again",
   "recover",
   "close",
+  "tutorial",
 ];
 /**
  * This machine: the preferences the page sets, Open's terminal, the agent apps, the folder

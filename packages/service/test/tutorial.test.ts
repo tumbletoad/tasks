@@ -1,0 +1,107 @@
+// The tutorial as the page asks for it: made the first time, in the spaces folder, with its chapters
+// and steps in order, its page and its text for agents, all written as the person; opened as it is
+// on every later ask, also after it was closed. A service runs in this process on a temporary
+// home; fixture data only.
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import {
+  TUTORIAL_CHAPTERS,
+  TUTORIAL_LAST,
+  TUTORIAL_NAME,
+  TUTORIAL_PAGE,
+} from "../src/hub/tutorial-steps.ts";
+import { post } from "./http-client.ts";
+import { httpWorld, signIn, type HttpWorld } from "./http-world.ts";
+
+const SLOW = 300_000;
+const CALL = { timeoutMs: 120_000 };
+
+interface Made {
+  readonly id: string;
+  readonly name: string;
+}
+
+interface Row {
+  readonly key: string;
+  readonly kind: string;
+  readonly parent?: string;
+  readonly title: string;
+  readonly depth: number;
+}
+
+describe("[S7.tutorial.make] The tutorial is made once, in the person's name, and opened as it is when asked again", () => {
+  let w: HttpWorld;
+  let page: (path: string, body: unknown) => Promise<{ result?: unknown; error?: unknown }>;
+  beforeAll(async () => {
+    w = await httpWorld("tutorial", {}, { space: false });
+    const { token } = await signIn(w);
+    page = async (path, body) =>
+      JSON.parse((await post(w.port(), path, body, { token })).body) as {
+        result?: unknown;
+        error?: unknown;
+      };
+  }, SLOW);
+  afterAll(async () => {
+    await w.close();
+  }, SLOW);
+
+  const tutorial = async (): Promise<Made> => {
+    const answer = await page("/api/v1/space/tutorial", {});
+    expect(answer.error).toBeUndefined();
+    return answer.result as Made;
+  };
+
+  test(
+    "holds every chapter with its steps in order, the last step after them, the page and the text for agents; asked again, also once closed, it is the same space with what the person did in it",
+    async () => {
+      const made = await tutorial();
+      expect(made.name).toBe(TUTORIAL_NAME);
+      expect(existsSync(join(w.home, "spaces", "tutorial", "space.json"))).toBe(true);
+      const user = await w.user();
+      const op = (op: string, input: Record<string, unknown>) =>
+        user.call("op/call", { space: made.id, op, input }, CALL);
+
+      const { projects } = (await op("group.manage", { action: "list" })) as {
+        projects: { path: string }[];
+      };
+      expect(projects.map((project) => project.path)).toEqual(
+        TUTORIAL_CHAPTERS.map((chapter) => chapter.name),
+      );
+      // A chapter's steps are one write, so the tree lists them in the space's order.
+      const { rows } = (await op("tree.list", { root: "space" })) as { rows: Row[] };
+      const tops = rows.filter((row) => row.depth === 1);
+      expect(tops.filter((row) => row.kind === "task").map((row) => row.title)).toEqual([
+        TUTORIAL_LAST.title,
+      ]);
+      for (const chapter of TUTORIAL_CHAPTERS) {
+        const project = tops.find((row) => row.title === chapter.name);
+        expect(
+          rows.filter((row) => row.parent === project?.key).map((row) => row.title),
+        ).toEqual(chapter.steps.map((step) => step.title));
+      }
+
+      const library = (await op("page.read", { target: "space" })) as {
+        instruction?: { text?: string };
+        pages?: { title: string }[];
+      };
+      expect(JSON.stringify(library)).toContain(TUTORIAL_PAGE.title);
+      expect(JSON.stringify(library)).toContain("For the agent");
+
+      // What the person does in it stays: a step checked off is still checked off.
+      const first = TUTORIAL_CHAPTERS[0]?.steps[0]?.title ?? "";
+      const step = rows.find((row) => row.title === first);
+      const { as_of: base } = (await op("task.get", { task: step?.key })) as { as_of: string };
+      await op("task.finish", { task: step?.key, base, request_id: crypto.randomUUID() });
+
+      expect((await tutorial()).id).toBe(made.id);
+      await user.call("space/close", { space: made.id }, CALL);
+      expect((await tutorial()).id).toBe(made.id);
+      const again = (await op("tree.list", { root: "space" })) as { rows: Row[] };
+      expect(again.rows.length).toBe(rows.length);
+      const read = (await op("task.get", { task: step?.key })) as { task: { lifecycle: string } };
+      expect(read.task.lifecycle).toBe("completed");
+    },
+    SLOW,
+  );
+});

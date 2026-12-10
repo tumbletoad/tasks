@@ -7,7 +7,9 @@
 // the space is still in the state the button is for. Close: `space/close` of the copy the page
 // shows, which first answers with the space's background runs it would cut short, as Update does,
 // and closes only with `stop`; a closed space in the spaces folder is then offered again by name. And Settings' readable
-// files: where they are, and their refresh, the same `view/rebuild` as the command line.
+// files: where they are, and their refresh, the same `view/rebuild` as the command line. The
+// tutorial: its folder in the spaces folder opened, or made and filled when it is not there.
+import { existsSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { posix, win32 } from "node:path";
 import type { JsonObject } from "@ttasks/bridge/protocol";
@@ -18,6 +20,9 @@ import { defaultSpaceFolder, shownPath, type Layout } from "./paths.ts";
 import { spaceVerbs, type SpaceVerbsHost } from "./space-verbs.ts";
 import { pageWayOf, type PageWay } from "./space-ways.ts";
 import { standardSpace } from "./standard-space.ts";
+import type { OpsHost } from "../ops/index.ts";
+import { fillTutorial } from "./tutorial.ts";
+import { TUTORIAL_NAME } from "./tutorial-steps.ts";
 
 export interface PageSpacesHost {
   readonly layout: Pick<Layout, "platform" | "spaces">;
@@ -28,6 +33,8 @@ export interface PageSpacesHost {
   readonly copyOf: (entry: number) => string | undefined;
   /** The background runs working now, with their spaces (RunService.blocking). */
   readonly blocking: () => Promise<readonly { readonly space: string }[]>;
+  /** The operations the tutorial is filled with, as the page sends them. */
+  readonly ops: OpsHost;
 }
 
 type Verb = (params: JsonObject, cls: ConnectionClass) => Promise<unknown>;
@@ -125,6 +132,7 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
   readonly again: Verb;
   readonly recover: Verb;
   readonly close: Verb;
+  readonly tutorial: Verb;
 } {
   const { platform } = host.layout;
   const p = platform === "win32" ? win32 : posix;
@@ -342,6 +350,21 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
         folder: shownPath(platform, host.userHome, folder),
         ...(typeof line === "string" ? { not_remembered: line } : {}),
       };
+    },
+    tutorial: async (_params, cls) => {
+      const path = defaultSpaceFolder(host.layout, TUTORIAL_NAME);
+      try {
+        // Asked again, it is the one there: opened as it was left, or as it is when open.
+        if (existsSync(path)) return described(await verb("space/open")({ path }, cls), host.copyOf);
+        const made = described(
+          await verb("space/create")({ name: TUTORIAL_NAME, path }, cls),
+          host.copyOf,
+        );
+        await fillTutorial(host.ops, made.id, made.copy);
+        return made;
+      } catch (error) {
+        throw shownIn(error, host.userHome, platform);
+      }
     },
     open: async (params, cls) => {
       const path = folderOf(params, "folder");
