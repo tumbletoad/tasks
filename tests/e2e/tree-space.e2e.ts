@@ -8,6 +8,7 @@
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import {
+  quickAdd,
   axeFound,
   drawnNow,
   eachTheme,
@@ -34,7 +35,6 @@ const row = (page: Page, title: string) =>
   main(page).locator("li[data-task]").filter({ hasText: title });
 const toast = (page: Page) => page.locator('[data-part="toast-text"]');
 const toastAction = (page: Page) => page.locator('[data-part="toast-action"]');
-const adding = (page: Page) => page.getByRole("textbox", { name: "New task" });
 const sideways = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
@@ -158,16 +158,18 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     await menu(page).getByRole("button", { name: "Unfold Kitchen" }).click();
 
     // At the third level: the task lands in Kitchen itself, named as the screen names it.
-    await adding(page).fill("Order oak samples");
-    await adding(page).press("Enter");
+    const field = await quickAdd(page);
+    await field.fill("Order oak samples");
+    await field.press("Enter");
     await expect(toast(page)).toHaveText("Added to Kitchen");
     await expect(row(page, "Order oak samples")).toBeVisible();
     await expect(entry(page, "Kitchen")).toHaveAccessibleName("Kitchen, 4 tasks");
 
     // At the top: the task lands in Home, and no second Home is made.
     await goTo(page, tree.home);
-    await adding(page).fill("Check the boiler pressure");
-    await adding(page).press("Enter");
+    await quickAdd(page);
+    await field.fill("Check the boiler pressure");
+    await field.press("Enter");
     await expect(toast(page)).toHaveText("Added to Home");
     await expect(entry(page, "Home")).toHaveAccessibleName("Home, 7 tasks");
     await expect(menu(page).getByRole("link", { name: /^Home\b/ })).toHaveCount(1);
@@ -658,8 +660,9 @@ test.describe("[S2.tree.e2e.move-lands] a task moved into a project shows at onc
     const still = (p: Page) =>
       p.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => a))));
     const capture = async (p: Page, title: string, where: string) => {
-      await adding(p).fill(title);
-      await adding(p).press("Enter");
+      const field = await quickAdd(p);
+      await field.fill(title);
+      await field.press("Enter");
       await expect(toast(p)).toHaveText(`Added to ${where}`);
     };
     await open(page, world, at(tree, tree.essays).slice(`/s/${tree.id}`.length));

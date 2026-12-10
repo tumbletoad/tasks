@@ -2,15 +2,13 @@
 // is the title, the rest is said under the field and kept across a reload, and the task added has
 // it as its context. Only Chromium lets a page make a paste event that carries text. Fixture text
 // only.
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { axeFound, eachTheme, picture, showsSpace, signIn } from "./page.ts";
+import { axeFound, eachTheme, picture, quickAdd, showsSpace, signIn } from "./page.ts";
 import { SLOW_MS } from "./world.ts";
 
-const field = (page: Page) => page.getByRole("textbox", { name: "New task" });
-
-async function paste(page: Page, words: string): Promise<void> {
-  await field(page).evaluate((input, pasted) => {
+async function paste(field: Locator, words: string): Promise<void> {
+  await field.evaluate((input, pasted) => {
     const data = new DataTransfer();
     data.setData("text/plain", pasted);
     input.dispatchEvent(
@@ -37,23 +35,23 @@ test.describe("[A5.top.e2e.paste] a paste that is more than a title loses no wor
   }) => {
     await signIn(page, world, `/s/${world.mira.id}/inbox`);
     await showsSpace(page, world.mira.name);
-    await field(page).focus();
-    await paste(page, MAIL);
-    await expect(field(page)).toHaveValue("Fixture: the clinic's export shifts by an hour");
+    const field = await quickAdd(page);
+    await paste(field, MAIL);
+    await expect(field).toHaveValue("Fixture: the clinic's export shifts by an hour");
     const rest = page.locator('[data-part="top-rest"]');
     await expect(rest).toContainText("The rest goes in the task's description:");
     await expect(rest).toContainText("The times in the weekly export");
 
     await page.reload();
-    await expect(field(page)).toBeEnabled({ timeout: SLOW_MS });
-    await field(page).focus();
-    await expect(field(page)).toHaveValue("Fixture: the clinic's export shifts by an hour", {
+    await expect(field).toBeEnabled({ timeout: SLOW_MS });
+    await field.focus();
+    await expect(field).toHaveValue("Fixture: the clinic's export shifts by an hour", {
       timeout: SLOW_MS,
     });
     await expect(rest).toBeVisible();
 
-    await field(page).press("Enter");
-    await expect(field(page)).toHaveValue("", { timeout: SLOW_MS });
+    await field.press("Enter");
+    await expect(field).toHaveValue("", { timeout: SLOW_MS });
     await expect(rest).toHaveCount(0);
     const row = page.locator("main li[data-task]", { hasText: "clinic's export shifts" });
     await row.locator('[data-part="title"]').click();
@@ -69,13 +67,13 @@ test.describe("[A5.top.e2e.paste] a paste that is more than a title loses no wor
   }) => {
     await signIn(page, world, `/s/${world.mira.id}/inbox`);
     await showsSpace(page, world.mira.name);
-    await field(page).focus();
-    await paste(page, MAIL);
+    const field = await quickAdd(page);
+    await paste(field, MAIL);
     await page.getByRole("button", { name: "Leave the rest of the paste out" }).click();
     await expect(page.locator('[data-part="top-rest"]')).toHaveCount(0);
-    await expect(field(page)).toBeFocused();
-    await field(page).fill("");
-    await paste(page, "Fixture one short line");
+    await expect(field).toBeFocused();
+    await field.fill("");
+    await paste(field, "Fixture one short line");
     await expect(page.locator('[data-part="top-rest"]')).toHaveCount(0);
   });
 
@@ -93,9 +91,8 @@ test.describe("[A5.top.e2e.paste] a paste that is more than a title loses no wor
         try {
           const page = await context.newPage();
           await signIn(page, world, `/s/${world.mira.id}/inbox`);
-          await expect(field(page)).toBeEnabled({ timeout: SLOW_MS });
-          await field(page).focus();
-          await paste(page, MAIL);
+          const field = await quickAdd(page);
+          await paste(field, MAIL);
           await expect(page.locator('[data-part="top-rest"]')).toBeVisible();
           await picture(page, `top-paste-${theme}-${String(width)}.png`);
           expect(await axeFound(page, ["header"])).toEqual([]);

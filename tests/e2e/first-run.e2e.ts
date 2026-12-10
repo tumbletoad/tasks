@@ -288,7 +288,7 @@ test.describe("[A7.3.12.m5-12.e2e.skip] Skip: a space is all a person needs, and
 });
 
 test.describe("[A7.3.12.m5-12.e2e.first-keyboard] The first opening by keyboard alone: the welcome, the name, the apps, the look and the first task", () => {
-  test("Enter goes on, Escape goes back, and the list waits in New task for the first task", async ({
+  test("Enter goes on, Escape goes back, and the list waits on New task for the first task", async ({
     page,
     fresh,
   }) => {
@@ -332,8 +332,9 @@ test.describe("[A7.3.12.m5-12.e2e.first-keyboard] The first opening by keyboard 
     await expect(page.getByRole("heading", { name: "Choose a look" })).toBeVisible();
     await page.keyboard.press("Enter");
     await showsSpace(page, "Atlas");
-    const field = page.getByRole("textbox", { name: "New task" });
-    await expect(field).toBeFocused();
+    await expect(page.getByRole("button", { name: "New task" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.locator('[data-ref="new"] [data-part="new-title"]')).toBeFocused();
     await page.keyboard.type("Draft the spring newsletter");
     await page.keyboard.press("Enter");
     await expect(
@@ -644,7 +645,7 @@ test.describe("[A7.3.12.e2e.use-here] A space another computer used last is used
     await offer.getByRole("button", { name: "Use it on this computer" }).click();
     await showsSpace(page, "Atelier");
     await expect(offer).toHaveCount(0, { timeout: SLOW_MS });
-    await expect(page.getByRole("textbox", { name: "New task" })).toBeEditable();
+    await expect(page.getByRole("textbox", { name: "Search" })).toBeEditable();
   });
 });
 

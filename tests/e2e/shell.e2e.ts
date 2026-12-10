@@ -9,6 +9,7 @@ import { CLI_NAME, PRODUCT_ID, PRODUCT_NAME } from "../../packages/brand/src/ind
 import { SUMI, WASHI } from "../../packages/web/src/theme/themes.ts";
 import { test } from "./fixture.ts";
 import {
+  quickAdd,
   answerOf,
   eachTheme,
   taskWindow,
@@ -24,7 +25,8 @@ import { SLOW_MS, type World } from "./world.ts";
 
 const THEME_KEY = `${PRODUCT_ID}.theme`;
 
-const field = (page: Page) => page.getByRole("textbox", { name: "New task" });
+/** The top field at rest: it searches, and holds no draft. */
+const field = (page: Page) => page.getByRole("textbox", { name: "Search" });
 const spaces = (page: Page) => page.getByRole("dialog", { name: "Spaces on this machine" });
 
 /** Chooses a theme the way a person does: a press on its label (the radio itself is hidden). */
@@ -71,8 +73,10 @@ test.describe("[A7.3.12.m5-01.e2e.space-per-tab] Each tab keeps its space; a new
     // Drafts in both tabs, then tab A switches to Studio.
     const draftA = `Ask about the lease (${project})`;
     const draftB = `Return the library books (${project})`;
-    await field(a).fill(draftA);
-    await field(b).fill(draftB);
+    const fieldA = await quickAdd(a);
+    const fieldB = await quickAdd(b);
+    await fieldA.fill(draftA);
+    await fieldB.fill(draftB);
     await switchTo(a, mira.name, studio.name);
     await expect(a).toHaveURL(`${origin}/s/${studio.id}/today`);
     // Studio's Today, live: its tasks wait in the Inbox, so nothing is planned.
@@ -83,14 +87,14 @@ test.describe("[A7.3.12.m5-01.e2e.space-per-tab] Each tab keeps its space; a new
     // Tab B is still on Mira: its route, its draft, and a feed of Mira's that still delivers.
     await expect(b).toHaveURL(`${origin}/s/${mira.id}/inbox`);
     await showsSpace(b, mira.name);
-    await expect(field(b)).toHaveValue(draftB);
-    await field(b).press("Enter");
+    await expect(fieldB).toHaveValue(draftB);
+    await fieldB.press("Enter");
     await expect(b.locator('[data-part="title"]', { hasText: draftB })).toBeVisible();
     await expect(a.locator('[data-part="title"]', { hasText: draftB })).toHaveCount(0);
 
     // Back to Mira in tab A: its draft is still there, and B's add is in Mira's Inbox.
     await switchTo(a, studio.name, mira.name);
-    await expect(field(a)).toHaveValue(draftA);
+    await expect(fieldA).toHaveValue(draftA);
     await a.getByRole("link", { name: /^Inbox, \d+ tasks?$/ }).click();
     await expect(a.locator('[data-part="title"]', { hasText: draftB })).toBeVisible();
     await a.goBack();
@@ -349,16 +353,17 @@ test.describe("[A7.3.12.m5-01.e2e.add-once] An add on its way is sent once, and 
     // The service takes the add, but its confirmation is held back.
     feed.hold = true;
     const title = `Water the office plants (${test.info().project.name})`;
-    await field(page).fill(title);
-    await Promise.all([page.waitForResponse("**/api/v1/op/task.add"), field(page).press("Enter")]);
-    await field(page).press("Enter");
-    await expect(field(page)).toHaveValue(title);
+    const top = await quickAdd(page);
+    await top.fill(title);
+    await Promise.all([page.waitForResponse("**/api/v1/op/task.add"), top.press("Enter")]);
+    await top.press("Enter");
+    await expect(top).toHaveValue(title);
 
     feed.release();
     await expect(page.locator('[data-part="title"]', { hasText: title })).toHaveCount(1, {
       timeout: SLOW_MS,
     });
-    await expect(field(page)).toHaveValue("");
+    await expect(top).toHaveValue("");
     expect(adds).toHaveLength(1);
   });
 
@@ -377,15 +382,16 @@ test.describe("[A7.3.12.m5-01.e2e.add-once] An add on its way is sent once, and 
     const project = test.info().project.name;
     const first = `Call the plumber (${project})`;
     const second = `Water the plants (${project})`;
-    await field(page).fill(first);
-    await Promise.all([page.waitForResponse("**/api/v1/op/task.add"), field(page).press("Enter")]);
+    const top = await quickAdd(page);
+    await top.fill(first);
+    await Promise.all([page.waitForResponse("**/api/v1/op/task.add"), top.press("Enter")]);
     // The person goes on typing the next one while the first waits for its confirmation.
-    await field(page).fill(second);
+    await top.fill(second);
     feed.release();
     await expect(page.locator('[data-part="title"]', { hasText: first })).toHaveCount(1, {
       timeout: SLOW_MS,
     });
-    await expect(field(page)).toHaveValue(second);
+    await expect(top).toHaveValue(second);
   });
 
   test("a switch of space before the feed confirms an add leaves no draft of it behind", async ({
@@ -401,8 +407,9 @@ test.describe("[A7.3.12.m5-01.e2e.add-once] An add on its way is sent once, and 
 
     feed.hold = true;
     const title = `Send the meeting notes (${test.info().project.name})`;
-    await field(page).fill(title);
-    await Promise.all([page.waitForResponse("**/api/v1/op/task.add"), field(page).press("Enter")]);
+    const top = await quickAdd(page);
+    await top.fill(title);
+    await Promise.all([page.waitForResponse("**/api/v1/op/task.add"), top.press("Enter")]);
     // The old space's session stops with its confirmation still held back.
     await switchTo(page, world.mira.name, world.studio.name);
     await switchTo(page, world.studio.name, world.mira.name);
@@ -569,7 +576,7 @@ test.describe("[A5.3.3.e2e.not-open] A space that is not open says why and what 
     }
     await signIn(page, world, "/s/Mira/task/M-1");
     await expect(page.locator('[data-part="unknown-space"]')).toBeVisible();
-    await expect(page.getByRole("textbox", { name: "New task" })).toHaveCount(0);
+    await expect(field(page)).toHaveCount(0);
     await picture(page, "landing-unknown-space.png");
     await page.setViewportSize({ width: 390, height: 844 });
     await picture(page, "landing-unknown-space-390.png");

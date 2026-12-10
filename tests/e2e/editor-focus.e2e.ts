@@ -237,8 +237,8 @@ test.describe("[A5.text.focus.e2e] What a person goes to keeps the keys from a t
       await twoFrames(page);
       await expect(window, JSON.stringify(press)).toBeVisible();
       await expect(pen, JSON.stringify(press)).toBeFocused();
-      await expect(page.getByRole("textbox", { name: "New task" })).not.toBeFocused();
-      await expect(page.getByRole("textbox", { name: "Search" })).toHaveCount(0);
+      await expect(page.getByRole("textbox", { name: "Search" })).not.toBeFocused();
+      await expect(page.locator('[data-part="window-dialog"][data-ref="new"]')).toHaveCount(0);
     }
   });
 });
