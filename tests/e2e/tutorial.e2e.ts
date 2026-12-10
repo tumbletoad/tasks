@@ -1,9 +1,10 @@
 // The tutorial as a person meets it, against the real service process of a fresh install
 // (first-run.ts): advised at the end of the first opening, opened from it, and every step a person
-// does there done by the names the step itself uses, so a renamed button, setting or key fails here
-// before it misleads the people who know least. A name the test presses is first found in bold in
-// its step. The agents' steps are tried with real agent apps, not here; this test only finds the
-// names those steps give. Chromium only: it checks words, not the engine.
+// does there done from the step's own window, in the order and by the names its words give, so a
+// renamed button, setting or key, or a key the window holds back, fails here before it misleads the
+// people who know least. A name the test presses is first found in bold in its step. The agents'
+// steps are tried with real agent apps, not here; this test only finds the names those steps give.
+// Chromium only: it checks words, not the engine.
 import { expect, test as base, type Locator, type Page } from "@playwright/test";
 import { TUTORIAL_SPACE } from "../../packages/brand/src/index.ts";
 import {
@@ -79,6 +80,21 @@ async function openStep(page: Page, title: string): Promise<Locator> {
   return window;
 }
 
+/** Opens the step `title` from Open, where the steps wait, and returns its window. */
+async function fromStep(page: Page, title: string): Promise<Locator> {
+  await goTo(page, "Open");
+  return openStep(page, title);
+}
+
+/** Closes the step's window first, as a step done on the page behind it says to. */
+async function closed(window: Locator, title: string): Promise<void> {
+  expect(stepOf(title).description, `${title} says to close its window`).toContain(
+    "Close this window with Esc.",
+  );
+  await window.page().keyboard.press("Escape");
+  await expect(window).toHaveCount(0);
+}
+
 /** Goes to a view of the side menu by its name, under More when it stands there. */
 async function goTo(page: Page, name: string): Promise<void> {
   const link = sideMenu(page).getByRole("link", { name: new RegExp(`^${name}(,|$)`, "u") });
@@ -125,18 +141,25 @@ test.describe("[S7.tutorial.e2e] The tutorial is advised at the first opening, a
     }
     await pictures(page, fresh, "tutorial-open");
 
-    // Your tasks.
+    // Your tasks. Each step is opened from Open, where the first step says the steps wait.
     const first = steps[0]?.title ?? "";
-    await row(page, first).getByRole("checkbox").click();
-    const undo = page.getByRole("button", { name: named(first, "Undo") });
-    await undo.click();
-    await expect(row(page, first)).toBeVisible();
-    // The undo has landed when its message is gone: a check-off before that is not a person's pace.
-    await expect(undo).toHaveCount(0);
-    await row(page, first).getByRole("checkbox").click();
+    named(first, "Open");
+    let window = await fromStep(page, first);
+    const done = window.getByRole("checkbox", { name: `Done: ${first}` });
+    await done.click();
+    await expect(done).toBeChecked();
+    await page.getByRole("button", { name: named(first, "Undo") }).click();
+    await expect(done).not.toBeChecked();
+    await done.click();
+    await expect(done).toBeChecked();
+    // The step leaves Open behind the window once its check has shown.
     await expect(row(page, first)).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(stepWindow(page)).toHaveCount(0);
 
     const add = "Add a task";
+    await closed(await fromStep(page, add), add);
+    expect(stepOf(add).description).toContain("`n`");
     await page.keyboard.press("n");
     const draft = page.getByRole("dialog", { name: "New task" });
     await draft
@@ -148,13 +171,13 @@ test.describe("[S7.tutorial.e2e] The tutorial is advised at the first opening, a
     await page.keyboard.press("Escape");
 
     const quick = "Catch a thought in the quick add";
-    const field = await quickAdd(page);
-    await field.fill(typed(quick, "Call the dentist friday"));
+    await closed(await fromStep(page, quick), quick);
+    await (await quickAdd(page)).fill(typed(quick, "Call the dentist friday"));
     await page.keyboard.press("Enter");
     await page.keyboard.press("Escape");
 
     const windowStep = "Work in a task's window";
-    let window = await openStep(page, windowStep);
+    window = await fromStep(page, windowStep);
     await window.getByRole("button", { name: `Due, ${named(windowStep, "No date")}` }).click();
     await page
       .getByRole("dialog", { name: "Due date" })
@@ -163,12 +186,12 @@ test.describe("[S7.tutorial.e2e] The tutorial is advised at the first opening, a
     await window.getByRole("button", { name: named(windowStep, "Subtask") }).click();
     await page.keyboard.type(typed(windowStep, "A smaller step"));
     await page.keyboard.press("Enter");
-    await promptField(window).fill(typed(windowStep, "My first note"));
-    expect(stepOf(windowStep).description).toContain("**Add a note or ask an agent**");
+    named(windowStep, "Add a note or ask an agent");
     await expect(promptField(window)).toHaveAttribute(
       "aria-placeholder",
       "Add a note or ask an agent",
     );
+    await promptField(window).fill(typed(windowStep, "My first note"));
     await page.keyboard.press("Enter");
     const updates = window.getByRole("list", { name: named(windowStep, "Updates") });
     await expect(updates).toContainText("My first note");
@@ -176,6 +199,7 @@ test.describe("[S7.tutorial.e2e] The tutorial is advised at the first opening, a
     await page.keyboard.press("Escape");
 
     const sort = "Sort the Inbox";
+    await closed(await fromStep(page, sort), sort);
     await goTo(page, named(sort, "Inbox"));
     await row(page, "Buy tomato seeds")
       .getByRole("button", { name: named(sort, "Move to Open") })
@@ -191,7 +215,8 @@ test.describe("[S7.tutorial.e2e] The tutorial is advised at the first opening, a
 
     // Find your way.
     const star = "Star a task for Today";
-    await goTo(page, "Open");
+    await closed(await fromStep(page, star), star);
+    named(star, "Open");
     await row(page, "Buy tomato seeds").getByRole("button", { name: "Star" }).click();
     await goTo(page, named(star, "Today"));
     await expect(
@@ -199,6 +224,7 @@ test.describe("[S7.tutorial.e2e] The tutorial is advised at the first opening, a
     ).toBeVisible();
 
     const search = "Search";
+    await closed(await fromStep(page, search), search);
     expect(stepOf(search).description).toContain("`/`");
     await page.keyboard.press("/");
     await page.keyboard.type(typed(search, "tomato"));
@@ -206,11 +232,8 @@ test.describe("[S7.tutorial.e2e] The tutorial is advised at the first opening, a
     await page.keyboard.press("Escape");
 
     const keys = "Move around with the keys";
+    await closed(await fromStep(page, keys), keys);
     expect(stepOf(keys).description).toContain("`?`");
-    await goTo(page, "Open");
-    await openStep(page, keys);
-    await page.keyboard.press("Escape");
-    await expect(stepWindow(page)).toHaveCount(0);
     await page.keyboard.press("?");
     await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
     await page.keyboard.press("Escape");
@@ -220,6 +243,7 @@ test.describe("[S7.tutorial.e2e] The tutorial is advised at the first opening, a
 
     // Organise your work.
     const project = "Make a project";
+    await closed(await fromStep(page, project), project);
     named(project, "Projects");
     await sideMenu(page)
       .getByRole("button", { name: named(project, "New project") })
@@ -229,7 +253,7 @@ test.describe("[S7.tutorial.e2e] The tutorial is advised at the first opening, a
       .getByRole("textbox", { name: "Name" })
       .fill(typed(project, "Garden"));
     await page.getByRole("button", { name: named(project, "Add project") }).click();
-    await goTo(page, "Open");
+    await goTo(page, named(project, "Open"));
     window = await openStep(page, "Buy tomato seeds");
     await window.getByRole("button", { name: /^T-\d+: move to another project$/u }).click();
     await page.getByRole("option", { name: "Garden" }).click();
@@ -237,6 +261,7 @@ test.describe("[S7.tutorial.e2e] The tutorial is advised at the first opening, a
     await page.keyboard.press("Escape");
 
     const write = "Write a page";
+    await closed(await fromStep(page, write), write);
     await goTo(page, "Garden");
     await page
       .getByRole("navigation", { name: "Tasks and library" })
@@ -254,6 +279,7 @@ test.describe("[S7.tutorial.e2e] The tutorial is advised at the first opening, a
     await expect(page.getByText("Tomatoes go out after the last frost.")).toBeVisible();
 
     const routine = "Make a routine";
+    await closed(await fromStep(page, routine), routine);
     await (await quickAdd(page)).fill(typed(routine, "Water the plants every saturday #garden"));
     await page.keyboard.press("Enter");
     await page.keyboard.press("Escape");
@@ -261,6 +287,7 @@ test.describe("[S7.tutorial.e2e] The tutorial is advised at the first opening, a
     await expect(page.locator("main").getByText("Every Saturday")).toBeVisible();
 
     const levels = "Name your effort levels";
+    await closed(await fromStep(page, levels), levels);
     await sideMenu(page)
       .getByRole("link", { name: named(levels, "Settings") })
       .click();
@@ -270,8 +297,8 @@ test.describe("[S7.tutorial.e2e] The tutorial is advised at the first opening, a
     await expect(smallest).toHaveValue("XS");
     await smallest.fill(typed(levels, "Quick"));
     await smallest.press("Tab");
-    await settings.getByRole("button", { name: "Close" }).click();
     await expect(page.getByRole("status").getByText("XS renamed to Quick")).toBeVisible();
+    await settings.getByRole("button", { name: "Close" }).click();
     await (await quickAdd(page)).fill(typed(levels, "Reply to the plumber effort:quick"));
     await expect(page.getByText("Effort Quick")).toBeVisible();
     await page.keyboard.press("Enter");
@@ -279,10 +306,16 @@ test.describe("[S7.tutorial.e2e] The tutorial is advised at the first opening, a
     await goTo(page, "Inbox");
     await expect(row(page, "Reply to the plumber")).toContainText("Quick");
 
-    // Let agents work: the names its steps give, where the person finds them.
+    // Let agents work: the names its steps give, and each request as the person's note to agents.
+    for (const asked of TUTORIAL_CHAPTERS.flatMap((chapter) => chapter.steps)) {
+      if (asked.toAgents === undefined) continue;
+      window = await fromStep(page, asked.title);
+      await expect(window.getByRole("list", { name: "Updates" })).toContainText(asked.toAgents);
+      await page.keyboard.press("Escape");
+    }
     const background = "Let an agent work in the background";
-    await goTo(page, "Open");
-    window = await openStep(page, background);
+    window = await fromStep(page, background);
+    named(background, "Updates");
     await window.getByRole("button", { name: /^Agent:/u }).click();
     await page
       .getByRole("dialog", { name: "The agent Run works with" })
@@ -301,11 +334,14 @@ test.describe("[S7.tutorial.e2e] The tutorial is advised at the first opening, a
     await expect(page.getByRole("heading", { name: /How agents work/u })).toBeVisible();
     await pictures(page, fresh, "tutorial-agents-page");
     const seen = "See what the agents did";
+    await closed(await fromStep(page, seen), seen);
     await goTo(page, named(seen, "Activity"));
+    named(seen, "More");
     await goTo(page, named(seen, "Completed"));
     await expect(page.locator("main").getByText(first)).toBeVisible();
 
     // The way back to the person's own space, and the tutorial closed there.
+    await closed(await fromStep(page, TUTORIAL_LAST.title), TUTORIAL_LAST.title);
     await spaceSwitcher(page, TUTORIAL_SPACE).click();
     const list = page.getByRole("dialog", { name: "Spaces on this machine" });
     await list.getByRole("link", { name: /^Work/u }).click();

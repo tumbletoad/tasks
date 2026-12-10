@@ -42,7 +42,7 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
         brief: "Each task in this space is a step: do what it says, then check it off.",
         description: [
           `This space is a tutorial. Each task in it is a step of a minute or two: open it, do what it says, and check it off. The steps wait in **Open**, in the side menu, chapter by chapter: when a step takes you elsewhere, come back there for the next. Nothing here is at stake, so try anything.`,
-          `Check off this step now: click the circle in front of its title, at the top of this window. The window closes, and a message at the foot of the page offers **Undo**. Press Undo to bring the step back, then check it off again.`,
+          `Check off this step now: click the circle in front of its title, at the top of this window. A message at the foot of the page offers **Undo**. Press Undo to bring the step back, then check it off again.`,
           `Finished steps wait in **Completed**, under **More** in the side menu. ${docLink("Work on a task", "tasks", "check-it-off")} says more.`,
         ].join("\n\n"),
       },
