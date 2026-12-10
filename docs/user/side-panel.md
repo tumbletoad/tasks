@@ -33,7 +33,7 @@ its tabs, and what you typed in them.
 Click a tab to show what it holds. Drag a tab along the row to put it elsewhere, or press
 Ctrl+Shift+← or → on it. Activity, Agents and the Library come back as you left them, at
 the same lines and the same row, until you reload the page. Close a tab with its ×, a middle click,
-or Delete. Right-click a tab, or press Shift+F10 on it, for **Open as a window** (a page, Activity,
+or Delete: the panel closes with its last tab. Right-click a tab, or press Shift+F10 on it, for **Open as a window** (a page, Activity,
 Agents or the Library: **Open in the main view**), **Close** and **Close the others**; a file's
 tab has only the last two. The same button stands in the header above what the tab shows;
 Activity, Agents and the Library have no header, as their tab names them. What you typed goes

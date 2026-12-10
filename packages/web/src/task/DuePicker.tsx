@@ -2,7 +2,7 @@
 // The popover holds a text field with a live preview ("Friday 20 November"), five quick picks
 // (Today, Tomorrow, Next Monday, In a week, None) and a month grid. Unparseable text shows "Not a
 // date" and Enter does nothing; a past date says so in the preview. Enter applies and Escape
-// cancels; focus returns to the pill.
+// cancels; focus returns to the pill. A right click on a pill with a date offers No date.
 //
 // The popover is an editor that stays open while the person reads and types: its base is taken
 // when it opens, so a due date someone else changed meanwhile is a conflict, never overwritten, and
@@ -23,7 +23,8 @@ import { CalendarIcon } from "../row/icons.tsx";
 import { scheduleWords } from "../row/schedule.ts";
 import { formatDay, type Clock } from "@ttasks/client/today";
 import type { TaskRow } from "@ttasks/client/store";
-import { chipClass } from "./Chip.tsx";
+import type { MenuEntry } from "../app/ContextMenu.tsx";
+import { chipClass, chipTip, useChipMenu } from "./Chip.tsx";
 import css from "./Picker.module.css";
 import { surfaceMotion } from "../theme/motion.ts";
 
@@ -48,7 +49,7 @@ const dueKey = (task: TaskRow) =>
   `${task.due_date ?? ""}|${String(task.due_at ?? "")}|${task.due_tz ?? ""}`;
 
 /** "Friday 20 November", with the year when it is not this year. */
-function longDate(date: string, clock: Clock, t: Translate): string {
+export function longDate(date: string, clock: Clock, t: Translate): string {
   const part = (o: Intl.DateTimeFormatOptions) => formatDay(date, clock.locale, o);
   const values = {
     weekday: part({ weekday: "long" }),
@@ -65,7 +66,7 @@ export function DuePicker({
   task,
   clock,
   shown,
-  tip,
+  words,
   tone,
   shortOf,
   onRepeat,
@@ -74,7 +75,8 @@ export function DuePicker({
   readonly clock: Clock;
   /** The pill's text: the due date as the facts show it, or undefined for none. */
   readonly shown: string | undefined;
-  readonly tip: string | undefined;
+  /** The date in words for the hover text. */
+  readonly words: string | undefined;
   /** Late or today, as the row's due column says it. */
   readonly tone?: string | undefined;
   /** A date as the pill shows it ("Fri 20 Nov"), for the toast. */
@@ -85,6 +87,7 @@ export function DuePicker({
    */
   readonly onRepeat?: ((rule: string, base: string | undefined) => Promise<boolean>) | undefined;
 }) {
+  const t = useT();
   const edits = useEdits();
   const [open, setOpen] = useState(false);
   const opened = useRef<{ base: string | undefined; mark: number; due: string } | undefined>(
@@ -113,9 +116,24 @@ export function DuePicker({
         setOpen(next);
       }}
       shown={shown}
-      tip={tip}
+      words={words}
       tone={tone}
       current={task.due_date}
+      menu={
+        shown === undefined
+          ? undefined
+          : [
+              {
+                kind: "action",
+                id: "none",
+                text: t("fact.noDate"),
+                part: "clear-due",
+                run: () => {
+                  edits.edit(task, dueChange(undefined, undefined));
+                },
+              },
+            ]
+      }
       clock={clock}
       changed={
         opened.current !== undefined && dueKey(task) !== opened.current.due
@@ -142,39 +160,49 @@ export function DuePill({
   open,
   onOpenChange,
   shown,
-  tip,
+  words,
   tone,
   current,
   clock,
   changed,
   onPick,
   onRepeat,
+  menu,
 }: {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly shown: string | undefined;
-  readonly tip: string | undefined;
+  /** The date in words for the hover text. */
+  readonly words: string | undefined;
   readonly tone?: string | undefined;
   readonly current: string | undefined;
   readonly clock: Clock;
   readonly changed?: { readonly by: string | undefined } | undefined;
   readonly onPick: (date: string | undefined) => void;
   readonly onRepeat?: (rule: string) => Promise<boolean>;
+  /** What a right click offers: No date, where there is one. */
+  readonly menu?: readonly MenuEntry[] | undefined;
 }) {
   const t = useT();
   const label = t("fact.due");
+  const value = shown ?? t("fact.noDate");
+  const context = useChipMenu(label, menu);
   return (
     <DialogTrigger isOpen={open} onOpenChange={onOpenChange}>
       <Button
+        ref={context.ref}
         className={shown === undefined ? `${chipClass.value} ${styles.empty}` : chipClass.value}
         data-part="due"
         data-tone={tone}
-        aria-label={t("fact.control", { label, value: shown ?? t("fact.noDate") })}
-        data-tip={tip}
+        aria-label={t("fact.control", { label, value })}
+        data-tip={chipTip(t, label, value, shown === undefined, words)}
+        {...(words === undefined ? {} : { "aria-description": words })}
+        {...context.props}
       >
         <CalendarIcon />
-        <span>{shown ?? t("fact.noDate")}</span>
+        <span>{value}</span>
       </Button>
+      {context.menu}
       <Popover ref={surfaceMotion} className={styles.popover} placement="bottom start">
         <Dialog className={styles.dialog} aria-label={t("due.label")}>
           <DueBody

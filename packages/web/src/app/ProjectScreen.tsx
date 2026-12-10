@@ -1,11 +1,12 @@
 // A project's screen, for a project at any depth: where it sits (its breadcrumbs, each crumb to that
-// project), what it is (its brief, with the pen), how it stands (its status line, from its open
-// tasks and everything below it), and its tabs, Tasks, Library and Notes. Under Tasks its own tasks
-// come first, then each project below it as a headed group with its own short status line, which
-// folds. An archived project's screen offers the way back where its actions stood. At a narrow width the breadcrumbs
-// keep the last two levels. The project's name is renamed with its pen in the crumbs, Move to… puts it anywhere else in the
-// tree, never inside itself, Archive puts it away, and a quiet line under its tasks opens what was
-// completed in it and below it.
+// project), what it is (its brief, with the pen, and its folder's pill, as its window has it), how it
+// stands (its status line, from its open tasks and everything below it), and its tabs, Tasks,
+// Library and Notes. Under Tasks its own tasks come first, then each project below it as a headed
+// group with its own short status line, which folds. Its own actions beside the tabs are icons, each
+// named by its hover text: Copy, Move to… (anywhere else in the tree, never inside itself), Archive
+// and New project. An archived project's screen offers the way back where its actions stood. At a
+// narrow width the breadcrumbs keep the last two levels. The project's name is renamed with its pen
+// in the crumbs, and a quiet line under its tasks opens what was completed in it and below it.
 import { Link } from "@tanstack/react-router";
 import { Fragment, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { Button } from "react-aria-components";
@@ -16,7 +17,7 @@ import type { EffortLevel } from "@ttasks/contracts/preferences";
 import { projectStatus, type StatusPart } from "@ttasks/contracts/project-status";
 import { Session } from "../context.ts";
 import { NewProjectWindow } from "../folder/NewProjectWindow.tsx";
-import { ProjectFolder } from "../folder/ProjectFolder.tsx";
+import { ProjectFolderChip } from "../folder/ProjectFolder.tsx";
 import { useT, type Translate } from "../i18n/intl.tsx";
 import { LibraryLink, NodeLibrary } from "../library/Library.tsx";
 import { ProjectNotes } from "../library/Notes.tsx";
@@ -26,8 +27,10 @@ import { Penned } from "../library/parts.tsx";
 import { useLibraryWrites } from "../library/writes.ts";
 import { useClock } from "../row/useClock.ts";
 import { useLive, useServes } from "../store/hooks.ts";
+import { Chips } from "../task/Chip.tsx";
 import { shortDate } from "../task/Facts.tsx";
 import { TaskList } from "../views/TaskList.tsx";
+import { toolClass } from "../window/Window.tsx";
 import { useRoutineActions } from "../routine/actions.ts";
 import { RoutineItem } from "../routine/Routine.tsx";
 import { projectRoutines } from "../routine/model.ts";
@@ -39,7 +42,7 @@ import { NodeOpen } from "./NodeOpen.tsx";
 import { NodeRuns } from "./NodeRun.tsx";
 import { useToast } from "./frame.ts";
 import { useProjectWrites } from "./projectWrites.ts";
-import { PlusIcon } from "./Icons.tsx";
+import { ArchiveIcon, MoveIcon, PlusIcon } from "./Icons.tsx";
 import { classes } from "./css.ts";
 import { useTitle } from "./frame.ts";
 import css from "./ProjectScreen.module.css";
@@ -52,6 +55,7 @@ const styles = classes(css, [
   "far",
   "gap",
   "status",
+  "pills",
   "tabs",
   "tab",
   "count",
@@ -59,7 +63,6 @@ const styles = classes(css, [
   "routines",
   "bar",
   "add",
-  "words",
   "done",
   "acts",
 ]);
@@ -293,8 +296,9 @@ export function MoveTo({
       label={t("project.moveTo")}
       value={top ? undefined : node.parent}
       exclude={node.id}
-      className={look?.className ?? styles.add}
-      {...(look === undefined ? {} : { name: look.label })}
+      className={look?.className ?? toolClass}
+      name={look?.label ?? t("project.move", { project: node.title })}
+      {...(look === undefined ? { tip: t("project.moveTo") } : {})}
       onChange={(under) => {
         if (under === (top ? undefined : node.parent)) return;
         writes.move(node, under, nameOf(under), live.store.asOf).catch((failed: unknown) => {
@@ -302,7 +306,7 @@ export function MoveTo({
         });
       }}
     >
-      {look?.children ?? t("project.moveTo")}
+      {look?.children ?? <MoveIcon />}
     </PlacePicker>
   );
 }
@@ -322,13 +326,15 @@ function Archive({ node }: { readonly node: NodeRow }) {
   const archive = useArchive();
   return (
     <Button
-      className={styles.add}
+      className={toolClass}
       data-part="archive-project"
+      aria-label={t("archived.archiveName", { name: node.title })}
+      data-tip={t("archived.archiveTip")}
       onPress={() => {
         void archive(node);
       }}
     >
-      {t("archived.archive")}
+      <ArchiveIcon />
     </Button>
   );
 }
@@ -500,6 +506,11 @@ export function ProjectScreen({
         <NamedCrumbs path={path} tab={tab} renames={holds && state.space.read_only === undefined} />
         <Brief node={row} />
         <StatusLine status={status} />
+        <div className={styles.pills}>
+          <Chips>
+            <ProjectFolderChip project={project} />
+          </Chips>
+        </div>
         <div className={styles.bar}>
           <Tabs project={project} />
           {/* One group, so a narrow screen moves the actions under the tabs together. */}
@@ -511,15 +522,15 @@ export function ProjectScreen({
             <ArchivedLine project={project} />
             {holds ? (
               <Button
-                className={styles.add}
+                className={toolClass}
                 data-part="new-project-in"
                 aria-label={t("project.newIn", { area: row.title })}
+                data-tip={t("project.newIn", { area: row.title })}
                 onPress={() => {
                   setAdding(true);
                 }}
               >
                 <PlusIcon />
-                <span className={styles.words}>{t("project.new")}</span>
               </Button>
             ) : null}
           </div>
@@ -541,9 +552,6 @@ export function ProjectScreen({
         <ProjectNotes project={project} />
       ) : (
         <>
-          {/* One key in both places: the line moves when the first task arrives, and a chooser
-              open in it stays open. */}
-          {empty ? null : <ProjectFolder key="folder" project={project} />}
           <TaskList
             view="area"
             grouping="project"
@@ -551,8 +559,6 @@ export function ProjectScreen({
             filter={filter}
             empty={empty ? t("project.noOpen") : undefined}
           />
-          {/* Under the empty line: a folder is not the next step of a project with no task. */}
-          {empty ? <ProjectFolder key="folder" project={project} /> : null}
           {state.space === undefined ? null : (
             <p className={styles.done}>
               <Link

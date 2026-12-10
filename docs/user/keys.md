@@ -59,6 +59,7 @@ Press `g`, then:
 | Key | Does |
 |---|---|
 | `j`, `k` | The next task in the list, the previous task |
+| Shift+F10 or Menu | On a chip under the title, open its menu |
 
 ## In the side panel's tabs
 

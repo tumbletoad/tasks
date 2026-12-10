@@ -21,7 +21,8 @@ const crumbs = (page: Page) => page.locator('[data-part="crumbs"]');
 const main = (page: Page) => page.getByRole("main");
 const toast = (page: Page) => page.locator('[data-part="toast-text"]');
 const toastAction = (page: Page) => page.locator('[data-part="toast-action"]');
-const moveTo = (page: Page) => main(page).getByRole("button", { name: "Move to…" });
+const moveTo = (page: Page) =>
+  main(page).getByRole("button", { name: /^Move .+ to another place$/u });
 const pen = (page: Page) => crumbs(page).getByRole("button", { name: "Rename the project" });
 const dialog = (page: Page) => page.getByRole("dialog", { name: "New project" });
 /** The place list's choices, apart from the folder chooser's. */
@@ -336,7 +337,7 @@ test.describe("[S2.tree.web.organize] a tree space organised from the page, with
       await expect(crumbs(page).getByRole("listitem")).toHaveText([basename(folder)], {
         timeout: SLOW_MS,
       });
-      const line = main(page).locator('[data-part="project-folder"]');
+      const line = main(page).locator('[data-part="place"]');
       await expect(line).toHaveAttribute("data-state", "here", { timeout: SLOW_MS });
       await expect(line).toContainText(basename(folder));
     } finally {

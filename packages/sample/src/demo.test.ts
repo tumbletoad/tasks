@@ -1,0 +1,91 @@
+// The demo on a tree space: it builds at the storage's own schema, its history is its rows and ends
+// before the instant it is made, it holds what its pictures open, and the same day gives the same
+// demo on every machine.
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { openSpace, type Connection } from "@ttasks/storage";
+import { treeHistoryProblems } from "../../storage/test/tree-helpers.ts";
+import { afterAll, describe, expect, test } from "vitest";
+import { checkedDriver } from "../../storage/test/space-helpers.ts";
+import { DEMO_TITLES, seedDemo } from "./demo.ts";
+
+const roots: string[] = [];
+afterAll(() => {
+  for (const dir of roots) rmSync(dir, { recursive: true, force: true });
+});
+
+const seeded = async (now: number) => {
+  const root = join(mkdtempSync(join(tmpdir(), "demo-")), "spaces");
+  roots.push(root);
+  mkdirSync(root);
+  return seedDemo(root, { now });
+};
+
+async function read<T>(folder: string, fn: (conn: Connection) => T): Promise<T> {
+  const conn = openSpace(await checkedDriver(), folder, { role: "reader" }).conn;
+  try {
+    return fn(conn);
+  } finally {
+    conn.close();
+  }
+}
+
+const all = (conn: Connection, sql: string) => conn.prepare(sql).all();
+
+/** What a person reads in the demo, with when it happened; the IDs the writer draws are its own. */
+const held = (conn: Connection) => ({
+  nodes: all(
+    conn,
+    "SELECT n.kind, n.title, n.brief, n.description, n.created_at, t.ref, t.status, t.lifecycle, " +
+      "t.inbox, t.priority, t.effort, t.due_date, t.completed_at, t.outcome " +
+      "FROM nodes n LEFT JOIN tasks t ON t.id = n.id ORDER BY n.created_at, n.title",
+  ),
+  notes: all(conn, "SELECT kind, body, created_at FROM notes ORDER BY created_at, body").map(
+    (note) => ({ ...note, body: String(note["body"]).replace(/attachment:\w+/gu, "attachment") }),
+  ),
+  pages: all(conn, "SELECT ref, title, body FROM pages ORDER BY ref"),
+  runs: all(conn, "SELECT state, request, result, queued_at FROM runs ORDER BY queued_at"),
+  commits: all(conn, "SELECT at FROM commits ORDER BY seq"),
+});
+
+const HOUR = 3_600_000;
+
+describe("[A7.3.3.demo.built] the demo", () => {
+  test("builds at the storage's schema, its history is its rows, ends before it is made, and holds what its pictures open", async () => {
+    const now = new Date(2027, 1, 10, 0, 5).getTime();
+    const demo = await seeded(now);
+    const found = await read(demo.folder, (conn) => ({
+      problems: treeHistoryProblems(conn),
+      last: conn.prepare("SELECT max(at) AS last FROM commits").get<{ last: number }>()?.last,
+      titles: all(conn, "SELECT title FROM nodes UNION SELECT title FROM pages").map(
+        (row) => row["title"],
+      ),
+      waiting: all(
+        conn,
+        "SELECT n.title FROM runs r JOIN nodes n ON n.id = r.node_id " +
+          "WHERE r.reason = 'needs_input'",
+      ).map((row) => row["title"]),
+    }));
+    expect(found.problems).toEqual([]);
+    expect(found.last).toBeLessThan(now);
+    const titles = Object.entries(DEMO_TITLES).filter(([key]) => key !== "search");
+    expect(found.titles).toEqual(expect.arrayContaining(titles.map(([, title]) => title)));
+    expect(found.waiting).toEqual([DEMO_TITLES.asking]);
+  });
+});
+
+describe("[A7.3.3.demo.day] the demo's dates", () => {
+  test("the same day gives the same demo, and another day the same week moved by it", async () => {
+    const morning = await seeded(new Date(2027, 1, 10, 7, 5).getTime());
+    const evening = await seeded(new Date(2027, 1, 10, 22, 40).getTime());
+    const first = await read(morning.folder, held);
+    expect(await read(evening.folder, held)).toEqual(first);
+    const later = await read((await seeded(new Date(2027, 1, 17, 9, 0).getTime())).folder, held);
+    expect(later.commits.length).toBe(first.commits.length);
+    const titles = (h: typeof first) => h.nodes.map((n) => String(n["title"])).sort();
+    expect(titles(later)).toEqual(titles(first));
+    const shift = (later.commits[0]?.["at"] as number) - (first.commits[0]?.["at"] as number);
+    expect(Math.round(shift / HOUR)).toBe(7 * 24);
+  });
+});

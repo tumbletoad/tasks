@@ -1,6 +1,6 @@
 // What the e2e tests do and read on the page: the sign-in, the space a tab shows, a task's card,
 // CSP violations, and the screens tests' pictures and axe scans. Tests only.
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import {
@@ -430,9 +430,33 @@ export async function stopClock(page: Page): Promise<void> {
 export async function picture(
   target: Page | Locator,
   name: string,
-  options: { readonly fullPage?: boolean } = {},
+  options: {
+    readonly fullPage?: boolean;
+    /**
+     * The page shows no folder of this machine, only a fixture's under this home of the test's
+     * own: no mask, and the home reads as ~, as a person's own does.
+     */
+    readonly home?: string;
+  } = {},
 ): Promise<void> {
   if (!pictures()) return;
+  const { home, ...shot } = options;
+  if (home !== undefined) {
+    const page = "goto" in target ? target : target.page();
+    await page.evaluate(
+      (homes) => {
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+          for (const at of homes) node.nodeValue = node.nodeValue?.split(at).join("~") ?? null;
+        }
+      },
+      [...new Set([realpathSync(home), home])],
+    );
+    const path = test.info().outputPath(name);
+    if ("goto" in target) await target.screenshot({ path, ...shot });
+    else await target.screenshot({ path });
+    return;
+  }
   const path = test.info().outputPath(name);
   const page = "goto" in target ? target : target.page();
   // A mask is drawn over everything, so one of the page under an open window would lie across the
@@ -451,7 +475,7 @@ export async function picture(
   const mask = [page.locator(`[data-machine]:not(${under})`), page.getByText(HOME)];
   await hide(false);
   try {
-    if ("goto" in target) await target.screenshot({ path, mask, ...options });
+    if ("goto" in target) await target.screenshot({ path, mask, ...shot });
     else await target.screenshot({ path, mask });
   } finally {
     await hide(true);

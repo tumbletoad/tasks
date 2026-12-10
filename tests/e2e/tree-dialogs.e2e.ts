@@ -155,7 +155,7 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
     const tree = treeOf(world);
     const temp = scratch();
     try {
-      const line = page.locator('[data-part="project-folder"]');
+      const line = page.getByRole("main").locator('[data-part="place"]');
       const shows = async (name: string) => {
         await expect(line).toHaveAttribute("data-state", "here", { timeout: SLOW_MS });
         await expect(line).toContainText(name);

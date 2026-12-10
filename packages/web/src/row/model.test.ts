@@ -354,6 +354,22 @@ describe("[A5.3.6.web.render-row] renderRow, one case per view", () => {
     ]);
   });
 
+  test("a finished task is never late: outside Completed its due column shows the day it ended", () => {
+    const late = task({
+      title: "Book the hall",
+      lifecycle: "completed",
+      due_date: "2026-11-01",
+      completed_at: Date.UTC(2026, 10, 10, 9),
+    });
+    for (const view of ["all", "agents", "today"] as const) {
+      const r = read(renderRow(row(late), ctx(view, "flat")));
+      expect([r.due, r.tone]).toEqual(["10 Nov", "done"]);
+    }
+    // An open task past its date is late, as before.
+    const open = task({ title: "Book the hall", due_date: "2026-11-01" });
+    expect(read(renderRow(row(open), ctx("all", "flat"))).tone).toBe("late");
+  });
+
   test("a finished task says how it ended where the summary goes, in Completed and in search; a reopened one shows its summary", () => {
     const shipped = task({
       title: "Fix the report",
