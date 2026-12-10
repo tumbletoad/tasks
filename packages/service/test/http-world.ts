@@ -3,7 +3,8 @@
 // Ports are the OS's choice or ports the test holds; machine.toml is written only when a test
 // persists a port itself. Tests only.
 import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { envVar } from "@ttasks/brand";
 import { DEFAULT_DRIVER, StorageWorker, type Row } from "@ttasks/storage";
 import { WebSocket } from "ws";
 import type { RpcSession } from "@ttasks/bridge/protocol";
@@ -32,10 +33,11 @@ export interface HttpWorld {
   close(): Promise<void>;
 }
 
+/** Starts the service of `home`, whose folder is the account home it has, as a person's install is. */
 function start(home: string, http: HttpStart, options: WorldOptions): Promise<RunningService> {
   const { launch, monitor, runs, spaceOptions } = options;
   return startService({
-    env: serviceEnv(home),
+    env: serviceEnv(home, { [envVar("TEST_HOME")]: dirname(home) }),
     identity: () => ({ root: false, elevated: false, package: null }),
     maintenance: false,
     say: () => undefined,

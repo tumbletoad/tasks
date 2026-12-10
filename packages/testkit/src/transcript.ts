@@ -5,9 +5,9 @@
 // random body, a temporary folder) is normalised before a line is written or compared; a time is
 // kept, unless the test names its key as one that a clock it does not pin gives. Fixture text only.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { dirname } from "node:path";
 import { expect } from "vitest";
+import { scratchHome } from "./scratch-home.ts";
 
 /** Whether this run writes its transcripts rather than holding to them. */
 const RECORDING = process.env["TTASKS_RECORD"] === "1";
@@ -42,7 +42,7 @@ export class Normaliser {
    */
   constructor(paths: Readonly<Record<string, string>> = {}, unpinned: readonly string[] = []) {
     this.#unpinned = new Set(unpinned);
-    const home = homedir();
+    const home = scratchHome();
     const spellings = Object.entries(paths).flatMap(([name, path]) => {
       const shown = path.startsWith(home) ? [`~${path.slice(home.length)}`] : [];
       return [path, ...shown].flatMap((p): [string, string][] => [

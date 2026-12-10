@@ -1049,6 +1049,7 @@ A7.site.pages
 A7.site.pictures
 A7.site.whole
 A7.testkit.clean-env
+A7.testkit.scratch-home
 A7.toast.place.e2e
 A7.top.e2e.search-first
 A7.undo.move.e2e

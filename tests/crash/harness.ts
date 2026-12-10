@@ -33,6 +33,7 @@ import { CheckedDriver } from "../../packages/storage/src/startup-check.ts";
 import { formatAsOf } from "../../packages/storage/src/write/request.ts";
 import { FIXTURE_MACHINE } from "../../packages/storage/test/fixture-requests.ts";
 import { Rng } from "../../packages/sample/src/rng.ts";
+import { testEnv } from "../../packages/testkit/src/env.ts";
 import { checkFolders, checkSpace } from "./checker.ts";
 import { Ledger, type LedgerStats, type Violation } from "./ledger.ts";
 import { buildPlan, chooseKill } from "./plan.ts";
@@ -142,7 +143,7 @@ async function runChild(
   pids: number[],
 ): Promise<RoundEnd> {
   const child = spawn(process.execPath, [fileURLToPath(module)], {
-    env: { ...process.env, [ARM_VARIABLE]: plan.arm === null ? "" : JSON.stringify(plan.arm) },
+    env: testEnv({ [ARM_VARIABLE]: plan.arm === null ? "" : JSON.stringify(plan.arm) }),
     stdio: ["pipe", "pipe", "pipe"],
     windowsHide: true,
   });

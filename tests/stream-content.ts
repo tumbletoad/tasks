@@ -17,8 +17,9 @@
 // The deny-list is never written anywhere: findings name the rule, never the value. Used by
 // tests/stream-content.test.ts on the committed fixtures.
 import { isIPv6 } from "node:net";
-import { homedir, hostname, userInfo } from "node:os";
+import { hostname, userInfo } from "node:os";
 import { basename, dirname } from "node:path";
+import { realHome } from "../packages/testkit/src/real-home.ts";
 import {
   CLAUDE,
   CODEX,
@@ -44,7 +45,7 @@ export interface DenyEntry {
 /** The machine's own names: user, host, home folder (with its slash and JSON-escape variants). */
 export function machineDenyList(
   env: NodeJS.ProcessEnv = process.env,
-  home: string = homedir(),
+  home: string = realHome(),
 ): DenyEntry[] {
   const entries: DenyEntry[] = [];
   const add = (label: string, value: string | undefined) => {

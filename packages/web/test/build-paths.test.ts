@@ -3,9 +3,10 @@
 // path, so a build under Vitest (`test`) or with `development` would ship the build machine's
 // folders, its user name included. Each build goes to a temporary folder of this file's own.
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { realHome } from "../../testkit/src/real-home.ts";
 import { asProduction, buildWeb, type BuiltWeb } from "../build.ts";
 
 const WINDOWS = process.platform === "win32";
@@ -59,7 +60,7 @@ function spellings(path: string): string[] {
  */
 function machinePaths(out: string): string[] {
   const repository = join(import.meta.dirname, "..", "..", "..");
-  return [repository, homedir(), out]
+  return [repository, realHome(), out]
     .filter((p) => p.split(/[\\/]/).filter((s) => s !== "").length >= 2)
     .flatMap(spellings);
 }

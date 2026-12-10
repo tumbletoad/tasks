@@ -27,6 +27,7 @@ import {
   bundle,
   chunkEdits,
   commonJsPlugin,
+  entryEdits,
   moduleUrlProblems,
   outputLoadProblems,
   SHIM_BUILTINS,
@@ -271,14 +272,20 @@ describe("[A2.3.12.2.build.bundle] the esbuild bundles of lib/", () => {
     expect(second.thirdParty).toBe(first.thirdParty);
   }, 120_000);
 
-  test("[A2.3.12.2.build.no-sample] a release's bundle holds none of the sample or the demo and refuses install --sample; a test build's holds both", async () => {
+  test("[A2.3.12.2.build.no-sample] a release's bundle holds none of the sample, the demo or a test's home, and refuses install --sample; a test build's holds them", async () => {
     const release = { version: "0.1.0", build: "fixture0rel1" };
-    for (const edit of chunkEdits(release)) {
+    for (const edit of [
+      ...entryEdits(release),
+      ...chunkEdits(release),
+      ...bridgeEdits(release),
+      ...shimEdits(release),
+    ]) {
       expect(count(readFileSync(join(repoRoot, edit.file), "utf8"), edit.find), edit.file).toBe(1);
     }
     await bundle({ root: repoRoot, out: join(work, "release"), identity: release });
     const [released, tested] = [bundleText(join(work, "release")), bundleText(join(work, "one"))];
-    for (const marker of [ODD_CORNERS, DEMO_TITLES.asking]) {
+    // Nor does it read a test's home: no variable in a person's shell can move their data.
+    for (const marker of [ODD_CORNERS, DEMO_TITLES.asking, "TEST_HOME"]) {
       expect(released).not.toContain(marker);
       expect(tested).toContain(marker);
     }

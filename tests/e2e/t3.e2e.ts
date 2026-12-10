@@ -7,16 +7,16 @@
 // inside it, and the thread's entry brings it up again. That thread is the task's: Open again
 // brings it forward, its entry and the Agents page say what its agent does as T3 tells, and a
 // thread deleted in T3 is made again at the next Open, its entry ended. Fixture data.
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { expect, type Locator, type Page } from "@playwright/test";
+import { scratchHome } from "../../packages/testkit/src/scratch-home.ts";
 import { test } from "./fixture.ts";
 import { taskOn, picture, openTask, promptField, signIn } from "./page.ts";
 import { SLOW_MS, T3_INSTANCE, type World } from "./world.ts";
 
-/** A folder as the space stores it, as a path here: `~` is this account's home. */
+/** A folder as the space stores it, as a path here: `~` is the home the service has. */
 const here = (folder: string): string =>
-  folder.startsWith("~") ? join(homedir(), folder.slice(2)) : folder;
+  folder.startsWith("~") ? join(scratchHome(), folder.slice(2)) : folder;
 
 /** A new task of Mira's in the Inbox whose own folder is `folder`. */
 async function newTask(world: World, title: string, folder: string): Promise<string> {

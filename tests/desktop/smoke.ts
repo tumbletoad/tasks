@@ -45,13 +45,14 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { homedir, userInfo } from "node:os";
+import { userInfo } from "node:os";
 import { join, resolve } from "node:path";
 import { _electron, type ElectronApplication, type Page as WindowPage } from "@playwright/test";
 import { DESKTOP_APP_ID } from "../../packages/brand/src/index.ts";
 import { readServiceJson } from "../../packages/service/test/harness.ts";
 import { classSession, ownSpace } from "../../packages/service/test/ops-helpers.ts";
 import { throwawayAccount } from "../../packages/testkit/src/account.ts";
+import { realHome } from "../../packages/testkit/src/real-home.ts";
 import { APPARMOR_COMMANDS } from "../../packages/web/src/apparmor.ts";
 
 if (process.platform !== "linux" || process.env["GITHUB_ACTIONS"] !== "true") {
@@ -71,7 +72,7 @@ const account = throwawayAccount(
   join(process.env["RUNNER_TEMP"] ?? "/tmp", "ttasks-smoke-account"),
   home,
 );
-if (account === undefined || account.home === homedir()) {
+if (account === undefined || account.home === realHome()) {
   throw new Error("the smoke needs a throwaway account (nss_wrapper), never the runner's own home");
 }
 const root = join(home, ".local", "share", "ttasks");
