@@ -120,6 +120,7 @@ test.describe("[A5.routines.e2e.undo] Undo takes back what a person chose for a 
       .getByRole("option", { name: "other", exact: true })
       .click();
     await page.keyboard.press("Escape");
+    await expect(page.locator('[data-part="agent-menu"]')).toHaveCount(0);
     await expect(chip(window, "agent")).toHaveText(CODEX_OTHER.label, { timeout: SLOW_MS });
     await expect(toast(page)).toHaveText("Changed");
     await toastAction(page).click();

@@ -145,13 +145,16 @@ test.describe("[M6.page.e2e.run] Run from the page, with and without words, and 
     await said.locator("li").last().scrollIntoViewIfNeeded();
     await expect(said.locator("li").last()).toBeInViewport();
 
-    // The person's other agent is one click away, on the chip beside Run.
+    // The person's other agent is one click away, on the chip beside Run; its models stay open
+    // beside it, and Escape closes the menu.
     const pick = async (account: string) => {
       await stripOf(page, ref).locator('[data-part="agent"]').click();
       await page
         .getByRole("listbox", { name: "Agents" })
         .getByRole("option", { name: account, exact: true })
         .click();
+      await page.keyboard.press("Escape");
+      await expect(page.locator('[data-part="agent-menu"]')).toHaveCount(0);
     };
     await pick(OTHER_LABEL.replace(/^.* · /u, ""));
     await expect(runButton(page, ref)).toHaveCount(0);
