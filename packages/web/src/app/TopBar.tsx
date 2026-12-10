@@ -1,20 +1,18 @@
-// The top bar: one field that adds a task or searches, a New task button, and Refresh
-// (routine/Refresh.tsx).
+// The top bar: one field that searches or adds a task, a New task button that opens the new-task
+// window, and Refresh (routine/Refresh.tsx).
 //
-// Adding is the field's own mode and the fast path: click it, type, Enter. The text's shortcuts
-// (a date, p1 to p4, effort:<level>, #area/project, @person, *) show under the field as what they became, each
-// with a cross that keeps its words as text, and the title they leave. In an area's view the task
-// lands in that area unless the person turns that off. An archived area or project takes no new
-// task here: `#` does not offer it, a `#name` of one says it is archived and leaves its words in
-// the title (an area's name never falls through to a live project of that name), and an archived
-// area's own view adds to no area. `n` (outside a text field) comes here to add.
-// Searching is a page state, the search route: `/` (outside a text field), Ctrl+K or the lens at
-// the field's start enter it, and the field then
-// says so in its icon, its name and its placeholder, before anything is pressed. Typing there
-// shows the results after a short quiet; Enter or the down arrow moves to the first result, never
-// adds; Escape goes back to where the person was. Each mode keeps its own text: switching to
-// search with an empty search takes the draft along as the search, and "add instead" takes the
-// search along as the draft when there is none, so nothing typed is lost either way.
+// The field searches: typing in it opens the search route, which shows the results after a short
+// quiet; Enter or the down arrow moves to the first result; Escape goes back to where the person
+// was. `/` and Ctrl+K bring the focus here.
+// The switch at the field's start turns it into the quick add, a mode a person chooses: type, Enter.
+// It stays while it holds a draft, also after a reload; Escape, or leaving it empty, turns it back
+// to search. The text's shortcuts (a date, p1 to p4, effort:<level>, #area/project, @person, *)
+// show under the field as what they became, each with a cross that keeps its words as text, and the
+// title they leave. In an area's view the task lands in that area unless the person turns that off.
+// An archived area or project takes no new task here: `#` does not offer it, a `#name` of one says
+// it is archived and leaves its words in the title (an area's name never falls through to a live
+// project of that name), and an archived area's own view adds to no area. The switch takes the text
+// along: a draft becomes the search, a search the draft when there is none.
 //
 // The draft is kept per space for the tab (kept.ts), so it survives a switch to another space and
 // back, and a reload; another tab keeps its own. A draft typed while an add was on its way stays. An add's text stays in
@@ -247,6 +245,9 @@ export function TopBar({
   const searching = location.pathname === `/s/${space}/search`;
   const routeQuery = searching ? searchQueryOf(location) : "";
 
+  /** The person switched to the quick add; a draft kept from before is shown in it. */
+  const [quick, setQuick] = useState(() => readTop(space) !== undefined);
+  const adds = quick && !searching;
   const [text, setText] = useState(() => readTop(space)?.text ?? "");
   /** What pastes brought beyond the title, for the new task's description. */
   const [rest, setRest] = useState(() => readTop(space)?.rest ?? "");
@@ -257,6 +258,7 @@ export function TopBar({
   /** Focus is in the field or its panel: the panel shows. */
   const [within, setWithin] = useState(false);
   const field = useRef<HTMLInputElement>(null);
+  const newTask = useRef<HTMLButtonElement>(null);
   const wrapper = useRef<HTMLDivElement>(null);
   /** Where the caret goes after the next render (a suggestion was taken). */
   const placeCaret = useRef<number | undefined>(undefined);
@@ -271,12 +273,12 @@ export function TopBar({
   const taken = useRef(new Set<string>());
   const mounted = useRef(false);
   const windows = useNewTaskWindow();
-  const adding = useRouterState({ select: (s) => windowShown(s.location) === "new" });
+  const windowOpen = useRouterState({ select: (s) => windowShown(s.location) === "new" });
   const welcomed = useRouterState({ select: (s) => s.location.state.welcomed === true });
 
-  // The first opening ends here: the first task is typed next, so the field waits with the focus.
+  // The first opening ends here: New task waits with the focus, and its window takes the first task.
   useEffect(() => {
-    if (welcomed && live) field.current?.focus();
+    if (welcomed && live) newTask.current?.focus();
   }, [welcomed, live]);
 
   useEffect(() => {
@@ -306,6 +308,7 @@ export function TopBar({
       clearTimeout(pending.current);
       wantResults(undefined);
       written.current = "";
+      back.current = undefined;
       setQuery("");
     }
   }, [searching]);
@@ -341,8 +344,11 @@ export function TopBar({
     });
   };
 
+  /** Opens the search route with `initial`; once there, typing only writes the query. */
   const startSearch = (initial: string) => {
+    // Set until the route is left: typing on before the route arrives opens it once.
     if (!searching) back.current = location.href;
+    setQuick(false);
     written.current = initial;
     setQuery(initial);
     void navigate({
@@ -353,12 +359,13 @@ export function TopBar({
     field.current?.focus();
   };
 
-  /** Back to where the person was before searching, in add mode with the draft. */
+  /** Back to where the person was before searching; `draft` goes to the quick add. */
   const endSearch = (draft?: string) => {
     clearTimeout(pending.current);
     wantResults(undefined);
-    if (draft !== undefined && draft.trim() !== "") {
-      setText((current) => (current.trim() === "" ? draft : current));
+    if (draft !== undefined) {
+      setQuick(true);
+      if (draft.trim() !== "") setText((current) => (current.trim() === "" ? draft : current));
     }
     const to = back.current;
     back.current = undefined;
@@ -367,32 +374,19 @@ export function TopBar({
     field.current?.focus();
   };
 
+  /** The switch at the field's start: the text goes along. */
   const toggle = () => {
     if (searching) endSearch(query);
-    else startSearch(query === "" ? text : query);
+    else if (!adds) setQuick(true);
+    else if (text.trim() === "") setQuick(false);
+    else {
+      const draft = text;
+      setText("");
+      setRest("");
+      startSearch(draft);
+    }
+    field.current?.focus();
   };
-
-  const request = useRef({ searching, endSearch, startSearch });
-  request.current = { searching, endSearch, startSearch };
-  useEffect(
-    () =>
-      onFieldRequest((asked) => {
-        const now = request.current;
-        if (asked.kind === "search") {
-          // A search starts, or the one on screen gets the field back.
-          if (now.searching) field.current?.focus();
-          else now.startSearch("");
-        } else if (now.searching) {
-          now.endSearch(asked.kind === "add" ? asked.text : undefined);
-        } else {
-          if (asked.kind === "add") {
-            setText((current) => (current.trim() === "" ? asked.text : current));
-          }
-          field.current?.focus();
-        }
-      }),
-    [],
-  );
 
   // New work goes to live groups only: an archived one is neither suggested nor taken, and its name
   // is said to be archived rather than read as another group's.
@@ -423,7 +417,7 @@ export function TopBar({
     const titles = trail(state.nodes, id).map((node) => node.title);
     return id === params.project ? (titles.at(-1) ?? "") : pathText(titles, 0, t);
   };
-  const typed = searching ? undefined : groupTyped(text, caret);
+  const typed = adds ? groupTyped(text, caret) : undefined;
   const suggestions = typed === undefined ? [] : groupSuggestions(typed.typed, areas, projects, 5);
   // The suggestion Enter takes: marked only when taking it makes it the task's project, so not when
   // the `#word` already names one as it stands, nor when another `#word` already chose one (the
@@ -441,21 +435,49 @@ export function TopBar({
     field.current?.focus();
   };
 
-  // The window takes the field's words, unless it already holds some of its own or they are on
-  // their way as an add. It makes no routine: schedule words stay in the title as typed.
+  /**
+   * The words the window takes, read for their shortcuts: unless it holds words of its own. It makes
+   * no routine: schedule words stay in the title as typed.
+   */
+  const carry = (words: string, more: string, keptAs: ReadonlySet<string>): boolean => {
+    if (readDraft(space) !== undefined || words.trim() === "") return false;
+    const first = parseCapture(words, { ...reading, kept: keptAs });
+    const repeats = first.chips.filter((chip) => chip.kind === "repeat").map((c) => c.key);
+    const read =
+      repeats.length === 0
+        ? first
+        : parseCapture(words, { ...reading, kept: new Set([...keptAs, ...repeats]) });
+    keepDraft(space, carried(read, more), undefined);
+    return true;
+  };
+
+  /** The new-task window, with the quick add's words unless they are on their way as an add. */
   const openWindow = () => {
-    if (readDraft(space) === undefined && text.trim() !== "" && !sending.current.has(text)) {
-      const repeats = capture.chips.filter((chip) => chip.kind === "repeat").map((c) => c.key);
-      const read =
-        repeats.length === 0
-          ? capture
-          : parseCapture(text, { ...reading, kept: new Set([...kept, ...repeats]) });
-      keepDraft(space, carried(read, rest), undefined);
+    if (adds && !sending.current.has(text) && carry(text, rest, kept)) {
       setText("");
       setRest("");
     }
     windows.open();
   };
+
+  const request = useRef({ searching, openWindow, carry, windows });
+  request.current = { searching, openWindow, carry, windows };
+  useEffect(
+    () =>
+      onFieldRequest((asked) => {
+        const now = request.current;
+        if (asked.kind === "search") {
+          if (!now.searching) setQuick(false);
+          field.current?.focus();
+        } else if (asked.kind === "new") {
+          now.openWindow();
+        } else {
+          now.carry(asked.text, "", new Set());
+          now.windows.open();
+        }
+      }),
+    [],
+  );
 
   const add = () => {
     const submitted = text;
@@ -519,12 +541,12 @@ export function TopBar({
     );
   };
 
-  const value = searching ? query : text;
-  const label = searching ? t("top.search") : t("top.newTask");
+  const value = adds ? text : query;
+  const label = adds ? t("top.newTask") : t("top.search");
   const showPanel =
     within &&
     !ended &&
-    !searching &&
+    adds &&
     (rest !== "" || (text.trim() !== "" && (read || suggestions.length > 0)));
 
   return (
@@ -532,22 +554,24 @@ export function TopBar({
       <div
         ref={wrapper}
         className={styles.field}
-        data-mode={searching ? "search" : "add"}
+        data-mode={adds ? "add" : "search"}
         onFocus={() => {
           setWithin(true);
         }}
         onBlur={(event) => {
-          if (!wrapper.current?.contains(event.relatedTarget)) setWithin(false);
+          if (wrapper.current?.contains(event.relatedTarget)) return;
+          setWithin(false);
+          if (text === "" && rest === "") setQuick(false);
         }}
       >
         <Button
           className={styles.mode}
-          aria-label={searching ? t("top.toAdd") : t("top.toSearch")}
-          data-tip={searching ? t("top.toAdd") : t("top.toSearch")}
+          aria-label={adds ? t("top.toSearch") : t("top.toAdd")}
+          data-tip={adds ? t("top.toSearch") : t("top.toAdd")}
           isDisabled={!live}
           onPress={toggle}
         >
-          {searching ? <SearchIcon /> : <PlusIcon />}
+          {adds ? <PlusIcon /> : <SearchIcon />}
         </Button>
         <input
           ref={field}
@@ -555,19 +579,23 @@ export function TopBar({
           type="text"
           value={value}
           maxLength={FIELD_MAX}
-          placeholder={searching ? t("top.searchPlaceholder") : t("top.newTask")}
+          placeholder={label}
           aria-label={label}
-          aria-keyshortcuts={ariaKeys(keysOf("search", singleKeys), mac)}
+          aria-keyshortcuts={adds ? undefined : ariaKeys(keysOf("search", singleKeys), mac)}
           aria-describedby={showPanel ? "top-capture" : undefined}
           autoComplete="off"
-          spellCheck={!searching}
+          spellCheck={adds}
           disabled={!live && !ended}
           readOnly={ended}
           onChange={(event) => {
             const next = event.target.value;
             setCaret(event.target.selectionStart ?? next.length);
-            if (!searching) {
+            if (adds) {
               setText(next);
+              return;
+            }
+            if (!searching && back.current === undefined) {
+              startSearch(next);
               return;
             }
             setQuery(next);
@@ -585,7 +613,7 @@ export function TopBar({
             const input = event.currentTarget;
             const start = input.selectionStart ?? input.value.length;
             const end = input.selectionEnd ?? start;
-            if (searching) {
+            if (!adds) {
               // A search takes what fits and drops the rest: say so, the clipboard still has it.
               if (input.value.length - (end - start) + pasted.length > FIELD_MAX) {
                 say(t("top.pasteCut", { count: FIELD_MAX }));
@@ -604,7 +632,8 @@ export function TopBar({
           onKeyDown={(event) => {
             const action = actionOf(event.nativeEvent, "field", singleKeys);
             const close = actionOf(event.nativeEvent, "page", singleKeys) === "close";
-            if (searching) {
+            if (!adds) {
+              if (!searching) return;
               if (close) {
                 event.preventDefault();
                 endSearch();
@@ -619,7 +648,11 @@ export function TopBar({
             }
             const taken =
               action === "suggestion" ? suggestions[0] : action === "add" ? marked : undefined;
-            if (taken !== undefined) {
+            if (close) {
+              // The draft stays for the next switch to the quick add.
+              event.preventDefault();
+              setQuick(false);
+            } else if (taken !== undefined) {
               event.preventDefault();
               take(taken.insert);
             } else if (action === "add") {
@@ -631,7 +664,7 @@ export function TopBar({
             }
           }}
         />
-        {searching || hint === undefined ? null : (
+        {adds || searching || hint === undefined ? null : (
           <kbd className={styles.hint} aria-hidden="true">
             {keyLabel(hint)}
           </kbd>
@@ -738,7 +771,7 @@ export function TopBar({
           </div>
         ) : null}
       </div>
-      {ended && !searching && text.trim() !== "" ? (
+      {ended && adds && text.trim() !== "" ? (
         <Button
           className={styles.button}
           data-part="top-copy"
@@ -759,21 +792,19 @@ export function TopBar({
         </Button>
       ) : (
         <Button
+          ref={newTask}
           className={styles.button}
           data-part="top-new"
-          data-primary={(!searching && live) || undefined}
-          aria-label={searching ? t("top.toAdd") : t("top.newTask")}
+          data-primary={live || undefined}
+          aria-label={t("top.newTask")}
           isDisabled={!live}
-          onPress={() => {
-            if (searching) endSearch(query);
-            else openWindow();
-          }}
+          onPress={openWindow}
         >
           <PlusIcon />
         </Button>
       )}
       {ended ? null : <Refresh live={live} />}
-      {adding && live ? <NewTaskWindow space={space} place={hereProject ?? hereArea} /> : null}
+      {windowOpen && live ? <NewTaskWindow space={space} place={hereProject ?? hereArea} /> : null}
     </div>
   );
 }
