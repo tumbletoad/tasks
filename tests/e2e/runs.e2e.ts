@@ -62,6 +62,22 @@ const markerOf = (page: Page, ref: string) =>
   rowOf(page, ref).locator("[data-row-line] > span").first();
 const toast = (page: Page) => page.locator('[data-part="toast-text"]');
 
+/** Whether a wrapped line of an entry's head in an open window starts with a fact's dot. */
+const dotStartsALine = (page: Page) =>
+  page.evaluate(() =>
+    [
+      ...document.querySelectorAll(
+        '[data-part="window-dialog"] li[data-entry] > div > div:first-child, ' +
+          '[data-part="window-dialog"] li[data-entry="change"] > p',
+      ),
+    ].some((head) => {
+      const left = head.getBoundingClientRect().left;
+      return [...head.children]
+        .slice(1)
+        .some((fact) => Math.abs((fact.getClientRects()[0]?.left ?? -1) - left) < 1);
+    }),
+  );
+
 /**
  * Pictures of the page at 1,440 and 390 px, `at` bringing the part into view at each width; in
  * each theme when `world` is given.
@@ -737,7 +753,7 @@ test.describe("[M6.page.e2e.screens] A run's states in both themes: screenshots 
     }
   });
 
-  test("working, queued, done, needs you and failed, at 1,440 px and 390 px in Sumi and Washi, axe clean", async ({
+  test("working, queued, done, needs you and failed, at 1,440 px and 390 px in Sumi and Washi, axe clean; a wrapped head starts each line with a fact", async ({
     browser,
     runs: world,
   }) => {
@@ -797,6 +813,7 @@ test.describe("[M6.page.e2e.screens] A run's states in both themes: screenshots 
             () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
           );
           expect(scroll, "horizontal scroll at 390 px").toBeLessThanOrEqual(0);
+          expect(await dotStartsALine(shot), "a line that starts with a dot").toBe(false);
           await picture(shot, `run-${name}-${theme}-390.png`);
           await shot.setViewportSize({ width: 1440, height: 1000 });
         }
