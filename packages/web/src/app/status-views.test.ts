@@ -86,6 +86,19 @@ describe("[A5.3.5.web.view-groups] each view's grouping", () => {
       ["label", "nav.review", [[undefined, ["Second draft", "Agent's draft"]]]],
     ]);
     expect(VIEW_LIST.inbox.group).toBe(inboxGroups);
+    // Each group's rows stand under its own heading.
+    expect(
+      itemsOf(groups, new Map(), new Map()).items.map((i) =>
+        i.kind === "row" ? `${i.section}: ${i.task.title}` : i.key,
+      ),
+    ).toEqual([
+      "g:new",
+      "s:new: New in review",
+      "s:new: Captured",
+      "g:review",
+      "s:review: Second draft",
+      "s:review: Agent's draft",
+    ]);
     // Nothing in Review: only New's heading.
     expect(shape(inboxGroups(tasks.slice(1, 2), NODES))).toEqual([
       ["label", "nav.new", [[undefined, ["Captured"]]]],

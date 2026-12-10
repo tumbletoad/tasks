@@ -188,13 +188,20 @@ export interface ViewList {
  * The Inbox: what is New, then what waits in Review, each newest first under its list's name, so a
  * person sees which rows wait to be sorted and which wait for their look.
  */
-export const inboxGroups: GroupTasks = (tasks, nodes) =>
-  (["new", "review"] as const).flatMap((kind): Group[] =>
+export const inboxGroups: GroupTasks = (tasks, nodes) => {
+  const list = [...tasks];
+  return (["new", "review"] as const).flatMap((kind): Group[] =>
     flatGroups(
-      [...tasks].filter((task) => kindOf(task) === kind),
+      list.filter((task) => kindOf(task) === kind),
       nodes,
-    ).map((group) => ({ ...group, key: kind, kind: "label", label: VIEW_LABEL[kind] })),
+    ).map((group) => ({
+      key: kind,
+      kind: "label",
+      label: VIEW_LABEL[kind],
+      sections: group.sections.map((section) => ({ ...section, key: kind })),
+    })),
   );
+};
 
 export const VIEW_LIST: Readonly<Record<CountedView, ViewList>> = {
   inbox: { grouping: "flat", group: inboxGroups, empty: "view.empty.inbox" },
