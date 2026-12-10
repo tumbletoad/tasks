@@ -417,10 +417,10 @@ export const listenEndpoint: ListenEndpoint = async (options) => {
     // mcp mode: who the connection is and its space, `{space, state}`. One that cannot be decided
     // now fails the bind, and the bridge tries again: it is never bound as none because a lookup
     // failed.
-    bind: async (info) => {
+    bind: (info) => {
       const spaces = hub.status().spaces.map(bindSpace);
       if (info.mode !== "mcp" || hub.bridges === undefined) return { spaces };
-      return { spaces, binding: await hub.bridges.bind(info) };
+      return { spaces, binding: hub.bridges.bind(info) };
     },
     grants: options.grants ?? new MemoryGrants(),
     log: (event) => {

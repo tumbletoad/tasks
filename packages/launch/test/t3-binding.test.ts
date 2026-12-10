@@ -254,6 +254,7 @@ describe("[A4.5.t3.binding] exact-folder binding for T3", () => {
         const planned = route.plan(intent.id, {
           ...prepared,
           title: "M-14 Fixture task",
+          where: { space: "sp_00000000000000000000000001", task: "nd_00000000000000000000000001" },
           instance: { openPermission: "auto-edit" },
           folder: resolution.identity,
         });

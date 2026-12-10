@@ -25,7 +25,7 @@ import { lstatSync, readFileSync, realpathSync, rmdirSync, rmSync } from "node:f
 import { release } from "node:os";
 import { isAbsolute, join, relative } from "node:path";
 import { CLI_NAME, envVar, PRODUCT_NAME } from "@ttasks/brand";
-import { nodeDetectHost, type Instance } from "@ttasks/launch";
+import { nodeDetectHost, sessionOf, type Instance } from "@ttasks/launch";
 import { StorageError, type Id, type SpaceWriterHandle } from "@ttasks/storage";
 import {
   DEFAULT_CONFIG,
@@ -804,7 +804,18 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
       sessions,
       spaces: knownSpaces,
       defaultSpace: () => defaults.get(),
-      thread: async (thread) => launching.service?.threadLaunch(thread),
+      thread: (thread) => {
+        const made = t3.route.threadOf(thread);
+        return made === undefined
+          ? undefined
+          : {
+              launch: made.launch,
+              space: made.space,
+              task: made.task,
+              session: sessionOf({ id: made.launch }),
+              ...(made.copy === undefined ? {} : { copy: made.copy }),
+            };
+      },
     });
     // What `~` means in a folder here, and TTasks's own data, where no folder is bound.
     let personHome: string | undefined;

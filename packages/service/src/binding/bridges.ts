@@ -2,7 +2,9 @@
 // The space is settled here and nowhere else, so no call ever picks or pins one for a bridge:
 // - what its process holds from an earlier bind (the bind frame's `held_space`) wins: a space, or
 //   none, which it keeps for its life;
-// - else a session's space is its launch's, run's or T3 Code thread's;
+// - else a session's space is its launch's, run's or T3 Code thread's. A thread TTasks made is
+//   known on this machine without its space, so its agent stays in that space while it is closed
+//   or still opening, and never falls to the default;
 // - else the machine's default, else the only space. Both are read by registered ID, so a bind
 //   while spaces are still opening settles them.
 // A bridge that still has no space has none until its process ends: every call is refused, and
@@ -26,11 +28,8 @@ export interface BridgesOptions {
   }[];
   /** machine.toml's `[service] default_space` as it is now. */
   defaultSpace(): string | undefined;
-  /**
-   * The confirmed T3 Code launch of `thread` on this machine, in the open spaces; `not_yet` while
-   * a space that may hold it is still opening.
-   */
-  thread?(thread: string): Promise<ThreadLaunch | "not_yet" | undefined>;
+  /** The T3 Code launch that made `thread` on this machine; undefined for a thread it did not. */
+  thread?(thread: string): ThreadLaunch | undefined;
 }
 
 const THREAD = "T3CODE_THREAD_ID";
@@ -78,11 +77,12 @@ export class Bridges {
    * The bind frame of an mcp mode connection: its binding, kept for `attach`, and the bind
    * result's `{space, state}`. Throws `BindNotYet` when it cannot be decided now.
    */
-  async bind(connection: { readonly context: JsonObject }): Promise<JsonObject> {
+  bind(connection: { readonly context: JsonObject }): JsonObject {
     const context = connection.context;
     const held = heldOf(context);
     const env = envOf(context);
-    const thread = await this.#thread(env);
+    const id = env[THREAD];
+    const thread = id === undefined ? undefined : this.#options.thread?.(id);
     const decision = this.#options.sessions.decide({
       via: "bridge",
       instance: word(context["instance"]),
@@ -102,15 +102,6 @@ export class Bridges {
     this.#bound.set(connection, binding);
     const space = binding.kind === "session" ? binding.session.space : binding.space;
     return { space: space ?? null, state: binding.kind === "session" ? "bound" : "unbound" };
-  }
-
-  /** The T3 Code launch of the thread the environment names. */
-  async #thread(env: Record<string, string>): Promise<ThreadLaunch | undefined> {
-    const id = env[THREAD];
-    if (id === undefined) return undefined;
-    const found = await this.#options.thread?.(id);
-    if (found === "not_yet") throw new BindNotYet();
-    return found;
   }
 
   /** The space of a connection that is none and holds none: the default, else the only space. */

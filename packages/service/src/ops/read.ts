@@ -927,38 +927,6 @@ export async function readT3Threads(
   return out;
 }
 
-const T3_THREAD: Statement = {
-  sql:
-    "SELECT l.id, l.node_id, l.session_id FROM launches l " +
-    "JOIN space s ON s.one = 1 AND l.created_seq >= s.authority_since " +
-    "WHERE l.machine_id = $machine AND l.route = 't3-mcp' AND l.state = 'confirmed' " +
-    "AND json_extract(l.detail, '$.evidence.lost_at') IS NULL " +
-    "AND json_extract(l.detail, '$.evidence.thread') = $thread " +
-    "ORDER BY l.created_at DESC, l.id DESC LIMIT 1",
-  mode: "get",
-};
-
-/**
- * The newest Confirmed T3 Code launch of `machine` that made `thread`, unless the service found the
- * thread gone: its ID, the node it was opened on and the session it continues, if any.
- */
-export async function readT3Launch(
-  reader: WorkerConnection,
-  query: { readonly machine: string; readonly thread: string },
-): Promise<{ launch: string; node: string; session: string | null } | undefined> {
-  const [row] = await snapshot(reader, [T3_THREAD], {
-    machine: query.machine,
-    thread: query.thread,
-  });
-  if (row === undefined || row === null) return undefined;
-  const found = row as Row;
-  return {
-    launch: text(found["id"]),
-    node: text(found["node_id"]),
-    session: textOrNull(found["session_id"]),
-  };
-}
-
 // ---------------------------------------------------------------------------------------------
 // Runs
 

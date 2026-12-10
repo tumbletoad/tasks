@@ -12,7 +12,7 @@ export {
   type UsableSpace,
 } from "./handlers.ts";
 export { principalOf, isUserClass, type Caller, type Principal } from "./caller.ts";
-export { readAgentSessions, readT3Launch, readT3Threads, type T3ThreadRow } from "./read.ts";
+export { readAgentSessions, readT3Threads, type T3ThreadRow } from "./read.ts";
 export {
   type Binding,
   type BoundBy,

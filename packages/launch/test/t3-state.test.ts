@@ -38,6 +38,11 @@ const plan = (i: number): T3Plan => ({
   strategy: { type: "existing_worktree", worktreePath: `/work/${"w".repeat(4000)}` },
   title: `M-14 ${"t".repeat(1000)}`,
   folder: { dev: "2049", ino: String(1000 + i) },
+  where: {
+    launch: `la_fixture${String(i).padStart(4, "0")}`,
+    space: "sp_00000000000000000000000001",
+    task: "nd_00000000000000000000000001",
+  },
   createdAt: START + i * 1000,
 });
 

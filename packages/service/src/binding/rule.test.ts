@@ -266,7 +266,45 @@ describe("[A3.3.7.binding.rule] the one rule, and the space a bridge's bind sett
     expect(standingOf([])).toEqual({ instance: "codex", s1: false, s2: false });
   });
 
-  test("a bridge's bind settles its space once: what it holds, a session's own, else the default, the only space by registered ID; else none", async () => {
+  test("a T3 Code thread TTasks made binds to its launch's space while no space has opened yet and while that space is closed, never the default; another thread works in the default", () => {
+    const thread: ThreadLaunch = {
+      launch: "la_00000000000000000000000007",
+      space: S2,
+      task: TASK,
+      session: "se_00000000000000000000000007",
+    };
+    const sessions: SessionPort = {
+      decide: (presented) => decide(sources(), presented),
+      standing: () => ({ kind: "failed" }),
+      live: () => new Map(),
+    };
+    const bind = (
+      spaces: { id: string | undefined; registered: string; state: string }[],
+      threadId: string,
+    ) =>
+      new Bridges({
+        sessions,
+        spaces: () => spaces,
+        defaultSpace: () => S1,
+        thread: (id) => (id === "fixture-thread" ? thread : undefined),
+      }).bind({
+        context: { instance: "codex", app: "codex", env: { T3CODE_THREAD_ID: threadId } },
+      });
+    // Before the service handed the configuration's spaces over: each opening.
+    const opening = [
+      { id: undefined, registered: S1, state: "opening" },
+      { id: undefined, registered: S2, state: "opening" },
+    ];
+    expect(bind(opening, "fixture-thread")).toEqual({ space: S2, state: "bound" });
+    const closed = [
+      { id: S1, registered: S1, state: "open" },
+      { id: S2, registered: S2, state: "closed" },
+    ];
+    expect(bind(closed, "fixture-thread")).toEqual({ space: S2, state: "bound" });
+    expect(bind(closed, "fixture-thread-of-its-own")).toEqual({ space: S1, state: "unbound" });
+  });
+
+  test("a bridge's bind settles its space once: what it holds, a session's own, else the default, the only space by registered ID; else none", () => {
     const port = (decision: Decision): SessionPort => ({
       decide: () => decision,
       standing: () => ({ kind: "failed" }),
@@ -293,32 +331,27 @@ describe("[A3.3.7.binding.rule] the one rule, and the space a bridge's bind sett
       context: JsonObject,
       spaces: typeof open | typeof opening = open,
       defaultSpace?: string,
-      thread?: ThreadLaunch | "not_yet",
     ) =>
       new Bridges({
         sessions: port(decision),
         spaces: () => spaces,
         defaultSpace: () => defaultSpace,
-        thread: () => Promise.resolve(thread),
       }).bind({ context });
-    expect(await bind(session, {})).toEqual({ space: S2, state: "bound" });
-    expect(await bind(none, { held_space: S2 }, open, S1)).toEqual({
+    expect(bind(session, {})).toEqual({ space: S2, state: "bound" });
+    expect(bind(none, { held_space: S2 }, open, S1)).toEqual({
       space: S2,
       state: "unbound",
     });
-    expect(await bind(none, {}, open, S2)).toEqual({ space: S2, state: "unbound" });
+    expect(bind(none, {}, open, S2)).toEqual({ space: S2, state: "unbound" });
     // No default among several spaces: none.
-    expect(await bind(none, {}, open)).toEqual({ space: null, state: "unbound" });
+    expect(bind(none, {}, open)).toEqual({ space: null, state: "unbound" });
     // While spaces open: the only one by the ID its entry in the configuration names.
-    expect(await bind(none, {}, opening)).toEqual({ space: S1, state: "unbound" });
-    await expect(bind({ kind: "failed" }, {})).rejects.toThrow(BindNotYet);
+    expect(bind(none, {}, opening)).toEqual({ space: S1, state: "unbound" });
+    expect(() => bind({ kind: "failed" }, {})).toThrow(BindNotYet);
     // A process told it has no space keeps none: a default set since gives it none.
-    expect(await bind(none, { held_space: null }, open, S2)).toEqual({
+    expect(bind(none, { held_space: null }, open, S2)).toEqual({
       space: null,
       state: "unbound",
     });
-    // A T3 Code thread a space still opening may hold: tried again.
-    const t3 = { env: { T3CODE_THREAD_ID: "fixture-thread" } };
-    await expect(bind(none, t3, opening, undefined, "not_yet")).rejects.toThrow(BindNotYet);
   });
 });

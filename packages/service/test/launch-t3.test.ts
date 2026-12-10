@@ -298,7 +298,7 @@ describe("[A4.3.4.1.t3.open] Open in T3 Code through the service, against a fake
 
 describe("[A4.3.4.1.t3.session] A T3 Code thread's agent works in the space of the task it was opened on", () => {
   test(
-    "a bridge that carries the thread's ID is that launch's session in its space, not the default; one whose thread no launch made works in the default",
+    "a bridge that carries the thread's ID is that launch's session in its space, never the default: also while the space is closed, and on a reconnect once it is open again; a thread TTasks did not make works in the default",
     { timeout: 300_000 },
     async () => {
       const r = await rig();
@@ -321,7 +321,7 @@ describe("[A4.3.4.1.t3.session] A T3 Code thread's agent works in the space of t
       // The provider's home, turned on as setup does: T3 starts its agent with it.
       const path = r.lab.running.endpoint.path;
       await grantHome(r.lab.home, path, { instance: "t3-agent" });
-      const connect = async (threadId: string) => {
+      const connect = async (threadId: string, held?: string) => {
         const session = await openMcp(
           r.lab.home,
           path,
@@ -329,6 +329,7 @@ describe("[A4.3.4.1.t3.session] A T3 Code thread's agent works in the space of t
             instance: "t3-agent",
             app: "codex",
             env: { T3CODE_THREAD_ID: threadId },
+            ...(held === undefined ? {} : { held_space: held }),
           }),
         );
         const mcp = new RawMcp(session);
@@ -345,13 +346,36 @@ describe("[A4.3.4.1.t3.session] A T3 Code thread's agent works in the space of t
           },
         };
       };
+      const bound = { space: r.lab.spaceId, state: "bound" };
       const agent = await connect(thread.id);
       try {
-        expect(agent.binding).toEqual({ space: r.lab.spaceId, state: "bound" });
+        expect(agent.binding).toEqual(bound);
         expect(await agent.status()).toContain(`Session: bound to ${task.ref}`);
       } finally {
         agent.close();
       }
+
+      // Its space closed: still its session there, and a call says that space is closed.
+      await r.user.call("space/close", { space: r.lab.spaceId }, { timeoutMs: 60_000 });
+      const closed = await connect(thread.id);
+      try {
+        expect(closed.binding).toEqual(bound);
+        expect(await closed.status()).toMatch(
+          /^error space_unavailable \(not_served\): The space \S+ is closed on this computer\./,
+        );
+      } finally {
+        closed.close();
+      }
+      // Open again: the bridge's reconnect, holding the space its bind gave, is the session again.
+      await r.user.call("space/open", { path: r.lab.spaceFolder }, { timeoutMs: 60_000 });
+      const again = await connect(thread.id, r.lab.spaceId);
+      try {
+        expect(again.binding).toEqual(bound);
+        expect(await again.status()).toContain(`Session: bound to ${task.ref}`);
+      } finally {
+        again.close();
+      }
+
       const stranger = await connect("fixture-thread-no-launch-made");
       try {
         expect(stranger.binding).toEqual({ space: life, state: "unbound" });

@@ -393,7 +393,7 @@ async function run(initial: DefaultSpace, events: readonly Event[]): Promise<str
     connections.has(name) ? connections.get(name)?.space : bindsAs(name).space;
 
   /** The bridge connection of `name`, bound now when it has none, as the forwarder binds. */
-  const bridgeOf = async (name: AgentName): Promise<Open> => {
+  const bridgeOf = (name: AgentName): Open => {
     const open = connections.get(name);
     if (open !== undefined) {
       if (isLaunched(name) && open.session && !launchOf(name).live) {
@@ -411,7 +411,7 @@ async function run(initial: DefaultSpace, events: readonly Event[]): Promise<str
       reach("a held space bound again after the default moved");
     }
     const connection = { context: contextOf(name) };
-    const answer = await bridges.bind(connection);
+    const answer = bridges.bind(connection);
     const binding = bridges.attach(connection);
     if (binding === undefined) throw new Error("no binding");
     const space = typeof answer["space"] === "string" ? answer["space"] : undefined;
@@ -492,7 +492,7 @@ async function run(initial: DefaultSpace, events: readonly Event[]): Promise<str
 
   const call = async (name: AgentName, through: Via, request: Request): Promise<void> => {
     const shell = through === "shell" && isLaunched(name);
-    const open = shell ? undefined : await bridgeOf(name);
+    const open = shell ? undefined : bridgeOf(name);
     const expected = expect_(name, shell ? "shell" : "bridge", request, open);
     let actual: Expected;
     try {
@@ -638,7 +638,7 @@ async function run(initial: DefaultSpace, events: readonly Event[]): Promise<str
       case "end": {
         const launch = launchOf(ev.agent);
         if (!launch.live) break;
-        if (ev.late) await bridgeOf(ev.agent);
+        if (ev.late) bridgeOf(ev.agent);
         records.remove(launch.id);
         launch.live = false;
         reach("end");

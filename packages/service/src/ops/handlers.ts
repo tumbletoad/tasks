@@ -886,7 +886,24 @@ function heldSpace(
     // A folder names its copy, which a session of the space may use.
     if (isAbsolute(named)) return answerFor(live, other, named);
   }
-  return answerFor(live, copyOf(live, held), held);
+  const copy = copyOf(live, held);
+  const closed = copy === undefined ? closedSpace(host, held) : undefined;
+  if (closed !== undefined) throw closed;
+  return answerFor(live, copy, held);
+}
+
+/** The refusal of a call in `held` when the person closed that space: it names the space. */
+function closedSpace(host: OpsHost, held: string): AppError | undefined {
+  const name = host
+    .spaces()
+    .find((s) => s.state === "closed" && (s.id ?? s.registered) === held)?.name;
+  if (name === undefined) return undefined;
+  return new AppError({
+    code: "space_unavailable",
+    message: `The space ${name} is closed on this computer.`,
+    hint: `Ask the user to open ${name} again in ${PRODUCT_NAME}, then try again.`,
+    data: { reason: "not_served", retryable: false, state: "closed" },
+  });
 }
 
 /** A space a call may go on with: open or read-only, so served, with its ID. */
