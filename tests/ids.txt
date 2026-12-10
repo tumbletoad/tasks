@@ -727,6 +727,7 @@ A5.3.5.web.groups
 A5.3.5.web.view-groups
 A5.3.6.e2e.draft-mark
 A5.3.6.e2e.row-due-effort
+A5.3.6.e2e.row-title-room
 A5.3.6.http.row-children
 A5.3.6.web.draft-mark
 A5.3.6.web.render-row
@@ -886,6 +887,7 @@ A7.3.12.e2e.equals-filter
 A7.3.12.e2e.first-press
 A7.3.12.e2e.more
 A7.3.12.e2e.priority-circle
+A7.3.12.e2e.search-lands
 A7.3.12.e2e.sidebar-fixed
 A7.3.12.e2e.use-here
 A7.3.12.found.page

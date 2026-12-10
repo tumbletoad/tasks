@@ -14,6 +14,7 @@ through another. Each one in it is a tab.
   and choose **Open in the side panel**. The task lists, from **Today** to **Trash**, open in the
   main view only: that is where you work through a list.
 - In the window of a task, a routine or a project, click **Open in the side panel** in its header.
+  A window as narrow as a phone leaves that button out: there the panel takes the whole view.
 - Ctrl+click a Markdown file (`.md`), a text file (such as `.txt`, `.log`, `.csv` or `.json`) or a
   picture in a task's notes, press Ctrl+Enter on it, or right-click it and choose **Open in the
   side panel**. Any other file is only saved.

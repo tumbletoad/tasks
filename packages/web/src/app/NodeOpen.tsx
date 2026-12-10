@@ -3,7 +3,7 @@
 // opened in here, else the first in Settings' order, and its menu offers the others, as a task's
 // does; the answer is told as a task's is (useOpenAnswer). A task's own window stays the place
 // for a task.
-import { useCallback, useContext, useEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { Button } from "react-aria-components";
 import type { Instance, LastUsed } from "@ttasks/contracts/runs";
 import { requestId } from "../api.ts";
@@ -22,11 +22,22 @@ import { classes } from "./css.ts";
 import { useToast } from "./frame.ts";
 import { NodeRunButton } from "./NodeRun.tsx";
 
-const styles = classes(css, ["add"]);
+const styles = classes(css, ["add", "launch", "tools", "long", "short"]);
 const NONE: LastUsed = {};
 
-/** `on`: a project's ID, or "space"; `name`: its title, or the space's name. */
-export function NodeOpen({ on, name }: { readonly on: string; readonly name: string }) {
+/**
+ * `on`: a project's ID, or "space"; `name`: its title, or the space's name; `tools`: the icons
+ * that follow Copy.
+ */
+export function NodeOpen({
+  on,
+  name,
+  tools,
+}: {
+  readonly on: string;
+  readonly name: string;
+  readonly tools?: ReactNode;
+}) {
   const t = useT();
   const say = useToast();
   const { api, live } = useContext(Session);
@@ -121,57 +132,63 @@ export function NodeOpen({ on, name }: { readonly on: string; readonly name: str
 
   return (
     <>
-      {first === undefined ? null : (
-        <>
-          <Button
-            className={styles.add}
-            data-part="node-open"
-            aria-label={t("node.openLabel", { name, label: first.label })}
-            isDisabled={busy}
-            onPress={() => {
-              open(first);
-            }}
-          >
-            <AppMark target={first.target} app={first.app} />
-            {t("node.open", { label: first.label })}
-          </Button>
-          <AgentMenu
-            part="open-other"
-            label={t("composer.openOther")}
-            list={opens}
-            current={first}
-            name={(instance) => t("row.openIn", { label: instance.label })}
-            held={(instance) =>
-              busy ? t("composer.opening", { label: instance.label }) : undefined
-            }
-            refused={(instance) => {
-              const why = cannot.get(instance.key);
-              return why === undefined ? undefined : t("composer.refused", { why });
-            }}
-            pick={(instance) => {
-              open(instance);
-            }}
-          />
-        </>
-      )}
-      <NodeRunButton
-        on={on}
-        name={name}
-        last={last}
-        ran={(choice) => {
-          setLast((before) => afterRun(before, choice));
-        }}
-      />
-      <Button
-        className={toolClass}
-        data-part="node-copy"
-        aria-label={t("node.copyLabel", { name })}
-        data-tip={t("node.copyLabel", { name })}
-        isDisabled={busy}
-        onPress={copy}
-      >
-        <CopyIcon />
-      </Button>
+      <div className={styles.launch}>
+        {first === undefined ? null : (
+          <>
+            <Button
+              className={styles.add}
+              data-part="node-open"
+              aria-label={t("node.openLabel", { name, label: first.label })}
+              isDisabled={busy}
+              onPress={() => {
+                open(first);
+              }}
+            >
+              <AppMark target={first.target} app={first.app} />
+              <span className={styles.long}>{t("node.open", { label: first.label })}</span>
+              <span className={styles.short}>{t("node.openShort")}</span>
+            </Button>
+            <AgentMenu
+              part="open-other"
+              label={t("composer.openOther")}
+              list={opens}
+              current={first}
+              name={(instance) => t("row.openIn", { label: instance.label })}
+              held={(instance) =>
+                busy ? t("composer.opening", { label: instance.label }) : undefined
+              }
+              refused={(instance) => {
+                const why = cannot.get(instance.key);
+                return why === undefined ? undefined : t("composer.refused", { why });
+              }}
+              pick={(instance) => {
+                open(instance);
+              }}
+            />
+          </>
+        )}
+        <NodeRunButton
+          on={on}
+          name={name}
+          last={last}
+          ran={(choice) => {
+            setLast((before) => afterRun(before, choice));
+          }}
+        />
+      </div>
+      <div className={styles.tools}>
+        <Button
+          className={toolClass}
+          data-part="node-copy"
+          aria-label={t("node.copyLabel", { name })}
+          data-tip={t("node.copyLabel", { name })}
+          isDisabled={busy}
+          onPress={copy}
+        >
+          <CopyIcon />
+        </Button>
+        {tools}
+      </div>
     </>
   );
 }

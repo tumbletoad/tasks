@@ -681,6 +681,12 @@ test.describe("[A7.3.12.m5-06.e2e.screens] The task's window in both themes: scr
           );
         });
         expect(sideways, "horizontal scroll at 390 px").toBeLessThanOrEqual(0);
+        // The header names the nearest project whole.
+        const nearest = dialog
+          .locator('[data-part="window-path"] [data-part="project-open"]')
+          .last();
+        await expect(nearest).toBeVisible();
+        expect(await nearest.evaluate((link) => link.scrollWidth <= link.clientWidth)).toBe(true);
         await picture(page, `window-${theme}-390.png`);
 
         // A finished task: its outcome, and Reopen where its status was.

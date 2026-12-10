@@ -418,3 +418,45 @@ test.describe("[A5.3.6.e2e.row-due-effort] A row's due date fits its column at e
     expect(await violations(page)).toEqual([]);
   });
 });
+
+test.describe("[A5.3.6.e2e.row-title-room] At a narrow width a title takes the room an empty due date leaves", () => {
+  test("at 390 px a long title without a due date runs up to the star, and one with a due date stops at the date", async ({
+    page,
+    world,
+  }) => {
+    const title = "Measure the room a long title gets beside the star on a narrow screen";
+    const added = (await world.op(world.mira.id, "task.add", {
+      tasks: [
+        { title, under: "home" },
+        { title, under: "home", due: day(3).iso },
+      ],
+    })) as { tasks: { ref: string }[] };
+    const [bare, dated] = added.tasks.map((task) => task.ref);
+    await signIn(page, world, `/s/${world.mira.id}/open`);
+    await showsSpace(page, world.mira.name);
+    await page.setViewportSize({ width: 390, height: 844 });
+    /** How far the cut title ends before the star, and before the row's due date. */
+    const room = (ref: string | undefined) =>
+      page.locator(`[data-list] li[data-task="${ref ?? ""}"]`).evaluate((row) => {
+        const end = (part: string) =>
+          row.querySelector(`[data-part="${part}"]`)?.getBoundingClientRect() ?? new DOMRect();
+        const title = row.querySelector<HTMLElement>('[data-part="title"]');
+        return {
+          cut: title !== null && title.scrollWidth > title.clientWidth,
+          toStar: end("star").left - end("title").right,
+          toDue: end("row-due").left - end("title").right,
+        };
+      });
+    await expect(page.locator(`[data-list] li[data-task="${bare ?? ""}"]`)).toBeVisible({
+      timeout: SLOW_MS,
+    });
+    const without = await room(bare);
+    expect(without.cut).toBe(true);
+    expect(without.toStar).toBeGreaterThanOrEqual(0);
+    expect(without.toStar).toBeLessThanOrEqual(12);
+    const withDue = await room(dated);
+    expect(withDue.cut).toBe(true);
+    expect(withDue.toDue).toBeGreaterThanOrEqual(0);
+    expect(withDue.toDue).toBeLessThanOrEqual(12);
+  });
+});

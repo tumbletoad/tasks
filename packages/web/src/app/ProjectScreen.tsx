@@ -500,6 +500,27 @@ export function ProjectScreen({
   // no new work and is not reshaped until it is back.
   const active = path.every((node) => node.state !== "archived");
   const holds = active && state.space !== undefined;
+  const tools = (
+    <>
+      {holds ? <MoveTo node={row} /> : null}
+      {active ? <Archive node={row} /> : null}
+      {/* Archived, the way back stands where the actions stood: the heading stays put. */}
+      <ArchivedLine project={project} />
+      {holds ? (
+        <Button
+          className={toolClass}
+          data-part="new-project-in"
+          aria-label={t("project.newIn", { area: row.title })}
+          data-tip={t("project.newIn", { area: row.title })}
+          onPress={() => {
+            setAdding(true);
+          }}
+        >
+          <PlusIcon />
+        </Button>
+      ) : null}
+    </>
+  );
   return (
     <>
       <div className={styles.head}>
@@ -515,24 +536,7 @@ export function ProjectScreen({
           <Tabs project={project} />
           {/* One group, so a narrow screen moves the actions under the tabs together. */}
           <div className={styles.acts}>
-            {holds ? <NodeOpen on={row.id} name={row.title} /> : null}
-            {holds ? <MoveTo node={row} /> : null}
-            {active ? <Archive node={row} /> : null}
-            {/* Archived, the way back stands where the actions stood: the heading stays put. */}
-            <ArchivedLine project={project} />
-            {holds ? (
-              <Button
-                className={toolClass}
-                data-part="new-project-in"
-                aria-label={t("project.newIn", { area: row.title })}
-                data-tip={t("project.newIn", { area: row.title })}
-                onPress={() => {
-                  setAdding(true);
-                }}
-              >
-                <PlusIcon />
-              </Button>
-            ) : null}
+            {holds ? <NodeOpen on={row.id} name={row.title} tools={tools} /> : tools}
           </div>
         </div>
         {holds ? <NodeRuns on={row.id} /> : null}
