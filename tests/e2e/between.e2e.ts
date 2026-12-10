@@ -4,7 +4,7 @@
 // anything that needs an open space. Pictures in both themes at 1,440 and 390 px. Fixture data only.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { answerOf, eachTheme, picture, showsSpace, signIn } from "./page.ts";
+import { answerOf, eachTheme, linkTab, picture, showsSpace, signIn } from "./page.ts";
 import { SLOW_MS } from "./world.ts";
 
 /** Nothing of a space: no side menu, no search, no quick add, no New project. */
@@ -88,11 +88,11 @@ test.describe("[A7.3.12.e2e.between] The page between spaces", () => {
     await expect(spaces.first()).toBeFocused();
 
     // The keyboard reaches the next space and goes to it.
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(linkTab(page));
     await expect(
       page.getByRole("button", { name: `Make ${mira.name} the default space` }),
     ).toBeFocused();
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(linkTab(page));
     await expect(spaces.nth(1)).toBeFocused();
     await page.keyboard.press("Enter");
     await showsSpace(page, studio.name);
