@@ -127,6 +127,9 @@ export const WORDS = {
     blockedOn: "Blocked on",
     created: "Created",
   },
+  // A finished task's status, as the page's window names it.
+  checkedOff: "Checked off",
+  droppedStatus: "Dropped",
   sources: "Sources",
   moreSources: (n: number) =>
     n === 1 ? "1 more on the computer" : `${String(n)} more on the computer`,

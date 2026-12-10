@@ -14,8 +14,10 @@
 // 5. Today: a task the computer adds shows without a pull; its box checks it off, with Undo, and the
 //    check-off reaches the computer; a capture reaches it once. A task's card opens from Today,
 //    shows a note the computer adds while it is open, and Back returns to Today. A task an agent
-//    changed shows under Changes, and its card opens from there. With the service stopped, a
-//    check-off waits, outlasts a restart of the app, and arrives once the service is back.
+//    changed shows under Changes, and its card opens from there. A subtask's subtask opens card
+//    over card, and Back goes one at a time. A finished task found on the computer leaves Search as
+//    it is moved to the Trash there. With the service stopped, a check-off waits, outlasts a
+//    restart of the app, and arrives once the service is back.
 // 6. The phone is removed on the computer. Started again, the app is told so, forgets the pairing
 //    and offers to scan a code; started once more, it is not paired and opens no connection.
 //
@@ -451,6 +453,13 @@ try {
     base: lanternAt,
     request_id: `fixture-${String(Date.now())}-lantern-done`,
   });
+  const dropped = await added("Fixture lantern dropped");
+  await op("task.finish", {
+    task: dropped,
+    status: "dropped",
+    base: (await op("task.get", { task: dropped })).result?.["as_of"],
+    request_id: `fixture-${String(Date.now())}-lantern-dropped`,
+  });
   await op("task.add", {
     tasks: [
       {
@@ -460,11 +469,30 @@ try {
     ],
     request_id: `fixture-${String(Date.now())}-lantern-inside`,
   });
+  // Moved to the Trash and restored on the computer while the results show, as the test marks.
+  const searching = instrument("searchesAll");
+  const marked = async (name: string) =>
+    until(async () => (await adb("shell", "ls", files)).includes(name), 120_000);
+  const lanternBase = async () => (await op("task.get", { task: lantern })).result?.["as_of"];
+  check(await marked("found-shown"), "the finished task found on the computer shows");
+  await op("task.delete", {
+    tasks: [lantern],
+    base: await lanternBase(),
+    request_id: `fixture-${String(Date.now())}-lantern-trash`,
+  });
+  check(await marked("found-gone"), "moved to the Trash on the computer, it left the results");
+  await op("task.delete", {
+    tasks: [lantern],
+    restore: true,
+    base: await lanternBase(),
+    request_id: `fixture-${String(Date.now())}-lantern-restore`,
+  });
   checkPhone(
-    await instrument("searchesAll"),
-    "Search shows what only the computer found under the phone's own, with where it matched; a finished one opens read-only, done",
+    await searching,
+    "Search shows what only the computer found under the phone's own, with where it matched; a finished one opens read-only, Checked off, a dropped one Dropped; moved to the Trash it leaves the results at once, and restored it comes back",
   );
   await pull("search-all.png", "26-search-all");
+  await pull("search-trashed.png", "32-search-trashed");
   await restart();
 
   // A task with steps: two open, one finished.
@@ -506,6 +534,29 @@ try {
     (await stepsOf("Fixture step from the phone")).length === 1,
     "and the step added there is under its task, once",
   );
+
+  // A task, its subtask and the subtask's own, found by Search: none of them on Today.
+  let above = "";
+  for (const title of [
+    "Fixture move house",
+    "Fixture pack the kitchen",
+    "Fixture wrap the plates",
+  ]) {
+    const made = await op("task.add", {
+      tasks: [{ title, ...(above === "" ? {} : { under: above }) }],
+      request_id: `fixture-${String(Date.now())}-${title.length.toString()}-trail`,
+    });
+    above = (made.result?.["tasks"] as { ref: string }[] | undefined)?.[0]?.ref ?? "";
+    if (above === "") throw new Error(`task.add answered ${String(made.status)}`);
+  }
+  checkPhone(
+    await instrument("subtaskTrail"),
+    "a subtask's subtask opened from its task's card names its task, and Back goes one card at a time; checked off there, its status says so until Undo; found by Search, a subtask's name of its task opens the task, and Back returns; checked off and its task opened before Undo ends, it leaves alone and the task stays",
+  );
+  await pull("subtask-trail.png", "33-subtask-trail");
+  await pull("card-checked.png", "34-card-checked");
+  await pull("trail-back.png", "35-trail-back");
+  await restart();
 
   const vet = await added("Call the vet");
   check(await shows("Call the vet"), "a second task shows");

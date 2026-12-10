@@ -2,7 +2,8 @@
 // open and finished, each with where it matched. The answer is a picture of one moment, and the
 // phone's feed is live, so the live row wins: a task the feed holds is drawn from its row, wherever
 // it was found; one the answer called open that the feed no longer holds is not shown; only a
-// finished task the feed does not hold is drawn from the answer.
+// finished task the feed does not hold is drawn from the answer. A subtask's answer names its task
+// by reference: while the phone holds that task, the row is its subtask, as a feed row is.
 import type { TaskRow } from "../store/rows.ts";
 import { nodeAt, type Nodes } from "../store/tree.ts";
 
@@ -21,9 +22,10 @@ interface FoundEntry {
   readonly status: string;
   readonly inbox: boolean;
   readonly priority: number | undefined;
-  readonly under: string | undefined;
   readonly completed: string | undefined;
   readonly ending: string | undefined;
+  /** Its task's reference for a subtask, else its project's path. */
+  readonly under: string | undefined;
   /** Where it matched, else its brief. */
   readonly snippet: string | undefined;
 }
@@ -99,12 +101,14 @@ export function foundShown(
   left: ReadonlyMap<string, string>,
   nodes: Nodes,
 ): readonly FoundTask[] {
+  const byRef = new Map([...live.values()].map((row): [string, TaskRow] => [row.ref, row]));
   return found.tasks.flatMap((f): FoundTask[] => {
     if (mine.has(f.id)) return [];
     const row = live.get(f.id);
     if (row !== undefined) return [{ row, snippet: f.snippet }];
     // Open when the computer answered and gone from the feed since: finished or trashed since.
     if (f.lifecycle === "active" || left.get(f.id) === "trash") return [];
+    const above = f.under === undefined ? undefined : byRef.get(f.under);
     return [
       {
         row: {
@@ -117,7 +121,9 @@ export function foundShown(
           ...(f.priority === undefined ? {} : { priority: f.priority }),
           ...(f.ending === undefined ? {} : { ending: f.ending }),
           ...(f.completed === undefined ? {} : { completed_on: f.completed }),
-          parent: nodeAt(nodes, f.under),
+          ...(above === undefined
+            ? { parent: nodeAt(nodes, f.under) }
+            : { above: above.id, parent: above.parent }),
           position: "",
           // Not known from a search: a card leaves out what is 0.
           created_at: 0,
