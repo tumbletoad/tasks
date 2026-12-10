@@ -84,17 +84,17 @@ describe("[A7.3.3.demo.text] the demo's text as a person reads it", () => {
         conn,
         "SELECT n.brief, t.blocked_on FROM tasks t JOIN nodes n ON n.id = t.id " +
           "WHERE t.blocked_on IS NOT NULL",
-      ),
+      ).map((row) => ({ brief: row["brief"] as string | null, on: row["blocked_on"] as string })),
     }));
     // The page keeps a single line break, so a paragraph wrapped by hand breaks mid-sentence.
     const wrapped = found.bodies.flatMap((body) =>
-      body.split("\n").filter((line, i, lines) => /^\p{Ll}/u.test(lines[i + 1] ?? "") && line !== ""),
+      body
+        .split("\n")
+        .filter((line, i, lines) => /^\p{Ll}/u.test(lines[i + 1] ?? "") && line !== ""),
     );
     expect(wrapped).toEqual([]);
     expect(found.blocked.length).toBeGreaterThan(0);
-    for (const { brief, blocked_on } of found.blocked) {
-      expect(String(brief ?? "")).not.toContain(String(blocked_on));
-    }
+    for (const { brief, on } of found.blocked) expect(brief ?? "").not.toContain(on);
   });
 });
 
