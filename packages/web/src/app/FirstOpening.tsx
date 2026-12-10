@@ -2,15 +2,15 @@
 // folder of one the person has), the agent apps, the look, and then the Inbox with the New task
 // field ready, where the first task shows as soon as it is written. A person who made a new space
 // is advised the tutorial first, and may skip it; one who opened a space they had is offered it in
-// a line under the look. One step at a time, in the
-// middle of the window, each arriving with the same calm movement. A step takes the focus as it
-// starts to show; only the first welcome's button that makes a new space waits, for its lines to
-// be read. Enter goes on, Escape goes back where there is a way back. The space switcher's New
-// space uses the same form without any of this. The spaces found in the folder new spaces go to
-// are offered on the welcome and in Open your space, by name. The first opening shows once they are
-// known: arriving after the welcome, they would move its buttons from under a press. A space of
-// the person's that did not open takes the greeting's place, with its way out first, so nobody
-// takes a space that waits, such as for its upgrade, for one that is gone.
+// a line under the look. One step at a time, in the middle of the window, each arriving with the
+// same calm movement. A step takes the focus as it starts to show; only the first welcome's button
+// that makes a new space waits, for its lines to be read. Enter goes on, Escape goes back where
+// there is a way back. The space switcher's New space uses the same form without any of this. The
+// spaces found in the folder new spaces go to are offered on the welcome and in Open your space, by
+// name. The first opening shows once they are known: arriving after the welcome, they would move
+// its buttons from under a press. A space of the person's that did not open takes the greeting's
+// place, with its way out first, so nobody takes a space that waits, such as for its upgrade, for
+// one that is gone.
 import { useNavigate } from "@tanstack/react-router";
 import {
   useId,
@@ -430,7 +430,8 @@ function NotOpenLead({
 }
 
 /**
- * The three looks; the chosen one shows at once, and Enter goes on to the list. The cards keep the
+ * The three looks; the chosen one shows at once, and Enter goes on: to the tutorial's advice after
+ * a new space, else to the list. The cards keep the
  * keys they are pressed with to themselves, so Enter and Escape are taken before they reach them.
  */
 function Look({
@@ -506,12 +507,10 @@ function Invited() {
   const { start, busy, failed } = useTutorial();
   return (
     <div className={styles.notes} data-part="tutorial-invite">
-      <p>
-        {t("tutorial.invite")}{" "}
-        <Button className={buttons.quiet} isDisabled={busy} onPress={start}>
-          {t(busy ? "tutorial.starting" : "tutorial.start")}
-        </Button>
-      </p>
+      <p>{t("tutorial.invite")}</p>
+      <Button className={buttons.quiet} isDisabled={busy} onPress={start}>
+        {t(busy ? "tutorial.starting" : "tutorial.start")}
+      </Button>
       {failed === undefined ? null : (
         <p className={buttons.error} role="alert">
           {failed}

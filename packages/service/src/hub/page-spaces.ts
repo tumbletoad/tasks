@@ -369,7 +369,8 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
       }
       try {
         // Asked again, it is the one there: opened as it was left, or as it is when open.
-        if (existsSync(path)) return described(await verb("space/open")({ path }, cls), host.copyOf);
+        if (existsSync(path))
+          return described(await verb("space/open")({ path }, cls), host.copyOf);
         const made = described(
           await verb("space/create")({ name: TUTORIAL_SPACE, path }, cls),
           host.copyOf,

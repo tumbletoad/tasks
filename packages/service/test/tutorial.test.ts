@@ -81,9 +81,9 @@ describe("[S7.tutorial.make] The tutorial is made once, in the person's name, an
       ]);
       for (const chapter of TUTORIAL_CHAPTERS) {
         const project = tops.find((row) => row.title === chapter.name);
-        expect(
-          rows.filter((row) => row.parent === project?.key).map((row) => row.title),
-        ).toEqual(chapter.steps.map((step) => step.title));
+        expect(rows.filter((row) => row.parent === project?.key).map((row) => row.title)).toEqual(
+          chapter.steps.map((step) => step.title),
+        );
       }
 
       const library = (await op("page.read", { target: "space" })) as {

@@ -175,34 +175,14 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
     brief: "Hand tasks to an agent, answer its question, and see what it did.",
     steps: [
       {
-        title: "Connect an agent app",
-        brief: `Give Claude Code or Codex the ${PRODUCT_NAME} tools, so an agent can work here.`,
-        description: [
-          `If you turned on an agent app when ${PRODUCT_NAME} first opened, check off this step.`,
-          `Otherwise open **Settings** and choose **Agent apps**. Turn on Claude Code or Codex, look at **What changes**, and press **Apply**. Nothing is written into an app before you press it.`,
-          `Without an agent app, you can still read what the next steps do. The page *How agents work with ${PRODUCT_NAME}*, in the **Library** of this space, explains it. ${docLink("Connect your agent apps", "agents")}`,
-        ].join("\n\n"),
-      },
-      {
-        title: "Hand this task to an agent",
-        brief: "Open starts your agent app on this task, and the agent adds three subtasks.",
-        description: [
-          "**What you do:** press **Open** at the top of this window: it names your agent app. The app starts with a short prompt that names this task: send it.",
-          `**What you notice:** the agent reads this task through ${PRODUCT_NAME}. As it works, its subtasks appear under **Subtasks** here, and **Updates** shows its session and the progress it logged. When it is done, check off this step yourself.`,
-          forTheAgent(
-            "add three subtasks under this task for a picnic for four people: what food to bring, where to go, and what to play. Then log one progress entry that names them. Do not finish this task.",
-          ),
-          docLink("Hand a task to an agent", "open-in-an-agent"),
-        ].join("\n\n"),
-      },
-      {
         title: "Let an agent work in the background",
         brief: "Run hands this task to an agent that works alone and finishes it.",
         description: [
+          `These steps need Claude Code or Codex, turned on when ${PRODUCT_NAME} first opened or in **Settings**, **Agent apps**, of your own space. Without one, read what each step does: the page *How agents work with ${PRODUCT_NAME}*, in the **Library** of this space, explains it.`,
           `**What you do:** click the chip beside **Run** at the foot of this window and choose **Read only**: the agent then changes no file on this computer, and still works in ${PRODUCT_NAME} through its tools. Leave the field empty and press **Run**.`,
           "**What you notice:** the agent works while you do something else. Close this window and look at **Agents** in the side menu. When it is done, its answer is under **Updates** here, the page *Picnic checklist* is in the **Library** of this project, and this step has left the list: the agent finished it with its outcome, and **Completed** holds it.",
           forTheAgent(
-            'write a page titled "Picnic checklist" in the Library of this task\'s project, Let agents work, with what four people need for a picnic. Then finish this task with a one-line outcome that names the page.',
+            'write a page titled "Picnic checklist" on the project Let agents work, not on this task, with what four people need for a picnic. Then finish this task with a one-line outcome that names the page.',
           ),
           docLink("Let an agent work in the background", "background-runs"),
         ].join("\n\n"),
@@ -217,6 +197,19 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
             "ask the person which Saturday suits the picnic: log it as a question, and end without finishing this task. When the person has answered, set this task's due date to that day, log the decision, and finish this task.",
           ),
           docLink("When it ends", "background-runs", "when-it-ends"),
+        ].join("\n\n"),
+      },
+      {
+        title: "Open this task in your agent app",
+        brief: "Open starts your agent app on this task, and you work with the agent in it.",
+        description: [
+          "**What you do:** press **Open** at the top of this window: it names your agent app. The app starts with a short prompt that names this task: send it.",
+          `**What you notice:** the agent reads this task through ${PRODUCT_NAME}. As it works, its subtasks appear under **Subtasks** here, and **Updates** shows its session and the progress it logged. When it is done, check off this step yourself.`,
+          "Open works in the space your agent app is turned on for. When Open answers that the app works in your own space, check off this step and try Open there, on a task of your own.",
+          forTheAgent(
+            "add three subtasks under this task for a picnic for four people: what food to bring, where to go, and what to play. Then log one progress entry that names them. Do not finish this task.",
+          ),
+          docLink("Hand a task to an agent", "open-in-an-agent"),
         ].join("\n\n"),
       },
       {
