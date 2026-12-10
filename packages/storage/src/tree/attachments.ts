@@ -2,7 +2,7 @@
 // space's store (attachments/store.ts); an operation names each by its hash, size and name, and the
 // writer records a row for it once the store holds that file whole. The writer serializes this look
 // with the clean-up, so a file it finds stays.
-import { replaceReferences } from "@ttasks/contracts/file-references";
+import { fileReferences, replaceReferences } from "@ttasks/contracts/file-references";
 import { ATTACHMENT_MAX_BYTES, FILE_NAME_CHARS } from "@ttasks/contracts/limits";
 import { storedFile, isSha256 } from "../attachments/store.ts";
 import { misuse } from "../errors.ts";
@@ -80,6 +80,15 @@ export function mintFiles(
     }
     return { id: tx.newId("at"), upload, type: held.type };
   });
+}
+
+/**
+ * The files a text places: those its words name as `attachment:N`, code left out. A file a text's
+ * write uploaded and does not name gets no row, so the clean-up takes it as an unsent one.
+ */
+export function placedFiles(text: string, minted: readonly Minted[]): Minted[] {
+  const named = new Set(fileReferences(text).map((reference) => reference.target));
+  return minted.filter((_, i) => named.has(String(i + 1)));
 }
 
 /**

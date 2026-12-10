@@ -41,7 +41,14 @@ import {
   taskByKey,
   type Check,
 } from "./commands.ts";
-import { linkFiles, mintFiles, recordFiles, textUploads, type Upload } from "./attachments.ts";
+import {
+  linkFiles,
+  mintFiles,
+  placedFiles,
+  recordFiles,
+  textUploads,
+  type Upload,
+} from "./attachments.ts";
 import type { Command, Tx } from "./tx.ts";
 
 type Run = Command["run"];
@@ -188,7 +195,7 @@ const pageSet: Run = (tx, input) => {
   );
   if (tx.held("pages", id, owner, held)) return pageAnswer(tx, page);
   if (Object.keys(set).length > 0) tx.set("pages", id, owner, set, false);
-  recordFiles(tx, minted, owner, undefined, owner);
+  recordFiles(tx, placedFiles(body ?? "", minted), owner, undefined, owner);
   return pageAnswer(tx, page);
 };
 
@@ -235,7 +242,7 @@ const nodeSet: Run = (tx, input) => {
       ...(description === undefined ? {} : { description: linkFiles(description, minted) }),
     }),
   );
-  recordFiles(tx, minted, id, undefined, id);
+  recordFiles(tx, placedFiles(description ?? "", minted), id, undefined, id);
   // A project's brief is its own field to the service: an area's at the top, a project's below.
   const own = node["kind"] === "project" && input["brief"] !== undefined;
   const op = own

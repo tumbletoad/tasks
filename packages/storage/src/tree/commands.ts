@@ -25,6 +25,7 @@ type Run = Command["run"];
 import {
   linkFiles,
   mintFiles,
+  placedFiles,
   recordFiles,
   readUploads,
   textUploads,
@@ -426,7 +427,7 @@ const tasksAdd: Run = (tx, input) => {
         },
         id,
       );
-      recordFiles(tx, minted, id, undefined, id);
+      recordFiles(tx, placedFiles(str(draft, "description") ?? "", minted), id, undefined, id);
       if (log !== undefined) addNote(tx, id, id, log, "progress");
       // The task holds its sources. A key an open task holds stays there: the new task takes that
       // source without the key, which stays as its plain reference, so the person sees which item
@@ -488,7 +489,7 @@ const taskUpdate: Run = (tx, input) => {
   if (set["blocked_on"] !== undefined) fields["blocked_on"] = str(set, "blocked_on") ?? null;
   if (set["focus"] !== undefined) fields["focus"] = str(set, "focus") ?? null;
   if (Object.keys(node).length > 0) tx.set("nodes", id, id, node);
-  recordFiles(tx, minted, id, undefined, id);
+  recordFiles(tx, placedFiles(str(set, "description") ?? "", minted), id, undefined, id);
   const due = set["due"] === undefined ? {} : { due: dueColumns(set["due"]) };
   if (Object.keys(fields).length > 0 || set["due"] !== undefined) {
     tx.set("tasks", id, id, { ...fields, ...due });

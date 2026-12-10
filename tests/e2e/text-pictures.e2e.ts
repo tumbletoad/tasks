@@ -161,6 +161,15 @@ test.describe("[A1.5.attachments.text.e2e] A picture stands in a description and
     await page.unroute("**/api/v1/files/upload");
     await expect(box).toHaveCount(0, { timeout: SLOW_MS });
 
+    // The save is one step: its toast's Undo puts the words back, and Redo the picture.
+    await page.locator('[data-part="toast-action"]').click();
+    await expect(context).toHaveText(/^The dialog cuts the last row off\.\s*$/u, {
+      timeout: SLOW_MS,
+    });
+    await expect(context.locator('[data-part="placed"]')).toHaveCount(0);
+    await page.keyboard.press("ControlOrMeta+Shift+z");
+    await expect(context.locator('[data-part="placed"]')).toHaveCount(1, { timeout: SLOW_MS });
+
     // Placed: the picture where the words name it, at a calm size, and nowhere twice.
     const placed = context.locator('[data-part="placed"]');
     await expect(placed).toHaveCount(1);
@@ -191,7 +200,7 @@ test.describe("[A1.5.attachments.text.e2e] A picture stands in a description and
     expect(await violations(page)).toEqual([]);
   });
 
-  test("a tall picture in a description still leaves More, and the Preview shows a picture not yet saved", async ({
+  test("a tall picture in a description still leaves More, the Preview shows a picture not yet saved, and picking one there goes back to the words", async ({
     page,
     world,
   }) => {
@@ -208,6 +217,15 @@ test.describe("[A1.5.attachments.text.e2e] A picture stands in a description and
     const preview = window.locator('[data-part="text-preview"] [data-part="placed"] img');
     await expect(preview).toHaveAttribute("alt", "phone.png");
     await expect(preview).toHaveAttribute("src", /^blob:/u);
+    const [chooser] = await Promise.all([
+      page.waitForEvent("filechooser"),
+      window.locator('[data-part="text-picture"]').click(),
+    ]);
+    await chooser.setFiles([pictureOf("menu.png", screenshot)]);
+    await expect(box).toBeVisible();
+    await expect(box).toHaveValue(/!\[menu\.png\]\(attachment:2\)/u);
+    await expect(window.locator('[data-part="text-preview"]')).toHaveCount(0);
+    await expect(window.locator('[data-part="bar-file"]')).toHaveCount(0, { timeout: SLOW_MS });
     await page.keyboard.press("ControlOrMeta+Enter");
     await expect(box).toHaveCount(0, { timeout: SLOW_MS });
 
@@ -258,6 +276,11 @@ test.describe("[A1.5.attachments.text.e2e] A picture stands in a description and
       body?: string;
     };
     expect(read.body).toMatch(REFERENCE);
+    // Ctrl+Z takes the save back as one step, and Ctrl+Shift+Z places the picture again.
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(body).toHaveText(/^Rows are cut at the fold\.\s*$/u, { timeout: SLOW_MS });
+    await page.keyboard.press("ControlOrMeta+Shift+z");
+    await expect(body.locator('[data-part="placed"]')).toHaveCount(1, { timeout: SLOW_MS });
 
     // The new task: its description takes a pasted picture, added with the task.
     await page.locator('[data-part="top-new"]').click();

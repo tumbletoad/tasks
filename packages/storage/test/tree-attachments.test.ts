@@ -228,6 +228,75 @@ describe("[A1.5.attachments.rows] the files a note and a run carry", () => {
     );
   });
 
+  test("a save with a picture is one Undo step: the words go back, the file stays, Redo places it again", async () => {
+    const id = task();
+    await publish(PNG);
+    const shot = [upload(PNG, "shot.png")];
+    const project = (
+      ok(fx.send("project.create", { title: "Billing" })) as { project: { id: string } }
+    ).project.id;
+    const page = (
+      ok(fx.send("page.create", { on: project, title: "Invoices", brief: "", body: "Before" })) as {
+        page: { id: string; ref: string };
+      }
+    ).page;
+    const words = "Before ![shot.png](attachment:1)";
+    const texts = [
+      {
+        save: () =>
+          fx.send("task.patch", { task: "M-1", set: { description: words }, uploads: shot }),
+        read: () =>
+          fx.conn.prepare("SELECT description AS t FROM nodes WHERE id = $id").get({ id })?.["t"],
+        before: "",
+      },
+      {
+        save: () => fx.send("node.set", { node: project, description: words, uploads: shot }),
+        read: () =>
+          fx.conn
+            .prepare("SELECT description AS t FROM nodes WHERE id = $id")
+            .get({ id: project })?.["t"],
+        before: "",
+      },
+      {
+        save: () => fx.send("page.set", { page: page.ref, body: words, uploads: shot }),
+        read: () =>
+          fx.conn.prepare("SELECT body AS t FROM pages WHERE id = $id").get({ id: page.id })?.["t"],
+        before: "Before",
+      },
+    ];
+    const files = () => fx.conn.prepare("SELECT count(*) AS n FROM attachments").get()?.["n"];
+    for (const [i, text] of texts.entries()) {
+      ok(text.save());
+      const placed = String(text.read());
+      expect(placed).toMatch(/^Before !\[shot\.png\]\(attachment:at_[0-9a-z]{26}\)$/u);
+      ok(fx.send("undo", {}));
+      expect(text.read()).toBe(text.before);
+      // The file stays: an earlier version, and the Redo, still name it.
+      expect(files()).toBe(i + 1);
+      ok(fx.send("redo", {}));
+      expect(text.read()).toBe(placed);
+    }
+  });
+
+  test("an upload the saved text does not name gets no row, and goes as an unsent one does", async () => {
+    task();
+    await publish(PNG);
+    await publish(TEXT);
+    ok(
+      fx.send("task.patch", {
+        task: "M-1",
+        set: { description: "Only ![the scan](attachment:2), not `attachment:1`" },
+        uploads: [upload(PNG, "shot.png"), upload(TEXT, "scan.txt")],
+      }),
+    );
+    expect(
+      fx.conn
+        .prepare("SELECT name FROM attachments")
+        .all()
+        .map((row) => row["name"]),
+    ).toEqual(["scan.txt"]);
+  });
+
   test("files go with the text that names them, and one the store lost refuses the save", async () => {
     task();
     await publish(PNG);
