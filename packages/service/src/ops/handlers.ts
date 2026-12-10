@@ -5650,9 +5650,14 @@ async function oneAtATime<T>(space: string, work: () => Promise<T>): Promise<T> 
 }
 
 /** A project made, as the tree's command takes it: in the project `under`, else at the top. */
-const projectMade = (id: string, title: string, under?: string): TreeCommand => ({
+const projectMade = (id: string, title: string, under?: string, before?: string): TreeCommand => ({
   command: "project.make",
-  input: { id, title, ...(under === undefined ? {} : { under }) },
+  input: {
+    id,
+    title,
+    ...(under === undefined ? {} : { under }),
+    ...(before === undefined ? {} : { before }),
+  },
 });
 
 /** A folder given to a project or a task, with the owners inside the old one it takes along. */
@@ -5880,6 +5885,16 @@ function groupConflict(face: Face): string {
   return forFace(face, `${read}. ${SEND_AGAIN}`, () => `${read}. ${AGAIN}`);
 }
 
+/** The project a new one goes just above, by the path or ID `before` names. */
+const besideOf = (
+  call: Call,
+  projects: readonly TreeProject[],
+  space: string,
+): string | undefined =>
+  typeof call.input["before"] === "string"
+    ? lookupProject(projects, space, call.input["before"], "before", faceOf(call)).id
+    : undefined;
+
 /**
  * organize's writes on a tree space, each one of the tree's own commands: create a project at any
  * depth (the new levels above it too), rename one, move one with everything under it to another
@@ -5932,6 +5947,7 @@ async function treeGroupWrite(call: Call, action: string): Promise<unknown> {
       return answerOf(call, found);
     }
     id = newId("p");
+    const before = besideOf(call, projects, space);
     sent = {
       command: "project.create",
       input: {
@@ -5939,6 +5955,7 @@ async function treeGroupWrite(call: Call, action: string): Promise<unknown> {
         under: made.under,
         title: made.title,
         ...(made.above.length === 0 ? {} : { above: made.above }),
+        ...(before === undefined ? {} : { before }),
       },
     };
   } else {
@@ -6049,9 +6066,11 @@ async function treeFolderWrite(
     } else {
       let above = made.under === space ? undefined : made.under;
       id = newId("p");
+      const before = besideOf(call, projects, space);
       for (const [k, title] of [...made.above, made.title].entries()) {
-        const level = k === made.above.length ? id : newId("p");
-        commands.push(projectMade(level, title, above));
+        const last = k === made.above.length;
+        const level = last ? id : newId("p");
+        commands.push(projectMade(level, title, above, last ? before : undefined));
         above = level;
       }
     }

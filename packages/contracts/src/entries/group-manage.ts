@@ -51,6 +51,9 @@ const GroupManageInput = z.strictObject({
   to: safeLine(PLACE_MAX)
     .describe('rename: the new name, / allowed; move: the project it goes in, or "space"')
     .optional(),
+  before: safeLine(PLACE_MAX)
+    .describe("create: the project beside it that it goes just above; else it goes last")
+    .optional(),
   folder: FolderInput.describe(
     'create, set_folder: the project\'s folder here, "cwd" or an absolute path',
   ).optional(),

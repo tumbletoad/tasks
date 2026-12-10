@@ -238,6 +238,35 @@ describe("[S2.tree.naming] a tree project is named one way in every tool", () =>
     expect(await w.problems()).toEqual([]);
   });
 
+  test("a new project the page places just above another stands there, with a folder too", async () => {
+    const desk = ids["desk"] ?? "";
+    const lamp = await w.call(
+      "group.manage",
+      { action: "create", path: `${desk}/Lamp`, before: ids["deskProofs"] },
+      USER,
+    );
+    const shelf = await w.call(
+      "group.manage",
+      {
+        action: "create",
+        path: `${desk}/Shelf`,
+        before: String((lamp["project"] as Json)["id"]),
+        folder: mkdtempSync(join(work, "shelf-")),
+      },
+      USER,
+    );
+    expect(shelf["result"]).toBe("created");
+    const order = (await listed()).map((p) => p.path).filter((p) => p.startsWith("Archive desk/"));
+    expect(order).toEqual(["Archive desk/Shelf", "Archive desk/Lamp", "Archive desk/Proofs"]);
+    const elsewhere = await w.refused(
+      "group.manage",
+      { action: "create", path: "Stool", before: ids["deskProofs"] },
+      USER,
+    );
+    expect(elsewhere.code).toBe("invalid_input");
+    expect(await w.problems()).toEqual([]);
+  });
+
   test("an ID after a named level must lie in that level", async () => {
     const refused = await w.refused(
       "task.add",

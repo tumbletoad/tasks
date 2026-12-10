@@ -735,6 +735,11 @@
             "maxLength": 40,
             "type": "string"
           },
+          "before": {
+            "description": "create: the project beside it that it goes just above; else it goes last",
+            "maxLength": 250,
+            "type": "string"
+          },
           "cursor": {
             "description": "list: the last page's cursor, with the same path and archived",
             "maxLength": 330,

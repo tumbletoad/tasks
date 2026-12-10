@@ -955,6 +955,14 @@
       "entry": "group.manage",
       "flags": [
         {
+          "field": "before",
+          "flag": "--before",
+          "help": "create: the project beside it that it goes just above; else it goes last",
+          "repeat": false,
+          "required": false,
+          "type": "string"
+        },
+        {
           "field": "folder",
           "flag": "--folder",
           "help": "create, set_folder: the project's folder here, \"cwd\" or an absolute path",
