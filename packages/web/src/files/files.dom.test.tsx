@@ -97,6 +97,8 @@ function fakeApi(
     readonly held?: readonly string[];
     readonly refuse?: Error;
     readonly size?: number;
+    /** The first question about files fails. */
+    readonly listFails?: boolean;
   } = {},
 ) {
   const reads: string[] = [];
@@ -109,6 +111,9 @@ function fakeApi(
       file: {
         list: ({ files }: { files: string[] }) => {
           asked.push(files);
+          if (options.listFails === true && asked.length === 1) {
+            return Promise.reject(new Error("offline"));
+          }
           return Promise.resolve({
             files: [SHOT, BOARD, RULES].filter((file) => files.includes(file.id)),
           });
@@ -253,6 +258,24 @@ describe("[A1.5.attachments.view] a note's files show where the note shows", () 
       [...(first?.querySelectorAll('[data-part="file"]') ?? [])].map((c) => c.textContent),
     ).toEqual(["request-rules.pdf412 KB"]);
     expect(first?.textContent).toContain(", not !gone, and");
+  });
+
+  test("a question about a file that failed reads the reference as text, and is asked again when the text is drawn again", async () => {
+    const { api, asked } = fakeApi({ listFails: true });
+    const text = `![](attachment:${BOARD.id})`;
+    let shown = await draw(<Markdown text={text} />, api);
+    await settle();
+    expect(shown.querySelector('[data-part="placed"]')).toBeNull();
+    expect(shown.textContent).toContain("!");
+    await act(async () => {
+      root?.unmount();
+      await Promise.resolve();
+    });
+    host?.remove();
+    shown = await draw(<Markdown text={text} />, api);
+    await settle();
+    expect(asked).toEqual([[BOARD.id], [BOARD.id]]);
+    expect(shown.querySelector('[data-part="placed"] img')?.getAttribute("alt")).toBe("board.png");
   });
 
   test("a file the text names only in code stands under it, and a strip with nothing left is not drawn", async () => {

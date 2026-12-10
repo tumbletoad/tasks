@@ -159,6 +159,8 @@ export function saveBlob(blob: Blob, name: string): void {
 interface Facts {
   readonly known: Map<string, EntryFile | null>;
   readonly asked: Set<string>;
+  /** IDs whose last question failed: they read as text until an answer comes. */
+  readonly missed: Set<string>;
   readonly listeners: Set<() => void>;
   version: number;
 }
@@ -166,38 +168,57 @@ interface Facts {
 const facts = new WeakMap<Api, Facts>();
 
 /** Where there is no service to ask: a text drawn outside a space's session. */
-const NO_FACTS: Facts = { known: new Map(), asked: new Set(), listeners: new Set(), version: 0 };
+const NO_FACTS: Facts = {
+  known: new Map(),
+  asked: new Set(),
+  missed: new Set(),
+  listeners: new Set(),
+  version: 0,
+};
 
 function factsOf(api: Api): Facts {
   let found = facts.get(api);
   if (found === undefined) {
-    found = { known: new Map(), asked: new Set(), listeners: new Set(), version: 0 };
+    found = {
+      known: new Map(),
+      asked: new Set(),
+      missed: new Set(),
+      listeners: new Set(),
+      version: 0,
+    };
     facts.set(api, found);
   }
   return found;
 }
 
-/** Asks the service once about the IDs nobody asked about yet; an ID never names other bytes. */
+/**
+ * Asks the service about the IDs it has not answered for yet; an ID never names other bytes, so an
+ * answer is kept. A question that failed is asked again when a text naming the ID is drawn again.
+ */
 function ask(api: Api, of: Facts, ids: readonly string[]): void {
   const fresh = [...new Set(ids)].filter((id) => !of.known.has(id) && !of.asked.has(id));
   for (let at = 0; at < fresh.length; at += FILES_PER_CALL) {
     const part = fresh.slice(at, at + FILES_PER_CALL);
     for (const id of part) of.asked.add(id);
-    const settle = (files: readonly EntryFile[]) => {
+    const settle = (files: readonly EntryFile[] | undefined) => {
       for (const id of part) {
         of.asked.delete(id);
-        of.known.set(id, files.find((file) => file.id === id) ?? null);
+        if (files === undefined) {
+          of.missed.add(id);
+        } else {
+          of.missed.delete(id);
+          of.known.set(id, files.find((file) => file.id === id) ?? null);
+        }
       }
       of.version += 1;
       for (const listener of [...of.listeners]) listener();
     };
-    // A read that fails says nothing of its files: their references read as the text says them.
     api.client.file.list({ files: part }).then(
       (said) => {
         settle(said.files);
       },
       () => {
-        settle([]);
+        settle(undefined);
       },
     );
   }
@@ -231,6 +252,7 @@ export function useFileFacts(
     for (const id of key === "" ? [] : key.split(",")) {
       const known = of.known.get(id);
       if (known !== undefined) out.set(id, known);
+      else if (of.missed.has(id)) out.set(id, null);
     }
     return out;
     // `version` is when the tab learned more.
