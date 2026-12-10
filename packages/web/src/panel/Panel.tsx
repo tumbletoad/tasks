@@ -110,7 +110,9 @@ export function panelLayout(
   const least = page - (menu > 0 ? SIDEBAR_LEAST : 0);
   const most = Math.max(PANEL_LEAST, least - LIST_LEAST);
   const within = (width: number) => Math.min(most, Math.max(PANEL_LEAST, Math.round(width)));
-  const exact = Math.floor(room / 2);
+  // Half of what the menu leaves once it has given way for two halves of the list's least.
+  const giving = menu > 0 ? Math.min(menu, Math.max(SIDEBAR_LEAST, page - 2 * LIST_LEAST)) : 0;
+  const exact = Math.floor((page - giving) / 2);
   const half = within(exact) === exact ? exact : undefined;
   const width = within(share === undefined ? exact : room * share);
   if (!state.open) return { mode: "hidden", width, most, half };

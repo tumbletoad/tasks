@@ -232,7 +232,7 @@ export function usePanelState(space: string): readonly [PanelState, PanelMoves] 
   return [panel, moves];
 }
 
-/** In CSS pixels: the narrowest a tab's task reads at, and the room the list keeps. */
+/** In CSS pixels: the narrowest a tab's task reads at, and the room the list keeps, its gutters included. */
 export const PANEL_LEAST = 400;
 export const LIST_LEAST = 640;
 const SHARE_NAME = "panel.width";
