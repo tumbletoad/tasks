@@ -9,6 +9,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -40,7 +41,7 @@ import {
   unansweredRuns,
 } from "../views/unanswered.ts";
 import { WindowOverlay } from "../window/Window.tsx";
-import { behindNow } from "../window/history.ts";
+import { behindNow, type WindowStep } from "../window/history.ts";
 import { usePanel, usePanelOpen } from "../panel/context.ts";
 import { askFor } from "./composer.ts";
 import { rowOfFacts } from "./detail.ts";
@@ -50,11 +51,13 @@ import { runRefusal } from "./runs.ts";
 import { lostUpload } from "../files/attach.ts";
 import { TaskWindow, type TaskWindowProps } from "./TaskWindow.tsx";
 import { useTaskRow } from "./useTaskRow.ts";
+import { arrive, neighbours, type Walk } from "./walk.ts";
+import { scrollerOf } from "../list/scroller.ts";
 
 const NO_INSTANCES: readonly Instance[] = [];
 
-/** Puts a task in the address, or none; `gone`: the address's task does not exist. */
-type Expand = (task: Pick<TaskRow, "ref"> | undefined, gone?: boolean) => void;
+/** Puts a task in the address, or none: following to it, walking to it, or as a task that is gone. */
+type Expand = (task: Pick<TaskRow, "ref"> | undefined, step?: WindowStep) => void;
 
 interface Shown {
   /** The task the window shows, by ID. */
@@ -68,6 +71,27 @@ interface Shown {
 }
 
 const ShownContext = createContext<Shown | undefined>(undefined);
+
+/** The main view's list tells the window its rows, as they show: the way to the next task. */
+const Beneath = createContext<((rows: readonly TaskRow[] | undefined) => void) | undefined>(
+  undefined,
+);
+
+/**
+ * The main view's list hands the window its rows, in their order, while it shows them. A list in
+ * the side panel passes none and leaves the main list's rows alone.
+ */
+export function useListBeneath(rows: readonly TaskRow[] | undefined): void {
+  const tell = useContext(Beneath);
+  // Before the page paints: the window's arrows come with its first frame, not one after.
+  useLayoutEffect(() => {
+    if (rows === undefined) return undefined;
+    tell?.(rows);
+    return () => {
+      tell?.(undefined);
+    };
+  }, [tell, rows]);
+}
 
 /**
  * The page's task window: which task it shows, and what rows and the window do. A task is shown in
@@ -103,11 +127,22 @@ export function useTaskRead(read: (task: TaskRow) => void): void {
   useEffect(() => onRead(read), [onRead, read]);
 }
 
+/** A row for focus to come back to, and the rows of its list in order. */
+interface Around {
+  readonly key: string | undefined;
+  readonly keys: readonly string[];
+  /**
+   * The window walked to it: the overlay gives focus back to the row the window opened from, which
+   * is not this one.
+   */
+  readonly walked?: true;
+}
+
 /**
  * The row a window opens from and the rows of its list in order, for focus to come back to: the
  * main view's, also when a list in the side panel holds the same task.
  */
-function rowsAround(key: string | undefined): { key: string | undefined; keys: readonly string[] } {
+function rowsAround(key: string | undefined): Around {
   const own =
     key === undefined
       ? null
@@ -119,8 +154,12 @@ function rowsAround(key: string | undefined): { key: string | undefined; keys: r
   return { key, keys };
 }
 
-/** Focus on the row a window was opened from, or else the nearest one left: the next, the one before. */
-function focusNear({ key, keys }: { key: string | undefined; keys: readonly string[] }): void {
+/**
+ * Focus on the row a window was opened from, or else the nearest one left: the next, the one before.
+ * A walk through the list in the window may end on a row out of sight: it comes into view, clear of
+ * the top bar.
+ */
+function focusNear({ key, keys }: Around): void {
   const at = key === undefined ? -1 : keys.indexOf(key);
   if (at < 0) return;
   for (let step = 0; step < keys.length; step += 1) {
@@ -132,11 +171,25 @@ function focusNear({ key, keys }: { key: string | undefined; keys: readonly stri
       );
       if (title !== null) {
         title.focus({ preventScroll: true });
+        inSight(title.closest("li") ?? title);
         return;
       }
     }
   }
 }
+
+/** Scrolls the page just enough to show `row` whole, below the top bar. */
+function inSight(row: HTMLElement): void {
+  const cover = parseFloat(getComputedStyle(row).getPropertyValue("--k-top")) || 0;
+  const scroller = scrollerOf(row, cover);
+  const seen = scroller.seen();
+  const { top, bottom } = row.getBoundingClientRect();
+  if (top < seen.top) scroller.by(top - seen.top - AIR);
+  else if (bottom > seen.bottom) scroller.by(bottom - seen.bottom + AIR);
+}
+
+/** Room left beside a row brought into sight. */
+const AIR = 8;
 
 /**
  * Focus on a task's row in the list on screen, as a window's Close gives it, or the nearest one
@@ -268,7 +321,7 @@ function TaskWindowHost({ task: wantedRef, onExpand = nowhere, page, children }:
   } = useTaskRow(showing, (why) => {
     setShowing(undefined);
     if (why === "gone") say(t("task.gone"), undefined, { outlivesView: true });
-    changed.current(undefined, true);
+    changed.current(undefined, "gone");
   });
 
   const showTask = useCallback(
@@ -344,14 +397,12 @@ function TaskWindowHost({ task: wantedRef, onExpand = nowhere, page, children }:
         if (!applies()) return;
         handled.current = wantedRef;
         say(t("task.gone"), undefined, { outlivesView: true });
-        changed.current(undefined, true);
+        changed.current(undefined, "gone");
       });
   }, [wantedRef, state, showingRow, api, live, say, t, showTask]);
 
   /** Where focus goes back to when the window closes: the row it was opened from, or its neighbours. */
-  const opener = useRef<{ key: string | undefined; keys: readonly string[] } | undefined>(
-    undefined,
-  );
+  const opener = useRef<Around | undefined>(undefined);
   /** The task whose window opened with its title's editor (F2 on its row), by reference. */
   const [renaming, setRenaming] = useState<string | undefined>(undefined);
   /**
@@ -368,9 +419,7 @@ function TaskWindowHost({ task: wantedRef, onExpand = nowhere, page, children }:
   // A row on its way out after a check-off leaves first: a focused row holds its place, so focus
   // put in the list sooner would keep a row where it no longer belongs, to move under the next click.
   const shownBefore = useRef<string | undefined>(undefined);
-  const returning = useRef<{ key: string | undefined; keys: readonly string[] } | undefined>(
-    undefined,
-  );
+  const returning = useRef<Around | undefined>(undefined);
   useEffect(() => {
     if (showing !== undefined) {
       shownBefore.current = showing;
@@ -391,9 +440,9 @@ function TaskWindowHost({ task: wantedRef, onExpand = nowhere, page, children }:
     const frame = requestAnimationFrame(() => {
       returning.current = undefined;
       const active = document.activeElement;
-      if (active !== null && active !== document.body && active.closest("[data-list]") !== null) {
-        return;
-      }
+      const inList =
+        active !== null && active !== document.body && active.closest("[data-list]") !== null;
+      if (inList && from.walked !== true) return;
       focusNear(from);
     });
     return () => {
@@ -438,6 +487,40 @@ function TaskWindowHost({ task: wantedRef, onExpand = nowhere, page, children }:
     },
     [live, chosen, showTask],
   );
+
+  // The main view's rows as its list shows them, and the window's place among them (walk.ts).
+  const [beneath, setBeneath] = useState<readonly TaskRow[] | undefined>(undefined);
+  const beneathNow = useRef(beneath);
+  beneathNow.current = beneath;
+  const order = useMemo(() => beneath?.map((row) => row.id), [beneath]);
+  const place = useRef<Walk | undefined>(undefined);
+  place.current = arrive(place.current, showing, order);
+  const around =
+    place.current === undefined || order === undefined
+      ? undefined
+      : neighbours(place.current, order);
+
+  /** To the task before or after in the list beneath, in the window's own place in the history. */
+  const walk = useCallback(
+    (id: string) => {
+      const rows = beneathNow.current ?? [];
+      const row = rows.find((r) => r.id === id);
+      if (row === undefined) return;
+      setRenaming(undefined);
+      // Close gives focus to the row the walk ended on.
+      opener.current = { key: row.id, keys: rows.map((r) => r.id), walked: true };
+      chosen(row.ref);
+      showTask(row);
+      changed.current(row, "walk");
+    },
+    [chosen, showTask],
+  );
+  const stepTo = (id: string | undefined) =>
+    id === undefined
+      ? undefined
+      : () => {
+          walk(id);
+        };
 
   const { refuse, refusedIn, setLast, loadBusy } = reads;
   const answers = useOpenAnswer(refusedIn);
@@ -707,66 +790,73 @@ function TaskWindowHost({ task: wantedRef, onExpand = nowhere, page, children }:
 
   return (
     <ShownContext.Provider value={value}>
-      {children}
-      {showingRow === undefined ? null : (
-        <WindowOverlay
-          label={showingRow.title}
-          id={showingRow.id}
-          name={showingRow.ref}
-          onClose={closeWindow}
-        >
-          <FollowedTaskWindow
-            key={showingRow.id}
-            task={showingRow}
-            busy={busy.get(showingRow.id)}
-            unresolved={unresolved}
-            instances={launches ? state.instances : NO_INSTANCES}
-            last={last}
-            cannot={cannot}
-            actions={actions}
-            renaming={renaming === showingRow.ref}
-            behind={behindNow()}
-            onBack={() => {
-              window.history.back();
-            }}
+      <Beneath.Provider value={setBeneath}>
+        {children}
+        {showingRow === undefined ? null : (
+          <WindowOverlay
+            label={showingRow.title}
+            id={showingRow.id}
+            name={showingRow.ref}
             onClose={closeWindow}
-            {...(panel === undefined
-              ? {}
-              : {
-                  move: {
-                    to: "panel" as const,
-                    go: () => {
-                      docked.current = true;
-                      panel.open(
-                        { kind: "task", ref: showingRow.ref, title: showingRow.title },
-                        true,
-                      );
-                      closeWindow();
+          >
+            <FollowedTaskWindow
+              key={showingRow.id}
+              task={showingRow}
+              busy={busy.get(showingRow.id)}
+              unresolved={unresolved}
+              instances={launches ? state.instances : NO_INSTANCES}
+              last={last}
+              cannot={cannot}
+              actions={actions}
+              renaming={renaming === showingRow.ref}
+              walk={
+                around === undefined
+                  ? undefined
+                  : { previous: stepTo(around.previous), next: stepTo(around.next) }
+              }
+              behind={behindNow()}
+              onBack={() => {
+                window.history.back();
+              }}
+              onClose={closeWindow}
+              {...(panel === undefined
+                ? {}
+                : {
+                    move: {
+                      to: "panel" as const,
+                      go: () => {
+                        docked.current = true;
+                        panel.open(
+                          { kind: "task", ref: showingRow.ref, title: showingRow.title },
+                          true,
+                        );
+                        closeWindow();
+                      },
                     },
-                  },
-                })}
+                  })}
+            />
+          </WindowOverlay>
+        )}
+        {toConfirm === undefined ? null : (
+          <FinishDialog
+            task={toConfirm.task}
+            open={toConfirm.open}
+            onCancel={() => {
+              setToConfirm(undefined);
+            }}
+            onChoose={(subtasks) => {
+              const { task, open, from } = toConfirm;
+              // The list keeps a row that holds focus, so focus never stays on a step "all" took.
+              if (from !== undefined) {
+                const leaving = subtasks === "all" ? open.map((step) => step.id) : [];
+                afterDialog.current = { from, leaving: new Set(leaving) };
+              }
+              setToConfirm(undefined);
+              edits.checkOff(task, undefined, subtasks);
+            }}
           />
-        </WindowOverlay>
-      )}
-      {toConfirm === undefined ? null : (
-        <FinishDialog
-          task={toConfirm.task}
-          open={toConfirm.open}
-          onCancel={() => {
-            setToConfirm(undefined);
-          }}
-          onChoose={(subtasks) => {
-            const { task, open, from } = toConfirm;
-            // The list keeps a row that holds focus, so focus never stays on a step "all" took.
-            if (from !== undefined) {
-              const leaving = subtasks === "all" ? open.map((step) => step.id) : [];
-              afterDialog.current = { from, leaving: new Set(leaving) };
-            }
-            setToConfirm(undefined);
-            edits.checkOff(task, undefined, subtasks);
-          }}
-        />
-      )}
+        )}
+      </Beneath.Provider>
     </ShownContext.Provider>
   );
 }

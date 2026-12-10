@@ -38,11 +38,12 @@ const HEADINGS: Readonly<Record<KeyScope, MessageId>> = {
   page: "keys.anywhere",
   go: "keys.goTo",
   list: "keys.inList",
+  window: "keys.inWindow",
   field: "keys.inField",
   composer: "keys.inComposer",
 };
 
-const SCOPES: readonly KeyScope[] = ["page", "go", "list", "field", "composer"];
+const SCOPES: readonly KeyScope[] = ["page", "go", "list", "window", "field", "composer"];
 
 /**
  * What the top field reads in a new task's words (capture/parse.ts), by example: each line's words,
