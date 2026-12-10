@@ -187,6 +187,18 @@ describe("[A5.3.13.web.capture] a quick capture reads its shortcuts and leaves t
     expect(by.chips).toEqual([]);
   });
 
+  test("a kind the surface does not read stays text, every word of it, and a schedule whole", () => {
+    const unread = new Set(["due", "priority", "repeat"] as const);
+    const said = read("Pay rent by fri p1 p2 #home every monday", { unread });
+    expect(said.title).toBe("Pay rent by fri p1 p2 every monday");
+    expect(said.chips.map((chip) => chip.kind)).toEqual(["area"]);
+    expect(said.draft).toEqual({
+      title: "Pay rent by fri p1 p2 every monday",
+      inbox: false,
+      under: "a_home",
+    });
+  });
+
   test("the view's area applies unless the text names another or the person turns it off", () => {
     const here = { area: "a_home", project: "p_garden" };
     expect(read("Weed the beds", { here }).draft).toMatchObject({
