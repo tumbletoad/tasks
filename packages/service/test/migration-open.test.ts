@@ -3,8 +3,8 @@
 // copies are bounded by acts: a failure is recorded in the space's machine-local settings, and the
 // same build does not try the same state of the database again until something changed that could
 // change the outcome (another build, another state, the person's retry). Services run in this
-// process on temporary homes; fixture spaces only. "This build" here is the next build, one tree
-// step on (workerWithSteps("1.5"), stand-in-steps.ts), and every space a tree space at 1.4.
+// process on temporary homes; fixture spaces only. "This build" here is the next build, one step
+// on (workerWithSteps("next"), stand-in-steps.ts), and every space one the real build made.
 import { createHash } from "node:crypto";
 import {
   existsSync,
@@ -22,7 +22,15 @@ import { checkedDriver, digestSpace } from "@ttasks/testkit";
 import { afterEach, describe, expect, test } from "vitest";
 import { writeCommits } from "../../storage/test/backup-helpers.ts";
 import { FIXTURE_MACHINE } from "../../storage/test/fixture-requests.ts";
-import { SLOW_BARRIER_MS, type StepSet } from "../../storage/test/stand-in-steps.ts";
+import {
+  NEXT,
+  NEXT_TEXT,
+  NEXT_VERSION,
+  SLOW_BARRIER_MS,
+  type StepSet,
+  THIS_BUILD_TEXT,
+  THIS_BUILD_VERSION,
+} from "../../storage/test/stand-in-steps.ts";
 import { workerWithSteps } from "../../storage/test/worker-helpers.ts";
 import { BUILD } from "../src/hub/build.ts";
 import { startService, type RunningService, type StartOptions } from "../src/hub/service.ts";
@@ -96,10 +104,10 @@ async function treeSpace(folder: string) {
 }
 
 /** The storage workers of a build with the named steps, or of this build. */
-const workers = (set: () => StepSet | undefined) => () => workerWithSteps(set() ?? "1.5");
+const workers = (set: () => StepSet | undefined) => () => workerWithSteps(set() ?? "next");
 
 /** A storage worker of this build. */
-const thisBuild = (): Promise<StorageWorker> => workerWithSteps("1.5");
+const thisBuild = (): Promise<StorageWorker> => workerWithSteps("next");
 
 async function start(
   home: string,
@@ -206,7 +214,7 @@ const barrierBackups = (
 
 const events = (home: string, ev: string) => readLog(home).filter((e) => e["ev"] === ev);
 
-/** The view of a space whose migration this open tried, and which failed (a failing 1.5). */
+/** The view of a space whose migration this open tried, and which failed (a failing next step). */
 const failedNow = (id: Id<"sp">, backup: string) => ({
   entry: 0,
   state: "unavailable",
@@ -239,8 +247,8 @@ const failure = (
   build: { version: string; build: string } = BUILD,
 ) => ({
   build: { version: build.version, build: build.build },
-  from: 1004,
-  to: 1005,
+  from: THIS_BUILD_VERSION,
+  to: NEXT_VERSION,
   epoch: state.epoch,
   incarnation: state.incarnation,
   lastSeq: state.lastSeq,
@@ -558,8 +566,8 @@ describe("[A2.3.1.hub.migration-timeout] a migration that runs past the open's b
       // What the space list and doctor tell the person: the revisions, and the backup from before.
       // Outside the TTasks home, never in the space's own folder any more.
       expect(readSpaceSettings(stateOf(home), id).lastMigration).toMatchObject({
-        from: "1.4",
-        to: "1.5",
+        from: THIS_BUILD_TEXT,
+        to: NEXT_TEXT,
         backup,
         backup_folder: backupsOf(home, id),
       });
@@ -573,8 +581,8 @@ describe("[A2.3.1.hub.migration-timeout] a migration that runs past the open's b
       expect(added).toHaveProperty("tasks");
       const listed = (await call(user, "space/list", {}))["spaces"] as Record<string, unknown>[];
       expect(listed[0]?.["migrated"]).toMatchObject({
-        from: "1.4",
-        to: "1.5",
+        from: THIS_BUILD_TEXT,
+        to: NEXT_TEXT,
         backup,
         backup_folder: backupsOf(home, id),
       });
@@ -583,8 +591,8 @@ describe("[A2.3.1.hub.migration-timeout] a migration that runs past the open's b
         stateOf(home),
         id,
         {
-          from: 1004,
-          to: 1005,
+          from: THIS_BUILD_VERSION,
+          to: NEXT_VERSION,
           ...(backup === undefined ? {} : { backup }),
           backupFolder: backupsOf(home, id),
         },
@@ -592,8 +600,8 @@ describe("[A2.3.1.hub.migration-timeout] a migration that runs past the open's b
       );
       const later = (await call(user, "space/list", {}))["spaces"] as Record<string, unknown>[];
       expect(later[0]?.["migrated"]).toMatchObject({
-        from: "1.4",
-        to: "1.5",
+        from: THIS_BUILD_TEXT,
+        to: NEXT_TEXT,
         backup,
         backup_listed: true,
       });
@@ -604,7 +612,7 @@ describe("[A2.3.1.hub.migration-timeout] a migration that runs past the open's b
       expect(gone[0]?.["migrated"]).toMatchObject({ backup, backup_listed: false });
       await stop(service);
       const after = await dbState(space.folder);
-      expect(after.revision).toEqual({ major: 1, minor: 5 });
+      expect(after.revision).toEqual(NEXT);
       // The fixture's commit, then the migration's, this machine's registration, the effort levels
       // the open stored and the task's.
       expect(after.lastSeq).toBe(before.lastSeq + 4);
@@ -653,7 +661,7 @@ async function titlesFound(
   return (result["rows"] as { title: string }[]).map((row) => row.title);
 }
 
-/** A tree space at 1.4 with two tasks titled `Task early1` and `Task early2`. */
+/** A tree space the real build made, with two tasks titled `Task early1` and `Task early2`. */
 async function earlySpace(folder: string) {
   const created = await treeSpace(folder);
   await writeCommits(created.folder, 3, "early");
@@ -745,7 +753,7 @@ describe("[A2.3.1.hub.search-after-migration] word search on a migrated space, a
       const id = space.space.spaceId;
       const service = await start(home, space.folder);
       expect(service.spaces()).toEqual([{ entry: 0, state: "open", id }]);
-      expect(await dbState(space.folder)).toMatchObject({ revision: { major: 1, minor: 5 } });
+      expect(await dbState(space.folder)).toMatchObject({ revision: NEXT });
       const user = await session(home, service, "cli-interactive");
 
       // What the space held before its migration is found by its words.
