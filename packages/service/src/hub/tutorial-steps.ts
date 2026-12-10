@@ -18,7 +18,7 @@ export interface TutorialChapter {
 }
 
 /** A page of the docs (`docs/user/<page>.md`), at a heading when `at` names one. */
-export const docLink = (title: string, page: string, at?: string): string =>
+const docLink = (title: string, page: string, at?: string): string =>
   `[${title}](https://${WEBSITE}/docs/${page}.html${at === undefined ? "" : `#${at}`})`;
 
 /** The words a step says to the agent: a heading of their own, so neither reader mixes them up. */
