@@ -7,7 +7,7 @@
 // Fixture data only.
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { Instance } from "@ttasks/contracts/runs";
 import type { Receipt, ReceiptState, Run } from "../api.ts";
 import { I18n } from "../i18n/intl.tsx";
@@ -151,14 +151,16 @@ describe("[A5.3.9.web.thread-request] a launch's request shows in the thread as 
   });
 
   test("a long request folds with More, so the launch's state and Open again stay in reach", () => {
-    // happy-dom lays nothing out: a box with a long text is taller than it shows.
-    const tall = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollHeight");
-    Object.defineProperty(HTMLElement.prototype, "scrollHeight", {
-      configurable: true,
-      get(this: HTMLElement) {
-        return this.textContent.length > 1_000 ? 2_000 : 0;
-      },
+    // happy-dom lays nothing out: a long text is taller than ten lines of 18 px.
+    const tall = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: Element,
+    ) {
+      return new DOMRect(0, 0, 400, this.textContent.length > 1_000 ? 2_000 : 18);
     });
+    const style = vi.spyOn(window, "getComputedStyle").mockReturnValue({
+      lineHeight: "18px",
+      getPropertyValue: (name: string) => (name === "--fold" ? "10" : ""),
+    } as unknown as CSSStyleDeclaration);
     try {
       const pasted = Array.from({ length: 200 }, (_, i) => `line ${String(i)}`).join("\n");
       render([note("n2", pasted, ["L7KQ21"])], [receipt("la_1", "L7KQ21", "failed", AT)], () => {
@@ -179,9 +181,8 @@ describe("[A5.3.9.web.thread-request] a launch's request shows in the thread as 
       render([note("n3", "Book the van", ["L7KQ22"])], [receipt("la_2", "L7KQ22", "failed", AT)]);
       expect(entries()[0]?.querySelector("button[aria-expanded]")).toBeNull();
     } finally {
-      if (tall === undefined)
-        delete (HTMLElement.prototype as { scrollHeight?: number }).scrollHeight;
-      else Object.defineProperty(HTMLElement.prototype, "scrollHeight", tall);
+      tall.mockRestore();
+      style.mockRestore();
     }
   });
 
