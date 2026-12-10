@@ -1,9 +1,10 @@
 # Today and the other views
 
 The side menu lists the views of your space, always in the same order, and your projects below
-them. At the top are Today, Inbox and Open. **More** opens the other lists in place and closes them
-again, and stays as you left it; going to one of its lists opens it. Below a gap are Routines,
-Agents, Activity and the Library. The number beside a list is how many tasks it holds.
+them under **Projects**. At the top are Today, Inbox and Open. **More** opens the other lists in
+place and closes them again, and stays as you left it; going to one of its lists opens it. Below a
+gap are Routines, Agents, Activity and the Library. The number beside a list is how many tasks it
+holds.
 
 The button at the top left, or Ctrl+B, hides the side menu and shows it again; TTasks keeps it
 hidden until you show it. On a narrow window the same button opens the menu over the page.

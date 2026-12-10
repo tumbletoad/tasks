@@ -260,6 +260,16 @@
 }
 
 /* A task's agents beneath its row: aligned with its title, quieter than the row. */
+/* Plan usage stands in a window of its own: it starts where the window's heading does. */
+.usage .item {
+  padding-inline-start: 0;
+}
+
+.usage .line {
+  margin-inline-start: 0;
+  padding-inline-start: 0;
+}
+
 .agents {
   display: grid;
   gap: 4px;

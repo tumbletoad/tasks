@@ -50,7 +50,7 @@ test.describe("[S2.tree.web.organize] a tree space organised from the page, with
     const tree = treeOf(world);
     await open(page, world, "/today");
 
-    // The foot's New project: a name, and the top level unless another place is chosen.
+    // The Projects header's New project: a name, and the top level unless another place is chosen.
     await menu(page).getByRole("button", { name: "New project", exact: true }).click();
     await expect(dialog(page).getByRole("textbox", { name: "Name" })).toBeFocused();
     await expect(dialog(page).getByRole("button", { name: "Place, Top level" })).toBeVisible();

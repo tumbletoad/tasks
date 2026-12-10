@@ -165,7 +165,7 @@ export class Live {
     return this.#stopped;
   }
 
-  /** An Agents page mounted: the service is told, and asks the monitor while it is seen. */
+  /** The Agents page or Plan usage mounted: the service is told, and asks the monitor while it is seen. */
   watchAgents(): () => void {
     this.#watching += 1;
     if (this.#watching === 1) {

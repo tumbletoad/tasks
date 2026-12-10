@@ -21,6 +21,7 @@
 //   after_end    at its end writes one more answer and half a line before it exits
 //   settling     answers every request with the recording's first snapshot, which is settling
 //   no_agents    answers with snapshots that hold no agent
+//   no_plans     answers with snapshots that hold no account's usage
 //   reasons      answers with reasons on its accounts, in TTAM's own words: Grok's check turned
 //                away with the time it asks again, Antigravity's sign-in expired, and the Codex
 //                home `codex` signed in to the same account as `spare`
@@ -169,6 +170,8 @@ function answer(id: number, usage: "cached" | "live", now = mode): Record<string
     line["snapshot"] = { ...(line["snapshot"] as object), agents: {} };
   } else if (now === "no_agents") {
     line["snapshot"] = { ...(line["snapshot"] as object), agents: [] };
+  } else if (now === "no_plans") {
+    line["snapshot"] = { ...(line["snapshot"] as object), account_usage: [] };
   } else if (now === "reasons") {
     line["snapshot"] = withReasons(line["snapshot"] as Record<string, unknown>);
   }

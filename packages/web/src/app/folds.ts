@@ -1,9 +1,10 @@
 // Which projects of a space the person folded or opened in the side menu, and whether More is open,
 // kept for this browser on this computer: a reload and a new tab show them as they were left. The
 // first two levels start open and the deeper ones folded, so what is kept is each project the person
-// turned the other way; More starts closed. Another tab's fold does not move this tab's entries:
-// only the person's own action here folds or unfolds. The menus of one tab (the side menu and the
-// narrow drawer) show the same folds.
+// turned the other way; More starts closed. The Projects header folds them all away, kept beside
+// them, so each opens again as it was. Another tab's fold does not move this tab's entries: only the
+// person's own action here folds or unfolds. The menus of one tab (the side menu and the narrow
+// drawer) show the same folds.
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { MENU } from "@ttasks/client/today";
 import { browserKept, type Kept } from "../kept.ts";
@@ -68,6 +69,9 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
+/** The Projects header's fold, kept among the projects': no project's ID has this form. */
+const PROJECTS = "projects";
+
 /** A project this deep or deeper starts folded: three levels are laid out. */
 const FOLDED_FROM = 3;
 
@@ -75,10 +79,15 @@ const FOLDED_FROM = 3;
 export const isFolded = (turned: ReadonlySet<string>, node: string, depth: number): boolean =>
   turned.has(node) !== depth >= FOLDED_FROM;
 
-/** Whether a project of the space is folded, and a fold or unfold of one. */
+/**
+ * Whether a project of the space is folded, and a fold or unfold of one; whether the Projects
+ * header folds them all away, and a fold or unfold of it.
+ */
 export function useFolds(space: string): {
   readonly folded: (node: string, depth: number) => boolean;
   readonly toggle: (node: string) => void;
+  readonly allFolded: boolean;
+  readonly toggleAll: () => void;
 } {
   const turned = useSyncExternalStore(subscribe, () => shownFolds(space));
   const folded = useCallback(
@@ -91,7 +100,10 @@ export function useFolds(space: string): {
     },
     [space],
   );
-  return { folded, toggle };
+  const toggleAll = useCallback(() => {
+    toggleFold(space, PROJECTS);
+  }, [space]);
+  return { folded, toggle, allFolded: turned.has(PROJECTS), toggleAll };
 }
 
 const MORE = "menu.more";

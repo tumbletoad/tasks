@@ -1,10 +1,10 @@
-// The Agents page's parts from the Agent Monitor (TTAM), under TTasks' own rows: "On this
-// computer", every agent running here with its state that the rows above do not show already,
-// each with a link to the task TTasks started it for when it has one (in this space or another),
-// and "Plan usage", each account's limits.
-// They come below the rows so that their arrival never moves what the person reads. A tab without
-// TTAM shows one quiet line. While it watches, the tab tells the service, which asks TTAM at the
-// tab's pace; the picture lives in memory only and is dropped when the page unmounts.
+// What the Agent Monitor (TTAM) sees. Under the Agents page's own rows, "On this computer": every
+// agent running here with its state that the rows above do not show already, each with a link to
+// the task TTasks started it for when it has one (in this space or another). It comes below the
+// rows so that its arrival never moves what the person reads. And "Plan usage", each account's
+// limits, in its own window from the side menu's foot. Without TTAM either shows one quiet line.
+// While one watches, the tab tells the service, which asks TTAM at the tab's pace; the picture
+// lives in memory only and is dropped when the last of them unmounts.
 //
 // Each state says what it is in words: what needs you first, then what works, then the rest in
 // the order they started, so a new agent joins at the end of its group. Unknown is shown as
@@ -47,6 +47,7 @@ const styles = classes(css, [
   "bar",
   "fill",
   "figure",
+  "usage",
 ]);
 
 /** How often ages move on the page while it is shown. */
@@ -127,14 +128,19 @@ function useNow(): number {
   return now;
 }
 
-/** Without TTAM, or with one that does not fit: the one quiet line that stands for the parts. */
-function noteOf(view: AgentsView, t: Translate): string | undefined {
+/**
+ * Without TTAM, or with one that does not fit: the one quiet line that stands for what `part`
+ * shows, the agents on this computer or the plans' usage.
+ */
+function noteOf(view: AgentsView, t: Translate, part: "agents" | "usage"): string | undefined {
   const trouble = view.trouble;
   if (view.picture !== null || trouble === null) return undefined;
   if (trouble.kind === "not_installed") {
-    return t("computer.notInstalled", { why: trouble.reason });
+    return t("computer.notInstalled", { why: trouble.reason, part });
   }
-  if (trouble.kind === "does_not_fit") return t("computer.doesNotFit", { side: trouble.monitor });
+  if (trouble.kind === "does_not_fit") {
+    return t("computer.doesNotFit", { side: trouble.monitor, part });
+  }
   return undefined;
 }
 
@@ -434,16 +440,23 @@ function AccountItem({
   );
 }
 
-/**
- * The parts from TTAM, for the tab's Agents page. `shown`: the sessions the rows above show with
- * their task, which this list leaves out.
- */
-export function Computer({ shown }: { readonly shown: ReadonlySet<string> }) {
-  const t = useT();
+/** What TTAM sees, while it is shown, and how much older it is now than when it was sent. */
+function useMonitor() {
   const { live } = useContext(Session);
   useEffect(() => live.watchAgents(), [live]);
   const { view, at, current } = useSyncExternalStore(live.agents.subscribe, live.agents.getState);
   const now = useNow();
+  const since = Math.max(0, Math.max(now, at) - at) + (view?.picture?.ageMs ?? 0);
+  return { view, current, since, space: live.spaceId };
+}
+
+/**
+ * "On this computer", for the tab's Agents page. `shown`: the sessions the rows above show with
+ * their task, which this list leaves out.
+ */
+export function Computer({ shown }: { readonly shown: ReadonlySet<string> }) {
+  const t = useT();
+  const { view, current, since, space } = useMonitor();
   const picture = view?.picture ?? null;
   const listed = useMemo(
     () => sessionOrder((picture?.sessions ?? []).filter((s) => !shown.has(s.key))),
@@ -454,9 +467,7 @@ export function Computer({ shown }: { readonly shown: ReadonlySet<string> }) {
     [listed],
   );
   if (view === undefined) return null;
-  // How much older the picture is now than when the service sent it.
-  const since = Math.max(0, Math.max(now, at) - at) + (picture?.ageMs ?? 0);
-  const note = noteOf(view, t);
+  const note = noteOf(view, t, "agents");
   if (note !== undefined) {
     return (
       <p className={styles.note} data-part="monitor-note">
@@ -465,59 +476,72 @@ export function Computer({ shown }: { readonly shown: ReadonlySet<string> }) {
     );
   }
   const status = statusOf(view, current, t, since);
-  // A picture that is not current shows both parts muted: what worked then may not work now.
-  const stale = !current || undefined;
+  // A picture that is not current shows muted: what worked then may not work now.
   return (
-    <>
-      <section
-        className={styles.part}
-        aria-labelledby="computer-heading"
-        data-part="computer"
-        data-stale={stale}
-      >
-        <h2 className={styles.heading} id="computer-heading">
-          {t("computer.heading")}
-        </h2>
-        <p className={styles.line} role="status" data-part="monitor-status">
-          {status}
-        </p>
-        {listed.length === 0 ? null : (
-          <ul className={styles.list}>
-            {listed.map((session) => (
-              <SessionItem
-                key={session.key}
-                session={session}
-                since={since}
-                folder={session.folder === null ? undefined : folders.get(session.folder)}
-                space={live.spaceId}
-              />
-            ))}
-          </ul>
-        )}
-      </section>
-      {picture === null || picture.accounts.length === 0 ? null : (
-        <section
-          className={styles.part}
-          aria-labelledby="usage-heading"
-          data-part="usage"
-          data-stale={stale}
-        >
-          <h2 className={styles.heading} id="usage-heading">
-            {t("computer.usage")}
-          </h2>
-          {/* Said again here: on a narrow screen this part is read far below the other. */}
-          {current ? null : (
-            <p className={styles.line} data-part="usage-status">
-              {t("computer.old", { age: spanOf(since, t) })}
-            </p>
-          )}
-          <ul className={styles.list}>
-            {picture.accounts.map((account) => (
-              <AccountItem key={account.key} account={account} since={since} current={current} />
-            ))}
-          </ul>
-        </section>
+    <section
+      className={styles.part}
+      aria-labelledby="computer-heading"
+      data-part="computer"
+      data-stale={!current || undefined}
+    >
+      <h2 className={styles.heading} id="computer-heading">
+        {t("computer.heading")}
+      </h2>
+      <p className={styles.line} role="status" data-part="monitor-status">
+        {status}
+      </p>
+      {listed.length === 0 ? null : (
+        <ul className={styles.list}>
+          {listed.map((session) => (
+            <SessionItem
+              key={session.key}
+              session={session}
+              since={since}
+              folder={session.folder === null ? undefined : folders.get(session.folder)}
+              space={space}
+            />
+          ))}
+        </ul>
       )}
-    </>
+    </section>
+  );
+}
+
+/** Plan usage: each account's limits, with one line for what is not current or not there. */
+export function PlanUsage() {
+  const t = useT();
+  const { view, current, since } = useMonitor();
+  const accounts = view?.picture?.accounts ?? [];
+  const line =
+    view === undefined
+      ? t("computer.usageLooking")
+      : (noteOf(view, t, "usage") ??
+        (!current
+          ? statusOf(view, current, t, since)
+          : view.picture === null
+            ? t("computer.usageLooking")
+            : accounts.length === 0
+              ? t("computer.usageNone")
+              : undefined));
+  // A picture that is not current shows muted: what was used then may have changed.
+  return (
+    <section
+      className={`${styles.part} ${styles.usage}`}
+      data-part="usage"
+      data-stale={!current || undefined}
+    >
+      {line === undefined ? null : (
+        <p className={styles.line} role="status" data-part="usage-status">
+          {line}
+        </p>
+      )}
+      {accounts.length === 0 ? null : (
+        <ul className={styles.list}>
+          {accounts.map((account) => (
+            <AccountItem key={account.key} account={account} since={since} current={current} />
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
