@@ -21,12 +21,18 @@ import {
 } from "./keymap.ts";
 import { VIEWS } from "@ttasks/client/today";
 
-const SCOPES: readonly KeyScope[] = ["page", "go", "list", "field", "composer"];
+const SCOPES: readonly KeyScope[] = ["page", "go", "list", "window", "field", "composer"];
 const ACTIONS = KEYMAP as readonly KeyAction[];
 
-/** Focus is in one of list, field and composer at a time; the page's keys and the views' with each. */
+/**
+ * Focus is in one of list, window, field and composer at a time, but for a composer, which stands
+ * in a window; the page's keys and the views' with each.
+ */
 const everywhere = (scope: KeyScope) => scope === "page" || scope === "go";
-const together = (a: KeyScope, b: KeyScope): boolean => a === b || everywhere(a) || everywhere(b);
+const pair = (a: KeyScope, b: KeyScope, x: KeyScope, y: KeyScope) =>
+  (a === x && b === y) || (a === y && b === x);
+const together = (a: KeyScope, b: KeyScope): boolean =>
+  a === b || everywhere(a) || everywhere(b) || pair(a, b, "window", "composer");
 
 /** The key press that types `binding`, on `target`. */
 function press(binding: Binding, target: EventTarget | null = document.body, extra = {}): KeyPress {

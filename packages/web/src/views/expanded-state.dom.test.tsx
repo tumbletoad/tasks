@@ -25,6 +25,7 @@ import {
   blockedChange,
 } from "../edit/change.ts";
 import type { DetailLog } from "../task/detail.ts";
+import type { WindowStep } from "../window/history.ts";
 import { TaskList } from "./TaskList.tsx";
 import { FakeFrames } from "../../test/fake-frames.ts";
 
@@ -249,7 +250,7 @@ describe("[A5.3.15.web.expanded-state] the expanded task's state holds against t
             fail = reject;
           })
         : Promise.resolve({ view: "sections", as_of: "1.10.01234567", sections: {} });
-    const onExpand = vi.fn<(task: Pick<TaskRow, "ref"> | undefined, gone?: boolean) => void>();
+    const onExpand = vi.fn<(task: Pick<TaskRow, "ref"> | undefined, step?: WindowStep) => void>();
     const tasks = [task(1), task(2)];
     mount(<TaskList view="open" filter={OPEN} empty="" />, { task: "M-999", onExpand });
     apply(snapshot(tasks));
@@ -266,7 +267,7 @@ describe("[A5.3.15.web.expanded-state] the expanded task's state holds against t
     // The outdated lookup fails: no toast's URL change, and the chosen row stays expanded.
     fail(notFound());
     await settle();
-    expect(onExpand.mock.calls.filter(([, gone]) => gone === true)).toEqual([]);
+    expect(onExpand.mock.calls.filter(([, step]) => step === "gone")).toEqual([]);
     expect(expandedOf(tasks[0]?.id ?? "")).toBe("true");
   });
 
@@ -371,7 +372,7 @@ describe("[A5.3.15.web.expanded-state] the expanded task's state holds against t
   });
 
   test("a fresh snapshot without the expanded task, which no longer exists, closes its card and drops it from the URL", async () => {
-    const onExpand = vi.fn<(task: Pick<TaskRow, "ref"> | undefined, gone?: boolean) => void>();
+    const onExpand = vi.fn<(task: Pick<TaskRow, "ref"> | undefined, step?: WindowStep) => void>();
     mount(<TaskList view="open" filter={OPEN} empty="" />, { onExpand });
     apply(snapshot([task(1), task(2)]));
     act(() => {
@@ -381,7 +382,7 @@ describe("[A5.3.15.web.expanded-state] the expanded task's state holds against t
     apply(snapshot([task(2)], 20));
     await settle();
     expect(keys()).toEqual(["t_00002"]);
-    expect(onExpand).toHaveBeenLastCalledWith(undefined, true);
+    expect(onExpand).toHaveBeenLastCalledWith(undefined, "gone");
   });
 
   test("while the expanded task a fresh snapshot left out is read again, its card says so and offers nothing; a failed read is tried again with the minute's read", async () => {
@@ -462,7 +463,7 @@ describe("[A5.3.15.web.expanded-state] the expanded task's state holds against t
             digests.push(reject);
           })
         : Promise.resolve({ view: "sections", as_of: "1.20.01234567", sections: {} });
-    const onExpand = vi.fn<(task: Pick<TaskRow, "ref"> | undefined, gone?: boolean) => void>();
+    const onExpand = vi.fn<(task: Pick<TaskRow, "ref"> | undefined, step?: WindowStep) => void>();
     mount(<TaskList view="open" filter={OPEN} empty="" />, { onExpand });
     apply(snapshot([task(1), task(2)]));
     act(() => {
@@ -482,7 +483,7 @@ describe("[A5.3.15.web.expanded-state] the expanded task's state holds against t
     fail(notFound());
     await settle();
     expect(expandedOf("t_00001")).toBe("true");
-    expect(onExpand.mock.calls.filter(([, gone]) => gone === true)).toEqual([]);
+    expect(onExpand.mock.calls.filter(([, step]) => step === "gone")).toEqual([]);
     const card = windowOf("t_00001");
     expect(card?.querySelector('[data-part="unresolved"]')).toBeNull();
     expect(card?.querySelector('[data-part="composer"]')).not.toBeNull();

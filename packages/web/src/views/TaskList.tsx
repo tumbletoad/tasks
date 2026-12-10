@@ -38,7 +38,7 @@ import { useClock } from "../row/useClock.ts";
 import { useLive, useServes } from "../store/hooks.ts";
 import { useAgentApps, useFollowWrites } from "../task/follow.tsx";
 import { InPanel } from "../panel/context.ts";
-import { useShownTask } from "../task/Tasks.tsx";
+import { useListBeneath, useShownTask } from "../task/Tasks.tsx";
 import css from "./TaskList.module.css";
 
 const styles = classes(css, ["line", "announce"]);
@@ -98,7 +98,8 @@ export function TaskList({
   const { shown: windowTask, actions: windowActions } = useShownTask();
   // The window's task is the current row, also when the address opened it; a list in the side
   // panel keeps its own.
-  const shown = useContext(InPanel) === undefined ? windowTask : undefined;
+  const docked = useContext(InPanel) !== undefined;
+  const shown = docked ? undefined : windowTask;
   const [current, setCurrent] = useState<string | undefined>(shown);
   const [seen, setSeen] = useState(shown);
   if (seen !== shown) {
@@ -134,6 +135,13 @@ export function TaskList({
         : group([...tasks.values()].filter(filter), state.nodes);
     return itemsOf(groups, state.nodes, areaSlots(state.nodes));
   }, [tasks, state.nodes, filter, group, groupsOf]);
+  // The main view's rows, as the list shows them, are the window's way to the next task.
+  const rows = useMemo(
+    () =>
+      docked ? undefined : items.items.flatMap((item) => (item.kind === "row" ? [item.task] : [])),
+    [items, docked],
+  );
+  useListBeneath(rows);
 
   const timed = useMemo(
     () => items.items.some((item) => item.kind === "row" && item.task.due_at !== undefined),
