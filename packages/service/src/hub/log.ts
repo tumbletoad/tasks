@@ -283,7 +283,11 @@ export const EVENTS = {
   // `ttasks setup instances`: [[instance]] entries written or taken out. Counts only, never an ID.
   "config.instances_changed": { lvl: "info", c: "hub", fields: { added: "int", removed: "int" } },
   // Make default or `ttasks space use`: the machine's default space changed. No ID.
-  "config.default_space_set": { lvl: "info", c: "hub", fields: { source: ["ui", "cli"] } },
+  "config.default_space_set": {
+    lvl: "info",
+    c: "hub",
+    fields: { source: ["ui", "cli", "kept"] },
+  },
   // Settings: a machine preference or Open's terminal changed. The key or adapter word only.
   "config.preference_set": {
     lvl: "info",

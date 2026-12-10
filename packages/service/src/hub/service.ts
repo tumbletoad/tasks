@@ -958,6 +958,8 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
         backups: layout.backups,
         defaultSpace: () => defaults.get(),
         clearDefault: (id: string) => defaults.clear(id),
+        makeDefault: (id: string) => defaults.make(id, "kept"),
+        spacesFolder: layout.spaces,
         // What the space verbs do is recorded in machine.toml's [[spaces]] (space-records.ts).
         records: { configDir: layout.config, platform, log },
         manager: {

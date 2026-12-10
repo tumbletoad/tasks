@@ -4,9 +4,9 @@
 //
 // Only an explicit act of the person changes it: "Make default" in the UI (`POST
 // /api/v1/space/default`, the UI's grant is the person) or `ttasks space use <space>` (`space/use`,
-// the user's classes only). Both come here. The one other change keeps the person's choice as it
-// was: making the tutorial beside a machine's one space makes that space the default
-// (page-spaces.ts). The edit goes through `prepareEdit`/`commitEdit`:
+// the user's classes only). Both come here. The one other change keeps what the machine did: with
+// no default, a second space added beside the person's first own space makes that one the default
+// (space-verbs.ts). The edit goes through `prepareEdit`/`commitEdit`:
 // one key set in `[service]`, every other byte of the file kept, written only if
 // the file is still the one checked. The service holds the value it read at start and each value it
 // wrote since (reloading the whole file on change is not built).
@@ -34,8 +34,11 @@ export interface DefaultSpaceOptions {
   readonly known: () => readonly KnownSpace[];
 }
 
-/** Who asked: the UI's Make default, or `ttasks space use`. Logged as a word, nothing else. */
-export type DefaultSource = "ui" | "cli";
+/**
+ * Who asked: the UI's Make default, `ttasks space use`, or a second space that kept the person's
+ * first own space as the default. Logged as a word, nothing else.
+ */
+export type DefaultSource = "ui" | "cli" | "kept";
 
 function refused(reason: EditRefusal): AppError {
   switch (reason) {

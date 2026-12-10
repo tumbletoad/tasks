@@ -50,10 +50,10 @@ describe("[A2.3.1.default-space] Make default and the machine's default space", 
       };
 
       const before = await list();
-      expect(before.default).toBeNull();
       expect(before.spaces.map((s) => s.name).sort()).toEqual(["Mira", "Studio"]);
       const mira = before.spaces.find((s) => s.name === "Mira")?.id ?? "";
-      // Two spaces and no default: an unbound call of the person must name one.
+      // The second space kept the person's first one the default.
+      expect(before.default).toBe(mira);
       const addUnbound = (session: typeof user, n: number) =>
         session.call(
           "op/call",
@@ -66,9 +66,8 @@ describe("[A2.3.1.default-space] Make default and the machine's default space", 
           },
           { timeoutMs: 60_000 },
         );
-      expect(errorOf(await addUnbound(user, 1).catch((e: unknown) => e)).code).toBe(
-        "invalid_input",
-      );
+      const first = (await addUnbound(user, 1)) as { tasks: { ref: string }[] };
+      expect(first.tasks[0]?.ref).toMatch(/^M-\d+$/);
 
       // A page without a token, a body that is not a space ID, a space this machine lacks.
       expect((await post(port, "/api/v1/space/default", { space: studio })).status).toBe(401);
@@ -81,7 +80,7 @@ describe("[A2.3.1.default-space] Make default and the machine's default space", 
         { token },
       );
       expect(unknown.status).toBe(404);
-      expect(machineToml(world)).not.toContain("default_space");
+      expect(machineToml(world)).toContain(`default_space = "${mira}"`);
 
       // Make default: written to machine.toml, named by the list.
       const made = await post(port, "/api/v1/space/default", { space: studio }, { token });
@@ -169,6 +168,40 @@ describe("[A2.3.1.default-space] Make default and the machine's default space", 
         code: "space_unavailable",
       });
       orphan.ws.close();
+    },
+  );
+
+  test(
+    "the person's first own space becomes the default when a second space comes, beside the tutorial too; a space that comes with the app never does by itself",
+    SLOW,
+    async () => {
+      const world = await httpWorld("first-own", {}, { space: false });
+      worlds.push(world);
+      const { token } = await signIn(world);
+      const page = async (path: string, body: unknown): Promise<unknown> => {
+        const reply = await post(world.port(), path, body, { token });
+        expect(reply.status, path).toBe(200);
+        return (JSON.parse(reply.body) as { result: unknown }).result;
+      };
+      const listed = async () => (await page("/api/v1/space/list", {})) as Listed;
+      // The tutorial alone: no default.
+      await page("/api/v1/space/tutorial", {});
+      expect((await listed()).default).toBeNull();
+      // The person's first own space beside it: that one.
+      const user = await world.user();
+      const create = async (name: string, prefix: string) =>
+        (
+          (await user.call(
+            "space/create",
+            { name, path: join(world.root, "s", name.toLowerCase()), ref_prefix: prefix },
+            { timeoutMs: 120_000 },
+          )) as { space: { id: string } }
+        ).space.id;
+      const work = await create("Work", "W");
+      expect((await listed()).default).toBe(work);
+      // A second own space leaves the person's choice as it is.
+      await create("Home", "H");
+      expect((await listed()).default).toBe(work);
     },
   );
 });
