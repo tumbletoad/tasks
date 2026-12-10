@@ -63,6 +63,8 @@ export const isServed = (space: SpaceItem | UnopenedSpace): boolean =>
 export interface NotOpen {
   readonly id?: string;
   readonly name?: string;
+  /** The copy a claim takes, for a space Use it on this computer is offered for. */
+  readonly usable?: string;
   readonly folder?: string;
   readonly action?: PageWay;
   /** `opening`, or another word when the service gave no words of its own. */
@@ -83,17 +85,22 @@ export function notOpen(list: SpaceList): NotOpen[] {
   return [
     ...list.spaces
       .filter((s) => !isServed(s))
-      .map((s) => ({ ...(s.name === "" ? {} : { name: s.name }), ...of(s) })),
+      .map((s) => ({
+        ...(s.name === "" ? {} : { name: s.name }),
+        ...(s.copy !== undefined && usableHere(s, undefined) ? { usable: s.copy } : {}),
+        ...of(s),
+      })),
     ...list.unopened.filter((s) => !isServed(s)).map(of),
   ];
 }
 
 /**
  * Whether Use it on this computer is offered for `space` as a tab shows `copy` (none: whatever copy
- * is served): served read-only because another computer, or an earlier install, used it last.
+ * is listed): another computer, or an earlier install, used it last, and it is read-only here, or
+ * not open while it waits for its upgrade.
  */
 export const usableHere = (space: SpaceItem | undefined, copy: string | undefined): boolean =>
-  space?.state === "read_only" &&
+  (space?.state === "read_only" || space?.state === "unavailable") &&
   space.reason === "not_authority" &&
   space.copy !== undefined &&
   (copy === undefined || copy === space.copy);

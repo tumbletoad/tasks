@@ -1,7 +1,8 @@
 // `/`, what a new tab opens: the machine's default space, at its landing view, or
 // at the task `ttasks open <task>` named. A machine without a default opens its one space; when it
 // has several, or its default is not open, the person chooses, and nothing is chosen for them. A
-// machine with no space open is the first opening (FirstOpening). A tab that closed its own space
+// machine with no space open is the first opening (FirstOpening), led by a space of the person's
+// that did not open, when there is one. A tab that closed its own space
 // says so where it lands, with Open again (closed.tsx).
 import { Link, Navigate, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -86,15 +87,22 @@ export function Landing({
     </p>
   ) : null;
   if (served.length === 0) {
+    // A space of the person's that did not open leads, unless this tab just closed one.
+    const [first, ...rest] = closed;
+    const leads = justClosed === undefined ? first : undefined;
+    const others = leads === undefined ? closed : rest;
     return (
       <FirstOpening
         {...(justClosed === undefined ? {} : { closed: justClosed })}
+        {...(leads === undefined
+          ? {}
+          : { waiting: { space: leads, onOpened: opened, onChanged: changed } })}
         notes={
-          note === null && closed.length === 0 ? null : (
+          note === null && others.length === 0 ? null : (
             <>
               {note}
               <NotOpenNotes
-                spaces={closed}
+                spaces={others}
                 className={styles.line}
                 onOpened={opened}
                 onChanged={changed}
