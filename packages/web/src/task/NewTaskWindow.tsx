@@ -1,7 +1,7 @@
 // The new task's window: a task's frame before the task exists. Its title, brief and description,
 // and the facts one add takes, as the task's chips with the values a new task starts with; where it
 // goes ends the header's path, as a task's reference does. Add task makes it in one write, and the same window then shows
-// the task (window/history.ts). What is typed is kept for the tab (newDraft.ts), so closing the
+// the task (window/history.ts). What is typed is kept for the tab (window/draft.ts), so closing the
 // window, Back and a reload lose none of it; Discard lets it go. The title reads the quick add's
 // shortcuts as they are typed: the words read are marked in it, what they set shows in the fields,
 // and a `#word` offers the projects it can name, as in the quick add. Pictures go in the
@@ -16,7 +16,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type KeyboardEvent,
   type ReactNode,
 } from "react";
 import { requestId } from "../api.ts";
@@ -30,15 +29,15 @@ import { Session } from "../context.ts";
 import { readOnlyReason, readOnlyWhy } from "../edit/read-only.ts";
 import { refusalText } from "../folder/FolderDialog.tsx";
 import { useT } from "../i18n/intl.tsx";
-import { commandHeld } from "../keys/keymap.ts";
-import { useKeyLabel } from "../keys/labels.ts";
 import { EffortIcon, FlagIcon, PersonIcon, StarIcon, StatusIcon } from "../row/icons.tsx";
 import { dayTone, levelMsg } from "../row/model.ts";
 import { sayMsg } from "../row/say.ts";
 import { useClock } from "../row/useClock.ts";
 import { useLive } from "../store/hooks.ts";
 import { BRIEF_MAX, TEXT_MAX, TYPED_MAX } from "../unsent.ts";
-import { useNewTaskWindow } from "../window/history.ts";
+import { useWindowDraft } from "../window/draft.ts";
+import { adds, NewFoot, useGrow } from "../window/NewFoot.tsx";
+import { useNewWindow } from "../window/history.ts";
 import { WindowFrame, WindowOverlay } from "../window/Window.tsx";
 import { ChipMenu, Chips, chipClass } from "./Chip.tsx";
 import { DuePill, longDate } from "./DuePicker.tsx";
@@ -46,12 +45,10 @@ import { NONE, clearEntry, effortMenu, priorityFact, shortDate, statusName } fro
 import {
   addOf,
   byHand,
-  empty,
+  draftName,
+  draftOf,
   emptyDraft,
-  keepDraft,
-  readDraft,
   readTitle,
-  same,
   type Hand,
   type NewDraft,
 } from "./newDraft.ts";
@@ -63,29 +60,9 @@ import { moverOf } from "./WindowPath.tsx";
 import editorCss from "./TextEditor.module.css";
 
 // The task window's own fields, rows and buttons: the two windows are one thing to the person.
-const task = classes(taskCss, [
-  "titleEdit",
-  "typed",
-  "marks",
-  "suggest",
-  "brief",
-  "strip",
-  "button",
-  "hint",
-]);
+const task = classes(taskCss, ["titleEdit", "typed", "marks", "suggest", "brief"]);
 const chip = classes(chipCss, ["facts"]);
 const editor = classes(editorCss, ["box", "row", "field", "pen"]);
-
-/**
- * Enter adds from a one-line field; Ctrl or Cmd with Enter from the description. A key held down
- * adds nothing: its repeats are not a press (Ctrl+Enter held in the top field opens this window).
- */
-const adds = (event: KeyboardEvent, line: boolean): boolean =>
-  event.key === "Enter" &&
-  !event.nativeEvent.isComposing &&
-  !event.nativeEvent.repeat &&
-  !event.shiftKey &&
-  (line || commandHeld(event));
 
 /** The title's words with the shortcuts read in them marked, to lie behind the field. */
 function marked(text: string, chips: readonly Chip[]): ReactNode[] {
@@ -114,27 +91,23 @@ export function NewTaskWindow({
   const { api, live: feed } = useContext(Session);
   const state = useLive();
   const clock = useClock(false);
-  const windows = useNewTaskWindow();
-  const [draft, setDraft] = useState<NewDraft>(() => readDraft(space) ?? emptyDraft(place));
+  const windows = useNewWindow("task");
+  const title = useRef<HTMLInputElement>(null);
+  const kept = useWindowDraft({
+    name: draftName(space),
+    read: draftOf,
+    blank: emptyDraft(place),
+    start: title,
+  });
+  const { draft, setDraft } = kept;
   const [sending, setSending] = useState(false);
   const [dueOpen, setDueOpen] = useState(false);
-  const title = useRef<HTMLInputElement>(null);
   const marks = useRef<HTMLSpanElement>(null);
   const description = useRef<HTMLTextAreaElement>(null);
   const pictures = usePictureField(space, "new", description, draft.description);
   /** The add waits for the pictures the description names to be uploaded. */
   const [waiting, setWaiting] = useState(false);
-  const keyLabel = useKeyLabel();
-  // The description grows with its words, as the task window's does.
-  useLayoutEffect(() => {
-    const area = description.current;
-    if (area === null) return;
-    area.style.height = "auto";
-    area.style.height = `${String(area.scrollHeight + 2)}px`;
-  }, [draft.description]);
-  useEffect(() => {
-    keepDraft(space, draft, place);
-  }, [space, draft, place]);
+  useGrow(description, draft.description);
   const set = (part: Partial<NewDraft>) => {
     setDraft((before) => ({ ...before, ...part }));
   };
@@ -197,7 +170,7 @@ export function NewTaskWindow({
     // The same request ID until an answer comes: an add sent again after a lost answer adds once.
     const sent = { ...draft, request: draft.request ?? requestId() };
     setDraft(sent);
-    keepDraft(space, sent, place);
+    kept.keep(sent);
     setSending(true);
     const one = addOf({ ...readTitle(sent, reading).task, description: placed.words });
     const write = feed.write(
@@ -211,10 +184,8 @@ export function NewTaskWindow({
     );
     write.answer.then(
       (answer) => {
-        if (same(sent, readDraft(space))) {
-          keepDraft(space, undefined, place);
-          pictures.clear();
-        } else placed.went();
+        if (kept.letGo(sent)) pictures.clear();
+        else placed.went();
         const ref = answer.tasks[0]?.ref;
         if (!windows.shown()) say(t("top.added", { where }));
         else if (ref === undefined) windows.close();
@@ -249,24 +220,6 @@ export function NewTaskWindow({
   useEffect(() => {
     if (waiting && !uploading) add();
   });
-  const discard = () => {
-    const before = draft;
-    setDraft(emptyDraft(place));
-    title.current?.focus();
-    // Its Undo is the only way back to the words: kept until closed, in the plain look.
-    say(
-      t("new.discarded"),
-      {
-        label: { id: "toast.undo" },
-        run: () => {
-          keepDraft(space, before, place);
-          setDraft(before);
-        },
-      },
-      { plain: true },
-    );
-  };
-
   const statuses = state.scales.statuses;
   // Without a project or a chosen status the task is New: every status, Open too, is a choice.
   const status = shown.status ?? (shown.place === undefined ? undefined : "open");
@@ -538,31 +491,19 @@ export function NewTaskWindow({
           </div>
         }
         foot={
-          <div className={task.strip}>
-            <button
-              type="button"
-              className={task.button}
-              data-part="new-add"
-              data-default=""
-              aria-disabled={!canAdd}
-              onClick={add}
-            >
-              {t("new.add")}
-              <kbd className={task.hint} aria-hidden="true">
-                {keyLabel({ key: "Enter" })}
-              </kbd>
-            </button>
-            {sending || empty(draft, place) ? null : (
-              <button
-                type="button"
-                className={task.button}
-                data-part="new-discard"
-                onClick={discard}
-              >
-                {t("new.discard")}
-              </button>
-            )}
-          </div>
+          <NewFoot
+            part="new"
+            label={t("new.add")}
+            ready={canAdd}
+            onAdd={add}
+            onDiscard={
+              sending || kept.blank
+                ? undefined
+                : () => {
+                    kept.discard(t("new.discarded"));
+                  }
+            }
+          />
         }
       />
     </WindowOverlay>

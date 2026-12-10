@@ -16,8 +16,10 @@ Water the plants every saturday #garden
 A schedule there starts with `every`, `each`, `daily`, `weekly`, `monthly`, `yearly` or
 `weekdays`, and the chip under the field reads it back before you press Enter.
 
-The Routines view has **New routine**, which takes the schedule in its own field. You can also
-turn a task you already have into a routine: open its Due date and choose **Repeat…**.
+**New routine**, under the lists of the Routines view, opens a window laid out as a new task's:
+write the routine's title and its schedule, which is read back under it as you type. Enter adds it.
+The window keeps your draft if you leave it, until you press **Add routine** or **Discard**. You can
+also turn a task you already have into a routine: open its Due date and choose **Repeat…**.
 
 Schedules TTasks understands include:
 
@@ -44,9 +46,9 @@ or **Paused**, and choosing the other pauses it or starts it again. **Finish rou
 
 ## A routine an agent does
 
-When an agent app is set up for background runs, a new routine asks **Who does it**. Choose **An
-agent** and write what it does each time, such as "Read my new mail and add a task for what needs
-me". The chip under the words chooses the agent, its model and reasoning, Fast and Ultracode, and
+When an agent app is set up for background runs, the new routine's window has a **Who does it**
+chip. Choose **An agent** and write what it does each time, such as "Read my new mail and add a
+task for what needs me". The chip beside it chooses the agent, its model and reasoning, Fast and Ultracode, and
 what its runs may do, as the chip beside [Run](./background-runs.md) does: a small model for a
 routine that runs every day costs less of your plan. At each time TTasks starts that agent on it
 in the background, and **Run now** starts it at once, both with that choice. The routine's window

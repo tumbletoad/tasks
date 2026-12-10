@@ -1,6 +1,5 @@
-// A new task while it is written in its window: kept per space for the tab (kept.ts) as soon as
-// anything in it differs from an empty one, so closing the window, Back and a reload lose nothing
-// the person typed or chose. It is added in one write.
+// A new task while it is written in its window, kept as every new thing's is (window/draft.ts). It
+// is added in one write.
 //
 // Its title is kept as typed: the quick add's shortcuts in it set the fields as the person types
 // (readTitle), and the task's title is what they leave. A field the person sets by hand is theirs:
@@ -14,6 +13,7 @@ import {
 } from "@ttasks/client/capture";
 import type { Client } from "@ttasks/contracts/generated/client.ts";
 import { tabKept, type Kept } from "../kept.ts";
+import { keepKept, readKept } from "../window/draft.ts";
 
 /** A field the title's words can set. */
 export type Hand = Exclude<ChipKind, "repeat">;
@@ -44,7 +44,8 @@ export interface NewDraft {
 
 type AddDraft = Parameters<Client["task"]["add"]>[0]["tasks"][number];
 
-const nameOf = (space: string) => `new.${space}`;
+/** Its name in the tab's keeping. */
+export const draftName = (space: string) => `new.${space}`;
 const LINES = ["place", "status", "due", "effort", "blocked_on", "request"] as const;
 
 export const emptyDraft = (place: string | undefined): NewDraft => ({
@@ -54,28 +55,8 @@ export const emptyDraft = (place: string | undefined): NewDraft => ({
   place,
 });
 
-/** The draft as written down: what it holds, without what holds nothing, in one order. */
-const written = (draft: NewDraft): string =>
-  JSON.stringify(
-    Object.fromEntries(
-      Object.entries(draft)
-        .filter(([, value]) => value !== "" && value !== undefined)
-        .sort(([a], [b]) => a.localeCompare(b)),
-    ),
-  );
-
-/** Nothing typed or chosen: the draft the window would open with from `place`. */
-export const empty = (draft: NewDraft, place: string | undefined): boolean =>
-  written(draft) === written(emptyDraft(place));
-
-/** The same words and choices. */
-export const same = (a: NewDraft, b: NewDraft | undefined): boolean =>
-  b !== undefined && written(a) === written(b);
-
-export function readDraft(space: string, kept: Kept = tabKept): NewDraft | undefined {
-  const value = kept.json(nameOf(space));
-  if (typeof value !== "object" || value === null) return undefined;
-  const o = value as Record<string, unknown>;
+/** A kept draft read by its shape. */
+export function draftOf(o: Record<string, unknown>): NewDraft {
   const text = (key: string) => (typeof o[key] === "string" ? o[key] : "");
   const draft: Record<string, unknown> = {
     title: text("title"),
@@ -93,6 +74,9 @@ export function readDraft(space: string, kept: Kept = tabKept): NewDraft | undef
   return draft as unknown as NewDraft;
 }
 
+export const readDraft = (space: string, kept: Kept = tabKept): NewDraft | undefined =>
+  readKept(draftName(space), draftOf, kept);
+
 /** Keeps the draft, or lets it go when it holds nothing a person typed or chose. */
 export function keepDraft(
   space: string,
@@ -100,8 +84,7 @@ export function keepDraft(
   place: string | undefined,
   kept: Kept = tabKept,
 ): void {
-  const value = draft === undefined || empty(draft, place) ? undefined : written(draft);
-  if (kept.read(nameOf(space)) !== value) kept.keep(nameOf(space), value);
+  keepKept(draftName(space), draft, emptyDraft(place), kept);
 }
 
 /** The field set by hand, which its kind's words no longer set. */

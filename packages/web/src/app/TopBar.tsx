@@ -40,7 +40,7 @@ import { Refresh } from "../routine/Refresh.tsx";
 import { keepDraft, readDraft } from "../task/newDraft.ts";
 import { NewTaskWindow } from "../task/NewTaskWindow.tsx";
 import { windowShown } from "../window/address.ts";
-import { useNewTaskWindow } from "../window/history.ts";
+import { useNewWindow } from "../window/history.ts";
 import { pathText } from "../task/PlacePath.tsx";
 import { CopyIcon } from "../row/icons.tsx";
 import { sayMsg } from "../row/say.ts";
@@ -260,7 +260,7 @@ export function TopBar({
   /** Of those, the ones the service took: they wait only for the feed. */
   const taken = useRef(new Set<string>());
   const mounted = useRef(false);
-  const windows = useNewTaskWindow();
+  const windows = useNewWindow("task");
   const windowOpen = useRouterState({ select: (s) => windowShown(s.location) === "new" });
   const welcomed = useRouterState({ select: (s) => s.location.state.welcomed === true });
 

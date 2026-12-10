@@ -164,7 +164,7 @@ test.describe("[A7.calm.page.e2e] The page does not move under the person", () =
     await picture(page, "project-window-folder.png");
   });
 
-  test("a routine made in the page's own form, due today, offers Skip in its window", async ({
+  test("a routine made in its window, due today, offers Skip in its window", async ({
     page,
     tree: world,
   }) => {
@@ -174,14 +174,16 @@ test.describe("[A7.calm.page.e2e] The page does not move under the person", () =
     await showsSpace(page, tree.name);
     const main = page.getByRole("main");
     await main.locator('[data-part="routine-new"]').click();
-    await main.locator('[data-part="routine-new-title"]').fill(title);
-    await main.locator('[data-part="routine-new-schedule"]').fill("every day");
-    await picture(page, "routine-form.png");
-    await main.locator('[data-part="routine-new-save"]').click();
-    const item = main.locator('[data-part="routine"]').filter({ hasText: title });
-    await expect(item).toBeVisible({ timeout: SLOW_MS });
-    await item.locator('[data-part="routine-open"]').click();
+    const made = page.locator('[data-part="window-dialog"][data-ref="new-routine"]');
+    await made.locator('[data-part="new-routine-title"]').fill(title);
+    await made.locator('[data-part="new-routine-schedule"]').fill("every day");
+    await picture(page, "routine-new.png");
+    await made.locator('[data-part="new-routine-add"]').click();
+    // Made, the window is the routine's.
     const window = page.locator('[data-part="window-dialog"]');
+    await expect(window.locator('[data-part="routine-title"]')).toHaveValue(title, {
+      timeout: SLOW_MS,
+    });
     const skip = window.locator('[data-part="routine-skip"]');
     await expect(skip).toBeVisible();
     await picture(page, "routine-window-skip.png");

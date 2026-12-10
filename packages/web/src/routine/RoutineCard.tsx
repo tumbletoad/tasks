@@ -63,13 +63,14 @@ import { Thread } from "../task/Thread.tsx";
 import { keepTextDraft, pageLeaving, readTextDraft, BRIEF_MAX, TITLE_MAX } from "../unsent.ts";
 import { toolClass, WindowFrame, WindowOverlay, type FrameMove } from "../window/Window.tsx";
 import { FilesOf, usePanel } from "../panel/context.ts";
-/** An agent's words: as many as a run's request holds. */
-const WORDS_MAX = 16_000;
 
 import setupCss from "../app/Setup.module.css";
 import cardCss from "../task/Task.module.css";
 import css from "./Routine.module.css";
 import { dimMotion, surfaceMotion } from "../theme/motion.ts";
+
+/** An agent's words: as many as a run's request holds. */
+export const WORDS_MAX = 16_000;
 
 const styles = classes(css, [
   "words",
