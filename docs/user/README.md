@@ -8,7 +8,8 @@ Each page answers one question and reads in a few minutes. Read them in order th
 
 ## Start
 
-- [Install TTasks](./install.md): the one line that installs it, and your first start.
+- [Install TTasks](./install.md): the one line that installs it, your first start, and the
+  tutorial.
 
 ## Every day
 
