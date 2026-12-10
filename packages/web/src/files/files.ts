@@ -3,9 +3,9 @@
 // and are shown from `blob:` addresses. A file's ID always names the
 // same bytes, so what was read is kept for the tab, never more than KEPT_BYTES, and a read nobody
 // waits for any more is dropped.
-import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { FILES_PER_CALL } from "@ttasks/contracts/limits";
 import type { Api } from "../api.ts";
+import { asked } from "../store/asked.ts";
 
 /** A file as an entry lists it. */
 export interface EntryFile {
@@ -155,106 +155,12 @@ export function saveBlob(blob: Blob, name: string): void {
   }, 60_000);
 }
 
-/** What the space holds of the files texts name by ID, for the tab: null where it holds none. */
-interface Facts {
-  readonly known: Map<string, EntryFile | null>;
-  readonly asked: Set<string>;
-  /** IDs whose last question failed: they read as text until an answer comes. */
-  readonly missed: Set<string>;
-  readonly listeners: Set<() => void>;
-  version: number;
-}
-
-const facts = new WeakMap<Api, Facts>();
-
-/** Where there is no service to ask: a text drawn outside a space's session. */
-const NO_FACTS: Facts = {
-  known: new Map(),
-  asked: new Set(),
-  missed: new Set(),
-  listeners: new Set(),
-  version: 0,
-};
-
-function factsOf(api: Api): Facts {
-  let found = facts.get(api);
-  if (found === undefined) {
-    found = {
-      known: new Map(),
-      asked: new Set(),
-      missed: new Set(),
-      listeners: new Set(),
-      version: 0,
-    };
-    facts.set(api, found);
-  }
-  return found;
-}
-
-/**
- * Asks the service about the IDs it has not answered for yet; an ID never names other bytes, so an
- * answer is kept. A question that failed is asked again when a text naming the ID is drawn again.
- */
-function ask(api: Api, of: Facts, ids: readonly string[]): void {
-  const fresh = [...new Set(ids)].filter((id) => !of.known.has(id) && !of.asked.has(id));
-  for (let at = 0; at < fresh.length; at += FILES_PER_CALL) {
-    const part = fresh.slice(at, at + FILES_PER_CALL);
-    for (const id of part) of.asked.add(id);
-    const settle = (files: readonly EntryFile[] | undefined) => {
-      for (const id of part) {
-        of.asked.delete(id);
-        if (files === undefined) {
-          of.missed.add(id);
-        } else {
-          of.missed.delete(id);
-          of.known.set(id, files.find((file) => file.id === id) ?? null);
-        }
-      }
-      of.version += 1;
-      for (const listener of [...of.listeners]) listener();
-    };
-    api.client.file.list({ files: part }).then(
-      (said) => {
-        settle(said.files);
-      },
-      () => {
-        settle(undefined);
-      },
-    );
-  }
-}
-
 /**
  * The files the IDs name, as the space holds them: undefined while it is asked, null for an ID
  * the space has no file for.
  */
-export function useFileFacts(
-  api: Api | undefined,
-  ids: readonly string[],
-): ReadonlyMap<string, EntryFile | null> {
-  const of = api === undefined ? NO_FACTS : factsOf(api);
-  const key = ids.join(",");
-  const version = useSyncExternalStore(
-    (listener) => {
-      of.listeners.add(listener);
-      return () => {
-        of.listeners.delete(listener);
-      };
-    },
-    () => of.version,
-    () => of.version,
-  );
-  useEffect(() => {
-    if (api !== undefined && key !== "") ask(api, of, key.split(","));
-  }, [api, of, key]);
-  return useMemo(() => {
-    const out = new Map<string, EntryFile | null>();
-    for (const id of key === "" ? [] : key.split(",")) {
-      const known = of.known.get(id);
-      if (known !== undefined) out.set(id, known);
-      else if (of.missed.has(id)) out.set(id, null);
-    }
-    return out;
-    // `version` is when the tab learned more.
-  }, [of, key, version]);
-}
+export const useFileFacts = asked<EntryFile>(
+  async (api, ids) =>
+    new Map((await api.client.file.list({ files: [...ids] })).files.map((file) => [file.id, file])),
+  FILES_PER_CALL,
+);

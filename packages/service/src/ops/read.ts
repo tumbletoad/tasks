@@ -675,6 +675,34 @@ export async function readTitles(
   );
 }
 
+// The asked references of the space's prefix, by number; another prefix names nothing here.
+const HELD: Statement = {
+  sql:
+    "WITH asked AS (SELECT x.value AS ref, CAST(substr(x.value, length(s.ref_prefix) + 2) AS " +
+    "INTEGER) AS num FROM json_each($refs) x JOIN space s ON s.one = 1 " +
+    "WHERE x.value LIKE s.ref_prefix || '-%') " +
+    "SELECT a.ref, n.kind, n.title FROM asked a JOIN main.tasks t ON t.ref = a.num " +
+    "JOIN main.nodes n ON n.id = t.id WHERE n.kind = 'task' OR n.deleted_at IS NULL " +
+    "UNION ALL SELECT a.ref, 'page' AS kind, p.title FROM asked a JOIN main.pages p ON p.ref = a.num",
+  mode: "all",
+};
+
+/**
+ * What the references name that a link can open: a task (also finished or in the Trash), a page
+ * (its screen says when it is in the Trash) or a routine out of the Trash, with its title.
+ */
+export async function readHeld(
+  reader: WorkerConnection,
+  refs: readonly string[],
+): Promise<{ ref: string; kind: "task" | "page" | "routine"; title: string }[]> {
+  const [rows] = await snapshot(reader, [HELD], { refs: JSON.stringify(refs) });
+  return (rows as Row[]).map((row) => ({
+    ref: String(row["ref"]),
+    kind: row["kind"] === "page" ? "page" : row["kind"] === "routine" ? "routine" : "task",
+    title: String(row["title"]),
+  }));
+}
+
 /** A task's reference by its ID, or undefined when there is no such task. */
 export async function readTaskRef(
   reader: WorkerConnection,

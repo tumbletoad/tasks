@@ -550,6 +550,7 @@ const VERIFIED = new Set([
   "entry.edit 0",
   "file.get 0",
   "file.list 0",
+  "ref.list 0",
   "task.finish 0",
   "task.finish 1",
   "task.reopen 0",
@@ -673,6 +674,11 @@ function meaning(entry: string, value: Value): unknown {
         type: file["type"],
         size: file["size"],
       }));
+    case "ref.list":
+      // The examples before it may retitle the world's tasks: what each reference names counts.
+      return (value["refs"] as Value[])
+        .map((held) => `${String(held["ref"])} ${String(held["kind"])}`)
+        .sort();
     case "file.get":
       // The copy is in this machine's state folder, under the file's own name.
       return {

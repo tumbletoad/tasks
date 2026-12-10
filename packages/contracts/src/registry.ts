@@ -17,6 +17,7 @@ import { pageTrashed } from "./entries/page-trashed.ts";
 import { fileGet } from "./entries/file-get.ts";
 import { fileList } from "./entries/file-list.ts";
 import { pageWrite } from "./entries/page-write.ts";
+import { refList } from "./entries/ref-list.ts";
 import { prefsManage } from "./entries/prefs-manage.ts";
 import { receiptGet } from "./entries/receipt-get.ts";
 import { routineManage } from "./entries/routine-manage.ts";
@@ -76,6 +77,7 @@ export const registry = [
   // After M-14's note carries a file in the world.
   fileGet,
   fileList,
+  refList,
 ] as const satisfies readonly AnyEntry[];
 
 type Registry = (typeof registry)[number];

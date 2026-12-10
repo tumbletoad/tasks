@@ -401,6 +401,7 @@ export const READ_ENTRIES: ReadonlySet<string> = new Set([
   "page.history",
   "page.read",
   "page.trashed",
+  "ref.list",
   "receipt.get",
   "space.status",
   "task.finished",
