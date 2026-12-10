@@ -100,7 +100,7 @@ test.describe("[A5.3.3.e2e.sidebar-width] the side menu's width is dragged at it
     await widthIs(page, 1024 - 640);
     await expect(handle).toHaveAttribute("aria-valuemax", String(1024 - 640));
     // A click that does not move the edge keeps nothing, and leaves the handle to the keys.
-    await page.getByRole("textbox", { name: "New task" }).focus();
+    await page.getByRole("textbox", { name: "Search" }).focus();
     await handle.click();
     await expect(handle).toBeFocused();
     await page.setViewportSize({ width: 1440, height: 900 });

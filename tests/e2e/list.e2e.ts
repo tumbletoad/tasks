@@ -217,7 +217,7 @@ test.describe("[A7.3.12.m5-03.e2e.scroll-5000] 5,000 rows in the real store", ()
     // Rows above the viewport keep the scroll anchored: a task is added at the top (the area's
     // tasks without a project come before its projects), and the first visible row stays where
     // it was.
-    await page.getByRole("textbox", { name: "New task" }).focus();
+    await page.getByRole("textbox", { name: "Search" }).focus();
     const anchor = await firstVisible(page);
     const height = () => list.evaluate((element) => element.style.getPropertyValue("--k-h"));
     const tall = await height();

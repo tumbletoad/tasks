@@ -4,7 +4,7 @@
 // person types. Made-up text.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { eachTheme, picture, showsSpace, signIn } from "./page.ts";
+import { quickAdd, eachTheme, picture, showsSpace, signIn } from "./page.ts";
 import { SLOW_MS } from "./world.ts";
 
 const titles = (page: Page) => page.locator('main [data-row-line] [data-part="title"]');
@@ -116,7 +116,7 @@ test.describe("[A7.keys.views.e2e] g and a view's letter go to that view", () =>
     // A key after g that is no view's is what it always is: n is a new task.
     await page.keyboard.press("g");
     await page.keyboard.press("n");
-    await expect(page.getByRole("textbox", { name: "New task" })).toBeFocused();
+    await expect(page.locator('[data-ref="new"] [data-part="new-title"]')).toBeFocused();
     await expect(page).toHaveURL(/\/new$/u);
     await expect(hint("open")).toBeHidden();
   });
@@ -202,7 +202,7 @@ test.describe("[A7.keys.views.e2e] g and a view's letter go to that view", () =>
     const hint = menu(page).locator('a[data-view="open"] kbd');
     await page.keyboard.press("g");
     await expect(hint).toBeVisible();
-    await page.getByRole("textbox", { name: "New task" }).click();
+    await page.getByRole("textbox", { name: "Search" }).click();
     await expect(hint).toBeHidden();
     await page.locator("main").focus();
     await page.keyboard.press("o");
@@ -215,8 +215,7 @@ test.describe("[A7.keys.views.e2e] g and a view's letter go to that view", () =>
   }) => {
     await signIn(page, world, `/s/${world.mira.id}/inbox`);
     await showsSpace(page, world.mira.name);
-    await page.keyboard.press("n");
-    const field = page.getByRole("textbox", { name: "New task" });
+    const field = await quickAdd(page);
     await expect(field).toBeFocused();
     await page.keyboard.type("go to the bank");
     await expect(field).toHaveValue("go to the bank");

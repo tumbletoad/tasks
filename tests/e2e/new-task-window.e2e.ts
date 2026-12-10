@@ -3,6 +3,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import {
+  quickAdd,
   axeFound,
   chip,
   choose,
@@ -19,7 +20,8 @@ import { SLOW_MS, type World } from "./world.ts";
 
 const newWindow = (page: Page): Locator =>
   page.locator('[data-part="window-dialog"][data-ref="new"]');
-const field = (page: Page): Locator => page.getByRole("textbox", { name: "New task" });
+/** The top field once it has given its words away: empty, and searching again. */
+const search = (page: Page): Locator => page.getByRole("textbox", { name: "Search" });
 
 /** The Home project's screen, from the side menu. */
 async function home(page: Page, world: World): Promise<void> {
@@ -114,13 +116,14 @@ test.describe("[A7.3.12.new-task.e2e.add] A new task written in its window", () 
     const tag = test.info().project.name;
     await signIn(page, world, `/s/${world.mira.id}/inbox`);
     await showsSpace(page, world.mira.name);
-    await field(page).fill(`Call the plumber (${tag}) p2 #home`);
-    await field(page).press("ControlOrMeta+Enter");
+    const field = await quickAdd(page);
+    await field.fill(`Call the plumber (${tag}) p2 #home`);
+    await field.press("ControlOrMeta+Enter");
     const win = newWindow(page);
     await expect(win.locator('[data-part="new-title"]')).toHaveValue(`Call the plumber (${tag})`);
     await expect(chip(win, "priority")).toHaveText("P2");
     await expect(win.locator('[data-part="window-path"]')).toHaveText("Home");
-    await expect(field(page)).toHaveValue("");
+    await expect(search(page)).toHaveValue("");
     // The words keep across Close, Back and a reload.
     await win.locator('[data-part="window-close"]').click();
     await expect(win).toHaveCount(0);
@@ -144,6 +147,24 @@ test.describe("[A7.3.12.new-task.e2e.add] A new task written in its window", () 
     await expect(win.locator('[data-part="new-discard"]')).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(win).toHaveCount(0);
+  });
+
+  test("New task takes the quick add's words into the window and ends the quick add, as Ctrl+Enter does", async ({
+    page,
+    world,
+  }) => {
+    await signIn(page, world, `/s/${world.mira.id}/inbox`);
+    await showsSpace(page, world.mira.name);
+    const field = await quickAdd(page);
+    await field.fill("Sweep the porch");
+    await page.keyboard.press("Tab");
+    await expect(page.locator('[data-part="top-new"]')).toBeFocused();
+    await page.keyboard.press("Enter");
+    const win = newWindow(page);
+    await expect(win.locator('[data-part="new-title"]')).toHaveValue("Sweep the porch");
+    await page.keyboard.press("Escape");
+    await expect(win).toHaveCount(0);
+    await expect(search(page)).toHaveValue("");
   });
 
   test("a task checked off in the window it was written in leaves the list once the window closes", async ({
@@ -218,18 +239,20 @@ test.describe("[A7.3.12.new-task.e2e.draft] What a person typed or set in the ne
     await expect(win).toHaveCount(0);
 
     // Shortcuts alone, with no title left.
-    await field(page).fill("p1 tomorrow");
-    await field(page).press("ControlOrMeta+Enter");
+    const field = await quickAdd(page);
+    await field.fill("p1 tomorrow");
+    await field.press("ControlOrMeta+Enter");
     await expect(chip(win, "priority")).toHaveText("P1");
     await expect(win.locator('[data-part="due"]')).not.toHaveAccessibleName(/No date/u);
-    await expect(field(page)).toHaveValue("");
+    await expect(search(page)).toHaveValue("");
     await win.locator('[data-part="new-discard"]').click();
     await page.keyboard.press("Escape");
     await expect(win).toHaveCount(0);
 
     // The star is carried, and schedule words stay in the title as typed.
-    await field(page).fill("Water the ferns every Saturday *");
-    await field(page).press("ControlOrMeta+Enter");
+    await quickAdd(page);
+    await field.fill("Water the ferns every Saturday *");
+    await field.press("ControlOrMeta+Enter");
     await expect(win.locator('[data-part="new-title"]')).toHaveValue(
       "Water the ferns every Saturday",
     );
@@ -246,7 +269,7 @@ test.describe("[A7.3.12.new-task.e2e.draft] What a person typed or set in the ne
     });
     await signIn(page, world, `/s/${world.mira.id}/inbox`);
     await showsSpace(page, world.mira.name);
-    await field(page).fill("Hold the key down");
+    await (await quickAdd(page)).fill("Hold the key down");
     await page.keyboard.down("ControlOrMeta");
     await page.keyboard.down("Enter");
     await page.keyboard.down("Enter");
