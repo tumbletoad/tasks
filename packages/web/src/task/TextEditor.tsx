@@ -151,17 +151,26 @@ export function useEditing(
 }
 
 /**
- * The words to show of a text the person just saved: the saved ones until the text read next
- * differs from the one they were saved over, then the text as read.
+ * The words to show of a text the person just saved: the saved ones until the text is read again,
+ * then the text as read. `at` is where the feed was when the text was read: a read at another point
+ * replaces the saved words even when it brings back the ones they were saved over, as after a save
+ * and its Undo that both came before the next read.
  */
-export function useSaved(text: string): readonly [string, (words: string | undefined) => void] {
-  const [saved, setSaved] = useState<{ readonly over: string; readonly words: string }>();
-  if (saved !== undefined && saved.over !== text) setSaved(undefined);
-  const shown = saved !== undefined && saved.over === text ? saved.words : text;
+export function useSaved(
+  text: string,
+  at: string | undefined,
+): readonly [string, (words: string | undefined) => void] {
+  const [saved, setSaved] = useState<{
+    readonly over: string;
+    readonly at: string | undefined;
+    readonly words: string;
+  }>();
+  const holds = saved !== undefined && saved.over === text && saved.at === at;
+  if (saved !== undefined && !holds) setSaved(undefined);
   return [
-    shown,
+    holds ? saved.words : text,
     (words) => {
-      setSaved(words === undefined ? undefined : { over: text, words });
+      setSaved(words === undefined ? undefined : { over: text, at, words });
     },
   ];
 }
