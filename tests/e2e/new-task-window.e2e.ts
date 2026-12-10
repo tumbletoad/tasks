@@ -379,7 +379,7 @@ test.describe("[A7.3.12.new-task.e2e.shortcuts] The new task's title reads the q
     await expect(marks(win)).toHaveCount(0);
 
     // Words typed later do not overwrite a field set by hand; a schedule is never read.
-    await title.press("End");
+    await title.press(LINE_END);
     await title.pressSequentially(" p3 tomorrow every monday #garden");
     await expect(marks(win)).toHaveText(["#garden"]);
     await expect(chip(win, "priority")).toHaveText("P2");
