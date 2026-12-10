@@ -38,6 +38,8 @@ export interface RoutineLook {
   readonly times: () => Pick<RunLimits, "wallMs" | "idleMs">;
   /** The models an instance offers, as its program last listed them; undefined while not known. */
   readonly models: (instance: string) => readonly RunModel[] | undefined;
+  /** Whether the instance's models are asked for the first time now. */
+  readonly asking: (instance: string) => boolean;
 }
 
 /**
@@ -87,11 +89,12 @@ export async function claimRoutines(served: ServedSpace, look: RoutineLook): Pro
     const id = String(row["id"]);
     const ref = formatTaskRef(prefix, Number(row["ref"]));
     const adapter = runAdapter(instance);
-    const { permission, ...asks } = routineRun(
-      routineChoiceOf(row["choice"]),
-      adapter,
-      look.models(instance.id),
-    );
+    const choice = routineChoiceOf(row["choice"]);
+    const models = look.models(instance.id);
+    // Just after a start, the first ask of the models decides whether the model chosen is still
+    // offered: a time missed overnight would otherwise ask for a model gone since, and fail.
+    if (choice?.model !== undefined && models === undefined && look.asking(instance.id)) continue;
+    const { permission, ...asks } = routineRun(choice, adapter, models);
     const result = await writer.submit({
       space_id: space,
       request_id: claimRequestId(id, Number(row["due_at"]), Number(row["attempts"]) + 1),

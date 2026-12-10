@@ -112,15 +112,17 @@ test.describe("[A5.routines.e2e.undo] Undo takes back what a person chose for a 
       agent: CODEX_INSTANCE.key,
       words: "Read the new mail and add a task for what needs me.",
     });
-    await expect(chip(window, "routine-who")).toHaveText(CODEX_INSTANCE.label, {
-      timeout: SLOW_MS,
-    });
-    await choose(window, "routine-who", CODEX_OTHER.label);
-    await expect(chip(window, "routine-who")).toHaveText(CODEX_OTHER.label, { timeout: SLOW_MS });
+    await expect(chip(window, "agent")).toHaveText(CODEX_INSTANCE.label, { timeout: SLOW_MS });
+    // The prompt bar's picker: another agent, then the menu closed.
+    await chip(window, "agent").click();
+    await page
+      .locator('[data-part="agent-accounts"]')
+      .getByRole("option", { name: "other", exact: true })
+      .click();
+    await page.keyboard.press("Escape");
+    await expect(chip(window, "agent")).toHaveText(CODEX_OTHER.label, { timeout: SLOW_MS });
     await expect(toast(page)).toHaveText("Changed");
     await toastAction(page).click();
-    await expect(chip(window, "routine-who")).toHaveText(CODEX_INSTANCE.label, {
-      timeout: SLOW_MS,
-    });
+    await expect(chip(window, "agent")).toHaveText(CODEX_INSTANCE.label, { timeout: SLOW_MS });
   });
 });

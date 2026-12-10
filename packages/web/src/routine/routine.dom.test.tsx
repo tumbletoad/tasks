@@ -803,3 +803,164 @@ describe("[A5.routines.web.agent-line] an agent's routine's line: who does it an
     expect(said()).toEqual(["working now"]);
   });
 });
+
+describe("[A5.routines.web.choice] an agent's routine chooses its model and access in the prompt bar's picker, in its form and its window", () => {
+  const CODEX = {
+    key: "codex-work",
+    app: "Codex",
+    label: "Codex · work",
+    target: "codex-cli",
+    runs: true as const,
+    models: [
+      { id: "model-small", name: "Small", efforts: ["low", "high"] },
+      { id: "model-large", name: "Large" },
+    ],
+  };
+  const settle = () =>
+    act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  const click = (target: Element | null | undefined) => {
+    act(() => {
+      target?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 1 }));
+      target?.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 1 }));
+      target?.dispatchEvent(
+        new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }),
+      );
+    });
+  };
+  /** A pick of a model in the agent chip's menu, by its ID. */
+  const pickModel = async (id: string) => {
+    click(container.querySelector('[data-part="agent"]'));
+    await settle();
+    click(document.querySelector(`[data-part="agent-models"] [role="option"][data-key="${id}"]`));
+    await settle();
+  };
+  const chipSays = () =>
+    container.querySelector('[data-part="agent"]')?.getAttribute("aria-label") ?? undefined;
+
+  test("the window's chip names the routine's model; a pick is saved with its agent, and a model gone since is said under the chips", async () => {
+    const changed: unknown[] = [];
+    const api = { client: {}, unserved: new Unserved() } as unknown as Api;
+    const live = new Live({
+      api,
+      route: { space: "sp_0123456789abcdefghjkmnpqrs" },
+      build: "",
+      onSpace: () => undefined,
+      onSignedOut: () => undefined,
+      frames: new FakeFrames(),
+    });
+    act(() => {
+      live.store.push({
+        type: "snapshot",
+        space: { id: "sp_0123456789abcdefghjkmnpqrs", name: "Mira", ref_prefix: "M" },
+        cursor: { epoch: 1, incarnation: "ai_0123456789abcdefghjkmnpq", seq: 10 },
+        tasks: [],
+        nodes: nodesOf("sp_0123456789abcdefghjkmnpqrs"),
+        instances: [CODEX],
+      });
+      live.store.flush();
+    });
+    const cardActions = {
+      ...actions,
+      finish: () => undefined,
+      toTask: () => undefined,
+      trash: () => undefined,
+      change: (_r: RoutineRow, change: unknown) => {
+        changed.push(change);
+        return Promise.resolve(true);
+      },
+      text: () => Promise.resolve(),
+    };
+    const show = (r: RoutineRow) => {
+      act(() => {
+        root.render(
+          <I18n>
+            <Session.Provider value={{ api, live }}>
+              <RoutineCard
+                routine={r}
+                read={undefined}
+                failed={false}
+                clock={CLOCK}
+                actions={cardActions}
+                onClose={() => undefined}
+              />
+            </Session.Provider>
+          </I18n>,
+        );
+      });
+    };
+    const mail = { title: "Read the mail", by: "codex-work", words: "Read the new mail." };
+    show(routine({ ...mail, choice: { model: "model-small", effort: "low" } }));
+    expect(chipSays()).toBe("Agent: work · Small, Low");
+    expect(container.querySelector('[data-part="routine-model-gone"]')).toBeNull();
+    await pickModel("model-large");
+    expect(changed).toEqual([{ agent: "codex-work", choice: { model: "model-large" } }]);
+    // Until the routine has it, the chip shows the pick.
+    expect(chipSays()).toBe("Agent: work · Large");
+
+    show(routine({ ...mail, choice: { model: "model-old", permission: "read-only" } }));
+    expect(chipSays()).toBe("Agent: Codex · work, Read only");
+    expect(container.querySelector('[data-part="routine-model-gone"]')?.textContent).toBe(
+      "Codex · work no longer offers model-old: its runs use the default model until you choose another.",
+    );
+  });
+
+  test("the form's An agent opens its words with the picker under them, and Make sends the agent with its choice", async () => {
+    const made: unknown[] = [];
+    act(() => {
+      root.render(
+        <I18n>
+          <NewRoutine
+            space="sp_0123456789abcdefghjkmnpqrs"
+            clock={CLOCK}
+            instances={[CODEX]}
+            onMake={(title, rule, agent) => {
+              made.push({ title, rule, agent });
+              return Promise.resolve(true);
+            }}
+          />
+        </I18n>,
+      );
+    });
+    click(container.querySelector('[data-part="routine-new"]'));
+    const set = (part: string, value: string) => {
+      const element = container.querySelector<
+        HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+      >(`[data-part="${part}"]`);
+      if (element === null) throw new Error(`no ${part}`);
+      act(() => {
+        Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), "value")?.set?.call(
+          element,
+          value,
+        );
+        element.dispatchEvent(
+          new Event(element instanceof HTMLSelectElement ? "change" : "input", { bubbles: true }),
+        );
+      });
+    };
+    set("routine-new-title", "Read the mail");
+    set("routine-new-schedule", "weekdays at 8");
+    expect(container.querySelector('[data-part="agent"]')).toBeNull();
+    set("routine-new-who", "agent");
+    // Until it chooses, the agent's runs take the app's default model and full access.
+    expect(chipSays()).toBe("Agent: Codex · work");
+    set("routine-new-words", "Read my new mail and add a task for what needs me.");
+    await pickModel("model-small");
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[data-part="routine-new-save"]')?.click();
+      await Promise.resolve();
+    });
+    expect(made).toEqual([
+      {
+        title: "Read the mail",
+        rule: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=8;BYMINUTE=0",
+        agent: {
+          key: "codex-work",
+          words: "Read my new mail and add a task for what needs me.",
+          choice: { model: "model-small" },
+        },
+      },
+    ]);
+  });
+});

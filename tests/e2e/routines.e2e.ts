@@ -573,13 +573,14 @@ test.describe("[A5.routines.e2e.agent] a routine an agent does, made on the page
     await main(page).locator('[data-part="routine-new"]').click();
     await field("title").fill(typed.title);
     await field("schedule").fill(typed.schedule);
-    await field("who").selectOption({ label: CODEX_INSTANCE.label });
+    await field("who").selectOption({ label: "An agent" });
     await field("words").fill(typed.words);
     const holds = async () => {
       await expect(field("title")).toHaveValue(typed.title, { timeout: SLOW_MS });
       await expect(field("schedule")).toHaveValue(typed.schedule);
       await expect(field("preview")).toHaveText("Every Friday");
-      await expect(field("who")).toHaveValue(CODEX_INSTANCE.key);
+      await expect(field("who")).toHaveValue("agent");
+      await expect(main(page).locator('[data-part="agent"]')).toHaveText(CODEX_INSTANCE.label);
       await expect(field("words")).toHaveValue(typed.words);
     };
     // To the Library to check a detail, and back by the side menu: the form is as it was left.
@@ -611,15 +612,21 @@ test.describe("[A5.routines.e2e.agent] a routine an agent does, made on the page
     await main(page).locator('[data-part="routine-new"]').click();
     await main(page).locator('[data-part="routine-new-title"]').fill(MAIL);
     await main(page).locator('[data-part="routine-new-schedule"]').fill("every day at 7");
-    await main(page)
-      .locator('[data-part="routine-new-who"]')
-      .selectOption({ label: CODEX_INSTANCE.label });
+    await main(page).locator('[data-part="routine-new-who"]').selectOption({ label: "An agent" });
     const save = main(page).locator('[data-part="routine-new-save"]');
     // An agent's routine takes its words before it is made.
     await expect(save).toBeDisabled();
     await main(page)
       .locator('[data-part="routine-new-words"]')
       .fill("Read the new mail and add a task for what needs me.");
+    // The chip under the words is the prompt bar's: its agent, and the model its runs start with.
+    await expect(main(page).locator('[data-part="agent"]')).toHaveText(CODEX_INSTANCE.label);
+    await main(page).locator('[data-part="agent"]').click();
+    await page
+      .locator('[data-part="agent-models"]')
+      .getByRole("option", { name: "Plain" })
+      .click({ timeout: SLOW_MS });
+    await expect(main(page).locator('[data-part="agent"]')).toHaveText("test · Plain");
     await save.click();
     const line = item(page, MAIL);
     await expect(line).toContainText(`Every day at 07:00 · ${CODEX_INSTANCE.label}`, {
@@ -635,7 +642,7 @@ test.describe("[A5.routines.e2e.agent] a routine an agent does, made on the page
     await nextRun(page, world, ref, () => moveTo(page, world, 1));
     await ended();
     const opened = await card(page, MAIL);
-    await expect(chip(opened, "routine-who")).toHaveText(CODEX_INSTANCE.label);
+    await expect(chip(opened, "agent")).toHaveText("test · Plain");
     await expect(opened.locator('[data-part="routine-words"]')).toContainText(
       "Read the new mail and add a task for what needs me.",
     );
@@ -674,6 +681,28 @@ test.describe("[A5.routines.e2e.agent] a routine an agent does, made on the page
           await picture(shot, name("card"), { fullPage: true });
           expect(await sideways(shot)).toBe(0);
           expect(await axeFound(shot, ['[data-part="window-dialog"]'])).toEqual([]);
+          // The chip's menu over the window: the model the routine's runs start with.
+          await chip(routineWindow(shot), "agent").click();
+          await expect(shot.locator('[data-part="agent-menu"]')).toBeVisible();
+          await picture(shot, name("card-menu"));
+          expect(await axeFound(shot, ['[data-part="agent-menu"]'])).toEqual([]);
+          await shot.keyboard.press("Escape");
+          await closeWindow(shot);
+          // The new routine's form, an agent's, with the chip under its words.
+          await main(shot).locator('[data-part="routine-new"]').click();
+          await main(shot).locator('[data-part="routine-new-title"]').fill("Plan the week");
+          await main(shot).locator('[data-part="routine-new-schedule"]').fill("every monday at 7");
+          await main(shot)
+            .locator('[data-part="routine-new-who"]')
+            .selectOption({ label: "An agent" });
+          await main(shot)
+            .locator('[data-part="routine-new-words"]')
+            .fill("Look at my week and plan what matters most.");
+          await main(shot).locator('[data-part="routine-new-form"]').scrollIntoViewIfNeeded();
+          await picture(shot, name("form"), { fullPage: true });
+          expect(await sideways(shot)).toBe(0);
+          expect(await axeFound(shot, ["main"])).toEqual([]);
+          await main(shot).getByRole("button", { name: "Cancel" }).click();
           await shot.goto(`${world.origin}/s/${tree.id}/today`);
           await expect(main(shot).locator('[data-part="today-routines"]')).toContainText(MAIL, {
             timeout: SLOW_MS,
@@ -706,9 +735,7 @@ test.describe("[A5.routines.e2e.agent-activity] a routine's run in Activity", ()
     await main(page).locator('[data-part="routine-new"]').click();
     await main(page).locator('[data-part="routine-new-title"]').fill(TIDY);
     await main(page).locator('[data-part="routine-new-schedule"]').fill("every day at 8");
-    await main(page)
-      .locator('[data-part="routine-new-who"]')
-      .selectOption({ label: CODEX_INSTANCE.label });
+    await main(page).locator('[data-part="routine-new-who"]').selectOption({ label: "An agent" });
     await main(page)
       .locator('[data-part="routine-new-words"]')
       .fill("Move what is older than a month to the archive.");
@@ -780,7 +807,7 @@ test.describe("[A5.routines.e2e.refresh] Refresh in the top bar: made by its fir
     await expect(page).toHaveURL(new RegExp(`/s/${tree.id}/today\\?routine=`));
     const opened = routineWindow(page);
     await expect(opened).toBeVisible({ timeout: SLOW_MS });
-    await expect(chip(opened, "routine-who")).toHaveText(CODEX_INSTANCE.label);
+    await expect(chip(opened, "agent")).toHaveText(CODEX_INSTANCE.label);
     await expect(opened.locator('[data-part="routine-words"]')).toContainText(
       "Bring my tasks up to date",
     );

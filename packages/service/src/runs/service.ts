@@ -517,6 +517,7 @@ export class RunService {
       machine: this.#options.machine,
       times: () => timeLimits(this.#settings()),
       models: (instance: string) => this.models(instance),
+      asking: (instance: string) => this.asking(instance),
     };
     for (const space of open) {
       void claimRoutines(space, look).then(
@@ -728,6 +729,11 @@ export class RunService {
    */
   models(instance: string): readonly RunModel[] | undefined {
     return this.#models?.of(instance);
+  }
+
+  /** Whether the instance's models are asked for the first time now (InstanceModels.asking). */
+  asking(instance: string): boolean {
+    return this.#models?.asking(instance) ?? false;
   }
 
   /** Asks each instance that runs whose models are due (InstanceModels.askDue). */

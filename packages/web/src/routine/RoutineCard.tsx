@@ -19,6 +19,7 @@ import { localDate } from "@ttasks/contracts/day";
 import { parseRepeat } from "@ttasks/contracts/repeat";
 import { formatRule, parseRule } from "@ttasks/contracts/schedule";
 import { trail, type RoutineRow, type TaskRow } from "@ttasks/client/store";
+import type { Instance } from "@ttasks/contracts/runs";
 import { formatDay, type Clock } from "@ttasks/client/today";
 import { AppMark } from "../app/AppMark.tsx";
 import { classes } from "../app/css.ts";
@@ -42,6 +43,14 @@ import { LoopIcon, type RoutineActions } from "./Routine.tsx";
 import { ChipMenu, Chips, chipClass, Still } from "../task/Chip.tsx";
 import chipCss from "../task/Chips.module.css";
 import { runners } from "../task/runs.ts";
+import { AgentPicker } from "../task/AgentPicker.tsx";
+import {
+  goneModel,
+  keptChoice,
+  modelName,
+  routineRunChoice,
+  type RunChoice,
+} from "../row/launch.ts";
 import { runOf, whenOf, whoOf } from "./model.ts";
 import { AreaPicker } from "../task/AreaPicker.tsx";
 import { NoteComposer } from "../task/Composer.tsx";
@@ -393,6 +402,7 @@ export function RoutineCard({
               </Chips>
               <div className={styles.lines}>
                 {active ? schedule.lines : null}
+                {active && agent !== undefined ? <Gone routine={routine} agent={agent} /> : null}
                 <Unsaved task={routine.id} field="under" />
               </div>
             </div>
@@ -934,7 +944,11 @@ function OnRequest({ routine, clock }: { readonly routine: RoutineRow; readonly 
   );
 }
 
-/** Who does an agent's routine: one of this computer's agents that run in the background, or the one it has. */
+/**
+ * Who does an agent's routine and what each run starts with: the prompt bar's picker over this
+ * computer's agents that run in the background. A pick is saved at once, and the picker shows it
+ * until the routine has it or the save is refused. An agent that is not set up here can only be swapped for one that is.
+ */
 function Who({
   routine,
   actions,
@@ -945,9 +959,29 @@ function Who({
   const t = useT();
   const { instances } = useLive();
   const save = useSave(routine, actions);
+  const [held, setHeld] = useState<RunChoice>();
+  useEffect(() => {
+    setHeld(undefined);
+  }, [routine.id, routine.version]);
   const agents = runners(instances);
   const agent = instances.find((i) => i.key === routine.by);
   const named = whoOf(routine, instances, t);
+  if (agent !== undefined && agents.includes(agent)) {
+    return (
+      <AgentPicker
+        list={agents}
+        choice={held ?? routineRunChoice(agent, routine.choice)}
+        onChoose={(next) => {
+          setHeld(next);
+          void actions
+            .change(routine, { agent: next.instance.key, choice: keptChoice(next) })
+            .then((saved) => {
+              if (!saved) setHeld(undefined);
+            });
+        }}
+      />
+    );
+  }
   return (
     <ChipMenu
       part="routine-who"
@@ -965,6 +999,18 @@ function Who({
         save({ agent: key });
       }}
     />
+  );
+}
+
+/** The model a routine chose that its agent no longer offers: its runs take the app's default. */
+function Gone({ routine, agent }: { readonly routine: RoutineRow; readonly agent: Instance }) {
+  const t = useT();
+  const model = goneModel(agent, routine.choice);
+  if (model === undefined) return null;
+  return (
+    <p className={styles.preview} data-part="routine-model-gone">
+      {t("routine.modelGone", { model: modelName(agent, model), agent: agent.label })}
+    </p>
   );
 }
 

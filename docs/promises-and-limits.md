@@ -86,10 +86,10 @@ lists only what is built; each section ends with its limits.
 - A routine is one task that comes back: checking it off logs that time and shows the next, and Undo
   takes it back. Missed times leave one to do, never a pile. Finishing it for good is its own
   action; the Trash and archiving pause it, and Restore brings it back still paused.
-- An agent's routine runs at its time with the agent and the words you chose, and a time is done
-  only when the agent says it did the work. A time missed while the computer was off runs once when
-  it is back, and a run that could not start is tried again every 15 minutes. Only you make, change,
-  pause or finish one.
+- An agent's routine runs at its time with the agent, the words, the model and the access you chose,
+  and a time is done only when the agent says it did the work. A time missed while the computer was
+  off runs once when it is back, and a run that could not start is tried again every 15 minutes.
+  Only you make, change, pause or finish one.
 - A routine made a task again keeps its reference, words and notes.
 - Refresh runs only when you press it, until you put it on a schedule.
 
@@ -98,6 +98,8 @@ lists only what is built; each section ends with its limits.
 - A routine counts its days in the time zone it was made in.
 - An agent's routine runs only while TTasks runs on this computer, so a missed time can run too late
   to be useful.
+- A model the agent app no longer offers leaves the routine's runs on the app's default model, and
+  its window says so. An app that cannot list its models is asked for the model as chosen.
 - Refresh's agent is told only to read your mail, calendar and other sources, but it keeps the
   rights its account has there: TTasks cannot stop it sending or changing something.
 
@@ -366,8 +368,8 @@ lists only what is built; each section ends with its limits.
 
 - Where the system gives a run no process group, a program the agent started may outlive Stop.
 - A crash during a run keeps its answer as of the agent's last finished message.
-- A routine's run, and a run from `ttasks run` without `--access`, has full access and the app's
-  own options.
+- A run from `ttasks run` without `--access` has full access and the app's own options; on an
+  agent's routine it has the routine's.
 - A read-only or edits-only run still uses the other MCP servers of your own setup as that setup
   allows; one of them that writes can change a file.
 - Continue opens a run's conversation with the access of that app's Open, which can be more than
