@@ -21,6 +21,7 @@ import { runServe } from "../../packages/service/src/hub/serve.ts";
 import { DEFAULT_DRIVER, StorageWorker } from "../../packages/storage/src/index.ts";
 import { twoTerminalsHost } from "../../packages/service/test/harness.ts";
 import { fakeTtam } from "../../packages/testkit/src/index.ts";
+import { nodeStartEnv } from "../../packages/testkit/src/fake-agents.ts";
 import type { TerminalReply, TerminalRequest } from "./fake-terminal.ts";
 
 const ui = process.env["E2E_UI"];
@@ -36,8 +37,9 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   if (line === "stop") process.emit("SIGTERM", "SIGTERM");
 });
 
-// The agent apps the page finds: a scratch home and the fake agents' environment (first-run.ts),
-// else an empty home with nothing on its PATH, so no test ever looks at a real agent app.
+// The agent apps the page finds and the runs start: a scratch home and the fake agents'
+// environment (first-run.ts), else an empty home with nothing on its PATH, so no test ever looks
+// at a real agent app or a real home.
 const tasksHome = process.env["TTASKS_HOME"];
 if (tasksHome === undefined) {
   process.stderr.write("TTASKS_HOME must be set\n");
@@ -112,7 +114,10 @@ const code = await runServe({
   },
   agentApps: {
     home: agentHome,
-    env: agentEnv === undefined ? { PATH: "" } : (JSON.parse(agentEnv) as Record<string, string>),
+    env:
+      agentEnv === undefined
+        ? { ...nodeStartEnv(), PATH: "" }
+        : (JSON.parse(agentEnv) as Record<string, string>),
   },
   ...(monitor === undefined
     ? {}

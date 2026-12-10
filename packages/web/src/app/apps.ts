@@ -49,6 +49,8 @@ export interface AppRow {
   readonly open: Part | undefined;
   readonly tools: Part | undefined;
   readonly ready: Ready | undefined;
+  /** The key of its instance once machine.toml has one: where its settings are. */
+  readonly instance: string | undefined;
 }
 
 /**
@@ -209,6 +211,7 @@ export function viewOf(value: unknown): AppsView {
         open: partOf(row["open"]),
         tools: partOf(row["tools"]),
         ready: readyOf(row["ready"]),
+        instance: text(row["instance"], 40),
       },
     ];
   });
