@@ -1,100 +1,84 @@
 {
   "made_at": "0958f63ca",
-  "machine": {
-    "id": "m_0000000000000000000000000z",
-    "name": "Fixture machine"
-  },
-  "space": "sp_5ha8y06mgk8thhfwqhf8re48rx",
   "sent": [
     {
-      "caller": "user",
-      "op": "task.add",
+      "at": 1795770000000,
+      "command": "tasks.add",
       "input": {
         "tasks": [
           {
-            "title": "Fix the gate",
-            "under": "Garden",
+            "title": "Fixture stays waiting",
             "status": "waiting",
-            "waiting_on": "the smith"
+            "waiting_on": "Fixture Two"
           }
-        ],
-        "request_id": "older-waiting-0001"
+        ]
       }
     },
     {
-      "caller": "user",
-      "op": "task.add",
+      "at": 1795770000000,
+      "command": "tasks.add",
       "input": {
         "tasks": [
           {
-            "title": "Paint the shed",
-            "under": "Yard"
+            "title": "Fixture done while waiting",
+            "status": "waiting",
+            "waiting_on": "Fixture Three"
           }
-        ],
-        "request_id": "older-waiting-0002"
+        ]
       }
     },
     {
-      "caller": "user",
-      "op": "task.update",
+      "at": 1795856400000,
+      "command": "task.finish",
       "input": {
-        "task": "M-2",
+        "task": "t_2mrprz0ynr7xjm4f6z4z225whj",
+        "outcome": "Fixture outcome."
+      }
+    },
+    {
+      "at": 1795856400000,
+      "command": "tasks.add",
+      "input": {
+        "tasks": [
+          {
+            "title": "Fixture names someone",
+            "waiting_on": "Fixture Four"
+          }
+        ]
+      }
+    },
+    {
+      "at": 1795942800000,
+      "command": "tasks.add",
+      "input": {
+        "tasks": [
+          {
+            "title": "Fixture waits",
+            "inbox": true
+          }
+        ]
+      }
+    },
+    {
+      "at": 1796029200000,
+      "command": "task.patch",
+      "input": {
+        "task": "t_435x8qn4yz8tft2vp2rj3qd3jn",
         "set": {
           "status": "waiting",
-          "waiting_on": "the paint shop"
-        },
-        "request_id": "older-waiting-0003"
+          "waiting_on": "Fixture One"
+        }
       }
     },
     {
-      "caller": "user",
-      "op": "task.add",
+      "at": 1796202000000,
+      "command": "task.patch",
       "input": {
-        "tasks": [
-          {
-            "title": "Order posts",
-            "under": "Garden",
-            "status": "waiting"
-          }
-        ],
-        "request_id": "older-waiting-0004"
-      }
-    },
-    {
-      "caller": "user",
-      "op": "task.update",
-      "input": {
-        "task": "M-3",
+        "task": "t_435x8qn4yz8tft2vp2rj3qd3jn",
         "set": {
+          "inbox": false,
           "status": "open"
-        },
-        "request_id": "older-waiting-0005"
-      }
-    },
-    {
-      "caller": "user",
-      "op": "task.add",
-      "input": {
-        "tasks": [
-          {
-            "title": "Ask about the hedge",
-            "under": "Garden",
-            "waiting_on": "the neighbour"
-          }
-        ],
-        "request_id": "older-waiting-0006"
-      }
-    },
-    {
-      "caller": "agent",
-      "op": "task.add",
-      "input": {
-        "tasks": [
-          {
-            "title": "Sweep the yard"
-          }
-        ],
-        "request_id": "older-waiting-0007"
+        }
       }
     }
   ]

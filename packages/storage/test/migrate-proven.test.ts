@@ -10,7 +10,7 @@ import type { CheckedDriver } from "../src/startup-check.ts";
 import { backupsBeside, readFacts, writeCommits } from "./backup-helpers.ts";
 import { openSpaceWith } from "../src/space.ts";
 import { checkedDriver, createFixtureSpace, tempFolders } from "./space-helpers.ts";
-import { STEPS_1_3 } from "./stand-in-steps.ts";
+import { STEPS_1_4 } from "./stand-in-steps.ts";
 
 const folders = tempFolders("migrate-proven");
 
@@ -18,7 +18,7 @@ afterEach(() => {
   folders.cleanup();
 });
 
-/** A tree space as this build makes it, which a build with the made-up 1.3 migrates. */
+/** A tree space as this build makes it, which a build with the made-up 1.4 migrates. */
 async function treeSpace(): Promise<string> {
   const { folder } = await createFixtureSpace(folders.make());
   await writeCommits(folder, 3, "s");
@@ -60,7 +60,7 @@ describe("[A1.5.migration.proven-barrier] an upgrade starts only behind a backup
         folder,
         { backupDir: backupsBeside(folder) },
         {
-          steps: STEPS_1_3,
+          steps: STEPS_1_4,
           backup: {
             at: (point) => {
               if (point === "copied") strayTableInSnapshot(checked, backups);
@@ -72,19 +72,19 @@ describe("[A1.5.migration.proven-barrier] an upgrade starts only behind a backup
     expect(outcome.stage).toBe("backup");
     expect(outcome.error.code).toBe("BACKUP_FAILED");
     expect(outcome.error.message).toMatch(
-      /^The barrier backup before the migration to 1\.3 failed, so nothing was migrated\. The space stays at 1\.2\./,
+      /^The barrier backup before the migration to 1\.4 failed, so nothing was migrated\. The space stays at 1\.3\./,
     );
     expect(outcome.error.message).not.toContain(folder);
     // Nothing changed in the space.
     const after = await readFacts(folder);
-    expect(after.userVersion).toBe(1002);
+    expect(after.userVersion).toBe(1003);
     expect(after.space.lastSeq).toBe(before.space.lastSeq);
     expect(after.counts).toEqual(before.counts);
     // The backup that does not restore stays, as every published backup does, and the scratch
     // copy of its trial restore is gone.
     expect(listBackups(backups).backups.map((b) => b.sidecar?.kind)).toEqual(["pre-migrate"]);
     expect(readdirSync(backups).filter((name) => name.startsWith(".backup.tmp-"))).toEqual([]);
-    const reader = openSpaceWith(checked, folder, { role: "reader" }, { steps: STEPS_1_3 });
+    const reader = openSpaceWith(checked, folder, { role: "reader" }, { steps: STEPS_1_4 });
     expect(reader.readOnlyReasons).toEqual(["older_revision"]);
     reader.conn.close();
   });
@@ -100,12 +100,12 @@ describe("[A1.5.migration.proven-barrier] an upgrade starts only behind a backup
         checked,
         folder,
         { backupDir: backupsBeside(folder) },
-        { steps: STEPS_1_3, backup: { freeBytes } },
+        { steps: STEPS_1_4, backup: { freeBytes } },
       ),
     );
     expect(calls).toBe(2);
     expect(outcome.stage).toBe("backup");
     expect(outcome.error.code).toBe("BUNDLE_LIMIT_EXCEEDED");
-    expect((await readFacts(folder)).userVersion).toBe(1002);
+    expect((await readFacts(folder)).userVersion).toBe(1003);
   });
 });
