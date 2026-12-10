@@ -1010,6 +1010,8 @@ A7.3.3.check.browser
 A7.3.3.check.budget
 A7.3.3.check.selection
 A7.3.3.check.wasm-wrappers
+A7.3.3.demo.built
+A7.3.3.demo.day
 A7.3.3.docs.markdown-map
 A7.3.3.gen.freshness
 A7.3.3.lint.custom-rules
@@ -1023,6 +1025,7 @@ A7.3.3.seed.fresh
 A7.3.3.seed.kinds
 A7.3.3.seed.named
 A7.3.3.seed.whole
+A7.3.3.seed.yours
 A7.3.3.verify.base
 A7.3.3.verify.lint-complete
 A7.3.3.verify.selection
@@ -1039,6 +1042,7 @@ A7.keys.reach-list.e2e
 A7.keys.views.e2e
 A7.keys.waiting
 A7.site.brand
+A7.site.demo
 A7.site.docs
 A7.site.install
 A7.site.pages

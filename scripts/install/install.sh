@@ -18,10 +18,11 @@
 #   --verifier <tool>  ssh-keygen or openssl: the tool that checks the signature. Default:
 #                      ssh-keygen (OpenSSH 8.1 or later) when it is there, else openssl (3.0 or
 #                      later). Each accepts only a signature by a key pinned below.
-#   --sample           a test or rehearsal build also makes a space to try it on, "Sample" in
-#                      spaces/sample of the data, unless that folder is there already. A release
-#                      refuses it. A sample cut off halfway (the install killed) leaves a hidden
-#                      .sample.creating-* folder there, which nothing opens or removes.
+#   --sample           a test or rehearsal build also makes two spaces to try it on, the test
+#                      sample "Sample" and the demo "Maren", in spaces/sample and spaces/maren of
+#                      the data, each unless its folder is there already. A release refuses it. A
+#                      space cut off halfway (the install killed) leaves a hidden .<folder>.creating-*
+#                      folder there, which nothing opens or removes.
 #
 # What it needs, all part of a usual Linux or macOS: a POSIX sh, uname, id, mkdir, mktemp, cp, mv,
 # ln, rm, rmdir, cat, wc, cut, tail, tr, sed, awk, grep, find, sort, cmp, readlink, base64, gzip and

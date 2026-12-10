@@ -10,30 +10,10 @@
 // the portal project and of that task, two launches and two runs; then a knowledge page, a
 // routine, a page and a task with its run in the Trash, and the project "Odd corners" with
 // awkward rows, so that one sample puts every table through an upgrade.
-import { getRandomValues, randomBytes } from "node:crypto";
-import { existsSync, rmSync } from "node:fs";
-import { join } from "node:path";
-import { makeDir } from "@ttasks/files";
+import { newId, type Id, type RunResultRow } from "@ttasks/storage";
 import type { IntentState } from "@ttasks/contracts/launches";
-import {
-  CheckedDriver,
-  createSpace,
-  DEFAULT_DRIVER,
-  isSearchObject,
-  loadDriver,
-  moveIntoPlace,
-  newId,
-  openSpace,
-  StorageError,
-  TreeSpaceWriter,
-  type Credential,
-  type Id,
-  type IdPrefix,
-  type MachineInfo,
-  type RunResultRow,
-  type WriteResult,
-} from "@ttasks/storage";
-import type { RunState } from "@ttasks/contracts/runs";
+import type { MachineInfo } from "@ttasks/storage";
+import { buildSpace, Builder, type SeededSpace, type StepMore } from "./builder.ts";
 import { Rng } from "./rng.ts";
 import {
   CONTEXTS,
@@ -111,31 +91,9 @@ export interface MiraOptions {
   oddCorners?: boolean;
 }
 
-export interface SeededSpace {
-  folder: string;
-  /** The space's authority machine, which registered itself on the first open. */
-  machine: Id<"m">;
-  /** Rows per table. */
-  counts: Record<string, number>;
-}
-
-let checked: Promise<CheckedDriver> | undefined;
-
-/** The default driver, through the start-up check, once per process. */
-const checkedDriver = (): Promise<CheckedDriver> =>
-  (checked ??= loadDriver(DEFAULT_DRIVER).then((driver) => CheckedDriver.check(driver)));
-
-/** One of the tree's commands, as a request names it. */
-interface Command {
-  readonly command: string;
-  readonly input: Record<string, unknown>;
-}
-
 /**
- * Builds the Mira sample as a tree space at `<spacesRoot>/<its name in lower case>`. The folder must not exist yet. It
- * is built in a hidden folder beside it and moved into place once closed, so the folder never holds
- * part of a sample: one that an interrupted run leaves is named as a create's leftover. Returns the
- * folder and the rows per table.
+ * Builds the Mira sample as a tree space at `<spacesRoot>/<its name in lower case>`, which must not
+ * exist yet, and returns the folder and the rows per table.
  */
 export async function seedMira(
   spacesRoot: string,
@@ -145,19 +103,8 @@ export async function seedMira(
   if (!Number.isSafeInteger(taskCount) || taskCount < 1 || taskCount > MAX_TASKS) {
     throw new RangeError(`tasks is an integer from 1 to ${String(MAX_TASKS)}`);
   }
-  const slug = (options.name ?? MIRA.name).toLowerCase();
-  const folder = join(spacesRoot, slug);
-  if (existsSync(folder)) throw new StorageError("SPACE_EXISTS", "A space folder is already there");
-  // A space's folder is named by its slug, so the sample is built under a hidden folder.
-  const hidden = join(spacesRoot, `.${slug}.creating-${randomBytes(8).toString("hex")}`);
-  try {
-    makeDir(hidden, 0o700, { recursive: false });
-    const seeded = await fill(join(hidden, slug), taskCount, options);
-    moveIntoPlace(join(hidden, slug), folder);
-    return { ...seeded, folder };
-  } finally {
-    rmSync(hidden, { recursive: true, force: true });
-  }
+  const name = options.name ?? MIRA.name;
+  return buildSpace(spacesRoot, name.toLowerCase(), (folder) => fill(folder, taskCount, options));
 }
 
 /** Builds the sample at `folder`, which must not exist yet, and closes it. */
@@ -167,113 +114,56 @@ async function fill(
   options: MiraOptions,
 ): Promise<Omit<SeededSpace, "folder">> {
   const rng = new Rng(`mira-tree:${options.seed ?? DEFAULT_SEED}`);
-  const random = (bytes: Uint8Array): void => {
-    rng.fill(bytes);
-  };
-  const id = <P extends IdPrefix>(prefix: P): Id<P> => newId(prefix, random);
   const start = options.now === undefined ? FIXTURE_START : startOf(options.now, taskCount);
-  const driver = await checkedDriver();
   // Drawn either way, so a given machine changes nothing else the seed draws.
-  const drawn = newId("m", random);
-  const machine = options.machine?.id ?? drawn;
+  const drawn = newId("m", (bytes) => {
+    rng.fill(bytes);
+  });
   const os = options.machine?.os ?? MIRA.machine.os;
   const name = options.name ?? MIRA.name;
-  const version = options.appVersion === undefined ? {} : { appVersion: options.appVersion };
-  const created = createSpace(driver, folder, {
+  const b = await Builder.open(folder, {
     name,
-    ownerLabel: MIRA.owner,
+    owner: MIRA.owner,
     refPrefix: name.charAt(0).toUpperCase(),
-    machineId: machine,
-    now: () => start,
-    // Drawn from the seed either way, so fresh IDs change nothing else the seed draws.
-    random: (bytes) => {
-      rng.fill(bytes);
-      if (options.fresh === true) getRandomValues(bytes);
+    machine: {
+      id: options.machine?.id ?? drawn,
+      name: options.machine?.name ?? MIRA.machine.name,
+      os,
     },
-    ...version,
+    start,
+    rng,
+    fresh: options.fresh === true,
+    appVersion: options.appVersion,
+    scope: "mira",
+    // Every commit is some minutes after the one before.
+    tick: (builder) => {
+      builder.now += rng.range(1, 90) * 60_000;
+    },
   });
-  const space = created.space.spaceId;
-  const { conn } = openSpace(driver, created.folder, { role: "writer", ...version });
-  // No flush per commit while the sample is built: nobody uses the hidden folder, and a sample
-  // that a crash cut short is thrown away. FULL comes back before the close, whose checkpoint then
-  // flushes the finished sample once.
-  conn.pragma("synchronous", "OFF");
-  // Every commit is some minutes after the one before.
-  let now = start;
-  const writer = new TreeSpaceWriter(
-    conn,
-    { id: machine, name: options.machine?.name ?? MIRA.machine.name, os },
-    () => now,
-  );
   try {
-    writer.registerMachine();
-    const credential = (
-      principal: Id<"ac">,
-      kind: "human" | "agent",
-      scope: string,
-    ): Credential => ({
-      scope_id: scope,
-      principal_id: principal,
-      actor_kind: kind,
-      machine_id: machine,
-      origin: kind === "human" ? "cli" : "mcp",
-    });
-    const human = credential(created.actors.human, "human", "cli:mira");
-    // An agent is recorded under the label its instance's tools connection gives it, as it first
-    // connects; its instance is a bookkeeping column.
-    const agents = ["codex-work", "claude-work"].map((instance) => {
-      const agent = writer.actor("agent", `agent:${instance}`);
-      conn
-        .prepare("UPDATE actors SET instance_id = $instance WHERE id = $id")
-        .run({ instance, id: agent });
-      return credential(agent, "agent", `grant:${instance}`);
-    });
-    /** The as_of of the last answer: what a request with a base saw. */
-    let seen: string | undefined;
-    /** One of the tree's commands, or several as one request, as the service or the page sends them. */
-    const send = (
-      actor: Credential,
-      sent: Command | { commands: Command[] },
-      base = false,
-    ): WriteResult => {
-      now += rng.range(1, 90) * 60_000;
-      const result = writer.submit({
-        space_id: space,
-        request_id: id("op").slice(3),
-        actor,
-        ...sent,
-        ...(base && seen !== undefined ? { base: seen } : {}),
-      });
-      // A random patch can set the values a task already has: then nothing changes.
-      if (result.status !== "applied" && result.status !== "unchanged") {
-        throw new Error(`a sample request was ${result.status}: ${result.error?.code ?? ""}`);
-      }
-      seen = result.as_of;
-      return result;
-    };
-    /**
-     * A note or a log entry on a task, as the service sends one, under `request`: right after what
-     * came before.
-     */
-    const note = (
-      actor: Credential,
-      task: string,
-      input: Record<string, unknown>,
-      request: string,
-    ): void => {
-      const result = writer.submit({
-        space_id: space,
-        request_id: request,
-        actor,
-        command: "note.add",
-        input: { task, ...input },
-      });
-      if (result.status !== "applied") {
-        throw new Error(`a sample note was ${result.status}: ${result.error?.code ?? ""}`);
-      }
-      seen = result.as_of;
-    };
+    sampleRows(b, rng, taskCount, start, os, options);
+    return b.close();
+  } catch (error) {
+    b.abandon();
+    throw error;
+  }
+}
 
+/** Every row of the sample, request by request. */
+function sampleRows(
+  b: Builder,
+  rng: Rng,
+  taskCount: number,
+  start: number,
+  os: MachineInfo["os"],
+  options: MiraOptions,
+): void {
+  const { conn, human } = b;
+  const id = <P extends Parameters<Builder["id"]>[0]>(prefix: P): Id<P> => b.id(prefix);
+  const send = b.send.bind(b);
+  const note = b.note.bind(b);
+  const agents = ["codex-work", "claude-work"].map((instance) => b.agent(instance));
+  {
     // Two projects at the top, and three projects in them.
     const areas = [
       { id: id("p"), title: "Lumen" },
@@ -371,7 +261,7 @@ async function fill(
         const kind = rng.pick(LOG_KINDS);
         // Drawn in the order the sample always drew them: the words, then the time.
         const body = rng.pick(LOGS);
-        now += rng.range(1, 90) * 60_000;
+        b.now += rng.range(1, 90) * 60_000;
         note(agent, taskId, { body, kind }, id("op").slice(3));
       }
       if (i === 0 || rng.chance(0.25)) {
@@ -407,10 +297,7 @@ async function fill(
     // claims and settles, and the same task through Claude Code's link, which the service loses
     // track of in a restart; she runs it in Codex · work, which succeeds, and queues a second run
     // that she takes out of the queue.
-    const ui: Credential = { ...human, scope_id: "ui:mira", origin: "ui" };
-    /** A launch's or a run's record, as the page's execution store writes it. */
-    const page = (command: string, input: Record<string, unknown>): string =>
-      String(send(ui, { command, input }).results[0]?.id);
+    const page = b.page.bind(b);
     const opened = tasks.find((t) => !wrapped.has(t)) ?? tasks[0];
     if (opened === undefined) throw new Error("no task");
     const taskVersion = Number(
@@ -464,20 +351,12 @@ async function fill(
     }) as Id<"ru">;
     const runStep = (
       run: Id<"ru">,
-      expect: RunState,
-      next: RunState,
-      more: { reason?: string; evidence?: Record<string, string | number | boolean> } = {},
+      expect: Parameters<Builder["run"]>[1],
+      next: Parameters<Builder["run"]>[2],
+      more: StepMore = {},
       result?: RunResultRow,
     ): void => {
-      page("run.transition", {
-        run,
-        expect,
-        // Every transition names the version it was decided on, as the execution store's do.
-        expect_version: writer.run(run)?.version ?? 0,
-        next,
-        ...more,
-        ...(result === undefined ? {} : { result }),
-      });
+      b.run(run, expect, next, more, result);
     };
     runStep(queued, "queued", "starting");
     runStep(queued, "starting", "running", {
@@ -593,7 +472,7 @@ async function fill(
     }) as Id<"ru">;
     runStep(drafted, "queued", "starting");
     runStep(drafted, "starting", "running", {
-      evidence: { pid: 52114, pid_started_at: now },
+      evidence: { pid: 52114, pid_started_at: b.now },
     });
     runStep(
       drafted,
@@ -642,7 +521,7 @@ async function fill(
       });
       for (let n = 1; n <= MANY_NOTES.count; n += 1) {
         const agent = rng.chance(0.5);
-        now += rng.range(1, 30) * 60_000;
+        b.now += rng.range(1, 30) * 60_000;
         note(
           agent ? rng.pick(agents) : human,
           busy,
@@ -653,18 +532,5 @@ async function fill(
         );
       }
     }
-
-    conn.pragma("synchronous", "FULL");
-    const counts: Record<string, number> = {};
-    for (const { name } of conn
-      .prepare("SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
-      .all<{ name: string }>()) {
-      // The search index is derived: its rows are not the sample's.
-      if (isSearchObject(name, name)) continue;
-      counts[name] = Number(conn.prepare(`SELECT count(*) AS n FROM ${name}`).get()?.["n"]);
-    }
-    return { machine, counts };
-  } finally {
-    writer.close();
   }
 }
