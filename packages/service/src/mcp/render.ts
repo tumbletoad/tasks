@@ -1306,8 +1306,10 @@ function digestRendered(result: Digest, calls: Calls, map?: readonly Part[]): Re
     {
       data: true,
       units: [
-        // Kept for a reopen, and no blocker of a finished task.
-        ...(task.blocked_on === undefined || task.lifecycle !== "active"
+        // Only while it is active and Blocked: the name stays stored when the status moves on.
+        ...(task.blocked_on === undefined ||
+        task.lifecycle !== "active" ||
+        task.status !== "blocked"
           ? []
           : [[`Blocked on: ${clip(task.blocked_on, 80)}`]]),
         ...(task.focus ? [["Focus: today"]] : []),

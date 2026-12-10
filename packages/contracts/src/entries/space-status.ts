@@ -14,7 +14,7 @@ import {
 } from "../schemas.ts";
 import { AS_OF, M14, M15, PORTAL, SPACE_ID } from "./fixture.ts";
 
-const INCLUDE = ["today", "week", "new", "review", "blocked", "changes"] as const;
+const INCLUDE = ["today", "week", "new", "review", "blocked", "unwrapped", "changes"] as const;
 /** `24h`, `7d` or an ISO date and time with an offset, with seconds and fractions optional. */
 const SINCE =
   /^(?:24h|7d|[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:\.[0-9]{1,9})?)?(?:Z|[+-][0-9]{2}:[0-9]{2}))$/u;
@@ -32,7 +32,11 @@ const STATUS_COUNTS = [
 
 const SpaceStatusInput = z.strictObject({
   cwd: Cwd.optional(),
-  include: z.array(z.enum(INCLUDE)).max(6).describe("Extra sections, up to 8 rows each").optional(),
+  include: z
+    .array(z.enum(INCLUDE))
+    .max(7)
+    .describe("Extra sections, up to 8 rows each; unwrapped: finished tasks whose wrap-up waits")
+    .optional(),
   since: z
     .string()
     .max(40)

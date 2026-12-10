@@ -1280,7 +1280,7 @@
           },
           {
             "field": "set.status",
-            "help": "open, review, blocked or backlog; it ends New",
+            "help": "open, review, blocked or backlog; without inbox it ends New",
             "key": "status",
             "type": "string"
           },
@@ -1435,7 +1435,7 @@
         {
           "field": "include",
           "flag": "--include",
-          "help": "Extra sections, up to 8 rows each",
+          "help": "Extra sections, up to 8 rows each; unwrapped: finished tasks whose wrap-up waits",
           "repeat": true,
           "required": false,
           "type": "string",
@@ -1445,6 +1445,7 @@
             "new",
             "review",
             "blocked",
+            "unwrapped",
             "changes"
           ]
         },

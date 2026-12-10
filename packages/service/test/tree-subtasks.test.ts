@@ -182,7 +182,7 @@ describe("[S2.tree.subtasks.service] a task with subtasks on a tree space", () =
 });
 
 describe("[S2.tree.subtasks.wrapped] subtasks finished with their task are wrapped up with it", () => {
-  test("its outcome covers them: wrapped, no outcome of their own, out of Review; one checked off alone waits for its own", async () => {
+  test("its outcome covers them: wrapped, no outcome of their own, not among the wrap-ups that wait; one checked off alone waits for its own", async () => {
     const [shelf] = (
       (await w.call("task.add", { tasks: [{ title: "Fixture build the shelf" }] }, USER)) as {
         tasks: { ref: string }[];
@@ -221,13 +221,13 @@ describe("[S2.tree.subtasks.wrapped] subtasks finished with their task are wrapp
     expect(swept.sections.outcome?.outcome).toBeUndefined();
     expect(swept.sections.history?.[0]?.what).toContain(`with its task ${String(shelf)}`);
     expect((await read(cut)).sections.outcome).toMatchObject({ wrap_state: "pending" });
-    // The person's Review holds the one checked off alone, not the one its task's outcome covers.
-    const status = (await w.call("space.status", { include: ["review"] })) as {
+    // The wrap-ups that wait hold the one checked off alone, not the one its task's outcome covers.
+    const status = (await w.call("space.status", { include: ["unwrapped"] })) as {
       sections: { name: string; tasks: { ref: string }[] }[];
     };
-    const review = status.sections.find((x) => x.name === "review")?.tasks.map((t) => t.ref);
-    expect(review).toContain(cut);
-    expect(review).not.toContain(sand);
+    const unwrapped = status.sections.find((x) => x.name === "unwrapped")?.tasks.map((t) => t.ref);
+    expect(unwrapped).toContain(cut);
+    expect(unwrapped).not.toContain(sand);
     await step();
   });
 

@@ -75,6 +75,7 @@ A1.5.history.runs
 A1.5.ids.property
 A1.5.migration.attachments
 A1.5.migration.barrier
+A1.5.migration.blocked-statuses
 A1.5.migration.proven-barrier
 A1.5.migration.rehearsal
 A1.5.migration.stand-in-steps
@@ -225,6 +226,7 @@ A2.3.12.8.build.release-ci-sign
 A2.3.12.8.build.release-files
 A2.3.12.8.build.release-notes
 A2.3.12.8.build.release-rehearsal
+A2.3.12.8.build.release-sample-renames
 A2.3.12.8.build.release-script
 A2.3.12.8.build.release-settings
 A2.3.12.8.build.release-tag
@@ -480,6 +482,7 @@ A3.bulk.second-pass
 A3.bulk.shared-key
 A3.bulk.small
 A3.cli.service-text
+A3.digest.blocked-on
 A3.entry.correct
 A3.note.retract
 A3.note.retract.cli
@@ -1070,6 +1073,7 @@ S2.replay.dates
 S2.replay.feed
 S2.replay.folders
 S2.replay.generated
+S2.replay.inbox
 S2.replay.knowledge
 S2.replay.notes
 S2.replay.pages

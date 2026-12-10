@@ -1011,7 +1011,7 @@
                 "type": "string"
               },
               "include": {
-                "description": "Extra sections, up to 8 rows each",
+                "description": "Extra sections, up to 8 rows each; unwrapped: finished tasks whose wrap-up waits",
                 "items": {
                   "enum": [
                     "today",
@@ -1019,11 +1019,12 @@
                     "new",
                     "review",
                     "blocked",
+                    "unwrapped",
                     "changes"
                   ],
                   "type": "string"
                 },
-                "maxItems": 6,
+                "maxItems": 7,
                 "type": "array"
               },
               "since": {
@@ -1246,7 +1247,7 @@
                     "type": "integer"
                   },
                   "status": {
-                    "description": "open, review, blocked or backlog; it ends New",
+                    "description": "open, review, blocked or backlog; without inbox it ends New",
                     "maxLength": 40,
                     "type": "string"
                   },
@@ -2401,7 +2402,7 @@
                 "type": "string"
               },
               "include": {
-                "description": "Extra sections, up to 8 rows each",
+                "description": "Extra sections, up to 8 rows each; unwrapped: finished tasks whose wrap-up waits",
                 "items": {
                   "enum": [
                     "today",
@@ -2409,11 +2410,12 @@
                     "new",
                     "review",
                     "blocked",
+                    "unwrapped",
                     "changes"
                   ],
                   "type": "string"
                 },
-                "maxItems": 6,
+                "maxItems": 7,
                 "type": "array"
               },
               "since": {
@@ -2636,7 +2638,7 @@
                     "type": "integer"
                   },
                   "status": {
-                    "description": "open, review, blocked or backlog; it ends New",
+                    "description": "open, review, blocked or backlog; without inbox it ends New",
                     "maxLength": 40,
                     "type": "string"
                   },

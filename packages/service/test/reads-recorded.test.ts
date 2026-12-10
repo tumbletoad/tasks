@@ -431,7 +431,7 @@ describe("[S2.replay.reads] what the page and an agent read of a space, held to 
       record(
         "status",
         await call("space.status", {
-          include: ["today", "week", "new", "review", "blocked", "changes"],
+          include: ["today", "week", "new", "review", "blocked", "unwrapped", "changes"],
           since: "7d",
         }),
       );

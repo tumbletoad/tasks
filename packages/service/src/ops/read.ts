@@ -1031,28 +1031,33 @@ const SECTION_ROWS = 8;
 /**
  * The sections `include` asks for. A task appears once, in its first section, so each
  * statement reads enough rows to fill its section after the earlier sections took theirs: at most
- * 8 rows for each of the 5 other sections, plus its own 8. One row more says whether there are
+ * 8 rows for each of the 6 other sections, plus its own 8. One row more says whether there are
  * more than it counts.
  */
-const SECTION_READ = SECTION_ROWS * 6;
+const SECTION_READ = SECTION_ROWS * 7;
 const SECTION_LIMIT = `LIMIT ${String(SECTION_READ + 1)}`;
+/** A New task is in New only, as the counts and the page have it. */
 const SECTION_SQL: Readonly<Record<string, Statement>> = {
   review: {
     sql:
       ROW_SQL +
-      "t.lifecycle = 'active' AND t.status = 'review' " +
+      "t.lifecycle = 'active' AND t.inbox = 0 AND t.status = 'review' " +
       `ORDER BY n.touched DESC ${SECTION_LIMIT}`,
     mode: "all",
   },
   blocked: {
     sql:
       ROW_SQL +
-      "t.lifecycle = 'active' AND t.status = 'blocked' " +
+      "t.lifecycle = 'active' AND t.inbox = 0 AND t.status = 'blocked' " +
       `ORDER BY n.touched DESC ${SECTION_LIMIT}`,
     mode: "all",
   },
   new: {
     sql: ROW_SQL + `t.lifecycle = 'active' AND t.inbox = 1 ORDER BY t.ref DESC ${SECTION_LIMIT}`,
+    mode: "all",
+  },
+  unwrapped: {
+    sql: ROW_SQL + `t.wrap_state = 'pending' ORDER BY n.touched DESC ${SECTION_LIMIT}`,
     mode: "all",
   },
   changes: {

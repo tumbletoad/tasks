@@ -374,7 +374,7 @@ async function runCorpus(size: number, pool: readonly string[], heavyCount: numb
   await mcp("status", { cwd: w.portal });
   await mcp("status", {
     cwd: w.portal,
-    include: ["today", "week", "new", "review", "blocked", "changes"],
+    include: ["today", "week", "new", "review", "blocked", "unwrapped", "changes"],
   });
   await mcp("status", { skills: ["working-a-task", "sizing-effort"] });
   for (const ref of refs) await mcp("get_task", { task: ref });

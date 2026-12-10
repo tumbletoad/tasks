@@ -491,17 +491,17 @@ describe("[A2.3.6.ops.request-path] op/call and op/list", () => {
     expect(fresh?.tasks).toHaveLength(8);
     expect(fresh?.total).toBe(before.fresh + 12);
     expect(fresh?.more).toBeUndefined();
-    // Exactly as many as the read takes: all counted, none past it.
-    await add(48 - before.fresh - 12, "+4d");
+    // Exactly as many as the read takes (8 rows for each of 7 sections): all counted, none past it.
+    await add(56 - before.fresh - 12, "+4d");
     const full = await section("new");
-    expect(full).toMatchObject({ total: 48 });
+    expect(full).toMatchObject({ total: 56 });
     expect(full?.more).toBeUndefined();
     await add(1, "+4d");
-    expect(await section("new")).toMatchObject({ total: 48, more: true });
+    expect(await section("new")).toMatchObject({ total: 56, more: true });
     // The week is the page's This week, read whole: every task in it is counted.
     const week = await section("week");
     expect(week?.tasks).toHaveLength(8);
-    expect(week).toMatchObject({ total: before.week + 49 - before.fresh });
+    expect(week).toMatchObject({ total: before.week + 57 - before.fresh });
     expect(week?.more).toBeUndefined();
   }, 120_000);
 

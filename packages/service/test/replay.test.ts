@@ -14,6 +14,8 @@ import { openTree } from "../../storage/test/tree-helpers.ts";
 import { bridge, launchContext, Refused } from "./agents.ts";
 import { contractWorld, type ContractWorld } from "./contract/suite.ts";
 import { readSnapshot } from "../src/http/feed.ts";
+import { taskRow } from "@ttasks/client/store";
+import { holds } from "@ttasks/client/today";
 import {
   backend,
   foldersUnder,
@@ -282,6 +284,67 @@ describe("[S2.replay.search] search by words and the filters a person and an age
         [a],
         [a],
       ]);
+    },
+    LONG,
+  );
+});
+
+describe("[S2.replay.inbox] the page's Inbox and is:inbox hold the same tasks", () => {
+  test(
+    "a New task and one in Review are in both, an open and a blocked task in neither; an agent's sections list a New task in New only",
+    async () => {
+      const steps: Step[] = [
+        { op: "group.manage", input: { action: "create", path: "Home" }, user: true },
+        { op: "task.add", input: { tasks: [{ title: "Captured" }] }, as: "n" },
+        ...["Draft", "Planned", "Lease"].map((title): Step => ({
+          op: "task.add",
+          input: { tasks: [{ title, under: "Home" }] },
+          as: title,
+          user: true,
+        })),
+        { op: "task.update", input: { task: "{Draft}", set: { status: "review" } }, base: true },
+        {
+          op: "task.update",
+          input: { task: "{Lease}", set: { status: "blocked", blocked_on: "Ana" } },
+          base: true,
+        },
+        { op: "task.search", input: { q: "is:inbox" }, user: true },
+        // A blocked task made New again is in New only, as the counts have it.
+        { op: "task.update", input: { task: "{Lease}", set: { inbox: true } }, base: true },
+        { op: "space.status", input: { include: ["new", "review", "blocked"] }, user: true },
+        { op: "task.search", input: { q: "is:inbox" }, user: true },
+      ];
+      const space = await newSpace(w, "inbox");
+      try {
+        const got = (await play(w, space, steps, outside)).map((played) => played.answer);
+        const reader = w.service.ops.spaces().find((x) => x.id === space.id)?.reader;
+        if (reader === undefined) throw new Error("The space is not served");
+        const page = (await readSnapshot(reader)).tasks
+          .map(taskRow)
+          .filter((row) => row !== undefined && holds("inbox", row))
+          .map((row) => row?.ref);
+        const ref = refsOf(got, steps);
+        const [n, draft, lease] = ["n", "Draft", "Lease"].map((name) => ref.get(name) ?? name);
+        expect(refs(got.at(-4)).sort()).toEqual([n, draft].sort());
+        const status = said(got.at(-2)) as {
+          counts: { statuses: { status: string; count: number }[]; new: number };
+          sections: { name: string; tasks: { ref: string }[] }[];
+        };
+        const section = (name: string) =>
+          status.sections
+            .find((x) => x.name === name)
+            ?.tasks.map((t) => t.ref)
+            .sort();
+        expect(section("new")).toEqual([n, lease].sort());
+        expect(section("review")).toEqual([draft]);
+        expect(section("blocked") ?? []).toEqual([]);
+        expect(status.counts.new).toBe(2);
+        expect(status.counts.statuses.find((x) => x.status === "blocked")?.count).toBe(0);
+        expect(page.sort()).toEqual([n, draft, lease].sort());
+        expect(refs(got.at(-1)).sort()).toEqual(page);
+      } finally {
+        await space.close();
+      }
     },
     LONG,
   );

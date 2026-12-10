@@ -142,11 +142,13 @@ describe("[A3.3.2.5.mcp.result-budget] every tool's text fits its result budget"
       })),
       new: 999_999,
     };
-    status["sections"] = ["today", "week", "new", "review", "blocked", "changes"].map((name) => ({
-      name,
-      tasks: Array.from({ length: 8 }, (_, n) => row(n + 100, cjk(200))),
-      total: 8,
-    }));
+    status["sections"] = ["today", "week", "new", "review", "blocked", "unwrapped", "changes"].map(
+      (name) => ({
+        name,
+        tasks: Array.from({ length: 8 }, (_, n) => row(n + 100, cjk(200))),
+        total: 8,
+      }),
+    );
     // get_task's digest v0 as the request path bounds it: every part at its limit, and
     // more of each left out.
     const digest = example("task.get", 0);
@@ -877,5 +879,17 @@ describe("[A3.cli.service-text] a next call in the words of the surface that ask
     expect(renderResult("task.get", page, asked({ task: ref }))).toContain(
       `More: ttasks show ${ref} ${sections.join(" ")} --before t3`,
     );
+  });
+});
+
+describe("[A3.digest.blocked-on] who blocks a task, in its digest", () => {
+  test("a digest names who blocks a task only while it is Blocked", () => {
+    const digest = example("task.get", 0);
+    const task = digest["task"] as Json;
+    Object.assign(task, { status: "blocked", blocked_on: "Ana Reyes", lifecycle: "active" });
+    expect(renderResult("task.get", digest)).toContain("Blocked on: Ana Reyes");
+    // Moved on to Open: the name stays stored for a move back, and is no current fact.
+    task["status"] = "open";
+    expect(renderResult("task.get", digest)).not.toContain("Ana Reyes");
   });
 });
