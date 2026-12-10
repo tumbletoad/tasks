@@ -221,6 +221,13 @@ function Results({ q }: ResultsProps) {
   const done = usePagedQuery(def, sources.finished, options);
   const found = useFoundLibrary(q);
   const { pages } = found;
+  // The results show once every part has answered, in one change: the completed tasks often answer
+  // first, and the open ones landing above them would push them down, the page with them.
+  const [arrived, setArrived] = useState(false);
+  const settled = (phase: string) => phase === "ready" || phase === "failed";
+  if (!arrived && settled(open.state.phase) && settled(done.state.phase) && pages !== undefined) {
+    setArrived(true);
+  }
   // Drawn as the live store holds them, which keeps them current; one gone since is left out.
   const routines = useMemo(() => {
     const byRef = new Map([...state.routines.values()].map((r) => [r.ref, r]));
@@ -236,12 +243,12 @@ function Results({ q }: ResultsProps) {
   );
   const clock = useClock(false);
   const projectsRoot = useRef<HTMLElement>(null);
-  useFocusReturn(projectsRoot, projects.length > 0);
+  useFocusReturn(projectsRoot, arrived && projects.length > 0);
   // Back from a routine, a page or a Library opened here: focus goes to its row again.
   const routinesRoot = useRef<HTMLElement>(null);
-  useFocusReturn(routinesRoot, routines.length > 0);
+  useFocusReturn(routinesRoot, arrived && routines.length > 0);
   const libraryRoot = useRef<HTMLDivElement>(null);
-  useFocusReturn(libraryRoot, (pages?.length ?? 0) + found.sources.length > 0);
+  useFocusReturn(libraryRoot, arrived && (pages?.length ?? 0) + found.sources.length > 0);
 
   const failed = [open.state, done.state].find((s) => s.phase === "failed");
 
@@ -397,103 +404,107 @@ function Results({ q }: ResultsProps) {
           )}
         </p>
       ) : null}
-      {projects.length === 0 ? null : (
-        <section ref={projectsRoot} className={styles.pages} data-part="found-projects">
-          <h2 className={list.label}>
-            <span className={list.name}>{t("search.projects")}</span>
-          </h2>
-          <ul className={rowStyles.rows} aria-label={t("search.projects")}>
-            {projects.map(({ node, notes }) => (
-              <li key={node.id}>
-                {notes ? (
-                  <Link
-                    to="/s/$space/project/$project/notes"
-                    params={{ space: state.space?.id ?? "", project: node.id }}
-                    className={rowStyles.row}
-                    data-ref={node.id}
-                    onClick={(event) => {
-                      noteFollowed(event.currentTarget);
-                    }}
-                  >
-                    <FoundProject node={node} />
-                    <span className={rowStyles.meta}>{t("search.inNotes")}</span>
-                  </Link>
-                ) : (
-                  <ProjectLink node={node} className={rowStyles.row}>
-                    <FoundProject node={node} />
-                  </ProjectLink>
+      {arrived ? (
+        <>
+          {projects.length === 0 ? null : (
+            <section ref={projectsRoot} className={styles.pages} data-part="found-projects">
+              <h2 className={list.label}>
+                <span className={list.name}>{t("search.projects")}</span>
+              </h2>
+              <ul className={rowStyles.rows} aria-label={t("search.projects")}>
+                {projects.map(({ node, notes }) => (
+                  <li key={node.id}>
+                    {notes ? (
+                      <Link
+                        to="/s/$space/project/$project/notes"
+                        params={{ space: state.space?.id ?? "", project: node.id }}
+                        className={rowStyles.row}
+                        data-ref={node.id}
+                        onClick={(event) => {
+                          noteFollowed(event.currentTarget);
+                        }}
+                      >
+                        <FoundProject node={node} />
+                        <span className={rowStyles.meta}>{t("search.inNotes")}</span>
+                      </Link>
+                    ) : (
+                      <ProjectLink node={node} className={rowStyles.row}>
+                        <FoundProject node={node} />
+                      </ProjectLink>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {routines.length === 0 ? null : (
+            <section ref={routinesRoot} data-part="found-routines">
+              <h2 className={list.label}>
+                <span className={list.name}>{t("today.routines")}</span>
+              </h2>
+              {/* The round box where a task's check box is. */}
+              <div className={routineStyles.aligned}>
+                {routines.map((routine: RoutineRow) => (
+                  <RoutineItem
+                    key={routine.id}
+                    routine={routine}
+                    clock={clock}
+                    instances={state.instances}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
+          {failed !== undefined && nothing ? null : (
+            <TaskList
+              key="search"
+              view="today"
+              grouping="flat"
+              filter={filter}
+              groups={groups}
+              empty={ready && nothing && !found.failed ? t("search.none") : undefined}
+            />
+          )}
+          {done.state.more && done.state.phase !== "failed" ? (
+            <p className={styles.foot}>
+              <button
+                type="button"
+                className={styles.action}
+                aria-disabled={done.state.phase === "loading" || undefined}
+                onClick={() => {
+                  void done.query.more();
+                }}
+              >
+                {t("search.more")}
+              </button>
+            </p>
+          ) : null}
+          <div ref={libraryRoot}>
+            {pages === undefined || pages.length === 0 ? null : (
+              <section className={styles.pages} data-part="found-pages">
+                <h2 className={list.label}>
+                  <span className={list.name}>{t("library.pages")}</span>
+                </h2>
+                <FoundPageList pages={pages} from={t("nav.search")} label={t("library.pages")} />
+                {found.pagesMore === 0 ? null : (
+                  <p className={styles.rest}>{t("search.narrow", { count: found.pagesMore })}</p>
                 )}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {routines.length === 0 ? null : (
-        <section ref={routinesRoot} data-part="found-routines">
-          <h2 className={list.label}>
-            <span className={list.name}>{t("today.routines")}</span>
-          </h2>
-          {/* The round box where a task's check box is. */}
-          <div className={routineStyles.aligned}>
-            {routines.map((routine: RoutineRow) => (
-              <RoutineItem
-                key={routine.id}
-                routine={routine}
-                clock={clock}
-                instances={state.instances}
-              />
-            ))}
+              </section>
+            )}
+            {found.sources.length === 0 ? null : (
+              <section className={styles.pages} data-part="found-sources">
+                <h2 className={list.label}>
+                  <span className={list.name}>{t("known.sources")}</span>
+                </h2>
+                <FoundSources sources={found.sources} label={t("known.sources")} />
+                {found.sourcesMore === 0 ? null : (
+                  <p className={styles.rest}>{t("search.narrow", { count: found.sourcesMore })}</p>
+                )}
+              </section>
+            )}
           </div>
-        </section>
-      )}
-      {failed !== undefined && nothing ? null : (
-        <TaskList
-          key="search"
-          view="today"
-          grouping="flat"
-          filter={filter}
-          groups={groups}
-          empty={ready && nothing && !found.failed ? t("search.none") : undefined}
-        />
-      )}
-      {done.state.more && done.state.phase !== "failed" ? (
-        <p className={styles.foot}>
-          <button
-            type="button"
-            className={styles.action}
-            aria-disabled={done.state.phase === "loading" || undefined}
-            onClick={() => {
-              void done.query.more();
-            }}
-          >
-            {t("search.more")}
-          </button>
-        </p>
+        </>
       ) : null}
-      <div ref={libraryRoot}>
-        {pages === undefined || pages.length === 0 ? null : (
-          <section className={styles.pages} data-part="found-pages">
-            <h2 className={list.label}>
-              <span className={list.name}>{t("library.pages")}</span>
-            </h2>
-            <FoundPageList pages={pages} from={t("nav.search")} label={t("library.pages")} />
-            {found.pagesMore === 0 ? null : (
-              <p className={styles.rest}>{t("search.narrow", { count: found.pagesMore })}</p>
-            )}
-          </section>
-        )}
-        {found.sources.length === 0 ? null : (
-          <section className={styles.pages} data-part="found-sources">
-            <h2 className={list.label}>
-              <span className={list.name}>{t("known.sources")}</span>
-            </h2>
-            <FoundSources sources={found.sources} label={t("known.sources")} />
-            {found.sourcesMore === 0 ? null : (
-              <p className={styles.rest}>{t("search.narrow", { count: found.sourcesMore })}</p>
-            )}
-          </section>
-        )}
-      </div>
     </>
   );
 }

@@ -420,6 +420,69 @@ test.describe("[A7.3.12.e2e.effort-sort] A search sorted by effort shows quick w
   });
 });
 
+test.describe("[A7.3.12.e2e.search-lands] A search's results land in one change, and the page stays at its top", () => {
+  test("completed tasks that answer before the open ones scroll nothing: the offer to add stays whole under the field", async ({
+    page,
+    world,
+  }) => {
+    const word = "greengage";
+    const refs = await addTasks(
+      world,
+      Array.from({ length: 9 }, (_, i) => ({
+        title: `Pick ${word} batch ${String(i + 1)}`,
+        under: "home",
+      })),
+    );
+    for (const ref of refs.slice(0, 2)) {
+      await world.op(world.mira.id, "task.finish", {
+        task: ref,
+        outcome: "Picked.",
+        base: (await read(world, ref)).as_of,
+      });
+    }
+    await open(page, world, "/today");
+    // Results taller than the window, so a scroll could happen.
+    await page.setViewportSize({ width: 1440, height: 600 });
+    // The open tasks answer only once the completed ones have answered and the page had frames to
+    // draw them.
+    let finishedAnswered: () => void = () => undefined;
+    const finished = new Promise<void>((resolve) => {
+      finishedAnswered = resolve;
+    });
+    let releaseOpen: () => void = () => undefined;
+    const openGate = new Promise<void>((resolve) => {
+      releaseOpen = resolve;
+    });
+    await page.route("**/api/v1/op/task.search", async (route) => {
+      const { scope } = route.request().postDataJSON() as { scope?: string };
+      if (scope === "active") await openGate;
+      await route.continue().catch(() => undefined);
+      if (scope === "finished") finishedAnswered();
+    });
+    await searching(page).fill(word);
+    await finished;
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              resolve();
+            });
+          });
+        }),
+    );
+    releaseOpen();
+    await expect(titles(page, "To do")).toHaveCount(7);
+    await expect(titles(page, "Completed")).toHaveCount(2);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    const add = page.getByRole("button", { name: `Add “${word}” as a task` });
+    const field = await searching(page).boundingBox();
+    const offer = await add.boundingBox();
+    expect(offer?.y ?? 0).toBeGreaterThan((field?.y ?? 0) + (field?.height ?? 0));
+    await page.unroute("**/api/v1/op/task.search");
+  });
+});
+
 test.describe("[A7.3.12.m5-10.e2e.changes] A result that changes while the list is open stays put and offers a refresh", () => {
   test("a new match and a task that stops matching show only after Refresh; an edit shows in place", async ({
     page,
