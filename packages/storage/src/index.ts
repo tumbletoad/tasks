@@ -156,6 +156,8 @@ export {
 } from "./write/receipts.ts";
 export { provenBackup } from "./backup/barrier.ts";
 export { rehearseMigration, type RehearsalOutcome } from "./migrate/rehearse.ts";
+export { backupShortWords } from "./migrate/runner.ts";
+export { FREE_DISK_SPACE } from "./backup/policy.ts";
 // The tree's writer, and what it answers.
 export { commandStands } from "./tree/core.ts";
 export { TreeSpaceWriter, type MachineInfo, type MachineOs } from "./tree/space-writer.ts";

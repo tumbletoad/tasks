@@ -27,6 +27,7 @@ import { workerWithSteps } from "../../storage/test/worker-helpers.ts";
 import { BUILD } from "../src/hub/build.ts";
 import { startService, type RunningService, type StartOptions } from "../src/hub/service.ts";
 import { readSpaceSettings, recordMigration, SPACES_FOLDER } from "../src/hub/space-settings.ts";
+import { homeFolder, hostFacts, shownPath } from "../src/hub/paths.ts";
 import { RETRY_MIGRATION } from "../src/hub/spaces.ts";
 import {
   backupsOf,
@@ -659,14 +660,21 @@ async function earlySpace(folder: string) {
   return created;
 }
 
-/** The view of a space whose upgrade waits for its backups folder: nothing recorded, no backup. */
-const awayNow = (id: Id<"sp">) => ({
+/** A path as the service shows it: the home as `~`. */
+const shown = (path: string): string =>
+  shownPath(process.platform, homeFolder(hostFacts(process.env, process.platform)), path);
+
+/**
+ * The view of a space whose upgrade waits for its backups folder `folder`: nothing recorded, no
+ * backup.
+ */
+const awayNow = (id: Id<"sp">, folder: string) => ({
   entry: 0,
   state: "unavailable",
   reason: "migration_failed",
   code: "BACKUP_FAILED",
   message:
-    "This space waits for its upgrade, which makes a backup first, and its backups folder is " +
+    `This space waits for its upgrade, which makes a backup first, and its backups folder (${shown(folder)}) is ` +
     "missing. Reconnect the drive it is on. To try the upgrade again now: " +
     `${RETRY_MIGRATION}.`,
   id,
@@ -689,7 +697,7 @@ describe("[A1.5.backup.folder-away] an upgrade whose backups folder set for the 
         { mode: 0o600 },
       );
       const service = await start(home, space.folder);
-      expect(service.spaces()).toEqual([awayNow(id)]);
+      expect(service.spaces()).toEqual([awayNow(id, join(drive, "backups"))]);
       expect(readSpaceSettings(stateOf(home), id).failedMigrations).toBeUndefined();
       expect(existsSync(drive)).toBe(false);
       expect(existsSync(join(space.folder, "backups"))).toBe(false);
@@ -720,7 +728,8 @@ describe("[A1.5.backup.outside-home] an upgrade whose backups folder beside the 
       // A file where the folder beside the home goes.
       writeFileSync(`${home}-backups`, "not a folder");
       const service = await start(home, space.folder);
-      expect(service.spaces()).toEqual([awayNow(id)]);
+      // The known limit: a file in place of the folder gets the words for a missing one.
+      expect(service.spaces()).toEqual([awayNow(id, join(`${home}-backups`, id))]);
       expect(existsSync(join(space.folder, "backups"))).toBe(false);
     },
     LONG,

@@ -29,6 +29,7 @@ interface Row {
   message?: string;
   folder?: string;
   action?: string;
+  copy?: string;
 }
 
 describe("[A2.3.1.hub.waits-for-upgrade] a space whose upgrade waits is not open, and says why and the one step", () => {
@@ -84,18 +85,20 @@ describe("[A2.3.1.hub.waits-for-upgrade] a space whose upgrade waits is not open
           result?: Record<string, unknown>;
           error?: { code: string; message: string };
         };
-      const listed = (await page("list", {})).result as { spaces: Row[] };
-      const [row] = listed.spaces;
+      const list = async () => ((await page("list", {})).result as { spaces: Row[] }).spaces[0];
+      const row = await list();
       expect(row).toMatchObject({
         id,
         name: "Mira",
         state: "unavailable",
         reason: "migration_failed",
         action: "upgrade",
-        message:
-          "This space waits for its upgrade, which makes a backup first, and its backups folder " +
-          "is missing. Reconnect the drive it is on.",
       });
+      // The words name the backups folder, as the person reads it.
+      expect(row?.message).toMatch(
+        /^This space waits for its upgrade, which makes a backup first, and its backups folder \((~|\/|[A-Z]:\\).+\) is missing\. Reconnect the drive it is on\.$/u,
+      );
+      expect(row?.message).toContain(`${join("drive", "backups")}) is missing`);
 
       // A person's call and an agent's get one refusal with the words, never a query error.
       const search = (s: typeof user) =>
@@ -114,6 +117,14 @@ describe("[A2.3.1.hub.waits-for-upgrade] a space whose upgrade waits is not open
       expect(error.data).toMatchObject({ reason: "not_served", state: "migration_failed" });
       expect(error.hint).toContain("Reconnect the drive it is on.");
       expect(error.hint).toContain("--retry-migration");
+
+      // Close in the switcher names the copy the list showed, and closes it.
+      expect(row?.copy).toBeDefined();
+      const closed = await page("close", { space: id, copy: row?.copy });
+      expect(closed.error).toBeUndefined();
+      expect(closed.result).toMatchObject({ id });
+      expect(await list()).toBeUndefined();
+      await user.call("space/open", { path: folder }, CALL);
 
       // The drive is back: Try the upgrade again opens it, upgraded, with its tasks.
       mkdirSync(join(drive, "backups"), { recursive: true });

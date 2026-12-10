@@ -77,7 +77,8 @@ import {
 } from "./space-records.ts";
 import { backupsFolderOf, readSpaceSettings, readyBackupsFolder } from "./space-settings.ts";
 import { OtherCopyOpen, restoredOf, type Restored } from "./restored.ts";
-import { claimable, type SpaceManager, type SpaceView } from "./spaces.ts";
+import { claimable } from "./space-ways.ts";
+import type { SpaceManager, SpaceView } from "./spaces.ts";
 import { newSpaceRefusal, type FolderCheck } from "./sync-folders.ts";
 
 /**
@@ -742,7 +743,7 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
             throw error;
           }
           const view = viewOf(entry);
-          if (excluded && view.state === "read_only") {
+          if (excluded && (view.state === "read_only" || view.state === "unavailable")) {
             if (view.reason === "synced_folder") await manager.confirmExcluded(entry);
             else if (view.reason === "network_filesystem" || view.reason === "check_failed") {
               throw new AppError({

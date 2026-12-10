@@ -481,7 +481,7 @@ const NEEDS_RECOVERY =
 const MISSING = (folder: string) =>
   `There is no space in ${folder} now. If its drive is not connected, connect it, then try again. If you moved it, open it where it is with Open folder.`;
 const WAITS =
-  "This space waits for its upgrade, which makes a backup first, and its backups folder is missing. Reconnect the drive it is on.";
+  "This space waits for its upgrade, which makes a backup first, and its backups folder (/media/backup/ttasks) is missing. Reconnect the drive it is on.";
 const OPEN_FAILED = (folder: string) =>
   `The space could not be opened. Try again. If it keeps failing, restore its newest backup into a new folder: ${CLI_NAME} space restore latest ${folder} --to <new folder>.`;
 
@@ -852,34 +852,40 @@ test.describe("[A5.3.3.e2e.ways-out] The page's own way out of a space that is n
     );
   });
 
-  test("a machine whose only space waits for its upgrade leads with it: its name, why and Try the upgrade again come before making a new space, and the press opens it", async ({
+  test("a machine whose only space waits for its upgrade leads with it: the page opened while it opens settles there by itself; its name, why and Try the upgrade again come before making a new space, and the press opens it", async ({
     page,
     world,
   }) => {
-    let waiting = true;
+    let now: "opening" | "waiting" | "open" = "opening";
     let copy: unknown;
     let folder: unknown;
     await listAs(page, (listed) => {
       const mira = listed.spaces.find((s) => s["id"] === world.mira.id);
       copy = mira?.["copy"];
       folder = mira?.["folder"];
-      if (!waiting || mira === undefined) return undefined;
-      const why = {
-        state: "unavailable",
-        reason: "migration_failed",
-        message: WAITS,
-        action: "upgrade",
-      };
+      if (now === "open" || mira === undefined) return undefined;
+      const why =
+        now === "opening"
+          ? { state: "opening" }
+          : { state: "unavailable", reason: "migration_failed", message: WAITS, action: "upgrade" };
       return { spaces: [notOpenRow(mira, why)], unopened: [], default: null };
     });
     const held = await presses(page, "again");
     await page.emulateMedia({ reducedMotion: "reduce" });
+    // The page is opened while the service still opens the space, and its upgrade then fails.
     await signIn(page, world, "/");
     const lead = page.locator('[data-part="waiting"]');
     const upgrade = lead.getByRole("button", { name: "Try the upgrade again" });
-    await expect(lead.getByRole("heading", { name: `${world.mira.name} is not open` })).toBeVisible(
-      { timeout: SLOW_MS },
-    );
+    await expect(lead).toHaveAttribute("data-why", "opening", { timeout: SLOW_MS });
+    await expect(lead.getByRole("paragraph").first()).toHaveText("It is still opening.");
+    await expect(upgrade).toHaveCount(0);
+    // No reload: the page reads the list again until the space settles.
+    now = "waiting";
+    await expect(lead).toHaveAttribute("data-why", "migration_failed", { timeout: SLOW_MS });
+    await expect(
+      lead.getByRole("heading", { name: `${world.mira.name} is not open` }),
+    ).toBeVisible();
+    await expect(upgrade).toBeVisible();
     await expect(lead.getByRole("paragraph").first()).toHaveText(WAITS);
     await expect(page.getByRole("button", { name: "Get started" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Make a new space" })).toBeVisible();
@@ -914,7 +920,7 @@ test.describe("[A5.3.3.e2e.ways-out] The page's own way out of a space that is n
     );
     await expect(upgrade).toBeDisabled();
     await picture(page, "waits-for-upgrade-working.png");
-    waiting = false;
+    now = "open";
     await held[0]?.fulfill({ json: { result: { id: world.mira.id, state: "open", copy } } });
     await expect(field(page)).toBeEditable({ timeout: SLOW_MS });
     await showsSpace(page, world.mira.name);

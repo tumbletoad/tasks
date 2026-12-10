@@ -59,6 +59,10 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
 export const isServed = (space: SpaceItem | UnopenedSpace): boolean =>
   space.state === "open" || space.state === "read_only";
 
+/** Whether a space of `list` is still opening, so the list changes by itself. */
+export const stillOpening = (list: SpaceList): boolean =>
+  [...list.spaces, ...list.unopened].some((s) => s.state === "opening");
+
 /** A space the person cannot open now, and what to tell them. */
 export interface NotOpen {
   readonly id?: string;

@@ -84,10 +84,12 @@ import { existsSync, realpathSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { CLI_NAME } from "@ttasks/brand";
 import {
+  backupShortWords,
   DATABASE_FILE,
   DEFAULT_DRIVER,
   encodeRevision,
   finishInterruptedRestore,
+  FREE_DISK_SPACE,
   isId,
   readManifest,
   RANGES,
@@ -141,7 +143,7 @@ import {
   type SyncHost,
 } from "./sync-folders.ts";
 import { OtherCopyOpen, restoredOf, type Restored } from "./restored.ts";
-import { wayOutOf, type Reader } from "./space-ways.ts";
+import { claimable, wayOutOf, type Reader } from "./space-ways.ts";
 import { realSyncHost } from "./sync-host.ts";
 import { readOnly, type ServedSpace } from "../ops/index.ts";
 import { readSpace } from "../ops/read.ts";
@@ -281,6 +283,8 @@ export interface SpaceManagerOptions {
    */
   readonly projection?: boolean;
   readonly now?: () => Date;
+  /** A path as the person reads it, the home as `~` (paths.ts shownPath). Default: as it is. */
+  readonly shownPath?: (path: string) => string;
   /**
    * Where the synced-folder check reads its facts (sync-folders.ts). Default: this machine
    * (sync-host.ts). Tests pass fixtures.
@@ -426,17 +430,6 @@ const codeOf = (error: unknown): string | undefined => {
 
 /** Whether the space closes. A function, so a check after an await reads the field again. */
 const closing = (space: { readonly stopping: boolean }): boolean => space.stopping;
-
-/**
- * Whether a claim takes the space as it is now: a restored copy, or a space another computer or an
- * earlier install used last, read-only here, or not open while it waits for its upgrade.
- */
-export const claimable = (space: {
-  readonly state: string;
-  readonly reason?: string | undefined;
-}): boolean =>
-  (space.state === "read_only" || space.state === "unavailable") &&
-  (space.reason === "read_only_copy" || space.reason === "not_authority");
 
 const isDirectory = (path: string): boolean => {
   try {
@@ -823,14 +816,11 @@ export class SpaceManager {
   }
 
   /**
-   * The copy a registered space is served as (copyToken), while it is open or read-only, or would
-   * be once a claim takes it: what a claim from the page names.
+   * The copy in a registered space's folder (copyToken), as the list names it: what a close or a
+   * claim from the page names. A claim checks on its own that it takes the space (`claimable`).
    */
   copyOf(entry: number): string | undefined {
-    const space = this.#space(entry);
-    return space.state === "open" || space.state === "read_only" || claimable(space)
-      ? space.copy
-      : undefined;
+    return this.#space(entry).copy;
   }
 
   /**
@@ -847,7 +837,7 @@ export class SpaceManager {
    *
    * `retryMigration` (the person's `--retry-migration`): a migration that failed
    * before is tried again at this open, behind a new barrier backup, also when this build failed
-   * on this very state. A space served read-only for a failed migration closes and opens again.
+   * on this very state.
    *
    * A folder whose space another folder serves now is refused (OtherCopyOpen), and nothing of it is
    * registered or changed.
@@ -1208,13 +1198,20 @@ export class SpaceManager {
   /**
    * "It is excluded, open anyway": records that the person confirmed this space's folder is
    * excluded from sync, for this machine and this folder, then opens the space again. Only a space
-   * that is read-only for its synced folder is confirmed: a network file system never is, and a
-   * database that fails its check stays read-only.
+   * kept from writing by its synced folder is confirmed (read-only, or not open while it waits for
+   * its upgrade): a network file system never is, and a database that fails its check stays
+   * read-only.
    */
   async confirmExcluded(entry: number): Promise<void> {
     const space = this.#space(entry);
-    if (space.state !== "read_only" || space.reason !== "synced_folder") {
-      throw new StorageError("STORAGE_MISUSE", "Only a space read-only for its synced folder");
+    if (
+      (space.state !== "read_only" && space.state !== "unavailable") ||
+      space.reason !== "synced_folder"
+    ) {
+      throw new StorageError(
+        "STORAGE_MISUSE",
+        "Only a space kept from writing by its synced folder",
+      );
     }
     await this.#exclusive(space, async () => {
       await this.#close(space, this.#closeMs);
@@ -1815,7 +1812,7 @@ export class SpaceManager {
         // A failed migration's message tells the person what happened, where the backup is and,
         // once recorded, how it is tried again.
         if (readOnly === "migration_failed" && error instanceof StorageError) {
-          space.message = error.message;
+          space.message = this.#upgradeWords(space, error);
           space.triedAgain = recorded;
           space.migrationBackup = error.attempt?.backup;
         }
@@ -1956,6 +1953,24 @@ export class SpaceManager {
       });
     }, delay);
     space.recheck.unref();
+  }
+
+  /**
+   * A failed upgrade's words. Where its one step is about the backups folder (it is missing, or
+   * its drive is full), they name the folder, which storage does not know as the person reads it.
+   */
+  #upgradeWords(space: Hosted, error: StorageError): string {
+    const folder = space.backupFolder?.dir;
+    if (
+      folder === undefined ||
+      error.code === "MIGRATION_FAILED" ||
+      error.code === "SPACE_CHANGED"
+    ) {
+      return error.message;
+    }
+    const shown = this.#options.shownPath?.(folder) ?? folder;
+    if (error.limit === FREE_DISK_SPACE) return backupShortWords("full", shown);
+    return isDirectory(folder) ? error.message : backupShortWords("away", shown);
   }
 
   /**

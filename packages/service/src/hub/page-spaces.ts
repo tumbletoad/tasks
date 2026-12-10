@@ -24,7 +24,7 @@ export interface PageSpacesHost {
   /** The account's home folder: `~` in a folder the page shows or sends. */
   readonly userHome: string | undefined;
   readonly spaces: SpaceVerbsHost;
-  /** The copy a registered space is served as now (SpaceManager.copyOf). */
+  /** The copy in a registered space's folder, as the list names it (SpaceManager.copyOf). */
   readonly copyOf: (entry: number) => string | undefined;
   /** The background runs working now, with their spaces (RunService.blocking). */
   readonly blocking: () => Promise<readonly { readonly space: string }[]>;

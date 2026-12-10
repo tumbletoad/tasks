@@ -124,3 +124,14 @@ export function pageWayOf(state: string, reason: string | undefined): PageWay | 
   }
   return undefined;
 }
+
+/**
+ * Whether a claim takes the space as it is now: a restored copy, or a space another computer or an
+ * earlier install used last, read-only here, or not open while it waits for its upgrade.
+ */
+export const claimable = (space: {
+  readonly state: string;
+  readonly reason?: string | undefined;
+}): boolean =>
+  (space.state === "read_only" || space.state === "unavailable") &&
+  (space.reason === "read_only_copy" || space.reason === "not_authority");

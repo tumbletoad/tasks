@@ -13,7 +13,14 @@ import css from "./Landing.module.css";
 import { useAuth, useMachineApi } from "./session.tsx";
 import { NotOpenNotes } from "./NotOpen.tsx";
 import { FirstOpening } from "./FirstOpening.tsx";
-import { isServed, landingSpace, listSpaces, notOpen, type SpaceList } from "./spaces.ts";
+import {
+  isServed,
+  landingSpace,
+  listSpaces,
+  notOpen,
+  stillOpening,
+  type SpaceList,
+} from "./spaces.ts";
 import { LANDING } from "@ttasks/client/today";
 import { classes } from "./css.ts";
 import { openedFor } from "./opened.ts";
@@ -21,6 +28,9 @@ import { ClosedNote, closedNow } from "./closed.tsx";
 import type { WayOutAnswer } from "../api.ts";
 
 const styles = classes(css, ["line", "page", "space", "spaces"]);
+
+/** How long the list waits before it is read again while a space opens. */
+const SETTLE_MS = 1000;
 
 export function Landing({
   task,
@@ -54,6 +64,17 @@ export function Landing({
       current = false;
     };
   }, [api, auth, reads]);
+
+  // A space still opening (the service has just started) settles by itself: read again until none is.
+  useEffect(() => {
+    if (list === undefined || list === "failed" || !stillOpening(list)) return;
+    const timer = setTimeout(() => {
+      setReads((n) => n + 1);
+    }, SETTLE_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [list]);
 
   useEffect(() => {
     document.title = PRODUCT_NAME;

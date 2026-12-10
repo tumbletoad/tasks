@@ -26,6 +26,17 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { wayOut } from "../src/space.ts";
 import { runMain, startWorld, type CliWorld } from "./cli-harness.ts";
 
+const OLDER_FIXTURE = join(
+  import.meta.dirname,
+  "..",
+  "..",
+  "service",
+  "test",
+  "fixtures",
+  "older-waiting",
+  "space",
+);
+
 let world: CliWorld;
 
 beforeAll(async () => {
@@ -304,7 +315,7 @@ describe("[A2.3.10.cli.space] ttasks space through the service", () => {
     renameSync(a ?? "", aside ?? "");
     renameSync(b ?? "", a ?? "");
     const other = await user(["space", "open", a ?? "", "--json"]);
-    expect(other.code, other.stdout + other.stderr).toBe(0);
+    expect(other.code, other.stdout + other.stderr).toBe(1);
     expect(parsed(other.stdout)["space"]).toMatchObject({
       state: "unavailable",
       reason: "other_space",
@@ -659,6 +670,31 @@ describe("[A2.3.10.cli.space-words] what ttasks space says, and the ways it name
       },
     });
     expect((await user(["space", "close", theirs])).code).toBe(0);
+  }, 240_000);
+
+  test("an older space another computer used last is not open, and space claim without a space takes it beside a writable default", async () => {
+    // The real format-1.2 space, from a machine that is not this one.
+    const older = join(world.root, "s", "older-theirs");
+    cpSync(OLDER_FIXTURE, older, { recursive: true });
+    const id = (JSON.parse(readFileSync(join(older, "space.json"), "utf8")) as { space_id: string })
+      .space_id;
+    // Not open: its row and why, never "Opened", and a failure to a script.
+    const opened = await user(["space", "open", older]);
+    expect(opened.code).toBe(1);
+    expect(opened.stdout).toMatch(/^Mira \(M\)  unavailable: not_authority /u);
+    expect(opened.stdout).toContain(`${CLI_NAME} space claim <folder>`);
+    const json = await user(["space", "open", older, "--json"]);
+    expect(json.code).toBe(1);
+    expect(parsed(json.stdout)["space"]).toMatchObject({
+      state: "unavailable",
+      reason: "not_authority",
+    });
+
+    const claimed = await user(["space", "claim", "--json"]);
+    expect(claimed.code, claimed.stdout + claimed.stderr).toBe(0);
+    expect(parsed(claimed.stdout)["space"]).toMatchObject({ id, state: "open" });
+    expect((await user(["space", "close", older])).code).toBe(0);
+    expect((await user(["space", "forget", older])).code).toBe(0);
   }, 240_000);
 
   test("[A1.5.restore.own-space] a backup's file named with a space, by its argument or --space, restores only a backup of that space; named alone, it restores the space it holds", async () => {

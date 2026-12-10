@@ -118,16 +118,29 @@ const WAITS = "This space waits for its upgrade";
 
 const sentence = (text: string): string => (/[.!?]$/u.test(text) ? text : `${text}.`);
 
+/** Why the upgrade's backup was not made, where the one step is about its backups folder. */
+export type BackupShortfall = "away" | "full";
+
+/**
+ * The words for an upgrade whose backup was not made for want of its backups folder or of room:
+ * what happened, and the one step. `folder`, as the person reads it, names the folder; storage
+ * names no path, and the service, which knows it, passes it.
+ */
+export function backupShortWords(why: BackupShortfall, folder?: string): string {
+  const named = folder === undefined ? "its backups folder" : `its backups folder (${folder})`;
+  return why === "away"
+    ? `${WAITS}, which makes a backup first, and ${named} is missing. Reconnect the drive it is on.`
+    : `${WAITS}, which makes and checks a backup first, and there is not enough free disk space for that. Free up space on the drive of ${named}.`;
+}
+
 /**
  * What a person reads when the upgrade's backup failed: what happened, and what they do before they
  * try the upgrade again. No path, no value.
  */
 function backupFailedWords(error: unknown): string {
-  if (error instanceof BackupsFolderAway) {
-    return `${WAITS}, which makes a backup first, and its backups folder is missing. Reconnect the drive it is on.`;
-  }
+  if (error instanceof BackupsFolderAway) return backupShortWords("away");
   if (error instanceof StorageError && error.limit === FREE_DISK_SPACE) {
-    return `${WAITS}, which makes and checks a backup first, and there is not enough free disk space for that. Free up space on the drive of its backups folder.`;
+    return backupShortWords("full");
   }
   const detail = error instanceof StorageError ? ` ${sentence(error.message)}` : "";
   return `${WAITS}, which makes and checks a backup first, and that failed.${detail}`;
@@ -225,11 +238,11 @@ export async function migrateOpened(
     // A backups folder that is away says nothing about the database: no attempt is reported, so
     // the next open tries again once the folder is back.
     const away = error instanceof BackupsFolderAway;
-    const failure = new StorageError(
-      code,
-      backupFailedWords(error),
-      away ? {} : { attempt: attempt() },
-    );
+    const failure = new StorageError(code, backupFailedWords(error), {
+      ...(away ? {} : { attempt: attempt() }),
+      // Which limit the backup met, so the service can name the folder to free up.
+      ...(error instanceof StorageError && error.limit !== undefined ? { limit: error.limit } : {}),
+    });
     return { state: "failed", stage: "backup", from, to, error: failure, backup: undefined };
   }
 
