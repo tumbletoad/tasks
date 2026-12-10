@@ -168,6 +168,8 @@ interface AppRow {
   readonly tools?: Part;
   /** Claude Code and Codex: what the home's app reported, installed, version and login (instanceReadiness). */
   readonly ready?: Readiness;
+  /** The key of the home's [[instance]] in machine.toml, once it has one: its settings' address. */
+  readonly instance?: string;
 }
 
 export interface AppsView {
@@ -398,6 +400,7 @@ async function look(host: AgentAppsHost, space: string): Promise<Look> {
     const key = JSON.stringify([home.app, home.home]);
     items.set(key, files);
     let open: Part | "offer" | undefined;
+    let instance: string | undefined;
     // The home's one label: the one machine.toml keeps for it, else the one its offer would write.
     let label = appLabel(home.app);
     if (home.app !== "claude-desktop") {
@@ -418,6 +421,7 @@ async function look(host: AgentAppsHost, space: string): Promise<Look> {
       const account = owner?.account ?? proposal?.account;
       if (account !== undefined) accounts.set(key, account);
       open = owner !== undefined ? ownedPart(key, owner) : offerPart(key, proposal, home.instance);
+      instance = owner?.id;
     }
     out.push({
       key,
@@ -428,6 +432,7 @@ async function look(host: AgentAppsHost, space: string): Promise<Look> {
       ...(byName(view) ? { byName: true as const } : {}),
       ...(open === undefined ? {} : { open }),
       tools: toolsPart(host, input, space, files, shown),
+      ...(instance === undefined ? {} : { instance }),
     });
   }
 

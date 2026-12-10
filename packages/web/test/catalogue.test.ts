@@ -78,6 +78,8 @@ const SAMPLE = {
   n: 3,
   size: "189 KB",
   shown: "1 MB",
+  total: 3,
+  hidden: 1,
   level: 1,
   priority: 1,
   person: "Tom Haas",

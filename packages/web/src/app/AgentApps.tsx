@@ -6,6 +6,9 @@
 // The first opening shows the usual choice made (every switch that can be on is on) as one row per
 // app: its name, how it stands in plain words, and one switch for both. The two switches, the home,
 // and exactly what is written are one quiet disclosure away.
+//
+// In Settings, an app's row that can run leads to its account's page, where its models are chosen
+// for the picker (AgentModels).
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Button, Heading, SwitchButton, SwitchField } from "react-aria-components";
 import { Refused, SignedOut } from "../api.ts";
@@ -35,6 +38,7 @@ import {
   type Pending,
   type Ready,
 } from "./apps.ts";
+import { AgentModels, ModelsEntry } from "./AgentModels.tsx";
 import { AppMark } from "./AppMark.tsx";
 import { classes } from "./css.ts";
 import { useAuth, useMachineApi } from "./session.tsx";
@@ -148,6 +152,18 @@ export function AgentApps({
   /** Each app's two switches, its home and its state in full: the first opening keeps them folded. */
   const [full, setFull] = useState(!firstStart);
   const fullId = useId();
+  /** The row whose account's page shows in place of the list (Settings only). */
+  const [account, setAccount] = useState<string | undefined>(undefined);
+  /** The instance whose account's page was left: the way to it takes the focus again. */
+  const cameFrom = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const key = cameFrom.current;
+    if (account !== undefined || key === undefined) return;
+    cameFrom.current = undefined;
+    document
+      .querySelector<HTMLElement>(`[data-part="models-entry"][data-instance="${CSS.escape(key)}"]`)
+      ?.focus();
+  }, [account]);
   /** At the first start Enter applies, or goes on: the apps are read, and the button has the focus. */
   const primary = useRef<HTMLButtonElement>(null);
   const loaded = view !== undefined && view !== "failed";
@@ -205,6 +221,21 @@ export function AgentApps({
   }
 
   const pending = pendingOf(view, choices);
+  const opened = view.rows.find((row) => row.key === account);
+  if (opened?.instance !== undefined) {
+    const { instance } = opened;
+    return (
+      <AgentModels
+        row={opened}
+        instance={instance}
+        headingLevel={headingLevel === 1 ? 2 : 3}
+        onBack={() => {
+          cameFrom.current = instance;
+          setAccount(undefined);
+        }}
+      />
+    );
+  }
   const turn = (row: AppRow, part: PartName, on: boolean) => {
     setSaid(undefined);
     setChoices((before) => choose(view, before, row, part, on));
@@ -389,6 +420,14 @@ export function AgentApps({
                   />
                 );
               })}
+              {firstStart || row.instance === undefined ? null : (
+                <ModelsEntry
+                  instance={row.instance}
+                  onOpen={() => {
+                    setAccount(row.key);
+                  }}
+                />
+              )}
             </li>
           ))}
         </ul>

@@ -181,6 +181,8 @@ describe("[A7.3.12.m5-12.page-apps] The page's agent apps: one click adds, the n
       const codex = row(seen, "codex");
       expect(claude.home).toMatch(/^~[\\/]\.claude$/u);
       expect(claude.open).toMatchObject({ on: false, change: "add" });
+      // A home without an instance has no settings of its own yet.
+      expect(claude.instance).toBeUndefined();
       expect(claude.tools).toMatchObject({ on: false, change: "add" });
       // The lines its file gains, and no command a person could paste into another account.
       expect(claude.tools?.detail.join("\n")).toContain(`mcpServers.${MCP_SERVER_KEY}.command`);
@@ -201,6 +203,8 @@ describe("[A7.3.12.m5-12.page-apps] The page's agent apps: one click adds, the n
       expect(applied.result.outcomes.map((o) => o.result)).toEqual(["done", "done", "done"]);
       const after = applied.result.view;
       expect(row(after, "claude-code").open).toMatchObject({ on: true, change: "remove" });
+      // Its instance names where its settings are: its models for the picker.
+      expect(row(after, "claude-code").instance).toBe("claude");
       expect(row(after, "claude-code").tools).toMatchObject({ on: true, change: "remove" });
       expect(row(after, "codex").open).toMatchObject({ on: false, change: "add" });
       expect(row(after, "codex").tools).toMatchObject({ on: true, change: "remove" });
