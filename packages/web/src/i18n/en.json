@@ -1302,6 +1302,7 @@
   "folder.changedElsewhere": "This folder was changed elsewhere since it was shown here. Use this folder again to replace it.",
   "folder.changedTo": "This folder was changed elsewhere to {folder}. Use this folder again to replace it.",
   "folder.notCleared": "The folder was not cleared. Try again.",
+  "folder.changedClear": "This folder was changed elsewhere since it was shown here: it shows as it is now. No folder again clears it.",
   "folder.lineFailed": "This project's folder could not be read.",
   "folder.noneHere": "No folder on this machine",
   "folder.chooseOptional": "Choose folder (optional)",

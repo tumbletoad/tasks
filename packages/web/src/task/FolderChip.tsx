@@ -130,6 +130,7 @@ export function FolderPill({
   path,
   muted = false,
   words,
+  detail,
   tip,
   onChoose,
   menu,
@@ -141,7 +142,9 @@ export function FolderPill({
   readonly muted?: boolean;
   /** What stands for a folder that is not a path here. */
   readonly words?: string | undefined;
-  /** The hover text, where it says more than the folder's field and its value. */
+  /** What the folder is, said after the field's name on hover and as the pill's description. */
+  readonly detail?: string | undefined;
+  /** The whole hover text, where it is a sentence of its own; also the pill's description. */
   readonly tip?: string | undefined;
   /** None where the folder does not change here. */
   readonly onChoose: (() => void) | undefined;
@@ -150,7 +153,9 @@ export function FolderPill({
   const t = useT();
   const label = t("folder.label");
   const value = path ?? words ?? "";
-  const hover = value === "" ? undefined : (tip ?? chipTip(t, label, value, false));
+  const hover = value === "" ? undefined : (tip ?? chipTip(t, label, value, false, detail));
+  const description = detail ?? tip;
+  const describe = description === undefined ? {} : { "aria-description": description };
   const context = useChipMenu(label, menu);
   const shows = (
     <>
@@ -173,6 +178,7 @@ export function FolderPill({
           data-part="place"
           data-state={state}
           data-tip={hover}
+          {...describe}
           tabIndex={hover === undefined ? undefined : 0}
           {...context.props}
         >
@@ -187,6 +193,7 @@ export function FolderPill({
           data-state={state}
           aria-label={t("fact.control", { label, value })}
           data-tip={hover}
+          {...describe}
           onPress={onChoose}
           {...context.props}
         >
@@ -299,7 +306,13 @@ export function FolderChip({
         onChoose={async (chosen, base) => {
           await writes.setTask(task, chosen, base);
         }}
-        onClear={clear}
+        {...(clear === undefined
+          ? {}
+          : {
+              onClear: async (base: string | undefined) => {
+                await writes.clearTask(task, base);
+              },
+            })}
       />
     ) : null;
   return (

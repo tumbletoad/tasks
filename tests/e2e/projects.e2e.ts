@@ -146,8 +146,28 @@ test.describe("[A7.3.12.m5-14.e2e.task-folder] A task's own folder set and clear
       await dialog.getByRole("button", { name: "Use this folder" }).click();
       await expect(place).toHaveAttribute("data-state", "here", { timeout: SLOW_MS });
       await expect(place).toContainText(`notes-${browser}`);
-      // The folder window clears it too.
+      // The folder window clears it too, but not a folder set elsewhere while it was open: it says
+      // so and shows that folder, and No folder again clears it.
       await place.click();
+      const later = join(temp.root, `later-${browser}`);
+      mkdirSync(later);
+      const { as_of: base } = (await world.op(world.mira.id, "task.get", { task: ref })) as {
+        as_of: string;
+      };
+      await world.op(world.mira.id, "folder.manage", {
+        action: "set",
+        task: ref,
+        folder: later,
+        base,
+      });
+      await expect(place).toContainText(`later-${browser}`, { timeout: SLOW_MS });
+      await expect(folderField(dialog)).toHaveValue(folder);
+      await dialog.getByRole("button", { name: "No folder" }).click();
+      await expect(dialog.getByRole("alert")).toContainText("changed elsewhere", {
+        timeout: SLOW_MS,
+      });
+      await expect(folderField(dialog)).toHaveValue(later);
+      await expect(place).toHaveAttribute("data-state", "here");
       await dialog.getByRole("button", { name: "No folder" }).click();
       await expect(dialog).toHaveCount(0);
       await expect(toast(page)).toHaveText("Folder cleared");

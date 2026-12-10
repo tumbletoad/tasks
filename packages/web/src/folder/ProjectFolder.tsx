@@ -107,7 +107,14 @@ function useProjectFolder(project: string): ProjectFolderState {
           await writes.setProject(project, folder, base, told);
           load();
         }}
-        {...(here === undefined ? {} : { onClear: clear })}
+        {...(here === undefined
+          ? {}
+          : {
+              onClear: async (base: string | undefined) => {
+                await writes.clearProject(project, base);
+                load();
+              },
+            })}
       />
     ) : null,
   };
@@ -155,13 +162,10 @@ export function ProjectFolderChip({
         path={here?.folder}
         muted={here?.state === "missing"}
         words={words}
-        tip={
+        detail={
           here?.repo === undefined
             ? undefined
-            : t("fact.tip", {
-                label: t("folder.label"),
-                value: t("place.inRepo", { folder: here.folder, repo: here.repo }),
-              })
+            : t("place.inRepo", { folder: here.folder, repo: here.repo })
         }
         onChoose={view === undefined || view === "failed" ? undefined : choose}
         menu={menu}
