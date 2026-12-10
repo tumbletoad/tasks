@@ -54,9 +54,15 @@ export const emptyDraft = (place: string | undefined): NewDraft => ({
   place,
 });
 
-/** The draft as written down: what it holds, without what holds nothing. */
+/** The draft as written down: what it holds, without what holds nothing, in one order. */
 const written = (draft: NewDraft): string =>
-  JSON.stringify(draft, (_, value: unknown) => (value === "" ? undefined : value));
+  JSON.stringify(
+    Object.fromEntries(
+      Object.entries(draft)
+        .filter(([, value]) => value !== "" && value !== undefined)
+        .sort(([a], [b]) => a.localeCompare(b)),
+    ),
+  );
 
 /** Nothing typed or chosen: the draft the window would open with from `place`. */
 export const empty = (draft: NewDraft, place: string | undefined): boolean =>
@@ -80,7 +86,7 @@ export function readDraft(space: string, kept: Kept = tabKept): NewDraft | undef
   if (typeof o["priority"] === "number") draft["priority"] = o["priority"];
   if (o["focus"] === true) draft["focus"] = true;
   const list = (key: string) => (Array.isArray(o[key]) ? (o[key] as unknown[]) : []);
-  const hand = HANDS.filter((kind) => list("hand").includes(kind));
+  const hand = list("hand").filter((kind) => HANDS.some((known) => known === kind));
   if (hand.length > 0) draft["hand"] = hand;
   const keys = list("kept").filter((key) => typeof key === "string");
   if (keys.length > 0) draft["kept"] = keys;

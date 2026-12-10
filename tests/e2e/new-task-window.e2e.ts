@@ -109,6 +109,11 @@ test.describe("[A7.3.12.new-task.e2e.add] A new task written in its window", () 
     await page.goBack();
     await expect(shown).toHaveCount(0);
     await expect(page.locator(`main li[data-task="${ref}"]`)).toBeVisible();
+    // The words went with the add, whatever order its fields were set in.
+    await page.locator('[data-part="top-new"]').click();
+    await expect(newWindow(page).locator('[data-part="new-title"]')).toHaveValue("");
+    await page.keyboard.press("Escape");
+    await expect(newWindow(page)).toHaveCount(0);
     // Its address opens it in a fresh tab too.
     const fresh = await page.context().newPage();
     await fresh.goto(`${world.origin}/s/${world.mira.id}/task/${ref}`);
@@ -390,6 +395,12 @@ test.describe("[A7.3.12.new-task.e2e.shortcuts] The new task's title reads the q
       under: "Home/Garden",
     });
     expect((await read(world, refIn(page))).due).toBeUndefined();
+    // The fields set by hand went with it: the next task's words are read again.
+    await page.keyboard.press("Escape");
+    await page.locator('[data-part="top-new"]').click();
+    await expect(title).toHaveValue("");
+    await title.fill("Rake the leaves p1");
+    await expect(chip(win, "priority")).toHaveText("P1");
   });
 });
 
