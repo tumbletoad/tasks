@@ -3,7 +3,7 @@
 // says what to do and what to notice, names what the page shows by the names the page uses, and
 // links to the page of the docs that says more. An agent's step also says, under "For the agent",
 // what the agent that takes it up does: small, harmless, and only through TTasks's tools.
-import { PRODUCT_NAME, WEBSITE } from "@ttasks/brand";
+import { PRODUCT_NAME, TUTORIAL_SPACE, WEBSITE } from "@ttasks/brand";
 
 export interface TutorialStep {
   readonly title: string;
@@ -23,8 +23,6 @@ export const docLink = (title: string, page: string, at?: string): string =>
 
 /** The words a step says to the agent: a heading of their own, so neither reader mixes them up. */
 const forTheAgent = (words: string): string => `**For the agent:** ${words}`;
-
-export const TUTORIAL_NAME = "Tutorial";
 
 export const TUTORIAL_BRIEF = `Learn ${PRODUCT_NAME} by doing it: each task is a step to do, then check off.`;
 
@@ -239,8 +237,8 @@ export const TUTORIAL_LAST: TutorialStep = {
   title: "Back to your own space",
   brief: "The tutorial is done: your own space waits in the space menu.",
   description: [
-    "Click *Tutorial*, this space's name at the top of the side menu, and choose your own space.",
-    "The tutorial stays on that list, for when you want to try something where nothing is at stake. When you no longer need it, choose **Close** beside it there: its folder stays on this computer, and **Tutorial** in the same menu opens it again.",
+    `Click *${TUTORIAL_SPACE}*, this space's name at the top of the side menu, and choose your own space.`,
+    `The tutorial stays on that list, for when you want to try something where nothing is at stake. When you no longer need it, choose **Close** beside it there: its folder stays on this computer, and **${TUTORIAL_SPACE}** in the same menu opens it again.`,
   ].join("\n\n"),
 };
 

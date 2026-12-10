@@ -1,15 +1,17 @@
 // The tutorial as the page asks for it: made the first time, in the spaces folder, with its chapters
 // and steps in order, its page and its text for agents, all written as the person; opened as it is
-// on every later ask, also after it was closed. A service runs in this process on a temporary
+// on every later ask, also after it was closed. Beside the person's one space it leaves that space
+// the one a new tab opens. A service runs in this process on a temporary
 // home; fixture data only.
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { TUTORIAL_SPACE, WEBSITE } from "@ttasks/brand";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import {
   TUTORIAL_CHAPTERS,
   TUTORIAL_LAST,
-  TUTORIAL_NAME,
   TUTORIAL_PAGE,
+  TUTORIAL_FOR_AGENTS,
 } from "../src/hub/tutorial-steps.ts";
 import { post } from "./http-client.ts";
 import { httpWorld, signIn, type HttpWorld } from "./http-world.ts";
@@ -53,10 +55,13 @@ describe("[S7.tutorial.make] The tutorial is made once, in the person's name, an
   };
 
   test(
-    "holds every chapter with its steps in order, the last step after them, the page and the text for agents; asked again, also once closed, it is the same space with what the person did in it",
+    "holds every chapter with its steps in order, the last step after them, the page and the text for agents; leaves the person's one space the default; asked again, also once closed, it is the same space with what the person did in it",
     async () => {
+      const work = (await page("/api/v1/space/create", { name: "Work" })).result as Made;
       const made = await tutorial();
-      expect(made.name).toBe(TUTORIAL_NAME);
+      const listed = (await page("/api/v1/space/list", {})).result as { default: string | null };
+      expect(listed.default).toBe(work.id);
+      expect(made.name).toBe(TUTORIAL_SPACE);
       expect(existsSync(join(w.home, "spaces", "tutorial", "space.json"))).toBe(true);
       const user = await w.user();
       const op = (op: string, input: Record<string, unknown>) =>
@@ -104,4 +109,23 @@ describe("[S7.tutorial.make] The tutorial is made once, in the person's name, an
     },
     SLOW,
   );
+});
+
+describe("[S7.tutorial.links] Every link of the tutorial reaches a page of the docs, at a heading it has", () => {
+  test("each page and heading is in the site's docs", () => {
+    const texts = [
+      ...TUTORIAL_CHAPTERS.flatMap((chapter) => chapter.steps),
+      TUTORIAL_LAST,
+      { description: TUTORIAL_PAGE.body + TUTORIAL_FOR_AGENTS },
+    ].map((step) => step.description);
+    const docs = new URL("../../../site/docs/", import.meta.url);
+    const links = texts.flatMap((text) => [
+      ...text.matchAll(new RegExp(`https://${WEBSITE}/docs/([a-z-]+)\\.html(?:#([a-z-]+))?`, "gu")),
+    ]);
+    expect(links.length).toBeGreaterThan(15);
+    for (const [, page, at] of links) {
+      const html = readFileSync(new URL(`${page ?? ""}.html`, docs), "utf8");
+      if (at !== undefined) expect(html, `${page ?? ""}#${at}`).toContain(`id="${at}"`);
+    }
+  });
 });

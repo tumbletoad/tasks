@@ -59,6 +59,9 @@ export const FOLDER_MARKER = `.${PRODUCT_ID}-marker`;
 /** The folder of the data folder (or of TTASKS_HOME) that holds spaces by default: `spaces/<slug>/`. */
 export const SPACES_FOLDER = "spaces";
 
+/** The space a person starts to learn the product in: its name, and so its folder in `spaces/`. */
+export const TUTORIAL_SPACE = "Tutorial";
+
 /**
  * The Agent Monitor, a separate program by the same publisher that the Agents page reads: its name
  * in text, and the command TTasks finds on the PATH.

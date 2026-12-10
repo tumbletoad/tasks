@@ -1218,6 +1218,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
         copyOf: (entry) => hosted.copyOf(entry),
         blocking: () => runs.blocking(),
         ops: hub.ops,
+        defaults,
       });
       const apps = agentAppVerbs({
         platform,

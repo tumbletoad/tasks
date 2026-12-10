@@ -13,6 +13,7 @@ import { existsSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { posix, win32 } from "node:path";
 import type { JsonObject } from "@ttasks/bridge/protocol";
+import { TUTORIAL_SPACE } from "@ttasks/brand";
 import { AppError } from "@ttasks/contracts";
 import { defaultRefPrefix } from "@ttasks/storage";
 import type { ConnectionClass } from "../local/index.ts";
@@ -21,8 +22,8 @@ import { spaceVerbs, type SpaceVerbsHost } from "./space-verbs.ts";
 import { pageWayOf, type PageWay } from "./space-ways.ts";
 import { standardSpace } from "./standard-space.ts";
 import type { OpsHost } from "../ops/index.ts";
+import type { DefaultSpace } from "./default-space.ts";
 import { fillTutorial } from "./tutorial.ts";
-import { TUTORIAL_NAME } from "./tutorial-steps.ts";
 
 export interface PageSpacesHost {
   readonly layout: Pick<Layout, "platform" | "spaces">;
@@ -35,6 +36,8 @@ export interface PageSpacesHost {
   readonly blocking: () => Promise<readonly { readonly space: string }[]>;
   /** The operations the tutorial is filled with, as the page sends them. */
   readonly ops: OpsHost;
+  /** The machine's default space, which the tutorial keeps where it was. */
+  readonly defaults?: Pick<DefaultSpace, "get" | "make">;
 }
 
 type Verb = (params: JsonObject, cls: ConnectionClass) => Promise<unknown>;
@@ -352,12 +355,23 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
       };
     },
     tutorial: async (_params, cls) => {
-      const path = defaultSpaceFolder(host.layout, TUTORIAL_NAME);
+      const path = defaultSpaceFolder(host.layout, TUTORIAL_SPACE);
+      // A machine with one space and no default opens that space in a new tab and for a command
+      // that names none. Beside the tutorial it would have two, and neither: so that one becomes
+      // the default, and the tutorial changes nothing about where a new tab or an agent goes.
+      const own = host.spaces.manager
+        .list()
+        .filter((view) => view.state !== "closed" && view.forgotten !== true)
+        .filter((view) => p.resolve(entryFolder(view.entry)) !== p.resolve(path));
+      const only = own.length === 1 ? own[0]?.id : undefined;
+      if (host.defaults?.get() === undefined && only !== undefined) {
+        await host.defaults?.make(only, "ui");
+      }
       try {
         // Asked again, it is the one there: opened as it was left, or as it is when open.
         if (existsSync(path)) return described(await verb("space/open")({ path }, cls), host.copyOf);
         const made = described(
-          await verb("space/create")({ name: TUTORIAL_NAME, path }, cls),
+          await verb("space/create")({ name: TUTORIAL_SPACE, path }, cls),
           host.copyOf,
         );
         await fillTutorial(host.ops, made.id, made.copy);
