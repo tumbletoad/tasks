@@ -59,11 +59,12 @@ The panel and the list share the room beside the side menu evenly. Drag the pane
 make it wider or narrower: it settles on half as you pass it, and double-clicking it goes back to
 half. The panel keeps its share as the window or the side menu changes width. The list keeps room
 for itself, and the side menu narrows first, so in a window too narrow for two halves the list keeps
-its least width and the panel takes the rest. The button beside the panel's, or
-Ctrl+Alt+E, gives the panel the whole view, and back. There, Esc gives the list back.
+its least width and the panel takes the rest. The button beside the panel's, or Ctrl+Alt+E, gives
+the panel the whole view, and back. There, Esc gives the list back, and so does `/`, which goes on
+to the search.
 
 In a narrow window the panel takes the list's place, so it has the whole view already. Going to a
-view, Esc, or opening the page that narrow puts it away until there is room beside the list again;
-its button brings it back.
+view, Esc, `/`, or opening the page that narrow puts it away until there is room beside the
+list again; its button brings it back.
 
 The panel's tabs, in your order, are kept in this browser for each space, also after a reload.

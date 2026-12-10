@@ -1,7 +1,7 @@
-// The side panel: tasks a person keeps beside the list, each a tab, one shown. It stands below the
-// top bar at the page's end and takes half the room the side menu leaves, or the share the person
-// dragged its divider to, until the list would have less than its own room: then it takes the main
-// view's place, as it does when maximised.
+// The side panel: tasks a person keeps beside the list, each a tab, one shown. It stands at the
+// page's end with its tabs in the title bar and takes half the room the side menu leaves, or the
+// share the person dragged its divider to, until the list would have less than its own room: then
+// it takes the main view's place, as it does when maximised.
 // Only the shown tab's thing is drawn, and a view's, out of sight, so it comes back as it was left:
 // also while the panel is hidden.
 // What is typed in a task is kept for the task (unsent.ts), so a tab that goes and comes back finds
@@ -35,6 +35,7 @@ import shellCss from "../app/Shell.module.css";
 import { useKeyed } from "../app/StartGroup.tsx";
 import { useRouter, useRouterState } from "@tanstack/react-router";
 import { Button } from "react-aria-components";
+import { createPortal } from "react-dom";
 import { useProjectWindow } from "../app/project-link.tsx";
 import { SIDEBAR_LEAST } from "../app/SidebarEdge.tsx";
 import { usePageWidth } from "../app/viewport.ts";
@@ -70,6 +71,7 @@ import {
 const styles = classes(css, [
   "panel",
   "edge",
+  "head",
   "strip",
   "tab",
   "name",
@@ -301,7 +303,14 @@ function backOnEscape(event: KeyboardEvent<HTMLElement>, host: ReturnType<typeof
 }
 
 /** The panel as the shell lays it out: nothing while it is hidden. */
-export function SidePanel({ host }: { readonly host: ReturnType<typeof usePanelHost> }) {
+export function SidePanel({
+  host,
+  tabsAt,
+}: {
+  readonly host: ReturnType<typeof usePanelHost>;
+  /** Where its row of tabs goes in the page: in the title bar's order, after the field. */
+  readonly tabsAt: HTMLElement | null;
+}) {
   const t = useT();
   const { state, mode } = host;
   const body = useRef<HTMLDivElement>(null);
@@ -425,7 +434,14 @@ export function SidePanel({ host }: { readonly host: ReturnType<typeof usePanelH
           {...drag}
         />
       ) : null}
-      <Tabs host={host} shownItem={shownItem} />
+      {tabsAt === null || hidden
+        ? null
+        : createPortal(
+            <div className={styles.head} data-panel={mode}>
+              <Tabs host={host} shownItem={shownItem} />
+            </div>,
+            tabsAt,
+          )}
       <div
         ref={body}
         className={styles.body}

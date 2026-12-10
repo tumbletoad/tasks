@@ -270,65 +270,82 @@ test.describe("[A5.3.3.e2e.top-row] the top row: the side menu's button and key,
     }
   });
 
-  test("in the window's least width a title typed in the top field shows whole, at every scale, beside the side panel's button", async ({
+  test("in the window's least width a title typed in the top field shows whole, at every scale, beside the side panel's button; with a task in the panel, its tab shows whole between the side menu's button and the panel's", async ({
     page,
     world,
   }) => {
     await page.addInitScript(inWindow);
     await open(page, world);
     const slot = page.locator('[data-slot="top-end"] button');
-    // With the side panel's button, then with a task in the panel: too narrow for the panel beside
-    // the list, the slot holds its one button.
-    for (const tabbed of [false, true]) {
-      if (tabbed) {
-        await page.setViewportSize({ width: 1400, height: 800 });
+    // The page's width in the least window at a scale, with Windows' caption buttons (138 points)
+    // at its end.
+    const least = async (scale: number) => {
+      const width = Math.floor(leastWidth(scale) / scale);
+      await page.setViewportSize({ width, height: 600 });
+      const area = { x: 0, width: width - 138 / scale };
+      await controlsAt(page, area);
+      return area;
+    };
+    for (const scale of SCALES) {
+      const area = await least(scale);
+      const field = await quickAdd(page);
+      await field.fill("Pay the rent");
+      // The title's width in the field's font, and the room the field shows text in.
+      const shows = await field.evaluate((input: HTMLInputElement) => {
+        const style = getComputedStyle(input);
+        const context = document.createElement("canvas").getContext("2d");
+        if (context === null) throw new Error("no canvas");
+        context.font = style.font;
+        const px = (value: string) => parseFloat(value);
+        return {
+          title: Math.ceil(context.measureText(input.value).width),
+          room: Math.floor(
+            input.getBoundingClientRect().width -
+              px(style.paddingInlineStart) -
+              px(style.paddingInlineEnd) -
+              px(style.borderInlineStartWidth) -
+              px(style.borderInlineEndWidth),
+          ),
+        };
+      });
+      const at = `${String(scale)}: ${JSON.stringify(shows)}`;
+      expect(shows.room, at).toBeGreaterThanOrEqual(100);
+      expect(shows.title, at).toBeLessThanOrEqual(shows.room);
+      await expect(page.getByRole("button", { name: "New task" })).toBeInViewport();
+      const add = await page.getByRole("button", { name: "New task" }).boundingBox();
+      await expect(slot).toHaveCount(1);
+      const end = await slot.last().boundingBox();
+      // To the half pixel: the controls' width is a fraction at most scales.
+      expect((add?.x ?? Infinity) + (add?.width ?? 0), at).toBeLessThanOrEqual((end?.x ?? 0) + 0.5);
+      expect((end?.x ?? Infinity) + (end?.width ?? 0), at).toBeLessThanOrEqual(area.width + 0.5);
+      await field.fill("");
+    }
+    // Too narrow for the panel beside the list, it takes the view's place, its tab in the row.
+    await page.setViewportSize({ width: 1400, height: 800 });
+    await page
+      .locator('main li[data-task] [data-part="title"]')
+      .first()
+      .click({ modifiers: ["ControlOrMeta"] });
+    const tab = page.locator('[data-part="panel-tab"][data-shown]');
+    for (const scale of SCALES) {
+      const area = await least(scale);
+      await expect(page.locator("aside[data-panel]")).toHaveAttribute("data-panel", "cover");
+      // Whole: the row has room for it without scrolling, to the pixel.
+      await expect(tab).toBeVisible();
+      expect(
         await page
-          .locator('main li[data-task] [data-part="title"]')
-          .first()
-          .click({ modifiers: ["ControlOrMeta"] });
-      }
-      for (const scale of SCALES) {
-        // The page's width in the least window at this scale, with Windows' caption buttons (138
-        // points) at its end.
-        const width = Math.floor(leastWidth(scale) / scale);
-        await page.setViewportSize({ width, height: 600 });
-        const area = { x: 0, width: width - 138 / scale };
-        await controlsAt(page, area);
-        const field = await quickAdd(page);
-        await field.fill("Pay the rent");
-        // The title's width in the field's font, and the room the field shows text in.
-        const shows = await field.evaluate((input: HTMLInputElement) => {
-          const style = getComputedStyle(input);
-          const context = document.createElement("canvas").getContext("2d");
-          if (context === null) throw new Error("no canvas");
-          context.font = style.font;
-          const px = (value: string) => parseFloat(value);
-          return {
-            title: Math.ceil(context.measureText(input.value).width),
-            room: Math.floor(
-              input.getBoundingClientRect().width -
-                px(style.paddingInlineStart) -
-                px(style.paddingInlineEnd) -
-                px(style.borderInlineStartWidth) -
-                px(style.borderInlineEndWidth),
-            ),
-          };
-        });
-        const at = `${String(scale)}: ${JSON.stringify(shows)}`;
-        expect(shows.room, at).toBeGreaterThanOrEqual(100);
-        expect(shows.title, at).toBeLessThanOrEqual(shows.room);
-        await expect(page.getByRole("button", { name: "New task" })).toBeInViewport();
-        const add = await page.getByRole("button", { name: "New task" }).boundingBox();
-        await expect(slot).toHaveCount(1);
-        const end = await slot.last().boundingBox();
-        const start = await slot.first().boundingBox();
-        // To the half pixel: the controls' width is a fraction at most scales.
-        expect((add?.x ?? Infinity) + (add?.width ?? 0), at).toBeLessThanOrEqual(
-          (start?.x ?? 0) + 0.5,
-        );
-        expect((end?.x ?? Infinity) + (end?.width ?? 0), at).toBeLessThanOrEqual(area.width + 0.5);
-        await field.fill("");
-      }
+          .locator('[data-part="panel-tabs"]')
+          .evaluate((row) => row.scrollWidth - row.clientWidth),
+      ).toBeLessThanOrEqual(1);
+      const shown = await tab.boundingBox();
+      const menu = await menuButton(page).boundingBox();
+      await expect(slot).toHaveCount(1);
+      const end = await slot.last().boundingBox();
+      const at = String(scale);
+      expect(shown?.width ?? 0, at).toBeGreaterThanOrEqual(120);
+      expect(shown?.x ?? 0, at).toBeGreaterThanOrEqual((menu?.x ?? 0) + (menu?.width ?? 0));
+      expect((shown?.x ?? Infinity) + (shown?.width ?? 0), at).toBeLessThanOrEqual(end?.x ?? 0);
+      expect((end?.x ?? Infinity) + (end?.width ?? 0), at).toBeLessThanOrEqual(area.width + 0.5);
     }
   });
 });

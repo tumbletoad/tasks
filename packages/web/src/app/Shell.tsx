@@ -1,10 +1,10 @@
 // The frame every view sits in: the sidebar of views and areas, whose right edge drags its width
-// (SidebarEdge.tsx), the top row, the status bar for service problems, and the routed view. Views
-// have no heading; the active sidebar item and the tab's title name the view. The top row starts
-// over the side menu with its button (StartGroup.tsx), holds the top bar centred over the rest, and
-// ends in a place for the buttons of what shows beside the view. Below 1,024 px the sidebar
-// becomes a drawer behind that button. Settings opens in a window over whatever is on screen
-// (settings-address.tsx).
+// (SidebarEdge.tsx), the top row, the status bar for service problems, the routed view centred in
+// its room, and the side panel. Views have no heading; the active sidebar item and the tab's title
+// name the view. The top row starts over the side menu with its button (StartGroup.tsx), holds the
+// top bar over the main view, and ends with the panel's tabs while it shows, then its buttons.
+// Below 1,024 px the sidebar becomes a drawer behind that button. Settings opens in a window over
+// whatever is on screen (settings-address.tsx).
 import { Outlet, useParams, useRouter, useRouterState } from "@tanstack/react-router";
 import {
   useCallback,
@@ -101,6 +101,7 @@ export function Shell({ space }: { readonly space: string }) {
   }, [setMenuHidden]);
   // Archived in the sidebar, open or folded: the side menu and the drawer show the same.
   const [shelf, setShelf] = useState(false);
+  const [tabsAt, setTabsAt] = useState<HTMLDivElement | null>(null);
   const [sheet, setSheet] = useState(false);
   // `g` waits for its second key: the side menu shows each view's letter, and the projects' `p`.
   const [going, setGoing] = useState(false);
@@ -148,25 +149,6 @@ export function Shell({ space }: { readonly space: string }) {
       root.style.removeProperty("--k-aside");
     };
   }, [aside]);
-  // The dim reaches over the top bar up to the slot at its end, which stays lit with the panel.
-  const slot = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const end = slot.current;
-    const bar = end?.parentElement;
-    if (end === null || bar === null || bar === undefined) return;
-    const root = document.documentElement;
-    const measure = () => {
-      const room = parseFloat(getComputedStyle(end).marginInlineEnd) || 0;
-      root.style.setProperty("--k-top-end", `${String(end.offsetWidth + room)}px`);
-    };
-    const watch = new ResizeObserver(measure);
-    watch.observe(end);
-    watch.observe(bar);
-    return () => {
-      watch.disconnect();
-      root.style.removeProperty("--k-top-end");
-    };
-  }, []);
   const sheetControl = useMemo(
     () => ({
       open: () => {
@@ -352,8 +334,16 @@ export function Shell({ space }: { readonly space: string }) {
       } else if (action === "undo") void edits.undo();
       else if (action === "redo") void edits.redo();
       else if (action === "new") askField({ kind: "new" });
-      else if (action === "search") askField({ kind: "search" });
-      else if (action === "sheet") setSheet(true);
+      else if (action === "search") {
+        // The field is the main view's: a panel in the view's place gives it back first.
+        const now = panelNow.current;
+        if (now.mode === "cover") {
+          now.leave();
+          requestAnimationFrame(() => {
+            askField({ kind: "search" });
+          });
+        } else askField({ kind: "search" });
+      } else if (action === "sheet") setSheet(true);
       else if (action === "side-menu") toggleSideMenu();
       // The window has no browser to go back: a browser tab's own keys do it there.
       else if (action === "back" && desktop !== undefined) history.back();
@@ -447,16 +437,19 @@ export function Shell({ space }: { readonly space: string }) {
                   <SidebarEdge sidebar={sidebar} />
                 </nav>
                 <div className={styles.column}>
-                  <header className={styles.top}>
+                  {/* A panel in the view's place covers the field too. */}
+                  <header className={styles.top} inert={panel.mode === "cover"}>
                     <TopBar
                       space={space}
                       live={(state.phase === "live" || state.phase === "offline") && !ended}
                       ended={ended}
                     />
-                    <div ref={slot} className={styles.end} data-slot="top-end">
-                      <PanelButtons host={panel} onToggle={togglePanel} />
-                    </div>
                   </header>
+                  {/* The panel's tabs: drawn over the panel, reached by the keyboard after the field. */}
+                  <div ref={setTabsAt} />
+                  <div className={styles.end} data-slot="top-end">
+                    <PanelButtons host={panel} onToggle={togglePanel} />
+                  </div>
                   {state.stale ? <StaleBar /> : null}
                   {/* A page of an older build is refused by the service, which runs: it is not offline. */}
                   {state.phase === "offline" && !state.stale ? (
@@ -495,7 +488,7 @@ export function Shell({ space }: { readonly space: string }) {
                     {content}
                   </main>
                 </div>
-                <SidePanel host={panel} />
+                <SidePanel host={panel} tabsAt={tabsAt} />
                 <ModalOverlay
                   ref={dimMotion}
                   className={styles.overlay}
