@@ -33,7 +33,7 @@ async function signedIn(page: Page, world: World, to: string): Promise<void> {
 }
 
 test.describe("[A7.3.12.m5-14.e2e.project-folder] A project's folder changed after a move takes its tasks' folders along", () => {
-  test("the line shows the folder, Change after a move says what followed, the task's folder follows, and Clear takes the folder away; a folder change offers no Undo @one-browser", async ({
+  test("the pill shows the folder, a press after a move says what followed, the task's folder follows, and No folder in its menu takes the folder away; a folder change offers no Undo @one-browser", async ({
     page,
     world,
   }) => {
@@ -56,7 +56,7 @@ test.describe("[A7.3.12.m5-14.e2e.project-folder] A project's folder changed aft
 
       await signedIn(page, world, `/s/${world.mira.id}/today`);
       await page.getByRole("link", { name: project }).click();
-      const line = page.locator('[data-part="project-folder"]');
+      const line = page.getByRole("main").locator('[data-part="place"]');
       await expect(line).toHaveAttribute("data-state", "here");
       await expect(line).toContainText(`billing-${browser}`);
 
@@ -64,7 +64,7 @@ test.describe("[A7.3.12.m5-14.e2e.project-folder] A project's folder changed aft
       const moved = join(temp.root, "two", `billing-${browser}`);
       mkdirSync(join(temp.root, "two"));
       renameSync(old, moved);
-      await line.getByRole("button", { name: "Change" }).click();
+      await line.click();
       const dialog = page.getByRole("dialog", { name: `Folder for ${project}` });
       await folderField(dialog).fill(moved);
       await expect(dialog.locator('[data-part="folder-facts"]')).toHaveText(
@@ -82,8 +82,9 @@ test.describe("[A7.3.12.m5-14.e2e.project-folder] A project's folder changed aft
       await page.keyboard.press("Escape");
       await expect(row.locator('[data-part="window-title"]')).toHaveCount(0);
 
-      // Clear: the folder goes, with no Undo; Ctrl+Z takes back nothing.
-      await line.getByRole("button", { name: "Clear" }).click();
+      // No folder in the pill's menu: the folder goes, with no Undo; Ctrl+Z takes back nothing.
+      await line.click({ button: "right" });
+      await page.getByRole("menuitem", { name: "No folder" }).click();
       await expect(toast(page)).toHaveText("Folder cleared");
       await expect(toastAction(page)).toHaveCount(0);
       await expect(line).toHaveAttribute("data-state", "none");
@@ -98,7 +99,7 @@ test.describe("[A7.3.12.m5-14.e2e.project-folder] A project's folder changed aft
 });
 
 test.describe("[A7.3.12.m5-14.e2e.task-folder] A task's own folder set and cleared from its folder chip", () => {
-  test("Choose folder sets it and No folder takes it away, each with no Undo, and Choose folder sets it again", async ({
+  test("a press on the pill sets it and No folder takes it away, from the pill's menu or its window, each with no Undo", async ({
     page,
     world,
   }) => {
@@ -116,8 +117,10 @@ test.describe("[A7.3.12.m5-14.e2e.task-folder] A task's own folder set and clear
       await row.locator('[data-part="title"]').click();
       const place = row.locator('[data-part="place"]');
       await expect(place).toHaveAttribute("data-state", "work_folder");
-      await place.getByRole("button", { name: "Choose folder" }).click();
+      await place.click();
       const dialog = page.getByRole("dialog", { name: `Folder for ${ref}` });
+      // Without a folder of its own there is none to clear.
+      await expect(dialog.getByRole("button", { name: "No folder" })).toHaveCount(0);
       await folderField(dialog).fill(folder);
       await dialog.getByRole("button", { name: "Use this folder" }).click();
       await expect(place).toHaveAttribute("data-state", "here", { timeout: SLOW_MS });
@@ -126,17 +129,29 @@ test.describe("[A7.3.12.m5-14.e2e.task-folder] A task's own folder set and clear
 
       await expect(toastAction(page)).toHaveCount(0);
 
-      // Its icon now offers another folder or none.
-      await place.getByRole("button", { name: "Change this task's folder" }).click();
+      // Its menu, by the keys too, offers the path, the folder and none.
+      await place.focus();
+      await page.keyboard.press("Shift+F10");
+      await expect(page.getByRole("menuitem")).toHaveText([
+        "Copy path",
+        "Open folder",
+        "No folder",
+      ]);
       await page.getByRole("menuitem", { name: "No folder" }).click();
       await expect(toast(page)).toHaveText("Folder cleared");
       await expect(toastAction(page)).toHaveCount(0);
       await expect(place).toHaveAttribute("data-state", "work_folder", { timeout: SLOW_MS });
-      await place.getByRole("button", { name: "Choose folder" }).click();
+      await place.click();
       await folderField(dialog).fill(folder);
       await dialog.getByRole("button", { name: "Use this folder" }).click();
       await expect(place).toHaveAttribute("data-state", "here", { timeout: SLOW_MS });
       await expect(place).toContainText(`notes-${browser}`);
+      // The folder window clears it too.
+      await place.click();
+      await dialog.getByRole("button", { name: "No folder" }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(toast(page)).toHaveText("Folder cleared");
+      await expect(place).toHaveAttribute("data-state", "work_folder", { timeout: SLOW_MS });
       expect(await violations(page)).toEqual([]);
     } finally {
       temp.done();

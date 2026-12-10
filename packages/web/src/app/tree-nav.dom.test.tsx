@@ -576,8 +576,10 @@ describe("[S2.nav.screen] the side menu and a project's screen, four levels deep
       'project:"Client work/Lumen Health/Portal" is:completed',
     );
 
+    // Archive is an icon, named for a screen reader and by its hover text.
     const archive = main()?.querySelector<HTMLElement>('[data-part="archive-project"]');
-    expect(archive?.textContent).toBe("Archive");
+    expect(archive?.getAttribute("aria-label")).toBe("Archive Portal");
+    expect(archive?.getAttribute("data-tip")).toBe("Archive this project");
     await click(archive);
     expect(manage).toHaveBeenCalledWith(
       expect.objectContaining({ action: "archive", path: PORTAL }),

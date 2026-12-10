@@ -28,9 +28,11 @@ import { contextFor, effortLevelOf, levelMsg, renderRow, statusWords } from "../
 import { sayMsg } from "../row/say.ts";
 import { useLive } from "../store/hooks.ts";
 import { effortOptions, type TaskRow } from "@ttasks/client/store";
-import { DuePicker } from "./DuePicker.tsx";
+import { DuePicker, longDate } from "./DuePicker.tsx";
 import { useMakeRoutine } from "../routine/actions.ts";
 import chipCss from "./Chips.module.css";
+import type { MenuEntry } from "../app/ContextMenu.tsx";
+import { useSettings } from "../app/settings-address.tsx";
 import { ChipMenu, Chips, Still, chipClass, type Choice } from "./Chip.tsx";
 import css from "./Task.module.css";
 
@@ -114,33 +116,38 @@ export function shortDate(date: string, clock: Clock, t: Translate): string {
 }
 
 /**
- * The due fact: its date (and time), with the row's relative words as the tooltip. A finished task
- * is never late or soon: its date stands quietly.
+ * The due fact: its date (and time), and in words for the hover text, with how late it is. A
+ * finished task is never late or soon: its date stands quietly.
  */
 function dueOf(
   task: TaskRow,
   clock: Clock,
   t: Translate,
-): { text: string; tip: string | undefined; tone: string | undefined } | undefined {
+): { text: string; words: string; tone: string | undefined } | undefined {
   const model =
     task.lifecycle === "active"
       ? renderRow({ task, instances: [] }, contextFor("open", "flat", clock, []))
       : undefined;
   const tone = model?.due?.tone;
-  const relative = model?.due === undefined ? undefined : sayMsg(t, model.due.text);
-  if (task.due_at !== undefined) {
-    const date = shortDate(localDate(task.due_at, clock.timeZone), clock, t);
-    const time = formatInstant(task.due_at, clock, {
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-    });
-    return { text: t("fact.dueAt", { date, time }), tip: relative, tone };
-  }
-  if (task.due_date !== undefined) {
-    return { text: shortDate(task.due_date, clock, t), tip: relative, tone };
-  }
-  return undefined;
+  const day = task.due_at !== undefined ? localDate(task.due_at, clock.timeZone) : task.due_date;
+  if (day === undefined) return undefined;
+  const time =
+    task.due_at === undefined
+      ? undefined
+      : formatInstant(task.due_at, clock, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const date =
+    time === undefined
+      ? shortDate(day, clock, t)
+      : t("fact.dueAt", { date: shortDate(day, clock, t), time });
+  const long =
+    time === undefined
+      ? longDate(day, clock, t)
+      : t("fact.dueAt", { date: longDate(day, clock, t), time });
+  const words =
+    tone === "late" && model?.due !== undefined
+      ? t("fact.dueLate", { date: long, late: sayMsg(t, model.due.text) })
+      : long;
+  return { text: date, words, tone };
 }
 
 /**
@@ -345,6 +352,31 @@ function UnsavedLines({ task, still }: { readonly task: TaskRow; readonly still:
   );
 }
 
+/** A chip's right-click entry that clears its value: No priority, No effort, No date. */
+export function clearEntry(part: string, text: string, run: () => void): MenuEntry {
+  return { kind: "action", id: "none", text, part: `clear-${part}`, run };
+}
+
+/** The effort chip's right click: No effort where it has one, and Settings' effort levels. */
+export function effortMenu(
+  t: Translate,
+  settings: ReturnType<typeof useSettings>,
+  clear: (() => void) | undefined,
+): readonly MenuEntry[] {
+  return [
+    ...(clear === undefined ? [] : [clearEntry("effort", t("fact.noEffort"), clear)]),
+    {
+      kind: "action",
+      id: "levels",
+      text: t("fact.effortLevels"),
+      part: "effort-levels",
+      run: () => {
+        settings.open("levels");
+      },
+    },
+  ];
+}
+
 /**
  * The task's facts, one row of chips under its title: status, priority, effort, the due date and
  * the folder. Each shows its value and opens its choices; a finished task's only read, apart from
@@ -364,6 +396,7 @@ export function Facts({
   const state = useLive();
   const edits = useEdits();
   const makeRoutine = useMakeRoutine();
+  const settings = useSettings();
   const { live } = useContext(Session);
   const blockedKept =
     useUnsaved(task.id, "blocked_on").length > 0 ||
@@ -415,13 +448,13 @@ export function Facts({
               part="effort"
               label={t("fact.effort")}
               icon={<EffortIcon />}
-              tip={say(levelMsg(sized))}
+              words={say(levelMsg(sized))}
             >
               {sized.key}
             </Still>
           )}
           {due === undefined ? null : (
-            <Still part="due" label={t("fact.due")} icon={<CalendarIcon />} tip={due.tip}>
+            <Still part="due" label={t("fact.due")} icon={<CalendarIcon />} words={due.words}>
               {due.text}
             </Still>
           )}
@@ -434,6 +467,7 @@ export function Facts({
 
   const efforts = effortOptions(state.scales, task.effort);
   const effort = task.effort === "" ? undefined : task.effort;
+  const chosen = efforts.find((option) => option.key === effort);
   const blocked = task.status === "blocked" || blockedOpen || blockedKept;
   const priorities = priorityFact(level, t);
   return (
@@ -480,6 +514,15 @@ export function Facts({
           onChoose={(key) => {
             edits.edit(task, priorityChange(key === NONE ? 4 : Number(key)));
           }}
+          menu={
+            priority === undefined
+              ? undefined
+              : [
+                  clearEntry("priority", t("fact.noPriority"), () => {
+                    edits.edit(task, priorityChange(4));
+                  }),
+                ]
+          }
         />
         <ChipMenu
           part="effort"
@@ -506,12 +549,22 @@ export function Facts({
               effortChange(key === NONE ? undefined : key, levelsKey(state.scales.efforts)),
             );
           }}
+          words={chosen === undefined ? undefined : say(levelMsg(chosen))}
+          menu={effortMenu(
+            t,
+            settings,
+            effort === undefined
+              ? undefined
+              : () => {
+                  edits.edit(task, effortChange(undefined, levelsKey(state.scales.efforts)));
+                },
+          )}
         />
         <DuePicker
           task={task}
           clock={clock}
           shown={due?.text}
-          tip={due?.tip}
+          words={due?.words}
           tone={due?.tone}
           shortOf={(date) => shortDate(date, clock, t)}
           onRepeat={

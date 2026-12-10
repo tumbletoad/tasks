@@ -1,5 +1,6 @@
 // A folder chosen for a project or a task, over the page: the chooser, what the folder is (its
-// name and repository, and the projects that have it too), and Use this folder. A refusal is said in the
+// name and repository, and the projects that have it too), Use this folder, and No folder where one
+// is set. A refusal is said in the
 // dialog in the service's words, and the person's text stays to correct.
 import { useContext, useId, useState, type SyntheticEvent } from "react";
 import { Button, Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
@@ -96,6 +97,7 @@ export function FolderDialog({
   base: read,
   onClose,
   onChoose,
+  onClear,
   owner,
 }: {
   readonly title: string;
@@ -112,6 +114,8 @@ export function FolderDialog({
   readonly onChoose: (folder: string, base: string | undefined, told: boolean) => Promise<void>;
   /** The project the folder is chosen for: its own folder is no other project's. */
   readonly owner?: string;
+  /** Clears the folder, where one of its own is set: No folder. */
+  readonly onClear?: (() => void) | undefined;
 }) {
   const t = useT();
   const { api, live } = useContext(Session);
@@ -196,6 +200,19 @@ export function FolderDialog({
               <Button className={sheet.quiet} onPress={onClose}>
                 {t("folder.cancel")}
               </Button>
+              {onClear === undefined ? null : (
+                <Button
+                  className={sheet.quiet}
+                  data-part="no-folder"
+                  isDisabled={busy}
+                  onPress={() => {
+                    onClose();
+                    onClear();
+                  }}
+                >
+                  {t("folder.noFolder")}
+                </Button>
+              )}
             </div>
           </form>
         </Dialog>

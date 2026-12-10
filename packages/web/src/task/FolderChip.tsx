@@ -1,43 +1,32 @@
-// The folder's chip, last among the facts: its icon and the folder here (the home as `~`), a folder
-// on another machine, or none. The path shows in full when it fits and is cut in its middle when it
-// does not, so its last folder stays in sight. A click on the path copies it in full, from the root;
-// a drag over it selects part of it. The icon chooses another folder, or none. A task's chip shows
-// where the task opens here (its own folder or its project's, or the work folder), and after an Open
-// refused on the folder, words after the chip are the ways on. A project's chip is
-// folder/ProjectFolder.tsx's, from these parts.
-import { useState, type MouseEvent, type ReactNode } from "react";
-import { Button, Menu, MenuItem, MenuTrigger, Popover } from "react-aria-components";
+// The folder's pill, last among the facts of a task and of a project: its icon and the folder here
+// (the home as `~`), a folder on another machine, or none. The path shows in full when it fits and is
+// cut in its middle when it does not, so its last folder stays in sight. A press opens the folder
+// window, where No folder clears a folder of its own; a right click offers Copy path, Open folder and
+// No folder, each where it applies. A task's pill shows where the task opens here (its own folder or
+// its project's, or the work folder), and after an Open refused on the folder, words after the pill
+// are the ways on. A project's pill is folder/ProjectFolder.tsx's, from FolderPill.
+import { useState, type ReactNode } from "react";
+import { Button } from "react-aria-components";
+import type { MenuEntry } from "../app/ContextMenu.tsx";
 import { classes } from "../app/css.ts";
 import { useToast } from "../app/frame.ts";
 import { fullPath, useMachine } from "../app/machine.ts";
 import { FolderDialog, refusalText } from "../folder/FolderDialog.tsx";
 import folderCss from "../folder/Folder.module.css";
+import { useShowFolder } from "../folder/show.ts";
 import type { FolderWrites } from "../folder/writes.ts";
-import { useT, type MessageId } from "../i18n/intl.tsx";
+import { useT } from "../i18n/intl.tsx";
 import { FolderElsewhereIcon, FolderIcon } from "../row/icons.tsx";
 import type { FolderRefusal } from "../row/launch.ts";
-import { surfaceMotion } from "../theme/motion.ts";
 import type { TaskRow } from "@ttasks/client/store";
+import { chipClass, chipTip, useChipMenu } from "./Chip.tsx";
 import chipCss from "./Chips.module.css";
 import type { Detail } from "./detail.ts";
 
-const chip = classes(chipCss, [
-  "folder",
-  "value",
-  "folderIcon",
-  "path",
-  "head",
-  "tail",
-  "quiet",
-  "menu",
-  "item",
-]);
+const chip = classes(chipCss, ["folder", "still", "path", "head", "tail", "quiet"]);
 const line = classes(folderCss, ["act"]);
 
-/** The chip around a folder's icon and its words. */
-export const folderChipClass = `${chip.folder} ${chip.value}`;
-
-/** Words in a folder's chip, or after it: none here, another machine, a path not found. */
+/** Words after a folder's pill: a path not found. */
 export const folderQuietClass = chip.quiet;
 
 /**
@@ -55,44 +44,10 @@ export function folderHere(task: TaskRow, detail: Detail | undefined, launches: 
 }
 
 /** The path in two parts, so a cut falls in its middle: the folders above, then the last one. */
-export function FolderPath({ path, muted }: { readonly path: string; readonly muted: boolean }) {
-  const t = useT();
-  const say = useToast();
-  const { home } = useMachine();
+function FolderPath({ path, muted }: { readonly path: string; readonly muted: boolean }) {
   const cut = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1;
-  const copy = () => {
-    navigator.clipboard.writeText(fullPath(path, home)).then(
-      () => {
-        say(t("place.copied"));
-      },
-      () => {
-        say(t("row.copyFailed"));
-      },
-    );
-  };
   return (
-    <span
-      className={chip.path}
-      role="button"
-      tabIndex={0}
-      data-part="copy-path"
-      data-machine=""
-      data-muted={muted || undefined}
-      dir="ltr"
-      aria-description={t("place.copyFull")}
-      data-tip={t("place.copyFull")}
-      onClick={(event: MouseEvent) => {
-        // A drag that selected part of the path is a selection, not a click.
-        if (!(window.getSelection()?.isCollapsed ?? true)) return;
-        event.preventDefault();
-        copy();
-      }}
-      onKeyDown={(event) => {
-        if (event.key !== "Enter" && event.key !== " ") return;
-        event.preventDefault();
-        copy();
-      }}
-    >
+    <span className={chip.path} data-machine="" data-muted={muted || undefined} dir="ltr">
       <span className={chip.head}>{path.slice(0, cut)}</span>
       <span className={chip.tail}>{path.slice(cut)}</span>
     </span>
@@ -100,71 +55,146 @@ export function FolderPath({ path, muted }: { readonly path: string; readonly mu
 }
 
 /**
- * The chip's icon: where the folder can change, it chooses one, and an own folder offers none too.
- * `words` name the choice where there is no own folder to clear.
+ * The right click's entries for a folder: Copy path where there is one, Open folder where it is on
+ * this machine, and No folder where an own folder can be cleared.
  */
-export function FolderLead({
-  icon,
-  words,
-  onChoose,
+export function useFolderMenu({
+  path,
+  owner,
   onClear,
 }: {
+  readonly path: string | undefined;
+  /** The task or project whose folder the file manager shows: none where it is not here. */
+  readonly owner: string | undefined;
+  readonly onClear: (() => void) | undefined;
+}): readonly MenuEntry[] {
+  const t = useT();
+  const say = useToast();
+  const { home } = useMachine();
+  const show = useShowFolder();
+  return [
+    ...(path === undefined
+      ? []
+      : [
+          {
+            kind: "action",
+            id: "copy",
+            text: t("place.copy"),
+            part: "copy-path",
+            run: () => {
+              navigator.clipboard.writeText(fullPath(path, home)).then(
+                () => {
+                  say(t("place.copied"));
+                },
+                () => {
+                  say(t("row.copyFailed"));
+                },
+              );
+            },
+          } as const,
+        ]),
+    ...(owner === undefined
+      ? []
+      : [
+          {
+            kind: "action",
+            id: "open",
+            text: t("folder.open"),
+            part: "show-folder",
+            run: () => {
+              show(owner);
+            },
+          } as const,
+        ]),
+    ...(onClear === undefined
+      ? []
+      : [
+          {
+            kind: "action",
+            id: "none",
+            text: t("folder.noFolder"),
+            part: "clear-folder",
+            run: onClear,
+          } as const,
+        ]),
+  ];
+}
+
+/**
+ * A folder's pill: its icon and its path, or words for where it is. A press opens the folder
+ * window, where the folder changes here; elsewhere the pill only reads.
+ */
+export function FolderPill({
+  state,
+  icon,
+  path,
+  muted = false,
+  words,
+  tip,
+  onChoose,
+  menu,
+}: {
+  /** Here, missing, elsewhere, none, the work folder, or still being read. */
+  readonly state: string;
   readonly icon: ReactNode;
-  readonly words: MessageId;
+  readonly path?: string | undefined;
+  readonly muted?: boolean;
+  /** What stands for a folder that is not a path here. */
+  readonly words?: string | undefined;
+  /** The hover text, where it says more than the folder's field and its value. */
+  readonly tip?: string | undefined;
   /** None where the folder does not change here. */
   readonly onChoose: (() => void) | undefined;
-  /** None where there is no own folder to clear. */
-  readonly onClear: (() => void) | undefined;
+  readonly menu: readonly MenuEntry[];
 }) {
   const t = useT();
-  if (onChoose === undefined) {
-    return (
-      <span className={chip.folderIcon} aria-hidden="true">
-        {icon}
-      </span>
-    );
-  }
-  if (onClear === undefined) {
-    return (
-      <button
-        type="button"
-        className={chip.folderIcon}
-        data-part="choose-folder"
-        aria-label={t(words)}
-        data-tip={t(words)}
-        onClick={onChoose}
-      >
-        {icon}
-      </button>
-    );
-  }
+  const label = t("folder.label");
+  const value = path ?? words ?? "";
+  const hover = value === "" ? undefined : (tip ?? chipTip(t, label, value, false));
+  const context = useChipMenu(label, menu);
+  const shows = (
+    <>
+      {icon}
+      {path === undefined ? (
+        <span className={chip.quiet} data-machine="" dir="auto">
+          {words}
+        </span>
+      ) : (
+        <FolderPath path={path} muted={muted} />
+      )}
+    </>
+  );
   return (
-    <MenuTrigger>
-      <Button
-        className={chip.folderIcon}
-        data-part="choose-folder"
-        aria-label={t(words)}
-        data-tip={t(words)}
-      >
-        {icon}
-      </Button>
-      <Popover ref={surfaceMotion} className={chip.menu} placement="bottom start" offset={4}>
-        <Menu
-          aria-label={t(words)}
-          onAction={(key) => {
-            if (key === "choose") onChoose();
-            else onClear();
-          }}
+    <>
+      {onChoose === undefined ? (
+        <span
+          ref={context.ref}
+          className={`${chipClass.value} ${chip.folder} ${chip.still}`}
+          data-part="place"
+          data-state={state}
+          data-tip={hover}
+          tabIndex={hover === undefined ? undefined : 0}
+          {...context.props}
         >
-          <MenuItem id="choose" className={chip.item} data-part="choose-another">
-            {t("folder.chooseAnother")}
-          </MenuItem>
-          <MenuItem id="none" className={chip.item} data-part="clear-folder">
-            {t("folder.noFolder")}
-          </MenuItem>
-        </Menu>
-      </Popover>
-    </MenuTrigger>
+          <span className="visually-hidden">{t("fact.named", { label })}</span>
+          {shows}
+        </span>
+      ) : (
+        <Button
+          ref={context.ref}
+          className={`${chipClass.value} ${chip.folder}`}
+          data-part="place"
+          data-state={state}
+          aria-label={t("fact.control", { label, value })}
+          data-tip={hover}
+          onPress={onChoose}
+          {...context.props}
+        >
+          {shows}
+        </Button>
+      )}
+      {context.menu}
+    </>
   );
 }
 
@@ -202,20 +232,42 @@ export function FolderChip({
   const choose = () => {
     setChoosing(true);
   };
-  const clear = () => {
-    writes?.clearTask(task, base).catch((error: unknown) => {
-      say(refusalText(error, t("folder.notCleared")));
-    });
-  };
-  /** The chip's icon: where the task changes, it chooses the folder; its own folder, or none. */
-  const lead = (icon: ReactNode, words: MessageId) => (
-    <FolderLead
-      icon={icon}
-      words={own === undefined ? words : "folder.changeOwn"}
-      onChoose={writes === undefined ? undefined : choose}
-      onClear={own === undefined ? undefined : clear}
-    />
-  );
+  const clear =
+    own === undefined || writes === undefined
+      ? undefined
+      : () => {
+          writes.clearTask(task, base).catch((error: unknown) => {
+            say(refusalText(error, t("folder.notCleared")));
+          });
+        };
+  const shown =
+    refused?.folder !== undefined
+      ? {
+          path: refused.folder,
+          // A marker's question is the toast's to word: the folder itself is there.
+          words: marker === undefined ? t("place.refused", { reason: refused.reason }) : undefined,
+        }
+      : folder !== undefined && "path" in folder
+        ? { path: folder.path, words: folder.missing === true ? t("place.missing") : undefined }
+        : undefined;
+  const elsewhere =
+    shown !== undefined
+      ? undefined
+      : folder !== undefined && "machine" in folder
+        ? folder.machine
+        : task.place?.state === "elsewhere"
+          ? task.place.machine
+          : undefined;
+  const missing = shown?.words !== undefined;
+  const menu = useFolderMenu({
+    path: shown?.path,
+    owner: folderHere(task, detail, launches) && !missing ? task.id : undefined,
+    onClear: clear,
+  });
+  // No folder for this task here: Open and Run use the space's work folder, on a space that has them.
+  if (shown === undefined && elsewhere === undefined && (task.place !== undefined || !launches)) {
+    return null;
+  }
   const ways =
     writes === undefined || refused === undefined ? null : (
       <>
@@ -247,66 +299,39 @@ export function FolderChip({
         onChoose={async (chosen, base) => {
           await writes.setTask(task, chosen, base);
         }}
+        onClear={clear}
       />
     ) : null;
-  const shown =
-    refused?.folder !== undefined
-      ? {
-          path: refused.folder,
-          // A marker's question is the toast's to word: the folder itself is there.
-          words: marker === undefined ? t("place.refused", { reason: refused.reason }) : undefined,
-        }
-      : folder !== undefined && "path" in folder
-        ? { path: folder.path, words: folder.missing === true ? t("place.missing") : undefined }
-        : undefined;
-  if (shown !== undefined) {
-    const missing = shown.words !== undefined;
-    return (
-      <>
-        <span
-          className={`${chip.folder} ${chip.value}`}
-          data-part="place"
-          data-state={missing ? "missing" : "here"}
-        >
-          {lead(<FolderIcon />, "folder.chooseOwn")}
-          <FolderPath path={shown.path} muted={missing} />
-        </span>
-        {missing ? <span className={chip.quiet}>{shown.words}</span> : null}
-        {ways}
-        {chooser}
-      </>
-    );
-  }
-  const elsewhere =
-    folder !== undefined && "machine" in folder
-      ? folder.machine
-      : task.place?.state === "elsewhere"
-        ? task.place.machine
-        : undefined;
-  if (elsewhere !== undefined) {
-    return (
-      <>
-        <span className={`${chip.folder} ${chip.value}`} data-part="place" data-state="elsewhere">
-          {lead(<FolderElsewhereIcon />, "folder.chooseHere")}
-          <span className={chip.quiet} data-machine="" dir="auto">
-            {t("place.elsewhere", { machine: elsewhere })}
-          </span>
-        </span>
-        {ways}
-        {chooser}
-      </>
-    );
-  }
-  // No folder for this task here: Open and Run use the space's work folder, on a space that has them.
-  if (task.place !== undefined || !launches) return null;
   return (
     <>
-      <span className={`${chip.folder} ${chip.value}`} data-part="place" data-state="work_folder">
-        {lead(<FolderIcon />, "folder.choose")}
-        <span className={chip.quiet} data-tip={t("place.workFolderTip")}>
-          {t("place.workFolder")}
-        </span>
-      </span>
+      {shown !== undefined ? (
+        <FolderPill
+          state={missing ? "missing" : "here"}
+          icon={<FolderIcon />}
+          path={shown.path}
+          muted={missing}
+          onChoose={writes === undefined ? undefined : choose}
+          menu={menu}
+        />
+      ) : elsewhere !== undefined ? (
+        <FolderPill
+          state="elsewhere"
+          icon={<FolderElsewhereIcon />}
+          words={t("place.elsewhere", { machine: elsewhere })}
+          onChoose={writes === undefined ? undefined : choose}
+          menu={menu}
+        />
+      ) : (
+        <FolderPill
+          state="work_folder"
+          icon={<FolderIcon />}
+          words={t("place.workFolder")}
+          tip={t("place.workFolderTip")}
+          onChoose={writes === undefined ? undefined : choose}
+          menu={menu}
+        />
+      )}
+      {missing ? <span className={chip.quiet}>{shown.words}</span> : null}
       {ways}
       {chooser}
     </>

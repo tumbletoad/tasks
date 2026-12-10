@@ -25,6 +25,7 @@ import { below, useGroupSuggestions } from "../capture/GroupSuggestions.tsx";
 import { BarFiles } from "../files/BarFiles.tsx";
 import { PickPictures, usePictureField } from "../files/textPictures.tsx";
 import { useToast } from "../app/frame.ts";
+import { useSettings } from "../app/settings-address.tsx";
 import { Session } from "../context.ts";
 import { readOnlyReason, readOnlyWhy } from "../edit/read-only.ts";
 import { refusalText } from "../folder/FolderDialog.tsx";
@@ -40,8 +41,8 @@ import { BRIEF_MAX, TEXT_MAX, TYPED_MAX } from "../unsent.ts";
 import { useNewTaskWindow } from "../window/history.ts";
 import { WindowFrame, WindowOverlay } from "../window/Window.tsx";
 import { ChipMenu, Chips, chipClass } from "./Chip.tsx";
-import { DuePill } from "./DuePicker.tsx";
-import { NONE, priorityFact, shortDate, statusName } from "./Facts.tsx";
+import { DuePill, longDate } from "./DuePicker.tsx";
+import { NONE, clearEntry, effortMenu, priorityFact, shortDate, statusName } from "./Facts.tsx";
 import {
   addOf,
   byHand,
@@ -273,6 +274,8 @@ export function NewTaskWindow({
   const priority = level === 1 || level === 2 || level === 3 ? level : undefined;
   const priorities = priorityFact(level, t);
   const efforts = effortOptions(state.scales, shown.effort ?? "");
+  const chosenEffort = efforts.find((option) => option.key === shown.effort);
+  const settings = useSettings();
   const mover = moverOf(t("fact.control", { label: t("fact.project"), value: where }), where);
   return (
     <WindowOverlay label={t("new.label")} id="new-task" name="new" onClose={windows.close} fit>
@@ -394,6 +397,15 @@ export function NewTaskWindow({
                   onChoose={(key) => {
                     choose("priority", { priority: key === NONE ? undefined : Number(key) });
                   }}
+                  menu={
+                    priority === undefined
+                      ? undefined
+                      : [
+                          clearEntry("priority", t("fact.noPriority"), () => {
+                            choose("priority", { priority: undefined });
+                          }),
+                        ]
+                  }
                 />
                 <ChipMenu
                   part="effort"
@@ -421,12 +433,22 @@ export function NewTaskWindow({
                   onChoose={(key) => {
                     choose("effort", { effort: key === NONE ? undefined : key });
                   }}
+                  words={chosenEffort === undefined ? undefined : sayMsg(t, levelMsg(chosenEffort))}
+                  menu={effortMenu(
+                    t,
+                    settings,
+                    shown.effort === undefined
+                      ? undefined
+                      : () => {
+                          choose("effort", { effort: undefined });
+                        },
+                  )}
                 />
                 <DuePill
                   open={dueOpen}
                   onOpenChange={setDueOpen}
                   shown={shown.due === undefined ? undefined : shortDate(shown.due, clock, t)}
-                  tip={undefined}
+                  words={shown.due === undefined ? undefined : longDate(shown.due, clock, t)}
                   tone={shown.due === undefined ? undefined : dayTone(shown.due, clock.today)}
                   current={shown.due}
                   clock={clock}
@@ -434,6 +456,15 @@ export function NewTaskWindow({
                     choose("due", { due: date });
                     setDueOpen(false);
                   }}
+                  menu={
+                    shown.due === undefined
+                      ? undefined
+                      : [
+                          clearEntry("due", t("fact.noDate"), () => {
+                            choose("due", { due: undefined });
+                          }),
+                        ]
+                  }
                 />
                 <button
                   type="button"
