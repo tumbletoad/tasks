@@ -109,6 +109,14 @@
   margin-top: -8px;
 }
 
+/* New space and Open folder: quiet, side by side under everything else. */
+.adds {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
+}
+
 .note {
   margin: 0;
   overflow-wrap: anywhere;

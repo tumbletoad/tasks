@@ -102,7 +102,6 @@ export function SpaceSwitcher({
   const [adding, setAdding] = useState<SpaceFormMode | undefined>(undefined);
   const tutorial = useTutorial(say);
   const [asking, setAsking] = useState<{ item: SpaceItem; runs: number } | undefined>(undefined);
-  const found = useFoundSpaces(api, adding !== undefined);
   const navigate = useNavigate();
 
   const failed = useCallback(
@@ -357,40 +356,7 @@ export function SpaceSwitcher({
           </Dialog>
         </Popover>
       </DialogTrigger>
-      <ModalOverlay
-        ref={dimMotion}
-        className={sheet.overlay}
-        isOpen={adding === "new" || (adding === "open" && found !== undefined)}
-        onOpenChange={(open) => {
-          if (!open) setAdding(undefined);
-        }}
-        isDismissable
-      >
-        <Modal className={sheet.modal}>
-          <Dialog
-            className={sheet.dialog}
-            aria-label={t(adding === "open" ? "start.openTitle" : "start.title")}
-          >
-            <SpaceForm
-              mode={adding ?? "new"}
-              dialog={{ onMode: setAdding, headingLevel: 2 }}
-              found={found}
-              onMade={(made) => {
-                setAdding(undefined);
-                if (made.notRemembered !== undefined) say(made.notRemembered);
-                openedFor(made.id, made.copy);
-                // A folder of the tab's own space (its copy opened after the space was closed):
-                // the tab loads it afresh, as the session it had was of the copy that closed.
-                if (made.id === space) {
-                  location.assign(`/s/${encodeURIComponent(made.id)}/${LANDING}`);
-                  return;
-                }
-                void navigate({ to: "/s/$space/$view", params: { space: made.id, view: LANDING } });
-              }}
-            />
-          </Dialog>
-        </Modal>
-      </ModalOverlay>
+      <AddSpace mode={adding} onMode={setAdding} here={space} />
       {asking === undefined ? null : (
         <ModalOverlay
           ref={dimMotion}
@@ -430,5 +396,63 @@ export function SpaceSwitcher({
         </ModalOverlay>
       )}
     </>
+  );
+}
+
+/**
+ * New space and Open folder, in a window over the page: the space it makes or opens is where the tab
+ * goes next. Open folder shows once the spaces found are known.
+ */
+export function AddSpace({
+  mode,
+  onMode,
+  here,
+}: {
+  /** The form shown, or none. */
+  readonly mode: SpaceFormMode | undefined;
+  readonly onMode: (mode: SpaceFormMode | undefined) => void;
+  /** The tab's space, if it names one. */
+  readonly here?: string;
+}) {
+  const t = useT();
+  const api = useMachineApi();
+  const say = useToast();
+  const navigate = useNavigate();
+  const found = useFoundSpaces(api, mode !== undefined);
+  return (
+    <ModalOverlay
+      ref={dimMotion}
+      className={sheet.overlay}
+      isOpen={mode === "new" || (mode === "open" && found !== undefined)}
+      onOpenChange={(open) => {
+        if (!open) onMode(undefined);
+      }}
+      isDismissable
+    >
+      <Modal className={sheet.modal}>
+        <Dialog
+          className={sheet.dialog}
+          aria-label={t(mode === "open" ? "start.openTitle" : "start.title")}
+        >
+          <SpaceForm
+            mode={mode ?? "new"}
+            dialog={{ onMode, headingLevel: 2 }}
+            found={found}
+            onMade={(made) => {
+              onMode(undefined);
+              if (made.notRemembered !== undefined) say(made.notRemembered);
+              openedFor(made.id, made.copy);
+              // A folder of the tab's own space (its copy opened after the space was closed):
+              // the tab loads it afresh, as the session it had was of the copy that closed.
+              if (made.id === here) {
+                location.assign(`/s/${encodeURIComponent(made.id)}/${LANDING}`);
+                return;
+              }
+              void navigate({ to: "/s/$space/$view", params: { space: made.id, view: LANDING } });
+            }}
+          />
+        </Dialog>
+      </Modal>
+    </ModalOverlay>
   );
 }

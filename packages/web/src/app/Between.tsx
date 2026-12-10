@@ -2,8 +2,9 @@
 // but at the day's tempo. It says in one sentence what happened, when something did, with the one
 // press that undoes it, and lists the spaces to go to, the person's own before those that come with
 // the app. When new tabs have no default to open, Make default stands beside each space of the
-// person's, so the question does not come back. It offers nothing that needs an open space. The
-// focus starts on the first thing to press: the way out, else the first space.
+// person's, so the question does not come back. New space and Open folder are under it, as in the
+// space menu; nothing that needs an open space is. The focus starts on the first thing to press:
+// the way out, else the first space.
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Button } from "react-aria-components";
@@ -28,6 +29,8 @@ import { Gate } from "./Gate.tsx";
 import { NotOpenNotes } from "./NotOpen.tsx";
 import { openedFor } from "./opened.ts";
 import { useAuth, useMachineApi } from "./session.tsx";
+import type { SpaceFormMode } from "./SpaceForm.tsx";
+import { AddSpace } from "./SpaceSwitcher.tsx";
 import setup from "./Setup.module.css";
 import wayOut from "./WayOut.module.css";
 import {
@@ -40,9 +43,20 @@ import {
   type SpaceList,
 } from "./spaces.ts";
 
-const styles = classes(css, ["gate", "go", "list", "make", "note", "row", "said", "spaces", "tag"]);
+const styles = classes(css, [
+  "adds",
+  "gate",
+  "go",
+  "list",
+  "make",
+  "note",
+  "row",
+  "said",
+  "spaces",
+  "tag",
+]);
 const look = classes(first, ["lead", "mark", "notes", "stage", "step", "title", "words"]);
-const buttons = classes(setup, ["error", "label", "primary"]);
+const buttons = classes(setup, ["error", "label", "primary", "quiet"]);
 const ways = classes(wayOut, ["way"]);
 
 /** How long the list waits before it is read again while a space opens. */
@@ -147,6 +161,7 @@ export function Between({
   const [chosen, setChosen] = useState(list.default);
   const [making, setMaking] = useState(false);
   const [said, setSaid] = useState<{ readonly text: string; readonly failed: boolean }>();
+  const [adding, setAdding] = useState<SpaceFormMode | undefined>(undefined);
   const about = leadSpace(lead);
   const rows = goTo(list, [here, about]);
   const offerDefault = !hasServedDefault(list, chosen);
@@ -266,7 +281,21 @@ export function Between({
             />
           </div>
         )}
+        <div className={styles.adds}>
+          {(["new", "open"] as const).map((mode) => (
+            <Button
+              key={mode}
+              className={buttons.quiet}
+              onPress={() => {
+                setAdding(mode);
+              }}
+            >
+              {t(mode === "new" ? "space.new" : "space.openFolder")}
+            </Button>
+          ))}
+        </div>
       </div>
+      <AddSpace mode={adding} onMode={setAdding} {...(here === undefined ? {} : { here })} />
     </main>
   );
 }

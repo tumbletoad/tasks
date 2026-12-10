@@ -39,19 +39,23 @@ async function pictures(page: Page, name: string, at?: () => Promise<void>): Pro
 }
 
 /**
- * Open folder from the space switcher, whichever space the tab shows, or none. The switcher asks
- * for its list as it opens and shows the one it had meanwhile: when a space was closed since, a row
- * goes and the actions under the list move up. The press waits for that list, as a person who reads
- * the list does.
+ * Open folder from the space switcher of the space the tab shows, or from the page between spaces.
+ * The switcher asks for its list as it opens and shows the one it had meanwhile: when a space was
+ * closed since, a row goes and the actions under the list move up. The press waits for that list,
+ * as a person who reads the list does.
  */
-const openFolder = async (page: Page, folder: string) => {
-  const listed = page.waitForResponse("**/api/v1/space/list", { timeout: SLOW_MS });
-  await page.getByRole("button", { name: /Switch space$/u }).click();
-  await listed;
-  await page
-    .getByRole("dialog", { name: "Spaces on this computer" })
-    .getByRole("button", { name: "Open folder" })
-    .click();
+const openFolder = async (page: Page, folder: string, from: "menu" | "page" = "menu") => {
+  if (from === "page") {
+    await page.getByRole("main").getByRole("button", { name: "Open folder" }).click();
+  } else {
+    const listed = page.waitForResponse("**/api/v1/space/list", { timeout: SLOW_MS });
+    await page.getByRole("button", { name: /Switch space$/u }).click();
+    await listed;
+    await page
+      .getByRole("dialog", { name: "Spaces on this computer" })
+      .getByRole("button", { name: "Open folder" })
+      .click();
+  }
   const form = page.getByRole("dialog", { name: "Open a space folder" });
   await form.getByRole("combobox", { name: "Folder" }).fill(folder);
   await form.getByRole("button", { name: "Open", exact: true }).click();
@@ -107,7 +111,10 @@ test.describe("[A2.3.10.5.copies.e2e] a person looks inside a backup on the page
 
     // Then opens the copy: the tab goes to it, and it says it is a restored copy before anything.
     await page.reload();
-    const opened = await openFolder(page, copyFolder);
+    await expect(
+      page.getByRole("heading", { name: `${name} is closed on this computer` }),
+    ).toBeVisible({ timeout: SLOW_MS });
+    const opened = await openFolder(page, copyFolder, "page");
     await expect(opened).toHaveCount(0, { timeout: SLOW_MS });
     await showsSpace(page, name);
     const note = page.locator('[data-part="read-only"]');
@@ -263,7 +270,8 @@ test.describe("[A2.3.10.5.copies.e2e-first-load] a tab sent to the folder the pe
     });
     const opened = await openFolder(page, copyFolder);
     await expect(opened).toHaveCount(0, { timeout: SLOW_MS });
-    await expect(gone).toContainText(
+    const unshown = page.locator('[data-part="not-shown"]');
+    await expect(unshown).toContainText(
       "Another copy of this space was opened before this page could load the folder you opened. Nothing of it was loaded here.",
       { timeout: SLOW_MS },
     );
@@ -273,7 +281,7 @@ test.describe("[A2.3.10.5.copies.e2e-first-load] a tab sent to the folder the pe
     await page.unroute("**/api/v1/space/open");
 
     // Loaded again, the tab shows the space as it is now.
-    await gone.getByRole("button", { name: "Load the space as it is now" }).click();
+    await unshown.getByRole("button", { name: "Load the space as it is now" }).click();
     await showsSpace(page, name);
     await expect(gone).toHaveCount(0);
     await expect(page.locator('[data-part="read-only"]')).toHaveCount(0);
