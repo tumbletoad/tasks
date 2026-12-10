@@ -386,6 +386,8 @@ test.describe("[A7.3.12.m5-10.e2e.search] Search results are a list like any oth
     await found.click();
     await expect(page.locator('[data-part="page-body"]')).toContainText("Fixture body.");
     await expect(page.locator('[data-part="page-back"]')).toHaveText("Search");
+    // The way back names Search: the trail names the project.
+    await expect(page.locator('[data-part="page-crumb"] a').last()).toHaveText(project.name);
     await page.locator('[data-part="page-back"]').click();
     await expect(found).toContainText(title);
     await expect(found).toBeFocused();
@@ -420,8 +422,8 @@ test.describe("[A7.3.12.e2e.effort-sort] A search sorted by effort shows quick w
   });
 });
 
-test.describe("[A7.3.12.e2e.search-lands] A search's results land in one change, and the page stays at its top", () => {
-  test("completed tasks that answer before the open ones scroll nothing: the offer to add stays whole under the field", async ({
+test.describe("[A7.3.12.e2e.search-lands] A search's sections arrive from the top down, and the page stays at its top", () => {
+  test("completed tasks that answer before the open ones wait for them and scroll nothing: the offer to add stays whole under the field", async ({
     page,
     world,
   }) => {
@@ -443,12 +445,7 @@ test.describe("[A7.3.12.e2e.search-lands] A search's results land in one change,
     await open(page, world, "/today");
     // Results taller than the window, so a scroll could happen.
     await page.setViewportSize({ width: 1440, height: 600 });
-    // The open tasks answer only once the completed ones have answered and the page had frames to
-    // draw them.
-    let finishedAnswered: () => void = () => undefined;
-    const finished = new Promise<void>((resolve) => {
-      finishedAnswered = resolve;
-    });
+    // The open tasks answer only once the completed ones have reached the page.
     let releaseOpen: () => void = () => undefined;
     const openGate = new Promise<void>((resolve) => {
       releaseOpen = resolve;
@@ -457,20 +454,17 @@ test.describe("[A7.3.12.e2e.search-lands] A search's results land in one change,
       const { scope } = route.request().postDataJSON() as { scope?: string };
       if (scope === "active") await openGate;
       await route.continue().catch(() => undefined);
-      if (scope === "finished") finishedAnswered();
     });
-    await searching(page).fill(word);
-    await finished;
-    await page.evaluate(
-      () =>
-        new Promise<void>((resolve) => {
-          requestAnimationFrame(() => {
-            requestAnimationFrame(() => {
-              resolve();
-            });
-          });
-        }),
+    const finished = page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/op/task.search") &&
+        (response.request().postDataJSON() as { scope?: string }).scope === "finished",
     );
+    await searching(page).fill(word);
+    await (await finished).finished();
+    // The completed tasks wait below the open ones, which have not answered.
+    await expect(titles(page, "Completed")).toHaveCount(0);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
     releaseOpen();
     await expect(titles(page, "To do")).toHaveCount(7);
     await expect(titles(page, "Completed")).toHaveCount(2);
