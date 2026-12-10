@@ -814,6 +814,58 @@ describe("[S2.tree.routines] routines on the tree writer, by a person and by the
     ok(send("routine.set", { routine: own, rule: "FREQ=WEEKLY;BYDAY=SU" }, { who: fx.agent }));
   });
 
+  test("[S2.tree.routines.choice] an agent's routine keeps the person's choice for its runs; Undo takes a change back", () => {
+    const small = { model: "model-small", effort: "low", options: { fast: true } };
+    now = t(7, "06:00");
+    const made = ok(
+      send("routine.set", {
+        title: "Read the mail",
+        rule: "FREQ=DAILY;BYHOUR=7;BYMINUTE=0",
+        tz: ZONE,
+        instance: "codex-work",
+        instruction: "Read the new mail into tasks.",
+        choice: small,
+      }),
+    ) as { routine: { id: string } };
+    const id = made.routine.id;
+    const choice = () => {
+      const text = routine(id)["choice"];
+      return typeof text === "string" ? (JSON.parse(text) as unknown) : text;
+    };
+    expect(choice()).toEqual(small);
+    // A change of schedule keeps it; a new choice replaces it whole, and Undo brings the one before.
+    ok(send("routine.set", { routine: id, rule: "FREQ=DAILY;BYHOUR=8;BYMINUTE=0" }));
+    expect(choice()).toEqual(small);
+    ok(send("routine.set", { routine: id, choice: { permission: "read-only" } }));
+    expect(choice()).toEqual({ permission: "read-only" });
+    ok(send("undo", {}));
+    expect(choice()).toEqual(small);
+    // None is the app's defaults.
+    ok(send("routine.set", { routine: id, choice: {} }));
+    expect(choice()).toBeNull();
+    // Only the person chooses, only for an agent's routine, and only what a run takes.
+    expect(send("routine.set", { routine: id, choice: small }, { who: fx.agent }).error?.code).toBe(
+      "USER_ONLY",
+    );
+    expect(
+      send("routine.set", { title: "Sweep", rule: "FREQ=WEEKLY;BYDAY=SA", tz: ZONE, choice: small })
+        .error?.code,
+    ).toBe("VALIDATION_FAILED");
+    for (const wrong of [
+      { model: "-x" },
+      { access: "full-access" },
+      { options: { turbo: true } },
+    ]) {
+      expect(send("routine.set", { routine: id, choice: wrong }).error?.code).toBe(
+        "VALIDATION_FAILED",
+      );
+    }
+    // Given to the person, it has no choice left.
+    ok(send("routine.set", { routine: id, choice: small }));
+    ok(send("routine.set", { routine: id, instance: null, instruction: null }));
+    expect(choice()).toBeNull();
+  });
+
   test("the space's Refresh: the person's, an agent's routine, and at most one that is live", () => {
     const refresh = {
       title: "Refresh",

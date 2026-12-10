@@ -17,7 +17,9 @@ import {
   RUN_LIMITS,
   RUN_OPTIONS,
   RUN_PERMISSIONS,
+  routineChoiceOf,
   runOptionsOf,
+  type RoutineChoice,
   type NewRun,
   type RunLimits,
   type RunModel,
@@ -84,7 +86,7 @@ import {
 } from "./agent.ts";
 import { ADAPTER_OPTIONS, runAdapter, runsWith } from "./drivers.ts";
 import { InstanceModels } from "./models.ts";
-import { claimRoutines } from "./routines.ts";
+import { claimRoutines, routineRun } from "./routines.ts";
 import { readRoutine } from "../ops/routines.ts";
 import { copyRunFiles, runFiles, sayFiles } from "../ops/files.ts";
 
@@ -205,16 +207,23 @@ export function askedPermission(value: unknown): RunPermission | undefined {
   return value as RunPermission;
 }
 
-/** An agent's routine's own agent and words, by its task ID; undefined for any other task. */
+/**
+ * An agent's routine's own agent, words and choice for its runs, by its task ID; undefined for any
+ * other task.
+ */
 async function routineAgent(
   reader: WorkerConnection,
   task: string | null,
-): Promise<{ instance: string; words: string } | undefined> {
+): Promise<{ instance: string; words: string; choice?: RoutineChoice } | undefined> {
   if (task === null) return undefined;
   const row = (await readRoutine(reader, task))?.row;
-  return typeof row?.["instance"] === "string"
-    ? { instance: row["instance"], words: String(row["instruction"]) }
-    : undefined;
+  if (typeof row?.["instance"] !== "string") return undefined;
+  const choice = routineChoiceOf(row["choice"]);
+  return {
+    instance: row["instance"],
+    words: String(row["instruction"]),
+    ...(choice === undefined ? {} : { choice }),
+  };
 }
 
 /**
@@ -228,8 +237,8 @@ async function sameAsked(
   asked: RunRequest,
   machine: string,
 ): Promise<boolean> {
-  const words =
-    asked.request ?? (await routineAgent(reader, run.task))?.words ?? workOn(asked.task);
+  const routine = await routineAgent(reader, run.task);
+  const words = asked.request ?? routine?.words ?? workOn(asked.task);
   // The run's request names its files by their IDs where the person's named them by place.
   const files = await runFiles(reader, run.id);
   const request =
@@ -238,14 +247,24 @@ async function sameAsked(
       : sayFiles(run.request, files, (_file, at) => `attachment:${String(at + 1)}`);
   if (request !== normaliseRunText(words)) return false;
   if (asked.instance !== undefined && run.instance !== asked.instance) return false;
-  if (run.model !== asked.model || run.effort !== asked.effort) return false;
   const named = (file: { sha256: string; name: string }) => `${file.sha256} ${file.name}`;
   const sent = JSON.stringify((asked.uploads ?? []).map(named));
   if (JSON.stringify(files.map(named)) !== sent) return false;
-  if (run.permission !== (asked.permission ?? DEFAULT_RUN_PERMISSION)) return false;
+  // A routine's run took the routine's choice for each part the person did not name.
+  const free = (part: unknown) => routine !== undefined && part === undefined;
+  if (!free(asked.model) && run.model !== asked.model) return false;
+  if (!free(asked.effort) && run.effort !== asked.effort) return false;
+  if (!free(asked.permission) && run.permission !== (asked.permission ?? DEFAULT_RUN_PERMISSION)) {
+    return false;
+  }
   // An option the model did not offer was not stored: the stored ones are as asked.
   const stored = run.options ?? {};
-  if (RUN_OPTIONS.some((o) => stored[o] !== undefined && stored[o] !== asked.options?.[o])) {
+  if (
+    RUN_OPTIONS.some(
+      (o) =>
+        !free(asked.options?.[o]) && stored[o] !== undefined && stored[o] !== asked.options?.[o],
+    )
+  ) {
     return false;
   }
   if (run.task === asked.task) return true;
@@ -493,6 +512,8 @@ export class RunService {
       agents,
       machine: this.#options.machine,
       times: () => timeLimits(this.#settings()),
+      models: (instance: string) => this.models(instance),
+      asking: (instance: string) => this.asking(instance),
     };
     for (const space of open) {
       void claimRoutines(space, look).then(
@@ -575,7 +596,7 @@ export class RunService {
       throw error;
     }
     if (!task.active) throw refusal("task_closed", "This task is done, or in the Trash.");
-    // An agent's routine runs with its own agent and words, unless the person names others.
+    // An agent's routine runs with its own agent, words and choice, unless the person names others.
     const routine = await routineAgent(served.reader, task.id);
     const words = asked.request ?? routine?.words ?? null;
     const named = asked.instance ?? routine?.instance;
@@ -642,13 +663,29 @@ export class RunService {
     if (cannot !== undefined) {
       throw refusal("option", `A run of ${instance.label} cannot use ${cannot}.`);
     }
+    // A routine's run starts with its choice; on another agent only its access holds, since a
+    // model names one app's.
+    const saved =
+      routine === undefined
+        ? undefined
+        : instance.id === routine.instance
+          ? routine.choice
+          : {
+              ...(routine.choice?.permission === undefined
+                ? {}
+                : { permission: routine.choice.permission }),
+            };
+    // Only a model named needs the list: reading it may start the agent's program to ask.
+    const models =
+      asked.model !== undefined || saved?.model !== undefined
+        ? this.models(instance.id)
+        : undefined;
+    const wanted = routine === undefined ? asked : routineRun(saved, asked, models);
     // An option the model's known list does not offer goes, as the page drops it.
     const listed =
-      asked.model === undefined
-        ? undefined
-        : this.models(instance.id)?.find((m) => m.id === asked.model);
+      wanted.model === undefined ? undefined : models?.find((m) => m.id === wanted.model);
     const options = Object.fromEntries(
-      Object.entries(asked.options ?? {}).filter(
+      Object.entries(wanted.options ?? {}).filter(
         ([o]) => listed === undefined || Object.hasOwn(listed.options ?? {}, o),
       ),
     );
@@ -672,10 +709,10 @@ export class RunService {
             routine !== undefined,
             (asked.uploads?.length ?? 0) > 0,
           ),
-          permission: asked.permission ?? DEFAULT_RUN_PERMISSION,
+          permission: wanted.permission ?? DEFAULT_RUN_PERMISSION,
           limits: { ...RUN_LIMITS.task, ...timeLimits(settings) },
-          ...(asked.model === undefined ? {} : { model: asked.model }),
-          ...(asked.effort === undefined ? {} : { effort: asked.effort }),
+          ...(wanted.model === undefined ? {} : { model: wanted.model }),
+          ...(wanted.effort === undefined ? {} : { effort: wanted.effort }),
           ...(Object.keys(options).length === 0 ? {} : { options }),
         },
         asked.requestId,
@@ -700,6 +737,11 @@ export class RunService {
    */
   models(instance: string): readonly RunModel[] | undefined {
     return this.#models?.of(instance);
+  }
+
+  /** Whether the instance's models are asked for the first time now (InstanceModels.asking). */
+  asking(instance: string): boolean {
+    return this.#models?.asking(instance) ?? false;
   }
 
   /** Asks each instance that runs whose models are due (InstanceModels.askDue). */

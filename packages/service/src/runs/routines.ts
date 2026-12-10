@@ -3,7 +3,14 @@
 // its own clock whether the time has passed, which slot it takes after an absence, and whether a run
 // that could not start is due again, so this look assumes no time of its own. A claim that queued
 // a run leaves it to the round that follows, which starts it as any queued run.
-import { DEFAULT_RUN_PERMISSION, RUN_LIMITS, type RunLimits } from "@ttasks/contracts/runs";
+import {
+  DEFAULT_RUN_PERMISSION,
+  RUN_LIMITS,
+  routineChoiceOf,
+  type RoutineChoice,
+  type RunLimits,
+  type RunModel,
+} from "@ttasks/contracts/runs";
 import { claimRequestId, formatTaskRef, type Row } from "@ttasks/storage";
 import type { ServedSpace } from "../ops/index.ts";
 import { runBriefHash, type RunAgents } from "./agent.ts";
@@ -13,7 +20,8 @@ const SQL = {
   prefix: "SELECT ref_prefix FROM space WHERE one = 1",
   /** The agents' routines that are on, with the runs queued for their open time so far. */
   routines:
-    "SELECT n.id, n.title, t.ref, r.instance, r.due_at, r.enabled_by, (SELECT count(*) FROM main.runs u " +
+    "SELECT n.id, n.title, t.ref, r.instance, r.choice, r.due_at, r.enabled_by, " +
+    "(SELECT count(*) FROM main.runs u " +
     "WHERE u.node_id = n.id AND json_extract(u.spec, '$.due_at') = r.due_at) AS attempts " +
     "FROM nodes n JOIN main.tasks t ON t.id = n.id JOIN routines r ON r.id = n.id " +
     "WHERE n.kind = 'routine' AND n.deleted_at IS NULL AND t.lifecycle = 'active' " +
@@ -27,6 +35,55 @@ export interface RoutineLook {
   readonly machine: string;
   /** The time limits machine.toml's `[runs]` sets now: read only for a routine that can be claimed. */
   readonly times: () => Pick<RunLimits, "wallMs" | "idleMs">;
+  /** The models an instance offers, as its program last listed them; undefined while not known. */
+  readonly models: (instance: string) => readonly RunModel[] | undefined;
+  /** Whether the instance's models are asked for the first time now. */
+  readonly asking: (instance: string) => boolean;
+}
+
+/**
+ * What a run of an agent's routine asks of its agent, for its scheduled time, Run now and a run the
+ * person starts with words: the routine's choice, each part the person names for this run (`asked`)
+ * in that one part's place. Of the routine's choice, what the routine's window shows goes on: a
+ * model the agent's known list no longer has goes with its effort and options, so the run takes
+ * the app's default rather than failing each time; an effort or an option the model's entry does
+ * not offer goes; while the list is not known, the model and its effort are asked as chosen. What
+ * the person names is asked as named.
+ */
+export function routineRun(
+  choice: RoutineChoice | undefined,
+  asked: RoutineChoice,
+  models: readonly RunModel[] | undefined,
+): RoutineChoice {
+  const entry = (id: string | undefined) =>
+    id === undefined ? undefined : models?.find((m) => m.id === id);
+  const saved = choice ?? {};
+  const gone =
+    saved.model !== undefined && models !== undefined && entry(saved.model) === undefined;
+  const model = asked.model ?? (gone ? undefined : saved.model);
+  const offered = entry(model);
+  const effort =
+    asked.effort ??
+    (gone ||
+    saved.effort === undefined ||
+    (offered !== undefined && offered.efforts?.includes(saved.effort) !== true)
+      ? undefined
+      : saved.effort);
+  const options = {
+    ...Object.fromEntries(
+      Object.entries(gone ? {} : (saved.options ?? {})).filter(([o]) =>
+        Object.hasOwn(offered?.options ?? {}, o),
+      ),
+    ),
+    ...asked.options,
+  };
+  const permission = asked.permission ?? saved.permission;
+  return {
+    ...(model === undefined ? {} : { model }),
+    ...(effort === undefined ? {} : { effort }),
+    ...(Object.keys(options).length === 0 ? {} : { options }),
+    ...(permission === undefined ? {} : { permission }),
+  };
 }
 
 /**
@@ -51,6 +108,14 @@ export async function claimRoutines(served: ServedSpace, look: RoutineLook): Pro
     times ??= look.times();
     const id = String(row["id"]);
     const ref = formatTaskRef(prefix, Number(row["ref"]));
+    const adapter = runAdapter(instance);
+    const choice = routineChoiceOf(row["choice"]);
+    // Only a model chosen needs the list: reading it may start the agent's program to ask.
+    const models = choice?.model === undefined ? undefined : look.models(instance.id);
+    // Just after a start, the first ask of the models decides whether the model chosen is still
+    // offered: a time missed overnight would otherwise ask for a model gone since, and fail.
+    if (choice?.model !== undefined && models === undefined && look.asking(instance.id)) continue;
+    const { permission, ...asks } = routineRun(choice, {}, models);
     const result = await writer.submit({
       space_id: space,
       request_id: claimRequestId(id, Number(row["due_at"]), Number(row["attempts"]) + 1),
@@ -65,10 +130,11 @@ export async function claimRoutines(served: ServedSpace, look: RoutineLook): Pro
       input: {
         routine: id,
         run: {
-          adapter: runAdapter(instance),
+          adapter,
           folder: null,
           brief_hash: runBriefHash(ref, String(row["title"]), true, true),
-          permission: DEFAULT_RUN_PERMISSION,
+          permission: permission ?? DEFAULT_RUN_PERMISSION,
+          ...asks,
           limits: {
             max_turns: RUN_LIMITS.routine.maxTurns,
             ...(times.wallMs === undefined ? {} : { wall_ms: times.wallMs }),

@@ -78,6 +78,12 @@ export class InstanceModels {
     return known.models;
   }
 
+  /** Whether the instance's first ask is on its way: none of its models is known yet. */
+  asking(key: string): boolean {
+    const known = this.#known.get(key);
+    return known !== undefined && known.models === undefined && known.asking;
+  }
+
   /** Asks each instance that runs whose answer is due: called while a page looks. */
   askDue(): void {
     for (const instance of this.#options.agents.instances()) this.of(instance.id);

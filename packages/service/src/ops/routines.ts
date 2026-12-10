@@ -5,7 +5,7 @@ import { AppError } from "@ttasks/contracts";
 import { UNDER_PATH } from "@ttasks/storage";
 import { byOf as changedBy, way, type Face } from "./errors.ts";
 import { repeatWords } from "@ttasks/contracts/repeat";
-import { OPEN_RUN_STATES } from "@ttasks/contracts/runs";
+import { OPEN_RUN_STATES, routineChoiceOf, type RoutineChoice } from "@ttasks/contracts/runs";
 import { parseRule } from "@ttasks/contracts/schedule";
 import {
   formatTaskRef,
@@ -22,7 +22,8 @@ const ENTRIES = 10;
 const COLUMNS =
   "n.id, n.title, n.brief, n.description, n.parent_id, n.position, n.deleted_at, t.ref, " +
   "t.lifecycle, t.completed_at, t.priority, max(n.version, t.version, r.version) AS version, r.rule, r.start, " +
-  "r.tz, r.due_date, r.due_at, r.paused, r.instance, r.instruction, r.role, (SELECT count(*) FROM occurrences o " +
+  "r.tz, r.due_date, r.due_at, r.paused, r.instance, r.instruction, r.choice, r.role, " +
+  "(SELECT count(*) FROM occurrences o " +
   "WHERE o.routine_id = n.id AND o.deleted_at IS NULL) AS entries";
 const FROM =
   "FROM nodes n JOIN main.tasks t ON t.id = n.id JOIN routines r ON r.id = n.id " +
@@ -134,6 +135,7 @@ export async function routineView(
   prefix: string,
 ): Promise<Record<string, unknown>> {
   const [last] = await entriesOf(reader, String(row["id"]), 1);
+  const model = routineChoiceOf(row["choice"])?.model;
   return {
     id: String(row["id"]),
     ref: formatTaskRef(prefix, Number(row["ref"])),
@@ -142,6 +144,7 @@ export async function routineView(
     rule: String(row["rule"]),
     tz: String(row["tz"]),
     by: typeof row["instance"] === "string" ? row["instance"] : "you",
+    ...(model === undefined ? {} : { model }),
     state: stateOf(row),
     next: time(row["due_date"], row["due_at"]),
     entries: Number(row["entries"]),
@@ -321,10 +324,10 @@ async function sectionsOf(
 export function compactRoutine(
   row: Row,
   prefix: string,
-): Record<string, string | number | boolean> {
+): Record<string, string | number | boolean | RoutineChoice> {
   const last =
     typeof row["last"] === "string" ? (JSON.parse(row["last"]) as Record<string, unknown>) : {};
-  const out: Record<string, string | number | boolean> = {
+  const out: Record<string, string | number | boolean | RoutineChoice> = {
     id: String(row["id"]),
     ref: formatTaskRef(prefix, Number(row["ref"])),
     kind: "routine",
@@ -347,6 +350,8 @@ export function compactRoutine(
   if (typeof row["completed_at"] === "number") out["completed_at"] = row["completed_at"];
   if (typeof row["brief"] === "string" && row["brief"] !== "") out["brief"] = row["brief"];
   if (typeof row["instruction"] === "string") out["words"] = row["instruction"];
+  const choice = routineChoiceOf(row["choice"]);
+  if (choice !== undefined) out["choice"] = choice;
   if (row["role"] === "refresh") out["role"] = "refresh";
   if (typeof last["state"] === "string") {
     out["last_state"] = last["state"];

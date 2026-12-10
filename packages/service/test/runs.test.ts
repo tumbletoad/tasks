@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough, Readable } from "node:stream";
 import { buildRunHelper } from "@ttasks/launcher-win/build";
-import type { NewRun, RunRecord } from "@ttasks/contracts/runs";
+import type { NewRun, RunModel, RunRecord } from "@ttasks/contracts/runs";
 import { newId, receiveFile, storedPath, type Id } from "@ttasks/storage";
 import {
   RunFiles,
@@ -22,6 +22,7 @@ import { afterEach, describe, expect, test } from "vitest";
 import type { Logger } from "../src/hub/log.ts";
 import { startService, type RunningService, type StartOptions } from "../src/hub/service.ts";
 import { opCall, type ServedSpace } from "../src/ops/index.ts";
+import { claimRoutines } from "../src/runs/routines.ts";
 import { RunService } from "../src/runs/service.ts";
 import { holdRuns } from "../src/install/context.ts";
 import {
@@ -1027,4 +1028,185 @@ describe("[A1.5.attachments.run] a run's request brings the person's files into 
     boxes.finish(next.id);
     expect(await service.runs.ended(spaceId, next.id)).toMatchObject({ state: "succeeded" });
   }, 120_000);
+});
+
+describe("[A4.3.11.9.run.routine-choice] an agent's routine's runs start with the person's choice", () => {
+  test("Run now takes the routine's model and access, a change since, and none as the app's default; a run that names a part keeps the rest of the routine's", async () => {
+    const { home, spaceId } = await setUp("runs-routine-choice");
+    const service = await start(home, { groups: fakeBoxes().groups });
+    let n = 0;
+    let seen: string | undefined;
+    const person = async (op: string, input: Record<string, unknown>) => {
+      const answer = (await opCall(
+        service.ops,
+        { class: "cli-interactive", env: {} },
+        {
+          op,
+          input: {
+            ...input,
+            ...(seen === undefined ? {} : { base: seen }),
+            request_id: `routine-choice-${String((n += 1)).padStart(6, "0")}`,
+          },
+          space: spaceId,
+        },
+      )) as { as_of: string; routine: { id: string; model?: string } };
+      seen = answer.as_of;
+      return answer;
+    };
+    const made = await person("routine.manage", {
+      action: "make",
+      title: "Fixture read the mail",
+      rule: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=8;BYMINUTE=0",
+      tz: "Europe/Amsterdam",
+      agent: "claude-work",
+      words: "Fixture read the new mail and add a task for what needs me.",
+      choice: { model: "model-small", effort: "low", permission: "read-only" },
+    });
+    expect(made.routine.model).toBe("model-small");
+    const task = made.routine.id;
+    const runNow = (id: string, more: Record<string, unknown> = {}) =>
+      service.runs.queueTask(spaceId, {
+        task,
+        instance: "claude-work",
+        request: null,
+        requestId: id,
+        ...more,
+      });
+    const ran = ({ model, effort, permission }: RunRecord) => ({ model, effort, permission });
+
+    const first = await runNow("routine-choice-run-000001");
+    expect(ran(first)).toEqual({ model: "model-small", effort: "low", permission: "read-only" });
+    // The same press again is the same run.
+    expect((await runNow("routine-choice-run-000001")).id).toBe(first.id);
+    await service.runs.stop(spaceId, first.id);
+
+    // A run that names only its model stays read-only, and keeps the routine's effort.
+    const named = await runNow("routine-choice-run-000003", { model: "model-other" });
+    expect(ran(named)).toEqual({ model: "model-other", effort: "low", permission: "read-only" });
+    await service.runs.stop(spaceId, named.id);
+    // A run that names only its access keeps the routine's model.
+    const access = await runNow("routine-choice-run-000005", { permission: "auto-edit" });
+    expect(ran(access)).toEqual({ model: "model-small", effort: "low", permission: "auto-edit" });
+    await service.runs.stop(spaceId, access.id);
+
+    await person("routine.manage", {
+      action: "change",
+      routine: task,
+      choice: { model: "model-large" },
+    });
+    const changed = await runNow("routine-choice-run-000002");
+    expect(ran(changed)).toEqual({
+      model: "model-large",
+      effort: undefined,
+      permission: "full-access",
+    });
+    await service.runs.stop(spaceId, changed.id);
+
+    await person("routine.manage", { action: "change", routine: task, choice: {} });
+    expect(ran(await runNow("routine-choice-run-000004"))).toEqual({
+      model: undefined,
+      effort: undefined,
+      permission: "full-access",
+    });
+  }, 120_000);
+
+  test("its claim asks for the choice as the routine's window shows it: less a model, effort or option its agent no longer offers; a routine without one runs as before", async () => {
+    const claims: { input: { run: Record<string, unknown> } }[] = [];
+    const routines: Record<string, unknown>[] = [];
+    const served = {
+      id: newId("sp"),
+      writer: {
+        submit: (request: { input: { run: Record<string, unknown> } }) => {
+          claims.push(request);
+          return Promise.resolve({ status: "applied" });
+        },
+      },
+      reader: { transaction: () => Promise.resolve([{ ref_prefix: "M" }, routines]) },
+    } as unknown as ServedSpace;
+    let listed: readonly RunModel[] | undefined;
+    let asking = false;
+    const look = {
+      agents: {
+        instances: () => [
+          { id: "claude-work", target: "claude-cli", exec: process.execPath, enabled: true },
+        ],
+      } as never,
+      machine: newId("m"),
+      times: () => ({}),
+      models: () => listed,
+      asking: () => asking,
+    };
+    const routine = (choice: string | null) => ({
+      id: newId("t"),
+      title: "Fixture read the mail",
+      ref: 1,
+      instance: "claude-work",
+      choice,
+      due_at: Date.parse("2026-12-07T08:00:00+01:00"),
+      enabled_by: newId("ac"),
+      attempts: 0,
+    });
+    const asked = async (choice: string | null) => {
+      routines.splice(0, routines.length, routine(choice));
+      claims.length = 0;
+      await claimRoutines(served, look);
+      const { model, effort, options, permission } = claims[0]?.input.run ?? {};
+      return { model, effort, options, permission };
+    };
+    const small = JSON.stringify({
+      model: "model-small",
+      effort: "low",
+      options: { fast: true },
+      permission: "auto-edit",
+    });
+
+    // While the first ask of the agent's models is on its way, the time waits for its answer.
+    asking = true;
+    expect(await asked(small)).toEqual({
+      model: undefined,
+      effort: undefined,
+      options: undefined,
+      permission: undefined,
+    });
+    expect(claims).toEqual([]);
+    // A routine without a model does not wait for it.
+    expect((await asked(JSON.stringify({ permission: "read-only" }))).permission).toBe("read-only");
+    // An app that could not say: the model is asked as chosen, with no option it cannot show.
+    asking = false;
+    expect(await asked(small)).toEqual({
+      model: "model-small",
+      effort: "low",
+      options: undefined,
+      permission: "auto-edit",
+    });
+    listed = [{ id: "model-small", name: "Small", efforts: ["low"], options: { fast: false } }];
+    expect(await asked(small)).toEqual({
+      model: "model-small",
+      effort: "low",
+      options: { fast: true },
+      permission: "auto-edit",
+    });
+    // The model stays, but no longer offers that effort or Fast: both go.
+    listed = [{ id: "model-small", name: "Small", efforts: ["high"] }];
+    expect(await asked(small)).toEqual({
+      model: "model-small",
+      effort: undefined,
+      options: undefined,
+      permission: "auto-edit",
+    });
+    // A model its agent no longer lists: the app's default, with the access chosen.
+    listed = [{ id: "model-large", name: "Large" }];
+    expect(await asked(small)).toEqual({
+      model: undefined,
+      effort: undefined,
+      options: undefined,
+      permission: "auto-edit",
+    });
+    expect(await asked(null)).toEqual({
+      model: undefined,
+      effort: undefined,
+      options: undefined,
+      permission: "full-access",
+    });
+  });
 });

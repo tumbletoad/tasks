@@ -10,7 +10,7 @@ import type { CheckedDriver } from "../src/startup-check.ts";
 import { backupsBeside, readFacts, writeCommits } from "./backup-helpers.ts";
 import { openSpaceWith } from "../src/space.ts";
 import { checkedDriver, createFixtureSpace, tempFolders } from "./space-helpers.ts";
-import { STEPS_1_4 } from "./stand-in-steps.ts";
+import { STEPS_1_5 } from "./stand-in-steps.ts";
 
 const folders = tempFolders("migrate-proven");
 
@@ -18,7 +18,7 @@ afterEach(() => {
   folders.cleanup();
 });
 
-/** A tree space as this build makes it, which a build with the made-up 1.4 migrates. */
+/** A tree space as this build makes it, which a build with the made-up 1.5 migrates. */
 async function treeSpace(): Promise<string> {
   const { folder } = await createFixtureSpace(folders.make());
   await writeCommits(folder, 3, "s");
@@ -60,7 +60,7 @@ describe("[A1.5.migration.proven-barrier] an upgrade starts only behind a backup
         folder,
         { backupDir: backupsBeside(folder) },
         {
-          steps: STEPS_1_4,
+          steps: STEPS_1_5,
           backup: {
             at: (point) => {
               if (point === "copied") strayTableInSnapshot(checked, backups);
@@ -77,14 +77,14 @@ describe("[A1.5.migration.proven-barrier] an upgrade starts only behind a backup
     expect(outcome.error.message).not.toContain(folder);
     // Nothing changed in the space.
     const after = await readFacts(folder);
-    expect(after.userVersion).toBe(1003);
+    expect(after.userVersion).toBe(1004);
     expect(after.space.lastSeq).toBe(before.space.lastSeq);
     expect(after.counts).toEqual(before.counts);
     // The backup that does not restore stays, as every published backup does, and the scratch
     // copy of its trial restore is gone.
     expect(listBackups(backups).backups.map((b) => b.sidecar?.kind)).toEqual(["pre-migrate"]);
     expect(readdirSync(backups).filter((name) => name.startsWith(".backup.tmp-"))).toEqual([]);
-    const reader = openSpaceWith(checked, folder, { role: "reader" }, { steps: STEPS_1_4 });
+    const reader = openSpaceWith(checked, folder, { role: "reader" }, { steps: STEPS_1_5 });
     expect(reader.readOnlyReasons).toEqual(["older_revision"]);
     reader.conn.close();
   });
@@ -100,7 +100,7 @@ describe("[A1.5.migration.proven-barrier] an upgrade starts only behind a backup
         checked,
         folder,
         { backupDir: backupsBeside(folder) },
-        { steps: STEPS_1_4, backup: { freeBytes } },
+        { steps: STEPS_1_5, backup: { freeBytes } },
       ),
     );
     expect(calls).toBe(2);
@@ -109,6 +109,6 @@ describe("[A1.5.migration.proven-barrier] an upgrade starts only behind a backup
     // The person reads what to do: free up space, not that no backup could be made.
     expect(outcome.error.message).toContain("there is not enough free disk space");
     expect(outcome.error.message).toContain("Free up space");
-    expect((await readFacts(folder)).userVersion).toBe(1003);
+    expect((await readFacts(folder)).userVersion).toBe(1004);
   });
 });

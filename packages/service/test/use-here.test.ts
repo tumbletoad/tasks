@@ -111,7 +111,7 @@ describe("[A2.3.1.hub.use-here] a space another computer used last is made this 
     SLOW,
     async () => {
       // A build one step on: every space this test makes is at an older revision for it.
-      let steps: "1.4" | "midway" = "1.4";
+      let steps: "1.5" | "midway" = "1.5";
       const w = await httpWorld(
         "use-here-older",
         {},
