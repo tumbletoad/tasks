@@ -39,10 +39,11 @@ import { placeOf, trail } from "@ttasks/client/store";
 import { formatDay, LANDING } from "@ttasks/client/today";
 import { useT, type Translate } from "../i18n/intl.tsx";
 import { tabKept } from "../kept.ts";
+import { TYPED_MAX } from "../unsent.ts";
 import { readOnlyReason, readOnlyWhy } from "../edit/read-only.ts";
 import { searchQueryOf } from "../route.ts";
 import { Refresh } from "../routine/Refresh.tsx";
-import { carried, keepDraft, readDraft } from "../task/newDraft.ts";
+import { keepDraft, readDraft } from "../task/newDraft.ts";
 import { NewTaskWindow } from "../task/NewTaskWindow.tsx";
 import { windowShown } from "../window/address.ts";
 import { useNewTaskWindow } from "../window/history.ts";
@@ -80,8 +81,6 @@ const styles = classes(css, [
   "title",
 ]);
 
-/** The field's limit: more than any title, so the shortcuts have room. */
-const FIELD_MAX = 500;
 /** What a paste may keep for the new task's description: a description's own limit. */
 const REST_MAX = 65_536;
 
@@ -119,7 +118,7 @@ function draftOf(value: unknown): Draft | undefined {
     rest?: unknown;
   };
   const more = typeof rest === "string" && rest.length <= REST_MAX ? rest : "";
-  if (typeof text !== "string" || (text === "" && more === "") || text.length > FIELD_MAX) {
+  if (typeof text !== "string" || (text === "" && more === "") || text.length > TYPED_MAX) {
     return undefined;
   }
   const keys = Array.isArray(kept)
@@ -399,6 +398,9 @@ export function TopBar({
     return { today: clock.today, areas, projects, archived, here, efforts, kept };
   }, [clock.today, areas, projects, archived, hereArea, hereProject, efforts, kept]);
   const capture = useMemo(() => parseCapture(text, reading), [text, reading]);
+  // Where a task from this view goes, as the quick add reads it: none on an archived group's page.
+  const view = parseCapture("", { ...reading, kept: new Set() }).chips[0];
+  const viewPlace = view?.kind === "area" ? (view.project ?? view.area).id : undefined;
   // On a group's page a capture usually lands in that group: one that goes to the Inbox instead (an
   // archived group, the page's chip taken off) says so.
   const toInbox =
@@ -431,18 +433,23 @@ export function TopBar({
   };
 
   /**
-   * The words the window takes, read for their shortcuts: unless it holds words of its own. It makes
-   * no routine: schedule words stay in the title as typed.
+   * The words the window takes, unless it holds words of its own. It reads their shortcuts as the
+   * quick add did: the ones kept as text stay text, and the view's project goes along unless it was
+   * taken off.
    */
   const carry = (words: string, more: string, keptAs: ReadonlySet<string>): boolean => {
     if (readDraft(space) !== undefined || words.trim() === "") return false;
-    const first = parseCapture(words, { ...reading, kept: keptAs });
-    const repeats = first.chips.filter((chip) => chip.kind === "repeat").map((c) => c.key);
-    const read =
-      repeats.length === 0
-        ? first
-        : parseCapture(words, { ...reading, kept: new Set([...keptAs, ...repeats]) });
-    keepDraft(space, carried(read, more), undefined);
+    keepDraft(
+      space,
+      {
+        title: words,
+        brief: "",
+        description: more,
+        place: keptAs.has(HERE_KEY) ? undefined : viewPlace,
+        ...(keptAs.size === 0 ? {} : { kept: [...keptAs] }),
+      },
+      undefined,
+    );
     return true;
   };
 
@@ -579,7 +586,7 @@ export function TopBar({
           className={styles.input}
           type="text"
           value={value}
-          maxLength={FIELD_MAX}
+          maxLength={TYPED_MAX}
           placeholder={label}
           aria-label={label}
           aria-keyshortcuts={adds ? undefined : ariaKeys(keysOf("search", singleKeys), mac)}
@@ -616,14 +623,14 @@ export function TopBar({
             const end = input.selectionEnd ?? start;
             if (!adds) {
               // A search takes what fits and drops the rest: say so, the clipboard still has it.
-              if (input.value.length - (end - start) + pasted.length > FIELD_MAX) {
-                say(t("top.pasteCut", { count: FIELD_MAX }));
+              if (input.value.length - (end - start) + pasted.length > TYPED_MAX) {
+                say(t("top.pasteCut", { count: TYPED_MAX }));
               }
               return;
             }
             // More than a title: its first line is the title, and the rest is kept for the task's
             // description, where a person looks for it, and said so under the field.
-            const split = splitPaste(input.value, start, end, pasted, FIELD_MAX);
+            const split = splitPaste(input.value, start, end, pasted, TYPED_MAX);
             if (split === undefined) return;
             event.preventDefault();
             placeCaret.current = split.caret;
@@ -805,7 +812,7 @@ export function TopBar({
         </Button>
       )}
       {ended ? null : <Refresh live={live} />}
-      {windowOpen && live ? <NewTaskWindow space={space} place={hereProject ?? hereArea} /> : null}
+      {windowOpen && live ? <NewTaskWindow space={space} place={viewPlace} /> : null}
     </div>
   );
 }

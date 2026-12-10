@@ -339,7 +339,7 @@ test.describe("[A7.3.12.m5-10.e2e.search] Search results are a list like any oth
     // shortcuts are the task's facts.
     await add.click();
     const win = page.locator('[data-part="window-dialog"][data-ref="new"]');
-    await expect(win.locator('[data-part="new-title"]')).toHaveValue(`${word} pesto`);
+    await expect(win.locator('[data-part="new-title"]')).toHaveValue(`${word} pesto p1`);
     await expect(win.locator('[data-part="new-title"]')).toBeFocused();
     await expect(chip(win, "priority")).toHaveText("P1");
 
@@ -353,7 +353,7 @@ test.describe("[A7.3.12.m5-10.e2e.search] Search results are a list like any oth
     await expect(field).toHaveValue(`${word} chutney`);
     await expect(field).toBeFocused();
     await page.locator('[data-part="top-new"]').click();
-    await expect(win.locator('[data-part="new-title"]')).toHaveValue(`${word} pesto`);
+    await expect(win.locator('[data-part="new-title"]')).toHaveValue(`${word} pesto p1`);
   });
 
   test("a page is found by its title, with the project that holds it, and opens with the way back to the search, which focuses its row again", async ({
