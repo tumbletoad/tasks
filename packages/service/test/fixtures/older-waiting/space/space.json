@@ -1,0 +1,32 @@
+{
+  "tasks_space": 1,
+  "space_id": "sp_5ha8y06mgk8thhfwqhf8re48rx",
+  "name": "Mira",
+  "format": {
+    "major": 1,
+    "minor": 2
+  },
+  "min_reader": "0.0.0",
+  "min_writer": "0.0.0",
+  "authority": {
+    "machine_id": "m_0000000000000000000000000z",
+    "epoch": 1,
+    "incarnation": "ai_28fka5r7xm0sqd6jhvd8321p52",
+    "since_seq": 0
+  },
+  "lineage": {
+    "forked_from": null,
+    "incarnations": [
+      {
+        "incarnation": "ai_28fka5r7xm0sqd6jhvd8321p52",
+        "epoch": 1,
+        "kind": "create",
+        "parent": null,
+        "machine_id": "m_0000000000000000000000000z",
+        "at": 1796863088773
+      }
+    ]
+  },
+  "transfer": null,
+  "written_by": "0.0.0"
+}

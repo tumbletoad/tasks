@@ -1,0 +1,101 @@
+{
+  "made_at": "0958f63ca",
+  "machine": {
+    "id": "m_0000000000000000000000000z",
+    "name": "Fixture machine"
+  },
+  "space": "sp_5ha8y06mgk8thhfwqhf8re48rx",
+  "sent": [
+    {
+      "caller": "user",
+      "op": "task.add",
+      "input": {
+        "tasks": [
+          {
+            "title": "Fix the gate",
+            "under": "Garden",
+            "status": "waiting",
+            "waiting_on": "the smith"
+          }
+        ],
+        "request_id": "older-waiting-0001"
+      }
+    },
+    {
+      "caller": "user",
+      "op": "task.add",
+      "input": {
+        "tasks": [
+          {
+            "title": "Paint the shed",
+            "under": "Yard"
+          }
+        ],
+        "request_id": "older-waiting-0002"
+      }
+    },
+    {
+      "caller": "user",
+      "op": "task.update",
+      "input": {
+        "task": "M-2",
+        "set": {
+          "status": "waiting",
+          "waiting_on": "the paint shop"
+        },
+        "request_id": "older-waiting-0003"
+      }
+    },
+    {
+      "caller": "user",
+      "op": "task.add",
+      "input": {
+        "tasks": [
+          {
+            "title": "Order posts",
+            "under": "Garden",
+            "status": "waiting"
+          }
+        ],
+        "request_id": "older-waiting-0004"
+      }
+    },
+    {
+      "caller": "user",
+      "op": "task.update",
+      "input": {
+        "task": "M-3",
+        "set": {
+          "status": "open"
+        },
+        "request_id": "older-waiting-0005"
+      }
+    },
+    {
+      "caller": "user",
+      "op": "task.add",
+      "input": {
+        "tasks": [
+          {
+            "title": "Ask about the hedge",
+            "under": "Garden",
+            "waiting_on": "the neighbour"
+          }
+        ],
+        "request_id": "older-waiting-0006"
+      }
+    },
+    {
+      "caller": "agent",
+      "op": "task.add",
+      "input": {
+        "tasks": [
+          {
+            "title": "Sweep the yard"
+          }
+        ],
+        "request_id": "older-waiting-0007"
+      }
+    }
+  ]
+}
