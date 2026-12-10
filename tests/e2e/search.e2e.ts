@@ -845,6 +845,9 @@ test.describe("[A7.3.12.m5-10.e2e.screens] The capture and the search in both th
         const page = await context.newPage();
         await open(page, world, "/today");
         await picture(page, `top-rest-${theme}-1440.png`);
+        await page.setViewportSize({ width: 390, height: 900 });
+        await picture(page, `top-rest-${theme}-390.png`);
+        await page.setViewportSize({ width: 1440, height: 900 });
         const field = await quickAdd(page);
         await field.fill(`Order ${word} netting by fri p1 #home/garden * @Jonas`);
         await expect(panel(page).getByRole("listitem")).toHaveCount(5);
@@ -860,6 +863,8 @@ test.describe("[A7.3.12.m5-10.e2e.screens] The capture and the search in both th
         await page.setViewportSize({ width: 1440, height: 900 });
         await field.fill("");
         await field.blur();
+        // The pointer leaves the switch it pressed, which would show its label.
+        await page.mouse.move(700, 600);
         await page.keyboard.press("/");
         await page.keyboard.type(word);
         // Three tasks, and the one the first theme's run added.
