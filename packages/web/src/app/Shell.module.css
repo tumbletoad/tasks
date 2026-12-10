@@ -1,10 +1,18 @@
-/* The frame: the sidebar (260 px, or the width the person dragged it to), and the view at most
-   1,160 px wide, left-aligned after the gutter (48 px, 32 px below 1,360 px). `--k-shown` is the
-   side menu's width on screen and `--k-start` the start group's, over the menu or over the view. */
+/* The frame: the side menu (260 px, or the width the person dragged it to), the main view at most
+   1,160 px wide and centred in its room, between the gutters (48 px, 32 px below 1,360 px), and
+   the side panel. The top row is the window's title bar: the start group over the side menu, the
+   field over the main view, and the end group with the panel's buttons. `--k-shown` is the side
+   menu's width on screen and `--k-start` the start group's, over the menu or over the view. */
 
 .frame {
   --k-shown: var(--k-sidebar);
   --k-start: calc(var(--k-room-start) + 32px);
+  /* The end group's width over the panel: its two buttons where it can stand beside the list. */
+  --k-slot: 32px;
+  /* What a row in the title bar keeps clear, 8 px from each: the start group, from the side menu's
+     end, and with the panel away the end group (the panel's one button) and the system's controls. */
+  --k-row-start: max(0px, calc(var(--k-start) + 8px - var(--k-shown)));
+  --k-row-end: calc(40px + var(--k-room-end));
 
   display: grid;
   grid-template-columns: var(--k-sidebar) minmax(0, 1fr);
@@ -14,6 +22,10 @@
 /* In the app's window Back and Forward stand beside the side menu's button. */
 .frame[data-desktop] {
   --k-start: calc(var(--k-room-start) + 100px);
+}
+
+.frame[data-panel-fits] {
+  --k-slot: 68px;
 }
 
 .frame[data-menu="hidden"] {
@@ -26,18 +38,14 @@
   display: none;
 }
 
-/* The side panel beside the main view (panel/Panel.module.css): the third column, under the top
-   bar, which reaches over it. In the view's place it leaves the view where it was, unseen. */
+/* The side panel beside the main view (panel/Panel.module.css): the third column, its tabs in the
+   title bar. In the view's place it leaves the view and its field where they were, unseen. */
 .frame[data-panel="beside"] {
   grid-template-columns: var(--k-sidebar) minmax(0, 1fr) var(--k-panel);
 }
 
 .frame[data-panel="beside"][data-menu="hidden"] {
   grid-template-columns: minmax(0, 1fr) var(--k-panel);
-}
-
-.frame[data-panel="beside"] .column > .top {
-  margin-inline-end: calc(-1 * var(--k-gutter) - var(--k-panel));
 }
 
 .frame[data-panel="cover"] .main {
@@ -81,60 +89,57 @@
 
 .column > * {
   max-width: 1160px;
+  margin-inline: auto;
 }
 
-/* The top row: across the whole column, its gutters too, clear of the start group where that
-   stands over the view. */
+/* The top row: across the whole column, its gutters too. */
 .column > .top {
   max-width: none;
+  margin-inline: calc(-1 * var(--k-gutter));
 }
 
-/* The field is centred on the row where there is room. Where there is not, it gives way to the start
-   group, and at the end to the system's controls and the slot, which keeps room for the panel's
-   buttons: both where the panel can stand beside the list, else its one. Nothing in the row moves
-   when a tab opens. */
 .top {
-  --k-slot: 32px;
-  /* 16 px after the start group, with the column's gap. */
-  --k-row-start: max(8px, calc(var(--k-start) + 8px - var(--k-shown)));
-  --k-row-end: calc(var(--k-slot) + var(--k-room-end));
-
   position: sticky;
   top: 0;
   z-index: 2;
-  display: grid;
-  grid-template-areas: ". centre end";
-  /* The centre's width is set before the ends share what is left: they never starve it. */
-  grid-template-columns:
-    minmax(var(--k-row-start), 1fr)
-    min(520px, max(0px, 100% - var(--k-row-start) - var(--k-row-end) - 16px))
-    minmax(var(--k-row-end), 1fr);
+  display: flex;
   align-items: center;
-  column-gap: 8px;
   height: var(--k-top);
-  margin-inline: calc(-1 * var(--k-gutter));
   background: var(--k-bg);
 }
 
-.frame[data-panel-fits] .top {
-  --k-slot: 68px;
-}
-
+/* The field and its buttons span the main view, edge to edge, so they move with it. Where the start
+   group or the end group stands over that span, they give way to it. */
 .top > * {
-  grid-area: centre;
+  --k-view: min(1160px, 100% - 2 * var(--k-gutter));
+
+  flex: 1;
+  min-width: 0;
+  margin-inline: max(var(--k-row-start), (100% - var(--k-view)) / 2)
+    max(var(--k-row-end), (100% - var(--k-view)) / 2);
 }
 
-.top > .end {
+/* The end group stands over the panel beside the main view. */
+.frame[data-panel="beside"] .top {
+  --k-row-end: 0px;
+}
+
+/* Under a panel in the view's place the field takes no press, and no room from the window's grip. */
+.frame[data-panel="cover"] .top * {
+  -webkit-app-region: initial;
+}
+
+/* The end group: the panel's buttons at the title bar's end, before the system's controls, over the
+   panel while it shows. Under a window's dim, which leaves the panel lit (Window.module.css). */
+.end {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline-end: var(--k-room-end);
+  z-index: 4;
   display: flex;
-  grid-area: end;
-  justify-self: end;
   align-items: center;
   gap: 4px;
-  margin-inline-end: var(--k-room-end);
-}
-
-.end:empty {
-  display: none;
+  height: var(--k-top);
 }
 
 /* The start group: at the window's start, over the side menu while it shows. */
@@ -227,7 +232,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  margin: 0 0 16px;
+  margin-block: 0 16px;
   padding: 8px 12px;
   border-radius: 8px;
   background: var(--k-raised);

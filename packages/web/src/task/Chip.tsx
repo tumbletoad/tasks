@@ -56,7 +56,7 @@ export interface Choice {
 
 /**
  * A fact as a chip that shows its value and opens its choices, the chosen one checked. Choosing it
- * again changes nothing.
+ * again changes nothing, unless `everyChoice`.
  */
 export function ChipMenu({
   part,
@@ -68,6 +68,7 @@ export function ChipMenu({
   priority,
   choices,
   onChoose,
+  everyChoice = false,
 }: {
   readonly part: string;
   readonly label: string;
@@ -81,6 +82,8 @@ export function ChipMenu({
   readonly priority?: number | undefined;
   readonly choices: readonly Choice[];
   readonly onChoose: (key: string) => void;
+  /** The shown choice reaches `onChoose` too: choosing is what makes the field the person's. */
+  readonly everyChoice?: boolean;
 }) {
   const t = useT();
   return (
@@ -100,7 +103,7 @@ export function ChipMenu({
           selectionMode="single"
           selectedKeys={value === undefined ? [] : [value]}
           onAction={(key) => {
-            if (String(key) !== value) onChoose(String(key));
+            if (everyChoice || String(key) !== value) onChoose(String(key));
           }}
         >
           {choices.map((choice) => (

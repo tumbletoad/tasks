@@ -14,7 +14,6 @@
   display: flex;
   flex-direction: column;
   gap: 28px;
-  max-width: 960px;
   padding: 12px 24px 48px 40px;
 }
 
@@ -560,10 +559,11 @@
   grid-area: meta;
 }
 
-/* A page's own screen. */
+/* A page's own screen: a column to read, in the middle of the main view. */
 .screen {
   overflow-wrap: anywhere;
   max-width: 760px;
+  margin-inline: auto;
   padding: 12px 24px 64px 40px;
 }
 

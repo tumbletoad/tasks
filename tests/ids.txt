@@ -953,6 +953,7 @@ A7.3.12.m5-14.web-write
 A7.3.12.new-task.e2e.add
 A7.3.12.new-task.e2e.draft
 A7.3.12.new-task.e2e.screens
+A7.3.12.new-task.e2e.shortcuts
 A7.3.12.page.close
 A7.3.12.page.close.runs
 A7.3.12.panel.e2e
@@ -1019,6 +1020,7 @@ A7.3.9.m2-13.e2e.races
 A7.3.9.m2-13.e2e.two-tabs
 A7.3.9.m2-13.web.build
 A7.calm.page.e2e
+A7.frame.e2e
 A7.keys.press-focus
 A7.keys.reach-list.e2e
 A7.keys.views.e2e

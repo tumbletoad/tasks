@@ -142,7 +142,20 @@ test.describe("[A5.archived.e2e.sidebar] an archived area or project is out of t
     await expect(capture(page).getByRole("listitem")).toHaveText([garage]);
     await field.fill(`Fold the blankets #attic-${tag}`);
     await expect(capture(page).getByRole("listitem")).toHaveText([`${attic} is archived`]);
-    await field.fill("");
+    // Its words go to the new task's window, which files the task in the Inbox, as the field would.
+    await field.fill(`Fold the blankets (${tag})`);
+    await field.press("ControlOrMeta+Enter");
+    const made = page.locator('[data-part="window-dialog"][data-ref="new"]');
+    await expect(made.locator('[data-part="window-path"]')).toHaveText("Inbox");
+    await made.locator('[data-part="new-title"]').press("Enter");
+    await expect(page).toHaveURL(/\?task=/u, { timeout: SLOW_MS });
+    const madeRef = new URL(page.url()).searchParams.get("task") ?? "";
+    const added = (await world.op(world.mira.id, "task.get", { task: madeRef })) as {
+      task: { inbox: boolean };
+    };
+    expect(added.task.inbox).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(made).toHaveCount(0);
 
     // The task's window says its area is archived.
     const row = page.locator("main li[data-task]").filter({ hasText: sort });

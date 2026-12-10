@@ -24,6 +24,8 @@ export const DRAFT_MAX = 20_000;
 const NOTE_MAX = USER_LIMITS.note;
 // A task's fields take what the service takes: a longer text would only be refused.
 export const TITLE_MAX = USER_LIMITS.title;
+/** A title as typed: more than any title, so its shortcuts have room. */
+export const TYPED_MAX = 500;
 export const BRIEF_MAX = USER_LIMITS.brief;
 /** A note's or a description's, the longest text a person corrects. */
 export const TEXT_MAX = Math.min(USER_LIMITS.description, USER_LIMITS.note);

@@ -2,16 +2,21 @@
 // and the facts one add takes, as the task's chips with the values a new task starts with; where it
 // goes ends the header's path, as a task's reference does. Add task makes it in one write, and the same window then shows
 // the task (window/history.ts). What is typed is kept for the tab (newDraft.ts), so closing the
-// window, Back and a reload lose none of it; Discard lets it go. The top field stays the quick way.
+// window, Back and a reload lose none of it; Discard lets it go. The title reads the quick add's
+// shortcuts as they are typed: the words read are marked in it, and what they set shows in the
+// fields.
+import { captureGroups, type Chip } from "@ttasks/client/capture";
 import { effortOptions, trail } from "@ttasks/client/store";
 import { USER_LIMITS } from "@ttasks/contracts/limits";
 import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type KeyboardEvent,
+  type ReactNode,
 } from "react";
 import { requestId } from "../api.ts";
 import { classes } from "../app/css.ts";
@@ -27,13 +32,24 @@ import { dayTone, levelMsg } from "../row/model.ts";
 import { sayMsg } from "../row/say.ts";
 import { useClock } from "../row/useClock.ts";
 import { useLive } from "../store/hooks.ts";
-import { BRIEF_MAX, TEXT_MAX, TITLE_MAX } from "../unsent.ts";
+import { BRIEF_MAX, TEXT_MAX, TYPED_MAX } from "../unsent.ts";
 import { useNewTaskWindow } from "../window/history.ts";
 import { WindowFrame, WindowOverlay } from "../window/Window.tsx";
 import { ChipMenu, Chips, chipClass } from "./Chip.tsx";
 import { DuePill } from "./DuePicker.tsx";
 import { NONE, priorityFact, shortDate, statusName } from "./Facts.tsx";
-import { addOf, empty, emptyDraft, keepDraft, readDraft, same, type NewDraft } from "./newDraft.ts";
+import {
+  addOf,
+  byHand,
+  empty,
+  emptyDraft,
+  keepDraft,
+  readDraft,
+  readTitle,
+  same,
+  type Hand,
+  type NewDraft,
+} from "./newDraft.ts";
 import { pathText } from "./PlacePath.tsx";
 import { PlacePicker } from "./PlacePicker.tsx";
 import chipCss from "./Chips.module.css";
@@ -42,7 +58,7 @@ import { moverOf } from "./WindowPath.tsx";
 import editorCss from "./TextEditor.module.css";
 
 // The task window's own fields, rows and buttons: the two windows are one thing to the person.
-const task = classes(taskCss, ["titleEdit", "brief", "strip", "button", "hint"]);
+const task = classes(taskCss, ["titleEdit", "typed", "marks", "brief", "strip", "button", "hint"]);
 const chip = classes(chipCss, ["facts"]);
 const editor = classes(editorCss, ["box", "field"]);
 
@@ -56,6 +72,19 @@ const adds = (event: KeyboardEvent, line: boolean): boolean =>
   !event.nativeEvent.repeat &&
   !event.shiftKey &&
   (line || commandHeld(event));
+
+/** The title's words with the shortcuts read in them marked, to lie behind the field. */
+function marked(text: string, chips: readonly Chip[]): ReactNode[] {
+  const out: ReactNode[] = [];
+  let at = 0;
+  for (const chip of chips) {
+    if (chip.start === undefined || chip.end === undefined) continue;
+    out.push(text.slice(at, chip.start), <mark key={chip.key}>{chip.text}</mark>);
+    at = chip.end;
+  }
+  out.push(text.slice(at));
+  return out;
+}
 
 /** Shown while the space is live: its projects and scales are known. */
 export function NewTaskWindow({
@@ -76,6 +105,7 @@ export function NewTaskWindow({
   const [sending, setSending] = useState(false);
   const [dueOpen, setDueOpen] = useState(false);
   const title = useRef<HTMLInputElement>(null);
+  const marks = useRef<HTMLSpanElement>(null);
   const description = useRef<HTMLTextAreaElement>(null);
   const keyLabel = useKeyLabel();
   // The description grows with its words, as the task window's does.
@@ -91,18 +121,40 @@ export function NewTaskWindow({
   const set = (part: Partial<NewDraft>) => {
     setDraft((before) => ({ ...before, ...part }));
   };
+  const choose = (kind: Hand, part: Partial<NewDraft>) => {
+    setDraft((before) => byHand(before, kind, part));
+  };
+  const { areas, projects, archived } = useMemo(() => captureGroups(state.nodes), [state.nodes]);
+  const reading = useMemo(
+    () => ({
+      today: clock.today,
+      areas,
+      projects,
+      archived,
+      efforts: state.scales.efforts.map((level) => level.key),
+    }),
+    [clock.today, areas, projects, archived, state.scales],
+  );
+  const { capture, task: shown } = useMemo(() => readTitle(draft, reading), [draft, reading]);
+  // The marks scroll with the title's words.
+  const follow = () => {
+    if (marks.current !== null && title.current !== null) {
+      marks.current.scrollLeft = title.current.scrollLeft;
+    }
+  };
+  useLayoutEffect(follow, [draft.title]);
 
   const where =
-    draft.place === undefined
-      ? draft.status === undefined
+    shown.place === undefined
+      ? shown.status === undefined
         ? t("capture.inbox")
-        : statusName(draft.status, t)
+        : statusName(shown.status, t)
       : pathText(
-          trail(state.nodes, draft.place).map((node) => node.title),
+          trail(state.nodes, shown.place).map((node) => node.title),
           0,
           t,
         );
-  const canAdd = !sending && draft.title.trim() !== "";
+  const canAdd = !sending && shown.title.trim() !== "";
   // While an add is on its way its fields are held as sent: the answer lets go of that draft only.
   const add = () => {
     if (!canAdd) return;
@@ -112,7 +164,8 @@ export function NewTaskWindow({
     keepDraft(space, sent, place);
     setSending(true);
     const write = feed.write(
-      (request_id) => api.client.task.add({ tasks: [addOf(sent)], request_id }),
+      (request_id) =>
+        api.client.task.add({ tasks: [addOf(readTitle(sent, reading).task)], request_id }),
       undefined,
       sent.request,
     );
@@ -162,11 +215,11 @@ export function NewTaskWindow({
 
   const statuses = state.scales.statuses;
   // Without a project or a chosen status the task is New: every status, Open too, is a choice.
-  const status = draft.status ?? (draft.place === undefined ? undefined : "open");
-  const level = draft.priority;
+  const status = shown.status ?? (shown.place === undefined ? undefined : "open");
+  const level = shown.priority;
   const priority = level === 1 || level === 2 || level === 3 ? level : undefined;
   const priorities = priorityFact(level, t);
-  const efforts = effortOptions(state.scales, draft.effort ?? "");
+  const efforts = effortOptions(state.scales, shown.effort ?? "");
   const mover = moverOf(t("fact.control", { label: t("fact.project"), value: where }), where);
   return (
     <WindowOverlay label={t("new.label")} id="new-task" name="new" onClose={windows.close} fit>
@@ -176,9 +229,9 @@ export function NewTaskWindow({
         path={
           <PlacePicker
             label={t("fact.project")}
-            value={draft.place}
+            value={shown.place}
             onChange={(next) => {
-              set({ place: next });
+              choose("area", { place: next });
             }}
             isDisabled={sending}
             className={mover.className}
@@ -190,20 +243,32 @@ export function NewTaskWindow({
         onClose={windows.close}
         headingLabel={t("new.label")}
         heading={
-          <span className={task.titleEdit}>
+          <span className={`${task.titleEdit} ${task.typed}`}>
+            <span
+              ref={marks}
+              className={task.marks}
+              data-part="new-read"
+              aria-hidden="true"
+              dir="auto"
+            >
+              {marked(draft.title, capture.chips)}
+            </span>
             <input
               ref={title}
               data-part="new-title"
               data-rest=""
               aria-label={t("new.title")}
+              aria-describedby={capture.chips.length === 0 ? undefined : "new-task-read"}
               placeholder={t("new.titlePlaceholder")}
               value={draft.title}
-              maxLength={TITLE_MAX}
+              maxLength={TYPED_MAX}
               readOnly={sending}
               dir="auto"
               onChange={(event) => {
                 set({ title: event.target.value });
               }}
+              onScroll={follow}
+              onSelect={follow}
               onKeyDown={(event) => {
                 if (!adds(event, true)) return;
                 event.preventDefault();
@@ -214,6 +279,12 @@ export function NewTaskWindow({
         }
         title={
           <>
+            {/* What the title will be once its shortcuts are read, for a screen reader. */}
+            {capture.chips.length === 0 ? null : (
+              <span id="new-task-read" className="visually-hidden">
+                {t("top.title", { title: capture.title })}
+              </span>
+            )}
             <div className={`${task.brief} ${editor.box}`}>
               <input
                 className={editor.field}
@@ -239,33 +310,19 @@ export function NewTaskWindow({
               <Chips>
                 <ChipMenu
                   part="status"
+                  everyChoice
                   label={t("fact.status")}
                   value={status}
                   shown={status === undefined ? t("status.inbox") : statusName(status, t)}
                   icon={<StatusIcon />}
                   choices={statuses.map((key) => ({ key, text: statusName(key, t) }))}
                   onChoose={(next) => {
-                    set({ status: next });
+                    choose("blocked", { status: next });
                   }}
                 />
-                {status === "blocked" ? (
-                  <span className={chipClass.field}>
-                    <PersonIcon />
-                    <input
-                      data-part="new-blocked"
-                      aria-label={t("fact.blockedOn")}
-                      placeholder={t("fact.blockedPlaceholder")}
-                      value={draft.blocked_on ?? ""}
-                      maxLength={USER_LIMITS.blockedOn}
-                      dir="auto"
-                      onChange={(event) => {
-                        set({ blocked_on: event.target.value });
-                      }}
-                    />
-                  </span>
-                ) : null}
                 <ChipMenu
                   part="priority"
+                  everyChoice
                   label={t("fact.priority")}
                   value={priorities.value}
                   shown={priorities.shown}
@@ -274,16 +331,17 @@ export function NewTaskWindow({
                   priority={priority}
                   choices={priorities.choices}
                   onChoose={(key) => {
-                    set({ priority: key === NONE ? undefined : Number(key) });
+                    choose("priority", { priority: key === NONE ? undefined : Number(key) });
                   }}
                 />
                 <ChipMenu
                   part="effort"
+                  everyChoice
                   label={t("fact.effort")}
-                  value={draft.effort ?? NONE}
-                  shown={draft.effort ?? t("fact.noEffort")}
+                  value={shown.effort ?? NONE}
+                  shown={shown.effort ?? t("fact.noEffort")}
                   icon={<EffortIcon />}
-                  empty={draft.effort === undefined}
+                  empty={shown.effort === undefined}
                   choices={[
                     ...efforts.map((option) => ({
                       key: option.key,
@@ -300,35 +358,52 @@ export function NewTaskWindow({
                     { key: NONE, text: t("edit.none") },
                   ]}
                   onChoose={(key) => {
-                    set({ effort: key === NONE ? undefined : key });
+                    choose("effort", { effort: key === NONE ? undefined : key });
                   }}
                 />
                 <DuePill
                   open={dueOpen}
                   onOpenChange={setDueOpen}
-                  shown={draft.due === undefined ? undefined : shortDate(draft.due, clock, t)}
+                  shown={shown.due === undefined ? undefined : shortDate(shown.due, clock, t)}
                   tip={undefined}
-                  tone={draft.due === undefined ? undefined : dayTone(draft.due, clock.today)}
-                  current={draft.due}
+                  tone={shown.due === undefined ? undefined : dayTone(shown.due, clock.today)}
+                  current={shown.due}
                   clock={clock}
                   onPick={(date) => {
-                    set({ due: date });
+                    choose("due", { due: date });
                     setDueOpen(false);
                   }}
                 />
                 <button
                   type="button"
-                  className={`${chipClass.value} ${draft.focus === true ? "" : chipClass.empty}`}
+                  className={`${chipClass.value} ${shown.focus === true ? "" : chipClass.empty}`}
                   data-part="new-star"
                   aria-label={t("row.star")}
-                  aria-pressed={draft.focus === true}
+                  aria-pressed={shown.focus === true}
                   onClick={() => {
-                    set({ focus: draft.focus === true ? undefined : true });
+                    choose("star", { focus: shown.focus === true ? undefined : true });
                   }}
                 >
                   <StarIcon />
-                  <span>{t(draft.focus === true ? "capture.star" : "new.notStarred")}</span>
+                  <span>{t(shown.focus === true ? "capture.star" : "new.notStarred")}</span>
                 </button>
+                {/* Last, so the fields before it stay where they are when a name in the title adds it. */}
+                {status === "blocked" ? (
+                  <span className={chipClass.field}>
+                    <PersonIcon />
+                    <input
+                      data-part="new-blocked"
+                      aria-label={t("fact.blockedOn")}
+                      placeholder={t("fact.blockedPlaceholder")}
+                      value={shown.blocked_on ?? ""}
+                      maxLength={USER_LIMITS.blockedOn}
+                      dir="auto"
+                      onChange={(event) => {
+                        choose("blocked", { status: "blocked", blocked_on: event.target.value });
+                      }}
+                    />
+                  </span>
+                ) : null}
               </Chips>
             </div>
           </>

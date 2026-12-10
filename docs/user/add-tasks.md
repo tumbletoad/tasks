@@ -10,16 +10,13 @@ A task you add on a project's screen goes into that project. Anywhere else it go
 unless you name a project in the text. A task blocked on someone goes to Blocked, and one with
 a schedule to Routines. A short message at the foot of the page says where it went.
 
-## The quick add
+## Shortcuts
 
-The field at the top searches. The magnifier at its start turns it into the quick add: type a title
-and press Enter, then the next one. Esc, or leaving the field empty, turns it back into a search. A
-draft you leave there waits for the next time.
+Words in the title can set the task's details as you type, in the window and in the quick add. In
+the window the words it read are marked, and what they set shows in the task's fields. The title
+is what is left:
 
-Words in the quick add can set the task's details as you type. Each one shows as a chip under the
-field, and the title is what is left:
-
-![The quick add with chips for a due date, a priority, a project and a person](./pictures/new-task-shortcuts.png)
+![The new task's window: a date, a priority, a project and a person read from its title](./pictures/new-task-shortcuts.png)
 
 | Type | And the task gets |
 |---|---|
@@ -29,11 +26,21 @@ field, and the title is what is left:
 | `@Sam` | Blocked on Sam: the task goes to Blocked. |
 | `*` | A star: the task shows on Today. |
 | `effort:s` | That effort level, by its name in Settings > Effort levels. |
-| `every friday`, `daily`, `weekdays at 7` | A routine on that schedule. See [Routines](./routines.md). |
+| `every friday`, `daily`, `weekdays at 7` | In the quick add, a routine on that schedule. See [Routines](./routines.md). The window makes one task, so there they stay words. |
 
 A word counts only when the whole word is a shortcut, so `p10` or `mail@example.com` stay text.
-Press × on a chip to keep its words as text. `?` lists the shortcuts with every key.
+To keep a shortcut's words as text in the window, set its field yourself, for example **None** for
+the date: a field you set is yours, and words no longer change it. `?` lists the shortcuts with
+every key.
 
-Ctrl+Enter, or **New task**, takes what you typed into the window, its shortcuts set as the
-task's details. When you paste more than a line into the quick add, the first line becomes the
-title and the rest the task's description, unless you choose **Leave the rest of the paste out**.
+## The quick add
+
+The field at the top searches. The magnifier at its start turns it into the quick add: type a title
+and press Enter, then the next one. Esc, or leaving the field empty, turns it back into a search. A
+draft you leave there waits for the next time.
+
+Its shortcuts show as chips under the field. Press × on a chip to keep its words as text.
+
+Ctrl+Enter, or **New task**, takes what you typed into the window, read the same way. When you
+paste more than a line into the quick add, the first line becomes the title and the rest the
+task's description, unless you choose **Leave the rest of the paste out**.

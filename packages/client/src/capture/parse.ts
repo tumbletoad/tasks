@@ -44,6 +44,11 @@ export interface CaptureContext {
   /** The keys of shortcuts the person turned back into text. */
   readonly kept?: ReadonlySet<string>;
   /**
+   * The kinds this surface does not read: their words stay text, as a second shortcut of a kind
+   * does. A schedule not read stays text whole, so none of its words becomes a date.
+   */
+  readonly unread?: ReadonlySet<ChipKind>;
+  /**
    * A surface that shows no chips and sends a task alone, as the phone: it reads no schedule, and a
    * `#name` it files under must name one project, so a name several projects have stays text.
    */
@@ -77,7 +82,7 @@ export type Chip =
   /** A schedule in words: the capture is a routine you do. `rule` is its stored form. */
   | (Span & { readonly kind: "repeat"; readonly rule: string });
 
-type ChipKind = Chip["kind"];
+export type ChipKind = Chip["kind"];
 
 /** What `task.add` gets for one capture. */
 export interface CaptureDraft {
@@ -373,12 +378,13 @@ export const HERE_KEY = "area:@view";
 
 export function parseCapture(text: string, ctx: CaptureContext): Capture {
   const kept = ctx.kept ?? new Set<string>();
+  const unread = ctx.unread ?? new Set<ChipKind>();
   let archived: string | undefined;
   const words = wordsOf(text);
   const found: Chip[] = [];
   /** The words the effort took: its first and how many. */
   let sizedAt: [number, number] | undefined;
-  const seen = new Set<ChipKind>();
+  const seen = new Set<ChipKind>([...unread].filter((kind) => kind !== "repeat"));
   /** The words a chip took, by index. */
   const taken = new Set<number>();
   const span = (from: number, count: number) => {
@@ -398,7 +404,7 @@ export function parseCapture(text: string, ctx: CaptureContext): Capture {
       if (said !== undefined) {
         const s = span(i, said.count);
         // Kept as text, the whole schedule stays text: none of its words becomes a date.
-        if (kept.has(keyOf("repeat", s.text))) {
+        if (kept.has(keyOf("repeat", s.text)) || unread.has("repeat")) {
           i += said.count - 1;
           continue;
         }
