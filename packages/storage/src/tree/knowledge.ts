@@ -41,6 +41,7 @@ import {
   taskByKey,
   type Check,
 } from "./commands.ts";
+import { linkFiles, mintFiles, recordFiles, textUploads, type Upload } from "./attachments.ts";
 import type { Command, Tx } from "./tx.ts";
 
 type Run = Command["run"];
@@ -177,13 +178,17 @@ const pageSet: Run = (tx, input) => {
     }
     version = found;
   }
+  const minted = mintFiles(tx, input["uploads"] as Upload[] | undefined);
+  const body = str(input, "body");
+  const given = { ...input, ...(body === undefined ? {} : { body: linkFiles(body, minted) }) };
   const { held, set } = textWrite(
-    pageSetTexts(input, version),
+    pageSetTexts(given, version),
     (field) => String(page[field]),
     true,
   );
   if (tx.held("pages", id, owner, held)) return pageAnswer(tx, page);
   if (Object.keys(set).length > 0) tx.set("pages", id, owner, set, false);
+  recordFiles(tx, minted, owner, undefined, owner);
   return pageAnswer(tx, page);
 };
 
@@ -218,7 +223,19 @@ function setTexts(tx: Tx, node: Row, given: ReturnType<typeof nodeTexts>): boole
 /** A node's brief and description: the words a person or an agent reads first about it. */
 const nodeSet: Run = (tx, input) => {
   const node = liveNode(tx, input["node"], "node");
-  setTexts(tx, node, nodeTexts({ kind: "node.set", ...input }));
+  const id = String(node["id"]);
+  const minted = mintFiles(tx, input["uploads"] as Upload[] | undefined);
+  const description = str(input, "description");
+  setTexts(
+    tx,
+    node,
+    nodeTexts({
+      kind: "node.set",
+      ...input,
+      ...(description === undefined ? {} : { description: linkFiles(description, minted) }),
+    }),
+  );
+  recordFiles(tx, minted, id, undefined, id);
   // A project's brief is its own field to the service: an area's at the top, a project's below.
   const own = node["kind"] === "project" && input["brief"] !== undefined;
   const op = own
@@ -318,7 +335,10 @@ export const KNOWLEDGE: Readonly<Record<string, Command>> = {
     ...itself("page.append"),
   },
   "page.set": {
-    check: whole((f) => pageSetFields(f, pageKey)),
+    check: whole((f) => {
+      const set = pageSetFields(f, pageKey);
+      return { ...set, ...textUploads(f, set.body !== undefined) };
+    }),
     run: pageSet,
     ...itself("page.set"),
   },
@@ -327,7 +347,10 @@ export const KNOWLEDGE: Readonly<Record<string, Command>> = {
   "page.restore": { check: onePage, run: pageTrashed(false), ...itself("page.restore") },
   // A tree node holds its brief in one place, whatever its kind.
   "node.set": {
-    check: whole((f) => nodeSetFields(f, keyOf("node"), () => true)),
+    check: whole((f) => {
+      const set = nodeSetFields(f, keyOf("node"), () => true);
+      return { ...set, ...textUploads(f, set.description !== undefined) };
+    }),
     run: nodeSet,
     ...itself("node.set"),
   },

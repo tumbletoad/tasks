@@ -22,7 +22,14 @@ import {
 import type { Command, Tx } from "./tx.ts";
 
 type Run = Command["run"];
-import { linkFiles, mintFiles, recordFiles, readUploads, type Upload } from "./attachments.ts";
+import {
+  linkFiles,
+  mintFiles,
+  recordFiles,
+  readUploads,
+  textUploads,
+  type Upload,
+} from "./attachments.ts";
 import { TreeProblem } from "./fields.ts";
 
 export type Input = Record<string, unknown>;
@@ -384,6 +391,7 @@ const tasksAdd: Run = (tx, input) => {
         };
       }
       const parent = parentFor(tx, draft["under"], at("under"));
+      const minted = mintFiles(tx, draft["uploads"] as Upload[] | undefined, at("uploads"));
       const id = str(draft, "id") ?? tx.newId("t");
       const ref = tx.ref();
       const priority = typeof draft["priority"] === "number" ? draft["priority"] : 4;
@@ -396,7 +404,7 @@ const tasksAdd: Run = (tx, input) => {
           position: endOf(tx, String(parent["id"]), "task"),
           title: str(draft, "title") ?? "",
           brief: str(draft, "brief") ?? "",
-          description: str(draft, "description") ?? "",
+          description: linkFiles(str(draft, "description") ?? "", minted),
           created_at: typeof draft["created_at"] === "number" ? draft["created_at"] : tx.at,
           created_by: tx.author,
         },
@@ -418,6 +426,7 @@ const tasksAdd: Run = (tx, input) => {
         },
         id,
       );
+      recordFiles(tx, minted, id, undefined, id);
       if (log !== undefined) addNote(tx, id, id, log, "progress");
       // The task holds its sources. A key an open task holds stays there: the new task takes that
       // source without the key, which stays as its plain reference, so the person sees which item
@@ -457,7 +466,10 @@ const taskUpdate: Run = (tx, input) => {
   const node: Record<string, SqlValue> = {};
   if (set["title"] !== undefined) node["title"] = str(set, "title") ?? "";
   if (set["brief"] !== undefined) node["brief"] = str(set, "brief") ?? "";
-  if (set["description"] !== undefined) node["description"] = str(set, "description") ?? "";
+  const minted = mintFiles(tx, input["uploads"] as Upload[] | undefined);
+  if (set["description"] !== undefined) {
+    node["description"] = linkFiles(str(set, "description") ?? "", minted);
+  }
   const fields: Record<string, SqlValue> = {};
   // A stale save is a conflict first, whatever the space's list holds now.
   const listed = (list: ScaleKey, field: "status" | "effort") =>
@@ -476,6 +488,7 @@ const taskUpdate: Run = (tx, input) => {
   if (set["blocked_on"] !== undefined) fields["blocked_on"] = str(set, "blocked_on") ?? null;
   if (set["focus"] !== undefined) fields["focus"] = str(set, "focus") ?? null;
   if (Object.keys(node).length > 0) tx.set("nodes", id, id, node);
+  recordFiles(tx, minted, id, undefined, id);
   const due = set["due"] === undefined ? {} : { due: dueColumns(set["due"]) };
   if (Object.keys(fields).length > 0 || set["due"] !== undefined) {
     tx.set("tasks", id, id, { ...fields, ...due });
@@ -1118,6 +1131,7 @@ export function draftFields(f: Fields): Input {
     title: (k) => f.text(k, TITLE),
     brief: (k) => f.text(k, BRIEF),
     description: (k) => f.text(k, DESCRIPTION),
+    uploads: () => textUploads(f, f.has("description")).uploads,
     status: (k) => f.key(k),
     inbox: (k) => f.boolean(k),
     priority: (k) => f.int(k, 1, 4),
@@ -1164,8 +1178,9 @@ const checkUpdate: Check = (f) => {
     due: (k) => s.due(k),
     focus: (k) => s.dateOrNull(k),
   });
+  const uploads = textUploads(f, set["description"] !== undefined);
   f.done();
-  return { task, set };
+  return { task, set, ...uploads };
 };
 
 /** Where among its new siblings a move puts it: its own place again, for an Undo. */

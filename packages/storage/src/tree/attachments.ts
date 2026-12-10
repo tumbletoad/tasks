@@ -1,7 +1,7 @@
-// The files a note or a run carries. Their bytes are already in the space's store
-// (attachments/store.ts); an operation names each by its hash, size and name, and the writer
-// records a row for it once the store holds that file whole. The writer serializes this look with
-// the clean-up, so a file it finds stays.
+// The files a note, a run, a description or a page's body carries. Their bytes are already in the
+// space's store (attachments/store.ts); an operation names each by its hash, size and name, and the
+// writer records a row for it once the store holds that file whole. The writer serializes this look
+// with the clean-up, so a file it finds stays.
 import { replaceReferences } from "@ttasks/contracts/file-references";
 import { ATTACHMENT_MAX_BYTES, FILE_NAME_CHARS } from "@ttasks/contracts/limits";
 import { storedFile, isSha256 } from "../attachments/store.ts";
@@ -36,7 +36,17 @@ export function readUploads(f: Fields, key: string): Upload[] {
   });
 }
 
-/** Where the files go: on a note, or on a run's request. */
+/**
+ * The files a write uploaded for its text, which names them `attachment:N`: refused when the write
+ * gives no text (`text` false), since nothing would name them.
+ */
+export function textUploads(f: Fields, text: boolean): { uploads?: Upload[] } {
+  if (!f.has("uploads")) return {};
+  if (!text) f.fail("VALIDATION_FAILED", "Files go with the text that names them", "uploads");
+  return { uploads: readUploads(f, "uploads") };
+}
+
+/** Where the files go: on a note, on a run's request, or in a text of their node's (none). */
 export type AttachedTo = { readonly note_id: string } | { readonly run_id: string };
 
 /** A file a write attaches, checked in the store, with the ID its row will have. */
@@ -86,12 +96,12 @@ export function linkFiles(text: string, minted: readonly Minted[]): string {
   });
 }
 
-/** One row per minted file, on `owner`'s node. */
+/** One row per minted file, on `owner`'s node; without `to`, a file its node's text places. */
 export function recordFiles(
   tx: Tx,
   minted: readonly Minted[],
   owner: string,
-  to: AttachedTo,
+  to: AttachedTo | undefined,
   node: string | null,
 ): string[] {
   return minted.map(({ id, upload, type }) => {
@@ -100,8 +110,8 @@ export function recordFiles(
       {
         id,
         owner_id: owner,
-        note_id: "note_id" in to ? to.note_id : null,
-        run_id: "run_id" in to ? to.run_id : null,
+        note_id: to !== undefined && "note_id" in to ? to.note_id : null,
+        run_id: to !== undefined && "run_id" in to ? to.run_id : null,
         name: upload.name,
         type,
         size: upload.size,
