@@ -59,6 +59,16 @@ const thing = (page: Page) => page.locator('[data-part="toast-thing"]');
 const toastAction = (page: Page) => page.locator('[data-part="toast-action"]');
 const rowOf = (page: Page, ref: string) => page.locator(`main li[data-task="${ref}"]`);
 
+/** The find field and the footer stand at the page's own left edge, as its empty line does. */
+const oneEdge = (page: Page): Promise<boolean> =>
+  page.evaluate(() => {
+    const find = document.querySelector('[data-part="trash-find"]');
+    const view = find?.parentElement;
+    const foot = view?.lastElementChild;
+    const left = (element: Element | null | undefined) => element?.getBoundingClientRect().left;
+    return left(find) === left(view) && left(foot) === left(view);
+  });
+
 async function both(page: Page, name: string): Promise<void> {
   await page.setViewportSize({ width: 1440, height: 900 });
   await picture(page, `${name}-1440.png`);
@@ -506,7 +516,7 @@ test.describe("[A5.trash.e2e.title] A title being typed stays through a removal,
 });
 
 test.describe("[A5.trash.e2e.screens] The Trash in both themes", () => {
-  test("the Trash by change at 1,440 px and 390 px in Sumi and Washi, axe clean, nothing wider than the screen", async ({
+  test("the Trash by change at 1,440 px and 390 px in Sumi and Washi, axe clean, nothing wider than the screen; its find field and footer stand at one edge, and a subtask says whose it is", async ({
     browser,
     world,
   }) => {
@@ -518,8 +528,13 @@ test.describe("[A5.trash.e2e.screens] The Trash in both themes", () => {
       await addTask(world, { title: `Screens: book the dentist (${tag})`, under: "home" }),
       await addTask(world, { title: `Screens: answer the clinic (${tag})`, under: "lumen" }),
     ];
+    const parent = await addTask(world, { title: `Pack for the trip (${tag})`, under: "home" });
+    const subtask = await addTask(world, {
+      title: `Screens: find the adapter (${tag})`,
+      under: parent,
+    });
     await removeTasks(world, tasks.slice(0, 2));
-    await removeTasks(world, tasks.slice(2));
+    await removeTasks(world, [...tasks.slice(2), subtask]);
     await eachTheme(world, async (theme) => {
       const context = await browser.newContext({
         bypassCSP: true,
@@ -533,8 +548,12 @@ test.describe("[A5.trash.e2e.screens] The Trash in both themes", () => {
         // The file's other tests leave tasks of their own in the Trash: these three are counted.
         await expect(
           shot.locator("main li[data-task]").filter({ hasText: "Screens: " }),
-        ).toHaveCount(3, { timeout: SLOW_MS });
+        ).toHaveCount(4, { timeout: SLOW_MS });
+        await expect(rowOf(shot, subtask).locator('[data-part="trash-where"]')).toContainText(
+          `Subtask of ${parent}`,
+        );
         await picture(shot, `trash-${theme}-1440.png`);
+        await expect(oneEdge(shot)).resolves.toBe(true);
         expect(await axeFound(shot, ["main"]), `axe in ${theme}`).toEqual([]);
         await shot.setViewportSize({ width: 390, height: 900 });
         const scroll = await shot.evaluate(
@@ -542,6 +561,7 @@ test.describe("[A5.trash.e2e.screens] The Trash in both themes", () => {
         );
         expect(scroll, "horizontal scroll at 390 px").toBeLessThanOrEqual(0);
         await picture(shot, `trash-${theme}-390.png`);
+        await expect(oneEdge(shot)).resolves.toBe(true);
         expect(await axeFound(shot, ["main"]), `axe in ${theme}`).toEqual([]);
       } finally {
         await context.close();
