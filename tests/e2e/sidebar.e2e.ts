@@ -302,9 +302,17 @@ test.describe("[A5.3.3.e2e.sidebar-projects] the Projects header and a project's
     names = await lumen.locator("ul > li > div > a [data-label]").allTextContents();
     expect(names.indexOf(below)).toBe(names.indexOf("Lumen portal") + 1);
 
-    // Undo takes the new project out of the menu.
+    // Undo takes the new project out of the menu, to Archived, where no project is made beside it.
     await page.locator('[data-part="toast-action"]').click();
     await expect(made).toHaveCount(0, { timeout: SLOW_MS });
+    const shelf = sidebar(page).locator('[data-part="archived"]');
+    if ((await shelf.getAttribute("aria-expanded")) === "false") await shelf.click();
+    await sidebar(page)
+      .getByRole("link", { name: new RegExp(below) })
+      .click({ button: "right" });
+    await expect(menu.getByRole("menuitem")).toHaveText(["Open", "Open in the side panel"]);
+    await page.keyboard.press("Escape");
+    await shelf.click();
   });
 
   test("a space without projects leads to its first one", async ({ page, world }) => {
@@ -376,10 +384,14 @@ test.describe("[A5.3.3.e2e.sidebar-foot] Settings and Plan usage stay in sight b
 
     const side = sidebar(page);
     await holds(side, 1440);
-    await side.getByRole("button", { name: "Plan usage" }).click();
+    // By the keys, and closed, focus is back on the button that opened it.
+    const usage = side.getByRole("button", { name: "Plan usage" });
+    await usage.focus();
+    await page.keyboard.press("Enter");
     await expect(page.getByRole("dialog", { name: "Plan usage" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog", { name: "Plan usage" })).toHaveCount(0);
+    await expect(usage).toBeFocused();
     await side.getByRole("link", { name: "Settings" }).click();
     await expect(page.getByRole("dialog", { name: "Settings" })).toBeVisible();
     await page.goBack();

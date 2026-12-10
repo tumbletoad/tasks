@@ -957,7 +957,7 @@
         {
           "field": "before",
           "flag": "--before",
-          "help": "create: the project beside it that it goes just above; else it goes last",
+          "help": "create only: insert just before this sibling (path or ID). Omit to append",
           "repeat": false,
           "required": false,
           "type": "string"

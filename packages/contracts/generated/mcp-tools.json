@@ -736,7 +736,7 @@
             "type": "string"
           },
           "before": {
-            "description": "create: the project beside it that it goes just above; else it goes last",
+            "description": "create only: insert just before this sibling (path or ID). Omit to append",
             "maxLength": 250,
             "type": "string"
           },

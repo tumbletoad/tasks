@@ -193,8 +193,8 @@ function ProjectLink({
   readonly n: number | undefined;
   /** Folded away, it holds the page on screen: the way back to it. */
   readonly within?: boolean;
-  /** A new project just above or below this one. */
-  readonly onAdd: (side: "above" | "below") => void;
+  /** A new project just above or below this one; none for an archived one. */
+  readonly onAdd: ((side: "above" | "below") => void) | undefined;
 }) {
   const t = useT();
   const router = useRouter();
@@ -215,26 +215,28 @@ function ProjectLink({
       : () => {
           panel.open({ kind: "project", ref: project.id, title: project.title }, false);
         },
-    [
-      {
-        kind: "action",
-        id: "above",
-        text: t("project.addAbove"),
-        part: "menu-add-above",
-        run: () => {
-          onAdd("above");
-        },
-      },
-      {
-        kind: "action",
-        id: "below",
-        text: t("project.addBelow"),
-        part: "menu-add-below",
-        run: () => {
-          onAdd("below");
-        },
-      },
-    ],
+    onAdd === undefined
+      ? []
+      : [
+          {
+            kind: "action",
+            id: "above",
+            text: t("project.addAbove"),
+            part: "menu-add-above",
+            run: () => {
+              onAdd("above");
+            },
+          },
+          {
+            kind: "action",
+            id: "below",
+            text: t("project.addBelow"),
+            part: "menu-add-below",
+            run: () => {
+              onAdd("below");
+            },
+          },
+        ],
   );
   return (
     <>
@@ -421,7 +423,8 @@ interface TreeProps {
   readonly onToggle: (node: string) => void;
   /** The project on screen. */
   readonly shown: string | undefined;
-  readonly onAdd: (place: NewPlace) => void;
+  /** None under Archived: a project made there would stand somewhere else, or out of sight. */
+  readonly onAdd: ((place: NewPlace) => void) | undefined;
 }
 
 /**
@@ -486,17 +489,22 @@ function Branch({
           label={label}
           n={n}
           within={within}
-          onAdd={(side) => {
-            const parent = node.parent ?? "";
-            const siblings = childrenOf(nodes, parent);
-            tree.onAdd({
-              parent: nodes.get(parent)?.kind === "project" ? parent : undefined,
-              before:
-                side === "above"
-                  ? node.id
-                  : siblings[siblings.findIndex((sibling) => sibling.id === node.id) + 1]?.id,
-            });
-          }}
+          onAdd={
+            tree.onAdd === undefined
+              ? undefined
+              : (side) => {
+                  const parent = node.parent ?? "";
+                  const siblings = childrenOf(nodes, parent);
+                  tree.onAdd?.({
+                    parent: nodes.get(parent)?.kind === "project" ? parent : undefined,
+                    before:
+                      side === "above"
+                        ? node.id
+                        : siblings[siblings.findIndex((sibling) => sibling.id === node.id) + 1]
+                            ?.id,
+                  });
+                }
+          }
         />
       </div>
       {isFolded || children.length === 0 ? null : (
@@ -699,7 +707,7 @@ export function Sidebar({
                 <Shelf
                   id={`${menu}-archived`}
                   entries={groups.archived}
-                  tree={tree}
+                  tree={{ ...tree, onAdd: undefined }}
                   open={shelfOpen}
                   onToggle={() => {
                     onShelf(!shelfOpen);

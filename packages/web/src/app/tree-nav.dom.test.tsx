@@ -97,11 +97,14 @@ let live: Live;
 let api: Api;
 /** What organize was asked for: the page's writes go no further. */
 let manage: ReturnType<typeof vi.fn>;
+/** Archived is open in the side menu. */
+let shelf = false;
 
 beforeEach(() => {
   localStorage.clear();
   const never = () => new Promise(() => undefined);
   manage = vi.fn(never);
+  shelf = false;
   api = {
     client: {
       task: { trash: never, get: never },
@@ -162,7 +165,7 @@ async function mount(at: string) {
       return (
         <>
           <nav aria-label="menu">
-            <Sidebar space={SPACE.id} shelfOpen={false} onShelf={() => undefined} />
+            <Sidebar space={SPACE.id} shelfOpen={shelf} onShelf={() => undefined} />
           </nav>
           <main>
             <ProjectScreen key={project} project={project} tab={tab} />
@@ -318,6 +321,30 @@ describe("[S2.nav.projects] the Projects header and a project's menu make projec
       path: `${LUMEN}/Intake`,
       before: "n_billing",
     });
+  });
+
+  test("an archived project, and a project inside it, offers no place for a new one", async () => {
+    act(() => {
+      live.store.push({
+        ...snapshot,
+        nodes: [
+          ...nodes,
+          areaNode({ id: "a_old", title: "Old clients", position: "d", state: "archived" }, SPACE.id),
+          projectNode("a_old", { id: "n_dusty", title: "Dusty", position: "a" }),
+        ],
+      });
+      live.store.flush();
+    });
+    shelf = true;
+    await mount(at(INTERNAL));
+    for (const name of ["Old clients", "Dusty"]) {
+      expect(linkOf(name), name).toBeTruthy();
+      rightClick(linkOf(name));
+      // Without a side panel it has nothing of its own to offer: the browser's menu.
+      expect(entries(), name).toEqual([]);
+    }
+    rightClick(linkOf("Internal"));
+    expect(entries()).toContain("Add project above");
   });
 
   test("below the last project it goes last; the keys open the same menu", async () => {
