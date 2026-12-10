@@ -408,7 +408,7 @@ export interface Waiting {
  * A space that did not open, as the welcome's title: its name, why in the service's words, and the
  * one button that gets it out, or Use it on this computer for a space another computer used last.
  */
-function NotOpenLead({
+export function NotOpenLead({
   space,
   titleId,
   onOpened,

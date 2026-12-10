@@ -142,6 +142,7 @@ const list = (defaultId: string | null, states: [string, string][]): SpaceList =
   default: defaultId,
   spaces: states.map(([id, state]) => ({ id, name: id.slice(3, 4), state })),
   unopened: [],
+  closed: [],
 });
 
 describe("[A5.3.3.web.landing] what a new tab opens", () => {

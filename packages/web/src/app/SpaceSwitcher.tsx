@@ -41,6 +41,7 @@ import setup from "./Setup.module.css";
 import {
   backupTrouble,
   isServed,
+  landingViewOf,
   listSpaces,
   makeDefault,
   notOpen,
@@ -229,11 +230,7 @@ export function SpaceSwitcher({
                           {served ? (
                             <Link
                               to="/s/$space/$view"
-                              params={{
-                                space: item.id,
-                                // The tutorial's steps stand in Open, where Start lands too.
-                                view: item.name === TUTORIAL_SPACE ? "open" : LANDING,
-                              }}
+                              params={{ space: item.id, view: landingViewOf(item.name) }}
                               className={styles.pick}
                               {...(current ? { "aria-current": "page" as const } : {})}
                               onClick={close}

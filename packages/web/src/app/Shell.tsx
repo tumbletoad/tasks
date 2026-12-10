@@ -4,7 +4,8 @@
 // name the view. The top row starts over the side menu with its button (StartGroup.tsx), holds the
 // top bar over the main view, and ends with the panel's tabs while it shows, then its buttons.
 // Below 1,024 px the sidebar becomes a drawer behind that button. Settings opens in a window over
-// whatever is on screen (settings-address.tsx).
+// whatever is on screen (settings-address.tsx). A tab that shows nothing of its space shows none of
+// this, only the page between spaces (Between.tsx).
 import { Outlet, useParams, useRouter, useRouterState } from "@tanstack/react-router";
 import {
   useCallback,
@@ -25,6 +26,7 @@ import { actionOf, is, viewOf, windowOver } from "../keys/keymap.ts";
 import { arrive, inPanel, paneOf, reachList } from "../list/reach.ts";
 import { Going, waiting } from "../keys/waiting.ts";
 import { Sheet, SheetContext } from "../keys/Sheet.tsx";
+import { UnshownSpace } from "./Between.tsx";
 import { ClosedArrival } from "./closed.tsx";
 import { askField } from "./field.ts";
 import { ToastContext, type SayHow, type ToastAction } from "./frame.ts";
@@ -51,7 +53,6 @@ import { menuIsDrawer, SideMenuButton, StartGroup, useSideMenuHidden } from "./S
 import { Tips } from "./Tips.tsx";
 import { linkWay, PanelContext } from "../panel/context.ts";
 import { PanelButtons, SidePanel, usePanelHost } from "../panel/Panel.tsx";
-import { NotShown } from "./UseHere.tsx";
 import { Session } from "../context.ts";
 import { TopBar } from "./TopBar.tsx";
 import { classes } from "./css.ts";
@@ -83,6 +84,13 @@ function withoutAction(toast: Shown | undefined): Shown | undefined {
 }
 
 export function Shell({ space }: { readonly space: string }) {
+  const state = useLive();
+  const { live } = useContext(Session);
+  if (showsNothing(state)) return <UnshownSpace space={space} copy={live.copy} gone={state.gone} />;
+  return <Frame space={space} />;
+}
+
+function Frame({ space }: { readonly space: string }) {
   const t = useT();
   const state = useLive();
   const { live } = useContext(Session);
@@ -379,9 +387,7 @@ export function Shell({ space }: { readonly space: string }) {
   let content: ReactNode;
   // A task's window stands over a view: none while the page shows none.
   let over = false;
-  if (showsNothing(state)) {
-    content = <NotShown space={space} copy={live.copy} gone={state.gone} />;
-  } else if (state.phase === "starting" || state.phase === "connecting") {
+  if (state.phase === "starting" || state.phase === "connecting") {
     content = <p className={styles.line}>{t("app.starting")}</p>;
   } else {
     content = <Outlet />;

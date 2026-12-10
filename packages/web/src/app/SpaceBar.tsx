@@ -2,7 +2,7 @@
 // restored copy, with its folder, the backup it came from and the ways out; a space another
 // computer used last, with Use it on this computer; why a space takes no change, in the service's
 // words; and a copy closed or replaced since the tab loaded it, with the way to load what the
-// space is now. A tab that loaded nothing of its space says why in its view (UseHere.tsx NotShown).
+// space is now. A tab that loaded nothing of its space shows the page between spaces (Between.tsx).
 import { useContext } from "react";
 import { Session } from "../context.ts";
 import { useT } from "../i18n/intl.tsx";

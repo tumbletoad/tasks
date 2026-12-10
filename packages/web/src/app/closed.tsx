@@ -45,8 +45,10 @@ const forgetClosed = (): void => {
   tabKept.keep(KEY, undefined);
 };
 
-/** Opens a closed space again, and goes to it. */
-function useOpenAgain(): (closed: ClosedSpace) => Promise<MadeSpace> {
+/** Opens a closed space again, and goes to it, or does `opened` in its place. */
+function useOpenAgain(
+  opened?: (made: MadeSpace) => void,
+): (closed: ClosedSpace) => Promise<MadeSpace> {
   const api = useMachineApi();
   const navigate = useNavigate();
   const say = useToast();
@@ -54,11 +56,14 @@ function useOpenAgain(): (closed: ClosedSpace) => Promise<MadeSpace> {
     async (closed) => {
       const made = await api.openSpace(closed.folder);
       if (made.notRemembered !== undefined) say(made.notRemembered);
-      openedFor(made.id, made.copy);
-      void navigate({ to: "/s/$space/$view", params: { space: made.id, view: LANDING } });
+      if (opened !== undefined) opened(made);
+      else {
+        openedFor(made.id, made.copy);
+        void navigate({ to: "/s/$space/$view", params: { space: made.id, view: LANDING } });
+      }
       return made;
     },
-    [api, navigate, say],
+    [api, navigate, opened, say],
   );
 }
 
@@ -135,14 +140,17 @@ export function ClosedNote({
 export function OpenAgain({
   closed,
   primary = false,
+  onOpened,
 }: {
   readonly closed: ClosedSpace;
   /** The button is the way on where it stands. */
   readonly primary?: boolean;
+  /** Where the space opened goes, in place of its landing view. */
+  readonly onOpened?: (made: MadeSpace) => void;
 }) {
   const t = useT();
   const failure = useFailure();
-  const openAgain = useOpenAgain();
+  const openAgain = useOpenAgain(onOpened);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | undefined>();
   // Said here: a reload of this page does not say it again.
