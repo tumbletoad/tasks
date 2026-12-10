@@ -1,14 +1,14 @@
-// The status views and the area view as data: each view's grouping, and the property that
-// the counted views are disjoint, so their counts add up and each view lists exactly its count.
+// The lists and the area view as data: each list's grouping, and the property that each list
+// lists exactly its count, by its one rule.
 import fc from "fast-check";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   flatGroups,
+  groupTasks,
+  inboxGroups,
   personGroups,
   COUNTED,
-  countedViewOf,
   recentOf,
-  VIEW_LABEL,
   VIEW_LIST,
   viewCounts,
   viewFilter,
@@ -54,7 +54,7 @@ const shape = (groups: readonly Group[]) =>
   ]);
 
 describe("[A5.3.5.web.view-groups] each view's grouping", () => {
-  test("Inbox and Review: one flat list, newest first, with no heading item", () => {
+  test("New and Review: one flat list, newest first, with no heading item", () => {
     const tasks = [
       task({ title: "Captured first", inbox: true }),
       task({ title: "Captured second", inbox: true }),
@@ -67,9 +67,57 @@ describe("[A5.3.5.web.view-groups] each view's grouping", () => {
     // A flat list has rows only: no heading names the view.
     const items = itemsOf(groups, new Map(), new Map());
     expect(items.items.map((i) => i.kind)).toEqual(["row", "row", "row"]);
-    expect(VIEW_LIST.inbox.group).toBe(flatGroups);
+    expect(VIEW_LIST.new.group).toBe(flatGroups);
     expect(VIEW_LIST.review.group).toBe(flatGroups);
     expect(flatGroups([], NODES)).toEqual([]);
+  });
+
+  test("Inbox: what is new, then what waits in Review, each newest first under its list's name", () => {
+    const tasks = [
+      task({ title: "Agent's draft", status: "review" }),
+      task({ title: "Captured", inbox: true }),
+      task({ title: "Second draft", status: "review", parent: "ar_lumen" }),
+      // The flag wins: a new task in Review waits to be sorted first.
+      task({ title: "New in review", inbox: true, status: "review" }),
+    ];
+    const groups = inboxGroups(tasks, NODES);
+    expect(shape(groups)).toEqual([
+      ["label", "nav.new", [[undefined, ["New in review", "Captured"]]]],
+      ["label", "nav.review", [[undefined, ["Second draft", "Agent's draft"]]]],
+    ]);
+    expect(VIEW_LIST.inbox.group).toBe(inboxGroups);
+    // Each group's rows stand under its own heading.
+    expect(
+      itemsOf(groups, new Map(), new Map()).items.map((i) =>
+        i.kind === "row" ? `${i.section}: ${i.task.title}` : i.key,
+      ),
+    ).toEqual([
+      "g:new",
+      "s:new: New in review",
+      "s:new: Captured",
+      "g:review",
+      "s:review: Second draft",
+      "s:review: Agent's draft",
+    ]);
+    // Nothing in Review: only New's heading.
+    expect(shape(inboxGroups(tasks.slice(1, 2), NODES))).toEqual([
+      ["label", "nav.new", [[undefined, ["Captured"]]]],
+    ]);
+  });
+
+  test("All: area headings, then project labels, as Open; new tasks with no area under New first", () => {
+    expect(VIEW_LIST.all.grouping).toBe("area");
+    expect(VIEW_LIST.all.group).toBe(groupTasks);
+    const tasks = [
+      task({ title: "Loose", status: "waiting" }),
+      task({ title: "Captured", inbox: true }),
+      task({ title: "Pages", parent: "pj_portal", status: "review" }),
+    ];
+    expect(shape(groupTasks(tasks, NODES))).toEqual([
+      ["new", undefined, [[undefined, ["Captured"]]]],
+      ["area", "Lumen Health", [["Portal", ["Pages"]]]],
+      ["loose", undefined, [[undefined, ["Loose"]]]],
+    ]);
   });
 
   test("Waiting: one group per person, by name, in the space's order; then no one named", () => {
@@ -293,8 +341,8 @@ describe("[A5.while-away.web.recent-dates] the recent list is what happened", ()
   });
 });
 
-describe("[A5.3.5.web.counts-add-up] property: the counts add up across disjoint views", () => {
-  test("each task is in at most one counted view, and each view lists exactly its count", () => {
+describe("[A5.3.5.web.counts-add-up] property: each list lists its count, by its one rule", () => {
+  test("New and the status lists share out the open tasks; the Inbox is New and Review; All is every task", () => {
     fc.assert(
       fc.property(fc.array(arbTask, { maxLength: 40 }), (drafts) => {
         const tasks = drafts.map((d, i) =>
@@ -304,29 +352,32 @@ describe("[A5.3.5.web.counts-add-up] property: the counts add up across disjoint
           }),
         );
         const counts = viewCounts(tasks);
-        const listed = new Map<string, string>();
-        let total = 0;
+        const listed = new Map<string, readonly string[]>();
         for (const view of COUNTED) {
           const filter = viewFilter(view);
           if (filter === undefined) throw new Error(`${view} has no filter`);
           const groups = VIEW_LIST[view].group(tasks.filter(filter), NODES);
           const rows = groups.flatMap((g) => g.sections.flatMap((s) => s.tasks));
-          // A view lists its count, each task once.
+          // A list shows its count, each task once.
           expect(rows.length, view).toBe(counts[view]);
           expect(new Set(rows.map((r) => r.id)).size, view).toBe(rows.length);
-          for (const row of rows) {
-            // In no other view.
-            expect(listed.get(row.id), row.ref).toBeUndefined();
-            listed.set(row.id, view);
-            expect(countedViewOf(row)).toBe(view);
-          }
-          // No group heading names the view.
-          expect(groups.map((g) => g.title)).not.toContain(VIEW_LABEL[view]);
-          total += counts[view];
+          listed.set(
+            view,
+            rows.map((r) => r.id),
+          );
         }
-        // The counts add up: every task some view holds, and none twice.
-        expect(total).toBe(listed.size);
-        expect(total).toBe(tasks.length);
+        const ids = (view: string) => [...(listed.get(view) ?? [])].sort();
+        // Each task is New or in one status list, never both.
+        const kinds = ["new", "open", "waiting", "review", "backlog"].flatMap(ids);
+        expect(kinds.sort()).toEqual(tasks.map((t) => t.id).sort());
+        expect(ids("inbox")).toEqual([...ids("new"), ...ids("review")].sort());
+        expect(ids("all")).toEqual(tasks.map((t) => t.id).sort());
+        expect(ids("new")).toEqual(
+          tasks
+            .filter((t) => t.inbox)
+            .map((t) => t.id)
+            .sort(),
+        );
       }),
     );
   });

@@ -16,6 +16,7 @@ import {
   pathOf,
   picture,
   promptField,
+  showMore,
   showsSpace,
   signIn,
   expectWords,
@@ -117,16 +118,17 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
   }) => {
     test.setTimeout(240_000);
     await openRoutines(page, world, 0);
-    // The side menu lists Routines on a tree space, after Backlog and before Completed.
+    // The side menu lists Routines on a tree space, first of the pages that are not lists.
     const views = page
       .getByRole("navigation", { name: "Views and projects" })
       .locator("a[data-view]");
     await expect(views.filter({ hasText: "Routines" })).toBeVisible();
     const order = await views.evaluateAll((links) => links.map((l) => l.getAttribute("data-view")));
-    expect(order.slice(order.indexOf("backlog"), order.indexOf("backlog") + 3)).toEqual([
-      "backlog",
+    expect(order.slice(order.indexOf("routines"))).toEqual([
       "routines",
-      "completed",
+      "agents",
+      "activity",
+      "library",
     ]);
     // Its day is two days from today: the first time is still to come.
     const first = day(2);
@@ -203,6 +205,7 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
     // Completed holds it, marked as a routine, its window with its times done.
     // Through the side menu: the tab keeps its Undo.
     const nav = page.getByRole("navigation", { name: "Views and projects" });
+    await showMore(nav);
     await nav.getByRole("link", { name: "Completed", exact: true }).click();
     const finished = main(page).locator('[data-part="routines-finished"]');
     await expect(finished).toContainText(TITLE, { timeout: SLOW_MS });

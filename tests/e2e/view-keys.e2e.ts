@@ -62,23 +62,23 @@ test.describe("[A7.keys.views.e2e] g and a view's letter go to that view", () =>
 
     // A view's link holds its name alone while nothing waits; a screen reader hears the same name
     // while g waits.
-    const backlog = menu(page).locator('a[data-view="backlog"]');
+    const open = menu(page).locator('a[data-view="open"]');
     const today = menu(page).locator('a[data-view="today"]');
     await expect(today).toHaveText("Today");
-    const backlogName = (await backlog.getAttribute("aria-label")) ?? "Backlog";
+    const openName = (await open.getAttribute("aria-label")) ?? "Open";
     await expect(today).toHaveAccessibleName("Today");
     await page.keyboard.press("g");
-    await expect(hint("backlog")).toBeVisible();
-    await expect(backlog).toHaveAccessibleName(backlogName);
+    await expect(hint("open")).toBeVisible();
+    await expect(open).toHaveAccessibleName(openName);
     await expect(today).toHaveAccessibleName("Today");
     await page.keyboard.press("Escape");
-    await expect(hint("backlog")).toHaveCount(0);
+    await expect(hint("open")).toHaveCount(0);
 
     await page.keyboard.press("g");
     for (const [view, letter] of [
       ["open", "o"],
       ["today", "t"],
-      ["trash", "x"],
+      ["library", "l"],
     ] as const) {
       await expect(hint(view)).toBeVisible();
       await expect(hint(view)).toHaveText(letter);
@@ -96,21 +96,28 @@ test.describe("[A7.keys.views.e2e] g and a view's letter go to that view", () =>
     await page.keyboard.press("g");
     await page.keyboard.press("i");
     await landedIn(page, "inbox");
+    // A list under More: More opens on it, and shows its letters from then on.
     for (const [letter, view] of [
       ["t", "today"],
       ["x", "trash"],
       ["c", "completed"],
+      ["z", "all"],
+      ["e", "new"],
     ] as const) {
       await page.keyboard.press("g");
       await page.keyboard.press(letter);
       await landedIn(page, view);
     }
+    await page.keyboard.press("g");
+    await expect(hint("all")).toHaveText("z");
+    await expect(hint("new")).toHaveText("e");
+    await page.keyboard.press("Escape");
 
     // A key after g that is no view's is what it always is: n is a new task.
     await page.keyboard.press("g");
     await page.keyboard.press("n");
     await expect(page.locator('[data-ref="new"] [data-part="new-title"]')).toBeFocused();
-    await expect(page).toHaveURL(/\/completed$/u);
+    await expect(page).toHaveURL(/\/new$/u);
     await expect(hint("open")).toBeHidden();
   });
 
@@ -228,7 +235,7 @@ test.describe("[A7.keys.views.e2e] g and a view's letter go to that view", () =>
     await expect(go.locator('[data-action="go-today"]')).toHaveText("gthent");
     await expect(go.locator('[data-action="go-trash"]')).toHaveText("gthenx");
     await expect(go.locator('[data-action="go-projects"]')).toHaveText("gthenp");
-    await expect(go.locator("dd")).toHaveCount(13);
+    await expect(go.locator("dd")).toHaveCount(15);
     const words = sheet(page).getByRole("group", { name: "Typed in a new task" });
     for (const word of ["tomorrow", "p1", "#project", "@name", "*", "every friday"]) {
       await expect(words.locator("code", { hasText: word }).first()).toBeVisible();

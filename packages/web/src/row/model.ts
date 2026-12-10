@@ -43,6 +43,8 @@ export const statusWords = (status: string): Msg | string => {
 export type RowView =
   | "today"
   | "inbox"
+  | "all"
+  | "new"
   | "open"
   | "waiting"
   | "review"
@@ -193,7 +195,7 @@ type DueTone = "late" | "today" | "soon" | "later" | "done";
 
 /**
  * A visible button on the row that moves the task out of the view: "Move to Waiting" in the
- * Inbox clears the flag and keeps the status, "Back to open" in Review sets the status to open.
+ * Inbox clears the flag and keeps the status, "Back to Open" in Review sets the status to open.
  */
 export type RowMove = "triage" | "reopen";
 
@@ -426,13 +428,14 @@ function completedOf(
   };
 }
 
-/** The view's visible move out of it: an active task in the Inbox, or one in Review. */
+/** The list's visible move out of it: a new task in the Inbox or New, one in Review there too. */
 function moveOf(task: TaskRow, ctx: RowContext): RowModel["move"] {
   if (task.lifecycle !== "active" || task.deleted_at !== undefined) return undefined;
-  if (ctx.view === "inbox" && task.inbox) {
+  const inInbox = ctx.view === "inbox";
+  if ((inInbox || ctx.view === "new") && task.inbox) {
     return { kind: "triage", text: msg("fact.moveTo", { status: statusWords(task.status) }) };
   }
-  if (ctx.view === "review" && task.status === "review" && !task.inbox) {
+  if ((inInbox || ctx.view === "review") && task.status === "review" && !task.inbox) {
     return { kind: "reopen", text: msg("row.backToOpen") };
   }
   return undefined;

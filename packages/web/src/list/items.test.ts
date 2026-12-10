@@ -37,7 +37,7 @@ describe("[A5.3.25.web.items] a grouped list as one sequence of items", () => {
   test("headings and labels are items; each row knows its place, its set and its area", () => {
     const { items, rows, index } = build();
     expect(items.map((i) => i.key)).toEqual([
-      "g:inbox",
+      "g:new",
       "t5",
       "g:a1",
       "t1",
