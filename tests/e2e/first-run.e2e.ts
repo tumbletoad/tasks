@@ -6,7 +6,7 @@
 // space switcher's New space and Open folder. The tests run in order on one worker's install.
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test as base, type Page, type Route } from "@playwright/test";
+import { expect, test as base, type Locator, type Page, type Route } from "@playwright/test";
 import { CLI_NAME, PRODUCT_NAME } from "../../packages/brand/src/index.ts";
 import { newId } from "../../packages/storage/src/ids.ts";
 import { createSpace, createSpaceWith } from "../../packages/storage/src/space.ts";
@@ -817,6 +817,16 @@ test.describe("[A7.3.12.m5-12.e2e.settings] A second visit in Settings: removing
     await expect(toggle(page, toolsFor("Codex"))).toBeChecked();
     await expect(page.getByText(`An older ${PRODUCT_NAME} wrote its entry`)).toHaveCount(2);
     await expect(changes(page)).toBeVisible();
+    // The way to take an app's access away begins where the note above it does.
+    const textLeft = (part: Locator) =>
+      part.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return Math.round(range.getBoundingClientRect().left);
+      });
+    expect(await textLeft(page.locator('[data-part="turn-off"]').first())).toBe(
+      await textLeft(page.getByText(`An older ${PRODUCT_NAME} wrote its entry`).first()),
+    );
     await picture(page, "settings-apps-older-1440.png");
     await page.getByRole("button", { name: "Apply" }).click();
     await expect(appsStatus(page)).toContainText("Done.");
