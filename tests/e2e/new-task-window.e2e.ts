@@ -396,7 +396,9 @@ test.describe("[A7.3.12.new-task.e2e.shortcuts] The new task's title reads the q
     });
     expect((await read(world, refIn(page))).due).toBeUndefined();
     // The fields set by hand went with it: the next task's words are read again.
-    await page.keyboard.press("Escape");
+    const made = taskWindow(page, refIn(page));
+    await made.locator('[data-part="window-close"]').click();
+    await expect(made).toHaveCount(0);
     await page.locator('[data-part="top-new"]').click();
     await expect(title).toHaveValue("");
     await title.fill("Rake the leaves p1");
