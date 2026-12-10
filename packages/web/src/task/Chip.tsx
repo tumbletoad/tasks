@@ -31,6 +31,8 @@ export const chipClass = {
   value: `${pick.pill} ${chip.value}`,
   back: `${pick.pill} ${chip.value} ${chip.back}`,
   field: `${pick.pill} ${chip.value} ${chip.field}`,
+  /** The row's hairline round a control that brings its own shape, such as the agent's chip. */
+  ring: chip.value,
   empty: pick.empty,
   menu: chip.menu,
   item: chip.item,

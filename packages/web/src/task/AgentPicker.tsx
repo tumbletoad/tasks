@@ -76,11 +76,14 @@ export function AgentPicker({
   list,
   choice,
   onChoose,
+  className,
 }: {
   /** The agents that can run, in Settings' order. */
   readonly list: readonly Instance[];
   readonly choice: RunChoice;
   readonly onChoose: (choice: RunChoice) => void;
+  /** Added to the chip's own, to fit the row it stands in. */
+  readonly className?: string;
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -152,7 +155,7 @@ export function AgentPicker({
   return (
     <DialogTrigger isOpen={open} onOpenChange={setOpen}>
       <Button
-        className={styles.chip}
+        className={className === undefined ? styles.chip : `${styles.chip} ${className}`}
         data-part="agent"
         aria-label={t("composer.agent", {
           agent: [named, effort && effortName(effort), limited].filter(Boolean).join(", "),

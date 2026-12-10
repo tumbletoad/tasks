@@ -971,6 +971,7 @@ function Who({
     return (
       <AgentPicker
         list={agents}
+        className={chipClass.ring}
         choice={held ?? routineRunChoice(agent, routine.choice)}
         onChoose={(next) => {
           setHeld(next);
