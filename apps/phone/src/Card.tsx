@@ -97,6 +97,9 @@ export function Card(props: {
   /** Checked off on this phone, in its moment for Undo. */
   done: boolean;
   onUndo?: () => void;
+  /** The task it is a subtask of, when the phone holds it: its name in the path opens it. */
+  above: TaskRow | undefined;
+  onAbove: (task: TaskRow) => void;
   nodes: ReadonlyMap<string, NodeRow>;
   clock: Clock;
   colors: Colors;
@@ -120,14 +123,25 @@ export function Card(props: {
   onPage: (page: PageLink) => void;
   scroll: Scroll;
 }) {
-  const { task, done, onUndo, nodes, clock, colors, session, live, onClose, onCheck, onPage } =
-    props;
+  const {
+    task,
+    done,
+    onUndo,
+    above,
+    nodes,
+    clock,
+    colors,
+    session,
+    live,
+    onClose,
+    onCheck,
+    onPage,
+  } = props;
   const read = useRead<CardDetail>(
     () => session.card(task.id),
     `${task.id} ${String(task.version)} ${String(task.touched)} ${String(live)} ${props.sending.join(",")}`,
   );
-  // The path ends with the task's own reference, as the window's header does.
-  const crumbs = [...trail(nodes, task.parent).map((node) => node.title), task.ref];
+  const projects = trail(nodes, task.parent).map((node) => `${node.title} › `);
   const level = levelOf(task.priority);
   const properties = [
     [WORDS.fact.status, statusOf(task, done)],
@@ -188,7 +202,27 @@ export function Card(props: {
         {props.notice === undefined ? null : (
           <Text style={[shared.small, { color: colors.text }]}>{props.notice}</Text>
         )}
-        <Text style={[shared.small, { color: colors.muted }]}>{crumbs.join(" › ")}</Text>
+        {/* Where it is, as the window's header says it: its projects, its task, its reference. */}
+        <View style={styles.path}>
+          <Text style={[shared.small, styles.shrink, { color: colors.muted }]}>
+            {projects.join("")}
+          </Text>
+          {above === undefined ? null : (
+            <Pressable
+              accessibilityRole="link"
+              hitSlop={14}
+              style={styles.shrink}
+              onPress={() => {
+                props.onAbove(above);
+              }}
+            >
+              <Text style={[shared.small, { color: colors.accent }]}>{above.title}</Text>
+            </Pressable>
+          )}
+          <Text style={[shared.small, { color: colors.muted }]}>
+            {above === undefined ? task.ref : ` › ${task.ref}`}
+          </Text>
+        </View>
         <View style={styles.title}>
           <Check
             priority={task.priority}
@@ -435,6 +469,8 @@ const styles = StyleSheet.create({
   property: { flexDirection: "row", gap: 12, paddingVertical: 10, borderBottomWidth: 1 },
   key: { width: 88, paddingTop: 2 },
   grow: { flex: 1 },
+  path: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline" },
+  shrink: { flexShrink: 1 },
   struck: { textDecorationLine: "line-through" },
   question: { borderLeftWidth: 3, paddingLeft: 12, gap: 4 },
   section: { gap: 8, paddingTop: 8 },
