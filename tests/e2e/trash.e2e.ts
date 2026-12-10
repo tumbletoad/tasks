@@ -10,6 +10,7 @@ import { expect, type Page } from "@playwright/test";
 import { PRODUCT_ID } from "../../packages/brand/src/index.ts";
 import { test } from "./fixture.ts";
 import {
+  quickAdd,
   eachTheme,
   taskWindow,
   axeFound,
@@ -859,7 +860,7 @@ test.describe("[A5.trash.e2e.key] Delete on a focused row", () => {
     await expect(rowOf(page, next)).toBeVisible();
 
     // In the top field, the composer and the sheet the key is theirs.
-    await page.getByRole("textbox", { name: "New task" }).fill("Typed words");
+    await (await quickAdd(page)).fill("Typed words");
     await page.keyboard.press("Delete");
     await titleOf(third).click();
     const composer = promptField(taskWindow(page, third));

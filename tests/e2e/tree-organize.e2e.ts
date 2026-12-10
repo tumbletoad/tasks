@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { axeFound, eachTheme, pathOf, picture, signIn, taskWindow } from "./page.ts";
+import { quickAdd, axeFound, eachTheme, pathOf, picture, signIn, taskWindow } from "./page.ts";
 import type { TreeSpace } from "./tree.ts";
 import { SLOW_MS, type SpaceInfo, type World } from "./world.ts";
 
@@ -23,7 +23,6 @@ const toast = (page: Page) => page.locator('[data-part="toast-text"]');
 const toastAction = (page: Page) => page.locator('[data-part="toast-action"]');
 const moveTo = (page: Page) => main(page).getByRole("button", { name: "Move to…" });
 const pen = (page: Page) => crumbs(page).getByRole("button", { name: "Rename the project" });
-const adding = (page: Page) => page.getByRole("textbox", { name: "New task" });
 const dialog = (page: Page) => page.getByRole("dialog", { name: "New project" });
 /** The place list's choices, apart from the folder chooser's. */
 const places = (page: Page) => page.getByRole("listbox", { name: "Project" }).getByRole("option");
@@ -84,10 +83,11 @@ test.describe("[S2.tree.web.organize] a tree space organised from the page, with
 
     // A capture names the fourth level by its name alone, suggested as it is typed.
     await menu(page).getByRole("link", { name: "Today" }).click();
-    await adding(page).fill("Label the jars #lar");
+    const field = await quickAdd(page);
+    await field.fill("Label the jars #lar");
     await expect(page.getByRole("group", { name: "Projects" })).toHaveText("#larder");
     await page.keyboard.press("Tab");
-    await expect(adding(page)).toHaveValue("Label the jars #larder ");
+    await expect(field).toHaveValue("Label the jars #larder ");
     await page.keyboard.press("Enter");
     await expect(toast(page)).toHaveText("Added to Home › Renovation › Kitchen › Larder");
     await page.goto(`${world.origin}/s/${tree.id}/project/${tree.kitchen.id}`);
@@ -400,10 +400,11 @@ test.describe("[S2.tree.web.organize] a tree space organised from the page, with
     );
     await pictures("library");
 
-    await adding(page).fill("Oil the hinges #ho");
+    const field = await quickAdd(page);
+    await field.fill("Oil the hinges #ho");
     await expect(page.getByRole("group", { name: "Projects" })).toBeVisible();
     expect(await areaWords()).toEqual([]);
-    await adding(page).fill("");
+    await field.fill("");
 
     // A project under an archived one: its line names the project it is in.
     const { as_of: base } = (await world.op(tree.id, "group.manage", { action: "list" })) as {
