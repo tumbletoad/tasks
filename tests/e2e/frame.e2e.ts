@@ -75,31 +75,42 @@ async function pressableAt(page: Page, x: number, y: number): Promise<boolean> {
   );
 }
 
-/** Tasks of the test's own in Worktop, each opened in the panel, the last one shown. */
-async function intoPanel(page: Page, world: World, tree: Tree, names: readonly string[]) {
-  const added = (await world.op(tree.id, "task.add", {
-    tasks: names.map((name) => ({ title: name, under: tree.worktop.id })),
-  })) as { tasks: readonly { ref: string }[] };
-  const refs = added.tasks.map((task) => task.ref);
-  // Every row in its place first: a row that arrives moves those below it.
-  for (const ref of refs) await expect(title(page, ref)).toBeVisible({ timeout: SLOW_MS });
+/** Opens each of `refs` in the panel with a click on its title, the command key held. */
+async function intoPanel(page: Page, refs: readonly string[]): Promise<void> {
   for (const ref of refs) {
     await title(page, ref).click({ modifiers: ["ControlOrMeta"] });
     await expect(panel(page).locator(`[data-tab="${ref}"][data-shown]`)).toBeVisible({
       timeout: SLOW_MS,
     });
   }
-  return refs;
 }
 
-async function worktop(page: Page, world: World, width: number): Promise<Tree> {
+/**
+ * The worktop's list at `width` by 900 px, with tasks of the test's own in it, added before the page
+ * opens: a row that arrives while the list shows moves those below it.
+ */
+async function worktop(
+  page: Page,
+  world: World,
+  width: number,
+  names: readonly string[],
+): Promise<{ readonly tree: Tree; readonly refs: readonly string[] }> {
   const tree = world.tree;
   if (tree === undefined) throw new Error("the world has no tree space");
+  const added =
+    names.length === 0
+      ? { tasks: [] }
+      : ((await world.op(tree.id, "task.add", {
+          tasks: names.map((name) => ({ title: name, under: tree.worktop.id })),
+        })) as { tasks: readonly { ref: string }[] });
+  const refs = added.tasks.map((task) => task.ref);
   await page.setViewportSize({ width, height: 900 });
   await signIn(page, world, `/s/${tree.id}/project/${tree.worktop.id}`);
   await showsSpace(page, tree.name);
-  await expect(title(page, tree.measure.ref)).toBeVisible({ timeout: SLOW_MS });
-  return tree;
+  for (const ref of [tree.measure.ref, ...refs]) {
+    await expect(title(page, ref)).toBeVisible({ timeout: SLOW_MS });
+  }
+  return { tree, refs };
 }
 
 test.describe("[A7.frame.e2e] the main view centred, the field over it, the panel's tabs in the title bar", () => {
@@ -107,8 +118,8 @@ test.describe("[A7.frame.e2e] the main view centred, the field over it, the pane
     page,
     tree: world,
   }) => {
-    const tree = await worktop(page, world, 1920);
-    await intoPanel(page, world, tree, ["Sand the oak edge"]);
+    const { refs } = await worktop(page, world, 1920, ["Sand the oak edge"]);
+    await intoPanel(page, refs);
     for (const width of [1280, 1920, 3440]) {
       await page.setViewportSize({ width, height: 900 });
       for (const menu of ["shown", "hidden"] as const) {
@@ -168,9 +179,11 @@ test.describe("[A7.frame.e2e] the main view centred, the field over it, the pane
   }) => {
     test.skip(browserName !== "chromium", "only Chromium draws the app's window");
     await page.addInitScript(inWindow);
-    const tree = await worktop(page, world, 1920);
-    const [first] = await intoPanel(page, world, tree, ["Oil the worktop"]);
+    const doors = Array.from({ length: 9 }, (_, n) => `Fit the cabinet door ${String(n + 1)}`);
+    const { refs } = await worktop(page, world, 1920, ["Oil the worktop", ...doors]);
+    const [first, ...many] = refs;
     if (first === undefined) throw new Error("no task");
+    await intoPanel(page, [first]);
     // Windows' caption buttons at the row's end, 138 px.
     await controlsAt(page, { x: 0, width: 1920 - 138 });
 
@@ -203,12 +216,7 @@ test.describe("[A7.frame.e2e] the main view centred, the field over it, the pane
     await expect(tab).toHaveCount(0);
 
     // Many tabs: the row scrolls, and room that moves the window stays before the end group.
-    await intoPanel(
-      page,
-      world,
-      tree,
-      Array.from({ length: 9 }, (_, n) => `Fit the cabinet door ${String(n + 1)}`),
-    );
+    await intoPanel(page, many);
     expect(await strip.evaluate((row) => row.scrollWidth > row.clientWidth)).toBe(true);
     // The shown tab, the last, scrolled into sight.
     await expect
@@ -235,8 +243,8 @@ test.describe("[A7.frame.e2e] the main view centred, the field over it, the pane
     page,
     tree: world,
   }) => {
-    const tree = await worktop(page, world, 1920);
-    await intoPanel(page, world, tree, ["Seal the sink cut-out"]);
+    const { refs } = await worktop(page, world, 1920, ["Seal the sink cut-out"]);
+    await intoPanel(page, refs);
     await page.setViewportSize({ width: 900, height: 900 });
     await expect(panel(page)).toHaveAttribute("data-panel", "cover");
     const button = await menuButton(page).boundingBox();
@@ -268,7 +276,7 @@ test.describe("[A7.frame.e2e] the main view centred, the field over it, the pane
     page,
     tree: world,
   }) => {
-    const tree = await worktop(page, world, 1920);
+    const { tree } = await worktop(page, world, 1920, []);
     await signIn(page, world, `/s/${tree.id}/project/${tree.kitchen.id}/library`);
     const library = page.locator('main [data-part="library"]');
     await expect(library).toBeVisible({ timeout: SLOW_MS });
