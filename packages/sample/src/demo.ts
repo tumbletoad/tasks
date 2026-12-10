@@ -42,7 +42,7 @@ export const DEMO_TITLES = {
 
 /**
  * The model names the demo's runs ran on: stand-ins a visitor reads as models, which name no real
- * model that ages. The end-to-end tests' fake agents report the same.
+ * model that ages.
  */
 export const DEMO_MODELS = { codex: "orbit-5", claude: "quill-4" } as const;
 
@@ -398,7 +398,7 @@ class Week {
             adapter: ADAPTER.claude,
             folder: null,
             brief_hash: "9c03e5b7".repeat(8),
-            permission: "full-access",
+            permission: "read-only",
             limits: LIMITS,
           },
         },
@@ -787,6 +787,8 @@ class Week {
         rule: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=7;BYMINUTE=0",
         tz: zone,
         instance: "claude",
+        // Its own model would read as gone on a machine whose agent lists the real ones.
+        choice: { permission: "read-only" },
         instruction:
           "Read my new mail. For each one that needs me, add a task under the project it " +
           "belongs to, with the mail as its source; one you cannot place goes to the Inbox. " +
