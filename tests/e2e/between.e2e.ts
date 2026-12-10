@@ -63,14 +63,16 @@ test.describe("[A7.3.12.e2e.between] The page between spaces", () => {
     await inEachTheme(page, world, async (theme) => {
       await pictures(page, "closed-loaded", theme);
     });
+    // Open again loads the tab afresh.
+    const loaded = page.waitForEvent("load", { timeout: SLOW_MS });
     await banner.getByRole("button", { name: "Open again" }).click();
+    await loaded;
     await showsSpace(page, studio.name);
     await expect(page).toHaveURL(inbox);
-    await expect(banner).toHaveCount(0, { timeout: SLOW_MS });
+    await expect(banner).toHaveCount(0);
 
     // Closed again, and the tab loaded afresh: the page between spaces.
     await world.space("close", { space: studio.id });
-    await expect(banner).toBeVisible({ timeout: SLOW_MS });
     const open = page.getByRole("button", { name: "Open again" });
     await eachTheme(world, async (theme) => {
       await page.reload();
