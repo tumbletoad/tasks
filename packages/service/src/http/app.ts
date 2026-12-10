@@ -40,7 +40,13 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Socket } from "node:net";
 import type { Duplex } from "node:stream";
 import { basename, join, resolve } from "node:path";
-import { httpHeader, PRODUCT_ID, PRODUCT_NAME, SHIPPED_FOLDERS, SPACES_FOLDER } from "@ttasks/brand";
+import {
+  httpHeader,
+  PRODUCT_ID,
+  PRODUCT_NAME,
+  SHIPPED_FOLDERS,
+  SPACES_FOLDER,
+} from "@ttasks/brand";
 import { httpRoutes } from "@ttasks/contracts/generated/http-routes.ts";
 import type { AboutView } from "@ttasks/contracts/about";
 import {
