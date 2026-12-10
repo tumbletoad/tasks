@@ -763,6 +763,21 @@ test.describe("[M6.e2e.hidden-models] An account's models in Settings: the ones 
       await widths(page, `settings-models-hidden-${theme}`);
       expect(await picker(`picker-after-${theme}`)).toEqual(["Default model", "Opus", "Sonnet"]);
       expect(fresh.machineToml()).toContain('"agents.hidden_models" = ["claude/fake-haiku-old"]');
+      // A project's Run menu offers the same models.
+      const made = (await fresh.op(space, "group.manage", {
+        action: "create",
+        path: `Fixture yard ${theme}`,
+      })) as { project: { id: string } };
+      await page.goto(`${fresh.origin}/s/${space}/project/${made.project.id}`);
+      await page.locator('[data-part="run-other"]').click();
+      await page.getByRole("menuitem", { name: "Run with Claude Code" }).click();
+      const runMenu = page.getByRole("menu", { name: "Run with Claude Code" });
+      await expect(runMenu.getByRole("menuitemradio")).toHaveText([
+        "Default model",
+        "Opus",
+        "Sonnet",
+      ]);
+      await page.keyboard.press("Escape");
 
       // Restore defaults gives the picker every model again.
       await modelsPage(2);

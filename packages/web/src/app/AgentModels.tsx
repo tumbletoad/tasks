@@ -95,17 +95,24 @@ export function AgentModels({
   }, []);
 
   const mine = (entry: string) => entry.startsWith(`${key}/`);
-  const save = (next: readonly string[]) => {
-    machine.setHiddenModels(next).catch((error: unknown) => {
+  const save = (change: (list: readonly string[]) => readonly string[]) => {
+    machine.changeHiddenModels(change).catch((error: unknown) => {
       say(t(failure(error)));
     });
   };
   const count = instance === undefined ? undefined : counted(instance, machine.hiddenModels);
+  // Undo puts back what Restore took from this account alone, onto the list as it is then.
   useRestore((count?.hidden ?? 0) > 0, async () => {
-    const before = machine.hiddenModels;
-    await machine.setHiddenModels(before.filter((entry) => !mine(entry)));
+    let removed: readonly string[] = [];
+    await machine.changeHiddenModels((list) => {
+      removed = list.filter(mine);
+      return list.filter((entry) => !mine(entry));
+    });
     return async () => {
-      await machine.setHiddenModels(before);
+      await machine.changeHiddenModels((list) => [
+        ...list,
+        ...removed.filter((entry) => !list.includes(entry)),
+      ]);
     };
   });
 
@@ -147,8 +154,10 @@ export function AgentModels({
                   <SwitchField
                     isSelected={shown}
                     onChange={(on) => {
-                      const rest = machine.hiddenModels.filter((e) => e !== entry);
-                      save(on ? rest : [...rest, entry]);
+                      save((list) => {
+                        const rest = list.filter((e) => e !== entry);
+                        return on ? rest : [...rest, entry];
+                      });
                     }}
                   >
                     <SwitchButton className={switches.switch} data-model={model.id}>

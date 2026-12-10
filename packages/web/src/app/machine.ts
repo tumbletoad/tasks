@@ -35,7 +35,8 @@ export interface MachineControl extends MachineSettings {
   /** Resolves once the service kept it; rejects when it did not, and the page shows the old one. */
   setTheme(choice: ThemeChoice): Promise<void>;
   setSingleKeys(on: boolean): Promise<void>;
-  setHiddenModels(list: readonly string[]): Promise<void>;
+  /** `change` gets the list as it is at the call, so a change never undoes one made just before. */
+  changeHiddenModels(change: (list: readonly string[]) => readonly string[]): Promise<void>;
   /** The feed's `machine` message. */
   receive(preferences: readonly MachinePreference[], home?: string): void;
   /** The calls that name no space: Open's terminal. None on a page without a sign-in. */
@@ -49,7 +50,7 @@ export const MachineContext = createContext<MachineControl>({
   home: undefined,
   setTheme: () => Promise.resolve(),
   setSingleKeys: () => Promise.resolve(),
-  setHiddenModels: () => Promise.resolve(),
+  changeHiddenModels: () => Promise.resolve(),
   receive: () => undefined,
   api: undefined,
 });
@@ -128,6 +129,7 @@ export function useMachineControl(api: Api | undefined): MachineControl {
       const key: Key = KEYS[field];
       const before = shownRef.current[field];
       pending.current.set(key, (pending.current.get(key) ?? 0) + 1);
+      shownRef.current = { ...shownRef.current, [field]: value };
       setShown((s) => ({ ...s, [field]: value }));
       let keyTurns = turns.current.get(key);
       if (keyTurns === undefined) {
@@ -158,8 +160,9 @@ export function useMachineControl(api: Api | undefined): MachineControl {
 
   const setTheme = useCallback((theme: ThemeChoice) => write("theme", theme), [write]);
   const setSingleKeys = useCallback((on: boolean) => write("singleKeys", on), [write]);
-  const setHiddenModels = useCallback(
-    (list: readonly string[]) => write("hiddenModels", list),
+  const changeHiddenModels = useCallback(
+    (change: (list: readonly string[]) => readonly string[]) =>
+      write("hiddenModels", change(shownRef.current.hiddenModels)),
     [write],
   );
 
@@ -173,7 +176,7 @@ export function useMachineControl(api: Api | undefined): MachineControl {
   );
 
   return useMemo(
-    () => ({ ...shown, home, setTheme, setSingleKeys, setHiddenModels, receive, api }),
-    [shown, home, setTheme, setSingleKeys, setHiddenModels, receive, api],
+    () => ({ ...shown, home, setTheme, setSingleKeys, changeHiddenModels, receive, api }),
+    [shown, home, setTheme, setSingleKeys, changeHiddenModels, receive, api],
   );
 }

@@ -36,7 +36,7 @@ import {
   modelName,
   offeredModel,
   picked,
-  shownModels,
+  offeredModels,
   wordsFor,
   type RunChoice,
 } from "../row/launch.ts";
@@ -150,7 +150,7 @@ export function AgentPicker({
   const pickAccount = (key: string | undefined) => {
     const next = key === undefined ? instance : list.find((one) => one.key === key);
     if (next === undefined) return;
-    const done = shownModels(next, hiddenModels, undefined).length === 0;
+    const done = offeredModels(next, hiddenModels, undefined).length === 0;
     choose(next.key === instance.key ? undefined : picked(choice, next), done);
   };
   const pickModel = (key: string | undefined) => {
@@ -250,7 +250,7 @@ export function AgentPicker({
                   <span className={styles.name}>{t("composer.appDefault")}</span>
                   <Check />
                 </ListBoxItem>
-                {shownModels(instance, hiddenModels, model).map((one) => (
+                {offeredModels(instance, hiddenModels, model).map((one) => (
                   <ListBoxItem
                     key={one.id}
                     id={one.id}

@@ -13,7 +13,8 @@ import { AppMark } from "../app/AppMark.tsx";
 import { ChevronIcon as ChevronDownIcon } from "../app/Icons.tsx";
 import { classes } from "../app/css.ts";
 import { useT } from "../i18n/intl.tsx";
-import { byApp } from "../row/launch.ts";
+import { useMachine } from "../app/machine.ts";
+import { byApp, offeredModels } from "../row/launch.ts";
 import { surfaceMotion } from "../theme/motion.ts";
 import css from "./Task.module.css";
 
@@ -29,8 +30,8 @@ const SUBMENU_ROOM_PX = 236;
  * The menu beside Open or Run: every agent that can do it, grouped by app in Settings' order, the
  * button's own checked. A pick does it with that agent; one that is held says why and is off, and
  * one that refused its last try says why and tries again, where the answer offers Start or Pair.
- * Run's (`models`) lists under an agent whose app listed its models the app's default and each of
- * them, the button's own checked: a pick runs that agent on it.
+ * Run's (`models`) lists under an agent whose app listed its models the app's default and each one
+ * it offers (offeredModels), the button's own checked: a pick runs that agent on it.
  */
 export function AgentMenu({
   part,
@@ -62,7 +63,15 @@ export function AgentMenu({
 }) {
   const t = useT();
   const button = useRef<HTMLButtonElement>(null);
-  const offered = (instance: Instance) => (models === undefined ? [] : (instance.models ?? []));
+  const { hiddenModels } = useMachine();
+  const offered = (instance: Instance) =>
+    models === undefined
+      ? []
+      : offeredModels(
+          instance,
+          hiddenModels,
+          instance.key === current.key ? models.model : undefined,
+        );
   // The agents' menu ends where its button does: the models open beside it where the window has
   // room to its right, else above their agent (a phone).
   const beside = () =>
