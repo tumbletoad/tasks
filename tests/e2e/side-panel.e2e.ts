@@ -1344,6 +1344,9 @@ test.describe("[A7.3.12.panel.views] Activity and Agents kept beside the list", 
     await intoPanel(page, tree.measure.ref);
     await sideMenu(page, "agents").click({ modifiers: ["ControlOrMeta"] });
     const scroll = body(page, "panel-view", "agents").locator("[data-scroller]");
+    // The view has its whole length once the monitor has answered: its "Looking" lines give way
+    // to the one line without TTAM, 16 px shorter, which moves a place left at the very end.
+    await expect(scroll.locator('[data-part="monitor-note"]')).toBeVisible();
     await dockedTitle(page, asks[0] ?? "").focus();
     for (let i = 0; i < 4; i += 1) await page.keyboard.press("j");
     const current =
