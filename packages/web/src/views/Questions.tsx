@@ -1,15 +1,20 @@
 // The questions agents asked on a task that wait for the person, as Agents' Needs you and Today
-// show them beneath the task.
+// show them beneath the task: each in its Markdown, as the task's window reads it, kept to the
+// box's lines.
 import type { Instance } from "@ttasks/contracts/runs";
 import type { TaskRow } from "@ttasks/client/store";
+import { useCallback, useState } from "react";
 import { classes } from "../app/css.ts";
 import { useT } from "../i18n/intl.tsx";
 import { focusAfter } from "../row/Row.tsx";
 import { sayMsg } from "../row/say.ts";
+import { Markdown } from "../task/markdown.tsx";
 import { questionBy } from "../task/runs.ts";
+import taskCss from "../task/Task.module.css";
 import css from "./Computer.module.css";
 
 const styles = classes(css, ["question", "asked", "count", "asks", "words", "more", "dismiss"]);
+const { md } = classes(taskCss, ["md"]);
 
 /**
  * The questions agents asked that wait for the person, newest first, each in its own words:
@@ -43,9 +48,7 @@ export function Questions({
               <p className={styles.asks}>
                 {sayMsg(t, { id: "agents.asks", values: { by: questionBy(question, instances) } })}
               </p>
-              <p className={styles.words} dir="auto">
-                {question.text}
-              </p>
+              <Words text={question.text} />
             </li>
           ))}
         </ul>
@@ -67,6 +70,32 @@ export function Questions({
           {t("agents.dismiss")}
         </button>
       )}
+    </div>
+  );
+}
+
+/**
+ * A question's words in its Markdown, kept to the box's three lines whatever it holds (a picture, a
+ * list, a code block), the cut faded. The words' own size is watched: a picture that loads grows it.
+ */
+function Words({ text }: { readonly text: string }) {
+  const [cut, setCut] = useState(false);
+  const ref = useCallback((box: HTMLDivElement | null) => {
+    const words = box?.firstElementChild ?? null;
+    if (box === null || words === null) return;
+    const measure = () => {
+      setCut(words.getBoundingClientRect().height > box.clientHeight + 1);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(words);
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
+  return (
+    <div ref={ref} className={styles.words} data-cut={cut || undefined}>
+      <Markdown text={text} className={md} />
     </div>
   );
 }

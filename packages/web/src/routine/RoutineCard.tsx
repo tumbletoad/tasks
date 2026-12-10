@@ -791,6 +791,7 @@ function useSchedule(
           aria-label={label}
           aria-describedby={`${id}-read`}
           aria-invalid={read === undefined}
+          data-tip={words.trim() === "" ? label : t("fact.tip", { label, value: words })}
           size={Math.max(6, words.length)}
           value={words}
           dir="auto"

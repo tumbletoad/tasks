@@ -159,7 +159,7 @@ export function ProjectCard({
                     part="archived"
                     label={t("fact.status")}
                     icon={<StatusIcon />}
-                    tip={
+                    words={
                       archived.byArea
                         ? t("archived.inProject", { area: archived.shelved.title })
                         : t("archived.line")

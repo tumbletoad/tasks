@@ -587,13 +587,16 @@ export function renderRow(row: RowInput, ctx: RowContext): RowModel {
     );
   }
 
-  // Completed shows the completion date in the due column, and neither age nor priority.
+  // Completed shows the completion date in the due column, and neither age nor priority. A task
+  // finished anywhere else is never late: its due column shows the day it ended, as Completed's.
   const finished = ctx.view === "completed";
   const due = finished
     ? completedOf(task, ctx)
     : ctx.implied.has("due")
       ? undefined
-      : dueOf(task, ctx);
+      : task.lifecycle === "active"
+        ? dueOf(task, ctx)
+        : completedOf(task, ctx);
   if (due !== undefined) description.push(due.describe);
 
   const level = priorityOf(task.priority);

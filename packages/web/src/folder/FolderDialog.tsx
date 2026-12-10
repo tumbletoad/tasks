@@ -1,6 +1,7 @@
 // A folder chosen for a project or a task, over the page: the chooser, what the folder is (its
-// name and repository, and the projects that have it too), and Use this folder. A refusal is said in the
-// dialog in the service's words, and the person's text stays to correct.
+// name and repository, and the projects that have it too), Use this folder, and No folder where one
+// is set. A refusal is said in the dialog in the service's words, and the person's text stays to
+// correct.
 import { useContext, useId, useState, type SyntheticEvent } from "react";
 import { Button, Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { classes } from "../app/css.ts";
@@ -96,6 +97,7 @@ export function FolderDialog({
   base: read,
   onClose,
   onChoose,
+  onClear,
   owner,
 }: {
   readonly title: string;
@@ -112,6 +114,8 @@ export function FolderDialog({
   readonly onChoose: (folder: string, base: string | undefined, told: boolean) => Promise<void>;
   /** The project the folder is chosen for: its own folder is no other project's. */
   readonly owner?: string;
+  /** Clears the folder with `base`, where one of its own is set: No folder. As `onChoose`. */
+  readonly onClear?: ((base: string | undefined) => Promise<void>) | undefined;
 }) {
   const t = useT();
   const { api, live } = useContext(Session);
@@ -120,30 +124,39 @@ export function FolderDialog({
   const [look, setLook] = useState<FolderLook>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  // A folder set elsewhere since it was read is not replaced unseen: the first Use says what is
-  // there now, and the next one replaces that.
+  // A folder set elsewhere since it was read is not replaced or cleared unseen: the first Use or
+  // No folder says what is there now, and the next one acts on that.
   const [base, setBase] = useState(() => read ?? live.store.asOf);
   const folder = chosenFolder(text);
+
+  const write = (written: Promise<void>, clearing: boolean) => {
+    setBusy(true);
+    setError(undefined);
+    written.then(onClose, (failed: unknown) => {
+      const changed = changedSince(failed);
+      if (changed === undefined) {
+        setError(refusalText(failed, t(clearing ? "folder.notCleared" : "folder.notSet")));
+      } else {
+        setBase(changed.asOf ?? live.store.asOf);
+        if (clearing && changed.now !== undefined) setText(changed.now);
+        setError(
+          clearing
+            ? t("folder.changedClear")
+            : changed.now === undefined
+              ? t("folder.changedElsewhere")
+              : t("folder.changedTo", { folder: changed.now }),
+        );
+      }
+      setBusy(false);
+    });
+  };
 
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
     if (busy || folder === undefined) return;
-    setBusy(true);
-    setError(undefined);
     const exact = look?.text === text ? look.exact : undefined;
     const told = (exact?.projects ?? []).some((p) => p.id !== owner);
-    onChoose(folder, base, told).then(onClose, (failed: unknown) => {
-      const changed = changedSince(failed);
-      if (changed !== undefined) {
-        setBase(changed.asOf ?? live.store.asOf);
-        setError(
-          changed.now === undefined
-            ? t("folder.changedElsewhere")
-            : t("folder.changedTo", { folder: changed.now }),
-        );
-      } else setError(refusalText(failed, t("folder.notSet")));
-      setBusy(false);
-    });
+    write(onChoose(folder, base, told), false);
   };
 
   return (
@@ -196,6 +209,18 @@ export function FolderDialog({
               <Button className={sheet.quiet} onPress={onClose}>
                 {t("folder.cancel")}
               </Button>
+              {onClear === undefined ? null : (
+                <Button
+                  className={sheet.quiet}
+                  data-part="no-folder"
+                  isDisabled={busy}
+                  onPress={() => {
+                    write(onClear(base), true);
+                  }}
+                >
+                  {t("folder.noFolder")}
+                </Button>
+              )}
             </div>
           </form>
         </Dialog>
