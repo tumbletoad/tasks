@@ -26,7 +26,7 @@ beforeAll(async () => {
   w = await contractWorld("tools");
   // The MCP entry that names an instance: its home registered for the space as setup does. The
   // entries without one are hand-made (agent:manual), in the machine's default space.
-  await grantHome(w.home, w.path, { instance: "codex-work"});
+  await grantHome(w.home, w.path, { instance: "codex-work" });
 }, LONG);
 afterAll(async () => {
   await w.close();

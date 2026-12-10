@@ -26,7 +26,7 @@ async function launched(label: string) {
   const lab = await ShimLab.create(label, { http: true });
   labs.push(lab);
   await grantHome(lab.home, lab.running.endpoint.path, {
-    instance: "fixture-agent"
+    instance: "fixture-agent",
   });
   const intent = await lab.launch(lab.plan());
   await lab.waitIntent(intent.id, (i) => i.evidence.pid !== undefined, "the agent's start");

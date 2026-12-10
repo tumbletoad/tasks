@@ -206,13 +206,7 @@ describe("[A3.3.13.setup.exact] apply then remove gives back every file byte for
 
       // The preview: the exact entry, the lines its file gains, the hash of the file read.
       const claude = byHome(views, "claude-code", ".claude");
-      const argv = (instance: string, app: string) => [
-        "mcp",
-        "--instance",
-        instance,
-        "--app",
-        app,
-      ];
+      const argv = (instance: string, app: string) => ["mcp", "--instance", instance, "--app", app];
       expect(claude.home.file).toBe(join(w.home, ".claude.json"));
       const claudeChange = changeOf(input, claude);
       expect(claudeChange.entry).toEqual({ command: w.tasks, args: argv("claude", "claude-code") });
@@ -508,8 +502,7 @@ describe("[A3.3.13.setup.refuse] a home setup does not understand is refused unt
       // Changed by hand after apply: status says so; remove takes the access away and leaves the
       // entry, which is the person's from then on.
       expect(
-        (await applyHome(input, byHome(await survey(input), "codex", ".codex"), ROWS))
-          .result,
+        (await applyHome(input, byHome(await survey(input), "codex", ".codex"), ROWS)).result,
       ).toBe("applied");
       writeFileSync(
         file,
@@ -535,8 +528,7 @@ describe("[A3.3.13.setup.refuse] a home setup does not understand is refused unt
       // Removed by hand: the record goes, and nothing is written.
       writeFileSync(file, 'model = "m"\n');
       expect(
-        (await applyHome(input, byHome(await survey(input), "codex", ".codex"), ROWS))
-          .result,
+        (await applyHome(input, byHome(await survey(input), "codex", ".codex"), ROWS)).result,
       ).toBe("applied");
       writeFileSync(file, 'model = "m"\n');
       const gone = byHome(await survey(input), "codex", ".codex");

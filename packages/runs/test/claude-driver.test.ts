@@ -523,7 +523,7 @@ describe("[A4.3.11.claude.driver] the claude driver against the recorded print m
     const file = JSON.parse(
       claudeToolsFile({
         command: "/opt/ttasks/bin/ttasks",
-        args: ["mcp", "--space", "sp_x"],
+        args: ["mcp", "--instance", "claude"],
         env: { TTASKS_TICKET: "0123456789ABCDEFGHJKMNPQ" },
       }),
     ) as unknown;
@@ -532,7 +532,7 @@ describe("[A4.3.11.claude.driver] the claude driver against the recorded print m
         ttasks: {
           type: "stdio",
           command: "/opt/ttasks/bin/ttasks",
-          args: ["mcp", "--space", "sp_x"],
+          args: ["mcp", "--instance", "claude"],
           env: { TTASKS_TICKET: "0123456789ABCDEFGHJKMNPQ" },
         },
       },

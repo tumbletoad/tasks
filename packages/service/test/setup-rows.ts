@@ -33,9 +33,7 @@ export function keptRows(before?: (verb: "grant" | "revoke", home: AgentHome) =>
       before?.("grant", home);
       if (rows.refuse.grant !== undefined)
         return Promise.reject(new GrantRefused(rows.refuse.grant));
-      const kept = live.find(
-        (row) => ofHome(home)(row) && row.instance === home.instance,
-      );
+      const kept = live.find((row) => ofHome(home)(row) && row.instance === home.instance);
       if (kept !== undefined) return Promise.resolve(kept.grant);
       for (let i = live.length - 1; i >= 0; i -= 1) {
         if (ofHome(home)(live[i] as KeptRow)) live.splice(i, 1);

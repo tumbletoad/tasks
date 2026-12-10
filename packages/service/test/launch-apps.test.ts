@@ -97,7 +97,7 @@ async function rig(label: string): Promise<Rig> {
   sessions.push(user);
   // The agent home the bridge's connection names, registered for the space as setup does.
   await grantHome(lab.home, lab.running.endpoint.path, {
-    instance: "app-agent"
+    instance: "app-agent",
   });
   return { lab, user };
 }
@@ -146,10 +146,7 @@ const open = async (r: Rig, input: Record<string, unknown>): Promise<Opened> =>
 /** An agent's MCP connection working in `cwd`, as an app's bridge makes it, and its get_task. */
 async function agentIn(r: Rig, cwd: string) {
   const served = { service: r.lab.running, home: r.lab.home, path: r.lab.running.endpoint.path };
-  const agent = await bridge(
-    served,
-    bridgeContext({ instance: "app-agent", cwd }),
-  );
+  const agent = await bridge(served, bridgeContext({ instance: "app-agent", cwd }));
   return {
     /** Whether the read by the launch's reference gave the task, to a connection that is no session. */
     getTask: async (launch: string) => ({

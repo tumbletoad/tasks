@@ -516,8 +516,7 @@ async function put(row: Row): Promise<void> {
   }
 }
 
-const named = (row: Row) =>
-  `${row.entry} entry, program ${row.program}, access ${row.access}`;
+const named = (row: Row) => `${row.entry} entry, program ${row.program}, access ${row.access}`;
 
 describe("[A3.3.13.setup.tools-table] One answer for each home's tools: what the page and the command line say and offer, and that what is offered is done", () => {
   test.each(TABLE.map((row) => [named(row), row] as const))(

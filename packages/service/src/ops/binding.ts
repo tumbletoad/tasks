@@ -7,7 +7,7 @@
  * What lets a session use a space, checked on every call: its launch's home, the instance its T3
  * Code thread's bridge bound with, or its run.
  */
-export type SessionHome =
+type SessionHome =
   | {
       readonly of: "launch";
       /** The launch (`la_` ID) the session was opened by: a Continue names the run it goes on with. */

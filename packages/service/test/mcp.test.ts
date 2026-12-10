@@ -9,12 +9,7 @@ import { LocalError, PROTOCOL } from "@ttasks/bridge/protocol";
 import { findEntry, AppError, readsOnly } from "@ttasks/contracts";
 import { Client } from "@modelcontextprotocol/client";
 import { afterEach, describe, expect, test } from "vitest";
-import {
-  bridgePrincipal,
-  clientOf,
-  INSTRUCTIONS,
-  renderResult,
-} from "../src/mcp/index.ts";
+import { bridgePrincipal, clientOf, INSTRUCTIONS, renderResult } from "../src/mcp/index.ts";
 import { toolEntry } from "../src/mcp/tools.ts";
 import { opCall, type Binding } from "../src/ops/index.ts";
 import {
@@ -114,7 +109,7 @@ describe("[A3.3.3.mcp.tool-list] one tool list on every connection, online and o
       legacy.add((await replayed.request("tools/list")).result ?? "");
       // Connections that read a task, in both eras. The list is asked for after the call,
       // so nothing of the call can reach it.
-      await grantHome(w.home, w.path, { instance: "test-agent"});
+      await grantHome(w.home, w.path, { instance: "test-agent" });
       const user = await classSession(w.home, w.path, "cli-interactive");
       try {
         await user.call(
@@ -310,7 +305,7 @@ describe("[A3.3.3.mcp.calls] a tool call on the request path, as the connection'
       });
       // The agent homes these entries name, registered for the one space as setup does.
       for (const instance of ["codex-work", "test-agent"]) {
-        await grantHome(w.home, w.path, { instance});
+        await grantHome(w.home, w.path, { instance });
       }
       // TTASKS_SPACE names a space the service does not serve: ignored, the one space is used.
       const context = bridgeContext({
@@ -440,7 +435,7 @@ function mcpContract(era: "legacy" | "modern"): () => Promise<ContractTransport>
   return async () => {
     const w = await contractWorld(`k${era[0] ?? ""}`);
     // The agent's home, registered for the world's space as setup does.
-    await grantHome(w.home, w.path, { instance: "contract-agent"});
+    await grantHome(w.home, w.path, { instance: "contract-agent" });
     const context = bridgeContext({ instance: "contract-agent" });
     const principal = bridgePrincipal(context, w.service.ops.machine.id);
     const who = clientOf(context);

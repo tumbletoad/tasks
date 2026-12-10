@@ -127,7 +127,7 @@ describe("[A3.3.3.mcp.clients] official clients of both eras through ttasks mcp"
       await spaceOpen(home);
       // The entry's agent home, registered as setup does.
       await grantHome(home, ready.endpoint?.path ?? "", {
-        instance: "test-agent"
+        instance: "test-agent",
       });
       const args = ["--instance", "test-agent", "--app", "test"];
       const entries = {
@@ -189,7 +189,7 @@ describe("[A1.5.attachments.clients] a file attached through each kind of agent 
       runtimeDirs.push(ready);
       await spaceOpen(home);
       await grantHome(home, ready.endpoint?.path ?? "", {
-        instance: "test-agent"
+        instance: "test-agent",
       });
       // Where the agent works: its files are named relative to it.
       const work = join(temp.root, "work");

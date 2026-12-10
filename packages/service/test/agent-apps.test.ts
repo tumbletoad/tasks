@@ -206,13 +206,7 @@ describe("[A7.3.12.m5-12.page-apps] The page's agent apps: one click adds, the n
       expect(row(after, "codex").open).toMatchObject({ on: false, change: "add" });
       expect(row(after, "codex").tools).toMatchObject({ on: true, change: "remove" });
       expect(claudeEntry(w.user)?.args).toEqual(
-        expect.arrayContaining([
-          "mcp",
-          "--instance",
-          "claude",
-          "--app",
-          "claude-code",
-        ]),
+        expect.arrayContaining(["mcp", "--instance", "claude", "--app", "claude-code"]),
       );
       expect(readFileSync(join(configOf(w.home), "machine.toml"), "utf8")).toContain(
         'id = "claude"',
@@ -534,8 +528,7 @@ describe("[A7.3.12.m5-12.page-apps] The page's agent apps: one click adds, the n
       const claude = row(seen, "claude-code");
       const twice = { key: claude.key, part: "open", on: true, plan: claude.open?.plan };
       expect(
-        (await call<Applied>(w, "/api/v1/machine/apps_apply", { changes: [twice, twice] }))
-          .status,
+        (await call<Applied>(w, "/api/v1/machine/apps_apply", { changes: [twice, twice] })).status,
       ).toBe(400);
     },
     SLOW,

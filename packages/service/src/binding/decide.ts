@@ -104,7 +104,9 @@ export function decide(sources: DecideSources, presented: Presented): Decision {
     }),
   );
   if (found === undefined) {
-    return thread === undefined ? { kind: "none", reason: "values" } : threadSession(presented, thread);
+    return thread === undefined
+      ? { kind: "none", reason: "values" }
+      : threadSession(presented, thread);
   }
   const { session, by } = found;
   if (presented.via === "shell") return { kind: "session", session, by };

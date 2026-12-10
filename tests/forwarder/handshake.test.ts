@@ -52,12 +52,7 @@ const SENTINELS = {
   CODEX_THREAD_ID: "SENTINELTHREAD",
   T3CODE_THREAD_ID: "SENTINELT3",
 };
-const SENTINEL_ARGS = [
-  "--instance",
-  "sentinelinst",
-  "--app",
-  "sentinelapp",
-];
+const SENTINEL_ARGS = ["--instance", "sentinelinst", "--app", "sentinelapp"];
 const SENTINEL_WORDS = [
   ...Object.values(SENTINELS),
   "sentinelinst",

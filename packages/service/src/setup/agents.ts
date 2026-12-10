@@ -1507,11 +1507,7 @@ export function planOf(input: SetupInput, views: readonly HomeView[]): PlanItem[
  * `blocks` is the instruction block's part of the plan (block.ts `blockCanonical`), when the plan
  * holds that part.
  */
-export function planToken(
-  input: SetupInput,
-  items: readonly PlanItem[],
-  blocks?: unknown,
-): string {
+export function planToken(input: SetupInput, items: readonly PlanItem[], blocks?: unknown): string {
   const canonical = items.map(({ view, change }) => [
     view.home.app,
     view.home.home,

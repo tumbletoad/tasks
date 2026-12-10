@@ -325,7 +325,11 @@ describe("[A4.3.4.1.t3.session] A T3 Code thread's agent works in the space of t
         const session = await openMcp(
           r.lab.home,
           path,
-          bridgeContext({ instance: "t3-agent", app: "codex", env: { T3CODE_THREAD_ID: threadId } }),
+          bridgeContext({
+            instance: "t3-agent",
+            app: "codex",
+            env: { T3CODE_THREAD_ID: threadId },
+          }),
         );
         const mcp = new RawMcp(session);
         await mcp.initialize();
@@ -333,7 +337,13 @@ describe("[A4.3.4.1.t3.session] A T3 Code thread's agent works in the space of t
           textOf(
             (await mcp.request("tools/call", { name: "status", arguments: {} })).message["result"],
           );
-        return { binding: session.bound.binding, status, close: () => session.close() };
+        return {
+          binding: session.bound.binding,
+          status,
+          close: () => {
+            session.close();
+          },
+        };
       };
       const agent = await connect(thread.id);
       try {

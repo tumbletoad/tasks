@@ -94,7 +94,7 @@ beforeAll(async () => {
     "person",
   )) as { sources?: { ref: string }[] };
   source = found.sources?.[0]?.ref ?? "";
-  await grantHome(w.home, w.path, { instance: "test-agent"});
+  await grantHome(w.home, w.path, { instance: "test-agent" });
   tools = new RawMcp(await openMcp(w.home, w.path, bridgeContext()));
   await tools.initialize();
 }, LONG);

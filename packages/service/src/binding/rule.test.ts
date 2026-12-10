@@ -4,13 +4,7 @@ import { describe, expect, test } from "vitest";
 import type { JsonObject } from "@ttasks/bridge/protocol";
 import type { Live, Named } from "../hub/named.ts";
 import type { HomeRow, HomeRows } from "../hub/home-rows.ts";
-import type {
-  Decision,
-  Presented,
-  Session,
-  SessionPort,
-  ThreadLaunch,
-} from "../ops/index.ts";
+import type { Decision, Presented, Session, SessionPort, ThreadLaunch } from "../ops/index.ts";
 import { BindNotYet, Bridges } from "./bridges.ts";
 import { decide, standing, type DecideSources } from "./decide.ts";
 

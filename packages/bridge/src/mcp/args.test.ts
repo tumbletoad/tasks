@@ -81,9 +81,7 @@ describe("[A2.3.7.bridge.hygiene] arguments and the bind context", () => {
     expect(bindContext(base, init)).not.toHaveProperty("held_space");
     // A working folder the bind frame cannot carry is sent as null.
     for (const cwd of [undefined, "", "x".repeat(MAX_CWD + 1), "C:\\a\udc00b"]) {
-      expect(
-        baseContext({ instance: null, app: null }, { env: {}, cwd, ppid: 1 }).cwd,
-      ).toBeNull();
+      expect(baseContext({ instance: null, app: null }, { env: {}, cwd, ppid: 1 }).cwd).toBeNull();
     }
   });
 });

@@ -498,9 +498,7 @@ describe("[A3.3.13.setup.fixtures] agent setup's fixture table: each file and ev
           });
           const first = await viewOf(w, a);
           const [item] = planOf(w.input, [first]);
-          expect((await applyHome(w.input, first, rows, item?.change)).result).toBe(
-            "applied",
-          );
+          expect((await applyHome(w.input, first, rows, item?.change)).result).toBe("applied");
           // The "off until asked" row: registered, and its access gone.
           await rows.revoke(first.home);
           const view = await viewOf(w, a);

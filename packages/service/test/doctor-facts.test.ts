@@ -261,7 +261,7 @@ describe("[A3.3.14.doctor.launch] the service's answers for doctor's launch rows
 });
 
 describe("[A3.3.14.doctor.sessions] the service's answer for doctor's sessions row", () => {
-  test("doctor/sessions: the bridge connections open now, and how many are a launch's or a run's session", () => {
+  test("doctor/sessions: the bridge connections open now, and how many are a launch's or a run's session", async () => {
     const home = {
       launch: {
         of: "launch",
@@ -294,7 +294,7 @@ describe("[A3.3.14.doctor.sessions] the service's answer for doctor's sessions r
     const connections = ["launch", "launch", "run", "none"].map((of) => ({
       context: { env: { TTASKS_TICKET: of } },
     }));
-    for (const connection of connections) bridges.bind(connection);
+    for (const connection of connections) await bridges.bind(connection);
     // A connection whose bind was answered counts once its MCP session starts, until it ends.
     expect(sessionFacts(bridges)).toEqual({ open: 0, sessions: { launch: 0, run: 0 } });
     for (const connection of connections) bridges.attach(connection);

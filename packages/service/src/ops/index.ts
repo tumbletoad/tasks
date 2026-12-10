@@ -19,7 +19,6 @@ export {
   type Decision,
   type Presented,
   type Session,
-  type SessionHome,
   type ThreadLaunch,
   type SessionPort,
   type Standing,

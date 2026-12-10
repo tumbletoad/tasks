@@ -37,7 +37,7 @@ beforeAll(async () => {
   // The agent homes of the connections of no launch, registered for Mira as setup does. Each world
   // launch registers its own.
   for (const instance of ["test-agent", "wire-agent"]) {
-    await grantHome(w.home, w.path, { instance});
+    await grantHome(w.home, w.path, { instance });
   }
 }, LONG);
 afterAll(async () => {
@@ -56,8 +56,7 @@ async function user(op: string, input: Json, space?: string): Promise<Json> {
 }
 
 /** A bridge of no launch: an entry of the `test-agent` home, with `extra` over it. */
-const connect = (extra: JsonObject = {}): Promise<Agent<string>> =>
-  bridge(w, bridgeContext(extra));
+const connect = (extra: JsonObject = {}): Promise<Agent<string>> => bridge(w, bridgeContext(extra));
 
 /** The bridge a launched agent's app starts: the entry of the launch's home, with its ticket. */
 const launched = (launch: WorldLaunch, env: Json = {}, extra: JsonObject = {}) =>
@@ -407,7 +406,7 @@ describe("[A3.3.7.binding.cli] an agent's shell is the session when a live value
       expect(await revokeHome(w.home, w.path, [row])).toBe(1);
       const refused = await sh.refusal("space.status");
       expect(refused.body).toMatchObject({ code: "forbidden", data: { rule: "grant" } });
-      await grantHome(w.home, w.path, { instance: launch.instance});
+      await grantHome(w.home, w.path, { instance: launch.instance });
       expect((await sh.call("space.status"))["session"]).toMatchObject({
         state: "bound",
         task: "M-3",
@@ -791,7 +790,11 @@ describe("[A3.3.7.binding.same-ref] a session writes only into its launch's spac
         })) as { space: { id: string } }
       ).space.id;
       try {
-        await user("task.add", { tasks: [{ title: "Fixture twin task" }], request_id: rid() }, twin);
+        await user(
+          "task.add",
+          { tasks: [{ title: "Fixture twin task" }], request_id: rid() },
+          twin,
+        );
         await call("space/use", { space: twin });
         const logged = async (space: string): Promise<string[]> => {
           const read = await user("task.get", { task: "M-1", sections: ["log"] }, space);
@@ -821,7 +824,10 @@ describe("[A3.3.7.binding.same-ref] a session writes only into its launch's spac
           await agent.close();
         }
         expect(await logged(w.space)).toEqual(
-          expect.arrayContaining(["Fixture progress of the bridge.", "Fixture progress of the shell."]),
+          expect.arrayContaining([
+            "Fixture progress of the bridge.",
+            "Fixture progress of the shell.",
+          ]),
         );
         expect(await logged(twin)).toEqual([]);
       } finally {

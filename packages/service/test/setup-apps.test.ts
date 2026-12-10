@@ -174,14 +174,7 @@ describe("[A3.3.13.setup.apps] setup for Claude Desktop, the Codex app and T3's 
       expect(view.state).toBe("not_registered");
       const change = planChange(input, view);
       if (typeof change === "string") throw new Error(change);
-      const argv = [
-        w.tasks,
-        "mcp",
-        "--instance",
-        "claude-desktop",
-        "--app",
-        "claude-desktop",
-      ];
+      const argv = [w.tasks, "mcp", "--instance", "claude-desktop", "--app", "claude-desktop"];
       expect(change.entry).toEqual({ command: w.tasks, args: argv.slice(1) });
       expect(change.diff).toEqual([
         `+ mcpServers.${MCP_SERVER_KEY}.command = ${JSON.stringify(w.tasks)}`,
@@ -287,8 +280,7 @@ describe("[A3.3.13.setup.apps] setup for Claude Desktop, the Codex app and T3's 
       writeFileSync(bigFile, large);
       const bigInput = await inputOf(big, bigPlace.env);
       expect(
-        (await applyHome(bigInput, only(await survey(bigInput), "claude-desktop"), ROWS))
-          .result,
+        (await applyHome(bigInput, only(await survey(bigInput), "claude-desktop"), ROWS)).result,
       ).toBe("applied");
       expect(
         await removeHome(bigInput, only(await survey(bigInput), "claude-desktop"), ROWS),
@@ -354,10 +346,7 @@ describe("[A3.3.13.setup.apps] setup for Claude Desktop, the Codex app and T3's 
         sha256: null,
       };
       expect(broken).toMatchObject({ state: "refused", sha256: null });
-      expect(planOf(input, [first, broken]).map((i) => i.change)).toEqual([
-        "ambiguous",
-        undefined,
-      ]);
+      expect(planOf(input, [first, broken]).map((i) => i.change)).toEqual(["ambiguous", undefined]);
     },
     SLOW,
   );

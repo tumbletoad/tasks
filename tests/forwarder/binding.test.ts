@@ -32,7 +32,8 @@ describe("[A3.3.7.binding.bridge-process] a launched agent's bridge is its sessi
       labs.push(lab);
       // The entry's agent home, registered as setup does.
       await grantHome(lab.home, lab.service?.endpoint.path ?? "", {
-        instance: "fixture-agent" });
+        instance: "fixture-agent",
+      });
       const intent = await lab.launch(lab.plan());
       // The agent runs: its shim reported its start.
       await lab.waitIntent(intent.id, (i) => i.evidence.pid !== undefined, "the agent's start");

@@ -291,9 +291,7 @@ describe("[A3.3.7.grant.revoke] a revoked row stops the next call of every conne
       const ticketed = await launched(launch);
       expect(ticketed.binding?.["state"]).toBe("bound");
       const cli = await shell(w, { TTASKS_TICKET: launch.ticket });
-      const wire = new RawMcp(
-        await openMcp(w.home, w.path, bridgeContext({ instance })),
-      );
+      const wire = new RawMcp(await openMcp(w.home, w.path, bridgeContext({ instance })));
       try {
         expect(await cli.call("space.status")).toMatchObject({ session: { state: "bound" } });
         await wire.initialize();
@@ -798,9 +796,7 @@ describe("[A3.3.7.binding.worlds] a world launch is what a click and setup leave
       const home = join(w.home, "agent-homes", registered.instance);
       expect(registered).toMatchObject({ app: "codex", home });
       expect(recorded(registered)).toMatchObject({ app: "codex", home });
-      expect(await rowsOf(registered)).toEqual([
-        expect.objectContaining({ app: "codex", home }),
-      ]);
+      expect(await rowsOf(registered)).toEqual([expect.objectContaining({ app: "codex", home })]);
       expect(launchContext(registered)).toMatchObject({
         instance: registered.instance,
         app: "codex",
@@ -827,7 +823,6 @@ describe("[A3.3.7.binding.worlds] a world launch is what a click and setup leave
       expect(recorded(revoked)).toMatchObject({ app: "codex", home: revoked.home });
       expect(revoked.row).toMatch(/^gr_/);
       expect(await rowsOf(revoked)).toEqual([]);
-
     },
   );
 });

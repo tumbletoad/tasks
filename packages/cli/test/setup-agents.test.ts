@@ -91,9 +91,7 @@ const run = (argv: string[], tty = true, env: Record<string, string> = {}) =>
   });
 
 /** The live agent-home rows, as any CLI may read them. */
-async function rows(): Promise<
-  { grant: string; app: string; home: string; instance: string }[]
-> {
+async function rows(): Promise<{ grant: string; app: string; home: string; instance: string }[]> {
   const session = await classSession(home, service.endpoint.path, "cli-script");
   try {
     const result = (await session.call("setup/homes", {}, { timeoutMs: 30_000 })) as {
@@ -124,7 +122,14 @@ describe("[A3.3.13.setup.cli] ttasks setup agents through the CLI and the servic
         }[];
       };
       // The preview's exact apply: its plan.
-      expect(planned.apply).toEqual([CLI_NAME, "setup", "agents", "--apply", "--plan", planned.plan]);
+      expect(planned.apply).toEqual([
+        CLI_NAME,
+        "setup",
+        "agents",
+        "--apply",
+        "--plan",
+        planned.plan,
+      ]);
       expect(planned.homes.map((h) => [h.app, h.state]).sort()).toEqual([
         ["claude-code", "not_registered"],
         ["codex", "not_registered"],
@@ -483,10 +488,7 @@ describe("[A3.3.13.setup.free-instance] setup proposes a free instance, and name
         const codex = planned.homes.find((h) => h.app === "codex");
         expect(codex?.change.entry.args).toEqual(expect.arrayContaining(["--instance", "codex-2"]));
         // --instance selects by the instance the preview shows.
-        const selected = await run(
-          ["setup", "agents", "--instance", "codex-2", "--json"],
-          false,
-        );
+        const selected = await run(["setup", "agents", "--instance", "codex-2", "--json"], false);
         expect(
           (JSON.parse(selected.stdout) as { homes: { app: string }[] }).homes.map((h) => h.app),
         ).toEqual(["codex"]);
@@ -499,9 +501,9 @@ describe("[A3.3.13.setup.free-instance] setup proposes a free instance, and name
           ["codex", "codex-2"],
         ]);
         // Registered, the home keeps its instance: setup's record names it from now on.
-        const again = JSON.parse(
-          (await run(["setup", "agents", "--json"], false)).stdout,
-        ) as { homes: { app: string; instance: string; state: string }[] };
+        const again = JSON.parse((await run(["setup", "agents", "--json"], false)).stdout) as {
+          homes: { app: string; instance: string; state: string }[];
+        };
         expect(again.homes.find((h) => h.app === "codex")).toMatchObject({
           instance: "codex-2",
           state: "registered",
@@ -524,10 +526,7 @@ describe("[A3.3.13.setup.free-instance] setup proposes a free instance, and name
       // The default Codex home's own row, as setup made it once, with setup's record gone since.
       const revoke = await foreignRow("codex-7", join(user, ".codex"));
       try {
-        const preview = await run(
-          ["setup", "agents", "--app", "codex", "--json"],
-          false,
-        );
+        const preview = await run(["setup", "agents", "--app", "codex", "--json"], false);
         expect(preview.code, preview.stderr).toBe(0);
         const planned = JSON.parse(preview.stdout) as {
           homes: { app: string; instance: string }[];
@@ -598,10 +597,7 @@ describe("[A3.3.13.setup.free-instance] setup proposes a free instance, and name
       handMade.mcpServers[MCP_SERVER_KEY] = { command: "/opt/tasks", args: ["mcp", "--app", "x"] };
       writeFileSync(claudeFile, JSON.stringify(handMade, null, 2));
       try {
-        const preview = await run(
-          ["setup", "agents", "--app", "claude-code"],
-          false,
-        );
+        const preview = await run(["setup", "agents", "--app", "claude-code"], false);
         expect(preview.code, preview.stderr).toBe(0);
         expect(preview.stdout).toContain("that setup did not write (one added by hand)");
         expect(preview.stdout).toContain(
@@ -732,10 +728,9 @@ describe("[A3.3.13.setup.home-files] A home is judged by its own records, and no
     "with the service stopped, status says the access is not known and the preview offers no apply (point 6)",
     async () => {
       const codexApply = (
-        JSON.parse(
-          (await run(["setup", "agents", "--app", "codex", "--json"], false))
-            .stdout,
-        ) as { apply: string[] }
+        JSON.parse((await run(["setup", "agents", "--app", "codex", "--json"], false)).stdout) as {
+          apply: string[];
+        }
       ).apply;
       expect((await run(codexApply.slice(1))).code).toBe(0);
       // The same install's state, from a home whose service does not run: its entry runs that
@@ -852,10 +847,7 @@ describe("[A3.3.13.setup.home-files] ttasks setup agents cleans up by what it re
         on = readFileSync(plain(), "utf8");
         writeFileSync(plain(), `${on},`);
         expect((await run([...claude, "--remove"])).code).toBe(10);
-        const planned = await run(
-          ["setup", "agents", "--app", "codex", "--json"],
-          false,
-        );
+        const planned = await run(["setup", "agents", "--app", "codex", "--json"], false);
         const apply = (JSON.parse(planned.stdout) as { apply: string[] }).apply.slice(1);
         const applied = await run([...apply, "--json"]);
         expect(applied.code, applied.stdout).toBe(0);

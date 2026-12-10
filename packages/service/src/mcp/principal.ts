@@ -48,4 +48,3 @@ export function clientOf(context: JsonObject): { instance?: string; app?: string
     ...(typeof app === "string" && app !== "" ? { app } : {}),
   };
 }
-
