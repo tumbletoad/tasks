@@ -22,7 +22,7 @@ import {
   type ReactNode,
 } from "react";
 import { Button } from "react-aria-components";
-import type { MadeSpace, WayOutAnswer } from "../api.ts";
+import type { FoundSpace, MadeSpace, WayOutAnswer } from "../api.ts";
 import { useT, type MessageId } from "../i18n/intl.tsx";
 import { formatInstant, type Clock } from "@ttasks/client/today";
 import { useClock } from "../row/useClock.ts";
@@ -83,7 +83,17 @@ type Step =
  * person who had none ("new"), and offered in a line to one who had. The spaces that come with the
  * app are none of theirs, also when this opening opens one of them.
  */
-type Own = "new" | "had";
+export type Own = "new" | "had";
+
+/**
+ * What this computer held before the opening: `found`, the spaces found in its spaces folder, and
+ * `opened`, the folder this opening opened, if any. A folder not found there counts as the person's.
+ */
+export function ownBefore(found: readonly FoundSpace[], opened: string | undefined): Own {
+  if (found.some((space) => space.shipped !== true)) return "had";
+  if (opened === undefined) return "new";
+  return found.some((space) => space.folder === opened) ? "new" : "had";
+}
 
 /** Where Back and Escape lead: before the space exists, and from the look to the apps. */
 function backOf(step: Step): Step | undefined {
@@ -130,15 +140,7 @@ export function FirstOpening({
         : { spaces: all.spaces.filter((space) => space.folder !== offered) },
     [all, offered],
   );
-  /** Whether this computer held a space of the person's own before this opening. */
-  const before = all?.spaces.some((space) => space.shipped !== true) === true;
-  /** What the space just made, or opened from `opened`, makes of the person. */
-  const ownOf = (opened: string | undefined): Own =>
-    before ||
-    (opened !== undefined &&
-      all?.spaces.some((space) => space.folder === opened && space.shipped === true) !== true)
-      ? "had"
-      : "new";
+  const ownOf = (opened: string | undefined): Own => ownBefore(all?.spaces ?? [], opened);
   /** A found space is opening from the welcome. */
   const [opening, setOpening] = useState(false);
   const [step, setStep] = useState<Step>({ kind: "welcome" });

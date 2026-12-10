@@ -158,7 +158,9 @@ test.describe("[S7.tutorial.e2e] The tutorial is advised at the first opening, a
     await expect(stepWindow(page)).toHaveCount(0);
 
     const add = "Add a task";
-    await closed(await fromStep(page, add), add);
+    window = await fromStep(page, add);
+    await pictures(page, fresh, "tutorial-close-first");
+    await closed(window, add);
     expect(stepOf(add).description).toContain("`n`");
     await page.keyboard.press("n");
     const draft = page.getByRole("dialog", { name: "New task" });

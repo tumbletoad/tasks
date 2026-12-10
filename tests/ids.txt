@@ -1225,6 +1225,7 @@ S5.phone.version
 S5.phones.e2e
 S5.phones.web
 S5.store.above-title
+S7.tutorial.advised
 S7.tutorial.e2e
 S7.tutorial.links
 S7.tutorial.make

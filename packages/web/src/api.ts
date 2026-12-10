@@ -255,7 +255,7 @@ function wayOutAnswer(value: unknown): WayOutAnswer {
 }
 
 /** A space folder this machine does not list, in the folder new spaces go to. */
-interface FoundSpace {
+export interface FoundSpace {
   readonly name: string;
   /** As the person reads it: the home as `~`. */
   readonly folder: string;
