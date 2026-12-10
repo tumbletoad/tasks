@@ -453,6 +453,13 @@ try {
     base: lanternAt,
     request_id: `fixture-${String(Date.now())}-lantern-done`,
   });
+  const dropped = await added("Fixture lantern dropped");
+  await op("task.finish", {
+    task: dropped,
+    status: "dropped",
+    base: (await op("task.get", { task: dropped })).result?.["as_of"],
+    request_id: `fixture-${String(Date.now())}-lantern-dropped`,
+  });
   await op("task.add", {
     tasks: [
       {
@@ -482,7 +489,7 @@ try {
   });
   checkPhone(
     await searching,
-    "Search shows what only the computer found under the phone's own, with where it matched; a finished one opens read-only, done; moved to the Trash it leaves the results at once, and restored it comes back",
+    "Search shows what only the computer found under the phone's own, with where it matched; a finished one opens read-only, Checked off, a dropped one Dropped; moved to the Trash it leaves the results at once, and restored it comes back",
   );
   await pull("search-all.png", "26-search-all");
   await pull("search-trashed.png", "32-search-trashed");
@@ -544,7 +551,7 @@ try {
   }
   checkPhone(
     await instrument("subtaskTrail"),
-    "a subtask's subtask opened from its task's card names its task, and Back goes one card at a time; checked off there, its status says so until Undo; found by Search, a subtask's name of its task opens the task, and Back returns",
+    "a subtask's subtask opened from its task's card names its task, and Back goes one card at a time; checked off there, its status says so until Undo; found by Search, a subtask's name of its task opens the task, and Back returns; checked off and its task opened before Undo ends, it leaves alone and the task stays",
   );
   await pull("subtask-trail.png", "33-subtask-trail");
   await pull("card-checked.png", "34-card-checked");
