@@ -58,7 +58,7 @@
   background: var(--k-bg);
   color: var(--k-text);
   font-size: 0.8125rem;
-  box-shadow: 0 12px 32px color-mix(in srgb, var(--k-text) 14%, transparent);
+  box-shadow: var(--k-float);
 }
 
 .menu > [role="dialog"] {

@@ -39,6 +39,8 @@
   );
   /* A scroll bar's width: a column that keeps room for one takes it off its own end padding. */
   --k-bar: 10px;
+  /* The shadow of a surface that floats over the page, such as a picker or a list of suggestions. */
+  --k-float: 0 12px 32px color-mix(in srgb, var(--k-text) 14%, transparent);
 }
 
 /*

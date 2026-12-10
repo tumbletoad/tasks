@@ -7,8 +7,8 @@
   border: 1px solid var(--k-line-strong);
   border-radius: 12px;
   background: var(--k-raised);
-  /* Floats, as the agent picker does, so what it covers reads as under it. */
-  box-shadow: 0 12px 32px color-mix(in srgb, var(--k-text) 14%, transparent);
+  /* Floats, so what it covers reads as under it. */
+  box-shadow: var(--k-float);
 }
 
 .list {
