@@ -60,6 +60,12 @@ async function expectCentred(page: Page, at: string): Promise<void> {
   expect(Math.abs(bar.right - Math.min(main.right, clear)), say).toBeLessThanOrEqual(0.5);
 }
 
+/** The page in `theme`, its colours done moving: what a picture shows. */
+async function inTheme(page: Page, theme: string): Promise<void> {
+  await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+  await atRest(page);
+}
+
 /** Whether a press at `x`, `y` is the page's in the app's window, not a drag of the window. */
 async function pressableAt(page: Page, x: number, y: number): Promise<boolean> {
   return page.evaluate(
@@ -158,7 +164,7 @@ test.describe("[A7.frame.e2e] the main view centred, the field over it, the pane
         await page.setViewportSize({ width, height: 900 });
         for (const open of [true, false]) {
           if ((await panel(page).count()) > 0 !== open) await toggle(page).click();
-          await atRest(page);
+          await inTheme(page, theme);
           await picture(
             page,
             `frame-${theme}-${String(width)}-panel-${open ? "open" : "closed"}.png`,
@@ -166,7 +172,7 @@ test.describe("[A7.frame.e2e] the main view centred, the field over it, the pane
         }
       }
       await menuButton(page).click();
-      await atRest(page);
+      await inTheme(page, theme);
       await picture(page, `frame-${theme}-1280-menu-hidden.png`);
       await menuButton(page).click();
     });
@@ -234,7 +240,7 @@ test.describe("[A7.frame.e2e] the main view centred, the field over it, the pane
     expect(full.x + full.width).toBeLessThan(ending.x - 24);
     expect(await pressableAt(page, ending.x - 12, 24)).toBe(false);
     await eachTheme(world, async (theme) => {
-      await atRest(page);
+      await inTheme(page, theme);
       await picture(page, `frame-${theme}-tabs-windows-controls.png`);
     });
   });
@@ -263,7 +269,7 @@ test.describe("[A7.frame.e2e] the main view centred, the field over it, the pane
       ),
     ).toBe(true);
     await eachTheme(world, async (theme) => {
-      await atRest(page);
+      await inTheme(page, theme);
       await picture(page, `frame-${theme}-900-cover.png`);
     });
     // `/` searches in the main view: the panel goes, the field has the focus.
