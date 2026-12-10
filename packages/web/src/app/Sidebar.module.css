@@ -57,13 +57,13 @@
   color: var(--k-text);
 }
 
-/* A view's icon takes its meaning's hue: here, waiting, asking, agents at work. */
+/* A view's icon takes its meaning's hue: here, blocked, asking, agents at work. */
 .item[data-view="today"] svg {
   color: var(--k-accent);
 }
 
-.item[data-view="waiting"] svg {
-  color: var(--k-waiting);
+.item[data-view="blocked"] svg {
+  color: var(--k-blocked);
 }
 
 .item[data-view="review"] svg {

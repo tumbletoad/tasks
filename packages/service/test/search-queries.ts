@@ -42,7 +42,7 @@ const QUERY_FRAGMENTS = [
   "due:overdue",
   "due>=2026-11-01",
   "due:-3d",
-  "is:inbox",
+  "is:new",
   "is:focus",
   "is:overdue",
   "is:completed",

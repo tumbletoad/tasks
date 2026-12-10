@@ -94,7 +94,9 @@ export function NewTaskWindow({
 
   const where =
     draft.place === undefined
-      ? t("capture.inbox")
+      ? draft.status === undefined
+        ? t("capture.inbox")
+        : statusName(draft.status, t)
       : pathText(
           trail(state.nodes, draft.place).map((node) => node.title),
           0,
@@ -159,7 +161,8 @@ export function NewTaskWindow({
   };
 
   const statuses = state.scales.statuses;
-  const status = draft.status ?? "open";
+  // Without a project or a chosen status the task is New: every status, Open too, is a choice.
+  const status = draft.status ?? (draft.place === undefined ? undefined : "open");
   const level = draft.priority;
   const priority = level === 1 || level === 2 || level === 3 ? level : undefined;
   const priorities = priorityFact(level, t);
@@ -238,25 +241,25 @@ export function NewTaskWindow({
                   part="status"
                   label={t("fact.status")}
                   value={status}
-                  shown={statusName(status, t)}
+                  shown={status === undefined ? t("status.inbox") : statusName(status, t)}
                   icon={<StatusIcon />}
                   choices={statuses.map((key) => ({ key, text: statusName(key, t) }))}
                   onChoose={(next) => {
                     set({ status: next });
                   }}
                 />
-                {status === "waiting" ? (
+                {status === "blocked" ? (
                   <span className={chipClass.field}>
                     <PersonIcon />
                     <input
-                      data-part="new-waiting"
-                      aria-label={t("fact.waitingOn")}
-                      placeholder={t("fact.waitingPlaceholder")}
-                      value={draft.waiting_on ?? ""}
-                      maxLength={USER_LIMITS.waitingOn}
+                      data-part="new-blocked"
+                      aria-label={t("fact.blockedOn")}
+                      placeholder={t("fact.blockedPlaceholder")}
+                      value={draft.blocked_on ?? ""}
+                      maxLength={USER_LIMITS.blockedOn}
                       dir="auto"
                       onChange={(event) => {
-                        set({ waiting_on: event.target.value });
+                        set({ blocked_on: event.target.value });
                       }}
                     />
                   </span>

@@ -179,7 +179,7 @@ export const PREFERENCES: readonly PreferenceSpec[] = [
       max: 20,
       unique: "self",
     },
-    default: ["open", "waiting", "review", "backlog"],
+    default: ["open", "review", "blocked", "backlog"],
     writers: ["human", "agent"],
     summary: "The status keys a task may take, in their order",
   }),

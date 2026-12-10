@@ -46,7 +46,7 @@ function statusOf(value: Value, t: Translate): string {
 }
 const STATUS_IDS: Readonly<Record<string, true>> = {
   "status.open": true,
-  "status.waiting": true,
+  "status.blocked": true,
   "status.review": true,
   "status.backlog": true,
 };
@@ -67,7 +67,7 @@ const FIELDS: Readonly<Record<string, Words>> = {
   brief: said("activity.brief"),
   color: said("activity.color"),
   owner: said("activity.owner"),
-  waiting_on: said("activity.waiting"),
+  blocked_on: said("activity.blocked"),
   priority: (act, { t }) =>
     typeof act.from === "number" && act.from !== 4 && act.from !== act.to
       ? t("activity.priorityFrom", { from: act.from, to: text(act.to) })

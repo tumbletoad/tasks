@@ -14,7 +14,7 @@ import {
   statusChange,
   titleChange,
   triageChange,
-  waitingChange,
+  blockedChange,
 } from "./change.ts";
 import { createIntl } from "react-intl";
 import { newerText } from "@ttasks/contracts/newer-work";
@@ -534,8 +534,8 @@ describe("[A5.3.11.web.edits] one path for a person's edit: base, overlay, refus
       warnings: [],
     }));
     // Waiting, then out of the Inbox at once, both seeing seq 10; the feed brings neither yet.
-    w.edits.edit(inbox, statusChange("waiting"));
-    w.edits.edit(inbox, triageChange("waiting"));
+    w.edits.edit(inbox, statusChange("blocked"));
+    w.edits.edit(inbox, triageChange("blocked"));
     await flush();
     // The Waiting commit is seq 11, the next after what the person saw: nobody else wrote between.
     answerFirst({
@@ -561,8 +561,8 @@ describe("[A5.3.11.web.edits] one path for a person's edit: base, overlay, refus
       as_of: w2.asOf(15),
       warnings: [],
     }));
-    w2.edits.edit(inbox, statusChange("waiting"));
-    w2.edits.edit(inbox, triageChange("waiting"));
+    w2.edits.edit(inbox, statusChange("blocked"));
+    w2.edits.edit(inbox, triageChange("blocked"));
     await flush();
     answerOwn({
       result: "updated",
@@ -1053,18 +1053,18 @@ describe("[A5.3.11.web.edits] one path for a person's edit: base, overlay, refus
   });
 
   test("an edit refused because someone finished the task meanwhile keeps the value, and its toast offers no Try again", async () => {
-    const w = new World([task(1, { status: "waiting" })]);
+    const w = new World([task(1, { status: "blocked" })]);
     w.answer("task.update", () => {
       // An agent completed the task before the edit arrived.
-      w.feed([task(1, { status: "waiting", lifecycle: "completed", version: 2 })], "agent-1", [
+      w.feed([task(1, { status: "blocked", lifecycle: "completed", version: 2 })], "agent-1", [
         "lifecycle",
       ]);
       throw appError("wrong_tool", { cause: "TASK_NOT_ACTIVE" });
     });
-    w.edits.edit(task(1, { status: "waiting" }), waitingChange("Ana Reyes"));
+    w.edits.edit(task(1, { status: "blocked" }), blockedChange("Ana Reyes"));
     await flush();
-    expect(w.edits.unsaved("t_00001", "waiting_on")?.change.set).toEqual({
-      waiting_on: "Ana Reyes",
+    expect(w.edits.unsaved("t_00001", "blocked_on")?.change.set).toEqual({
+      blocked_on: "Ana Reyes",
     });
     expect(w.lastToast()?.kind).toBe("error");
     expect(w.lastToast()?.action).toBeUndefined();
@@ -2823,7 +2823,7 @@ describe("[A5.3.11.web.kept-actions] a check-off, a reopen or an undo waiting be
     const first = new World([task(1), done], undefined, page.gone, { actions });
     first.answer("task.update", never);
     first.answer("task.update", never);
-    first.edits.edit(done, statusChange("waiting"));
+    first.edits.edit(done, statusChange("blocked"));
     first.edits.reopen(done);
     first.edits.edit(task(1), titleChange("Oil the gate"));
     // Ctrl+Z: the rename is the newest step, still without its answer.

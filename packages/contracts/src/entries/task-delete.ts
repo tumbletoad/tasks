@@ -1,7 +1,7 @@
 // task.delete: move tasks to the Trash, or bring them back. Nothing is deleted for good: every row
 // and its history stay, and nothing empties the Trash. A restore brings a task back as it was,
 // except a link whose key another active task took meanwhile, which stays there, and a project or
-// area that is gone, for which it lands in the area or the Inbox. An agent's removal is no step on
+// area that is gone, for which it lands in the area or becomes New. An agent's removal is no step on
 // the person's Undo: the Trash names who made each change, and Restore takes it back.
 import { z } from "zod";
 import { defineEntry } from "../define.ts";
@@ -58,7 +58,7 @@ const RestoredTask = TaskRow.pick({
 }).extend({
   regrouped: z
     .enum(["above", "inbox"])
-    .describe("Its project was gone: it went to the nearest project above it, or to the Inbox")
+    .describe("Its project was gone: it went to the nearest project above it, or it is New")
     .optional(),
   held: z
     .array(

@@ -706,9 +706,10 @@ A5.3.4.e2e.new-day
 A5.3.4.web.today
 A5.3.4.web.today-disjoint
 A5.3.4.web.today-page
-A5.3.5.http.waiting-since
+A5.3.5.http.blocked-since
+A5.3.5.service.blocked-step
+A5.3.5.service.blocked-undo
 A5.3.5.service.finished
-A5.3.5.service.waiting-undo
 A5.3.5.web.completed
 A5.3.5.web.counts-add-up
 A5.3.5.web.groups
@@ -846,11 +847,11 @@ A5.web.actor-names
 A5.web.desktop-token
 A5.web.motion.others
 A5.web.window-notice
+A5.while-away.e2e.blocked-draft
 A5.while-away.e2e.older
 A5.while-away.e2e.question
 A5.while-away.e2e.recent
 A5.while-away.e2e.title-draft
-A5.while-away.e2e.waiting-draft
 A5.while-away.service.question
 A5.while-away.service.reads
 A5.while-away.service.recent

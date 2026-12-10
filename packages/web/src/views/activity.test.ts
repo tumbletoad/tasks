@@ -97,7 +97,7 @@ describe("[A5.activity.web] the Activity screen's words and lines", () => {
     );
     expect(words([{ op: "task.patch", field: "brief" }])).toBe("brief changed");
     expect(words([{ op: "task.patch", field: "description" }])).toBe("description changed");
-    expect(words([{ op: "task.patch", field: "waiting_on" }])).toBe("waiting details changed");
+    expect(words([{ op: "task.patch", field: "blocked_on" }])).toBe("what blocks it changed");
     expect(
       words([
         { op: "task.complete", field: "lifecycle" },
@@ -135,11 +135,11 @@ describe("[A5.activity.web] the Activity screen's words and lines", () => {
     expect(noted()).toBe("a note added");
   });
 
-  test("the Inbox flag reads the right way, both ways", () => {
+  test("the New flag reads the right way, both ways", () => {
     const inbox = (to: boolean) =>
       wordsOf(task([{ op: "task.patch", field: "inbox", from: !to, to }]), say);
-    expect(inbox(true)).toBe("back in the Inbox");
-    expect(inbox(false)).toBe("out of the Inbox");
+    expect(inbox(true)).toBe("New again");
+    expect(inbox(false)).toBe("no longer New");
   });
 
   test("a finish that makes a follow-up: the task completed, and the follow-up named with it", () => {

@@ -28,7 +28,7 @@ export type Host =
   | { readonly kind: "trash" }
   | { readonly kind: "gone" };
 
-const STATUS_VIEWS: readonly View[] = ["open", "waiting", "review", "backlog"];
+const STATUS_VIEWS: readonly View[] = ["open", "review", "blocked", "backlog"];
 
 export function hostOf(task: HostFacts | undefined): Host {
   if (task === undefined) return { kind: "gone" };

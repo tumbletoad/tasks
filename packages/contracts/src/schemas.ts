@@ -171,14 +171,19 @@ export const TaskDraft = z.strictObject({
   under: UnderInput.describe(
     'Path ("Home/Garden"), ID or task (M-14); only its last level may be new',
   ).optional(),
-  status: safeLine(40).describe("A status of the space; default open").optional(),
-  inbox: z.boolean().describe("Put it in the Inbox for the user").optional(),
+  status: safeLine(40).describe("open, review, blocked or backlog; default open").optional(),
+  inbox: z
+    .boolean()
+    .describe("New, for the user to sort; default without under or status")
+    .optional(),
   priority: Priority.describe("1 highest, 4 none: read skill setting-priority first").optional(),
   effort: safeLine(EFFORT_KEY_MAX)
     .describe("A size of the space: read skill sizing-effort first")
     .optional(),
   due: safeLine(40).describe("ISO date or phrase: fri, +3d").optional(),
-  waiting_on: safeLine(USER_LIMITS.waitingOn).describe("Who or what it waits on").optional(),
+  blocked_on: safeLine(USER_LIMITS.blockedOn)
+    .describe("Who or what blocks it; give status blocked with it")
+    .optional(),
   focus: z
     .boolean()
     .describe("Star it: on Today until cleared. Only when the user asks")
@@ -373,7 +378,7 @@ export const TaskRow = z.strictObject({
   title: z.string().describe("Title"),
   lifecycle: Lifecycle,
   status: z.string().describe("Status key"),
-  inbox: z.boolean().describe("In the Inbox"),
+  inbox: z.boolean().describe("New: the user has not sorted it yet"),
   priority: z.int().min(1).max(4).describe("1 highest, 4 none"),
   effort: z.string().describe("Effort").optional(),
   due: DueOutput.describe("Due date, or a due time with its zone").optional(),
@@ -445,7 +450,7 @@ export const CompactTaskRow = z.strictObject({
   brief: z.string().describe("One line: what the task is now").optional(),
   lifecycle: Lifecycle,
   status: z.string().describe("Status key"),
-  inbox: z.boolean().describe("In the Inbox"),
+  inbox: z.boolean().describe("New: the user has not sorted it yet"),
   priority: z.int().min(1).max(4).describe("1 highest, 4 none").optional(),
   effort: z.string().describe("Effort").optional(),
   due_date: z.string().describe("Due date, YYYY-MM-DD").optional(),
@@ -454,7 +459,7 @@ export const CompactTaskRow = z.strictObject({
   planned_for: z.string().describe("Day planned for").optional(),
   focus_on: z.string().describe("Day starred for").optional(),
   owner: z.string().describe("Owner").optional(),
-  waiting_on: z.string().describe("Who or what it waits on").optional(),
+  blocked_on: z.string().describe("Who or what blocks it").optional(),
   parent: z.string().describe("The node it sits under: a task, a project or the space"),
   above: TaskId.describe("The task it is a subtask of").optional(),
   position: z.string().describe("Order key among its siblings"),
@@ -465,7 +470,7 @@ export const CompactTaskRow = z.strictObject({
   created_at: Millis.describe("When it was created"),
   version: Count.describe("The seq of its last change"),
   touched: Count.describe("The seq of its or a child's last change").optional(),
-  waiting_since: Millis.describe("When its current wait began").optional(),
+  blocked_since: Millis.describe("When it became blocked").optional(),
   sources: z
     .array(
       z.strictObject({

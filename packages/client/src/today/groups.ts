@@ -27,7 +27,7 @@ export interface Group<Label extends string = GroupLabel> {
   readonly key: string;
   /**
    * `section`: one of Today's sections, a small muted heading and no dot. `label`: the
-   * same small heading with its own text (a person in Waiting, a month in Completed). `flat`: no
+   * same small heading with its own text (a person in Blocked, a month in Completed). `flat`: no
    * heading at all (Inbox, Review, the area view, whose sidebar item names it). `project`: a
    * project under the one on screen, its heading opening it.
    */
@@ -53,7 +53,7 @@ export interface Group<Label extends string = GroupLabel> {
   readonly sections: readonly Section[];
 }
 
-const STATUS_RANK: Readonly<Record<string, number>> = { open: 0, waiting: 1, review: 2 };
+const STATUS_RANK: Readonly<Record<string, number>> = { open: 0, review: 1, blocked: 2 };
 const rank = (status: string): number => (status === "backlog" ? 9 : (STATUS_RANK[status] ?? 5));
 
 const byPosition = (a: { position: string; id: string }, b: { position: string; id: string }) =>
@@ -242,14 +242,14 @@ const personKey = (name: string): string => name.trim().toLocaleLowerCase();
 const names = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
 
 /**
- * Waiting: one group per person waited on, the person as its heading, in the order of
+ * Blocked: one group per person waited on, the person as its heading, in the order of
  * their names; then the tasks that name no one. Inside a group: the space's order.
  */
 export const personGroups: GroupTasks = (tasks) => {
   const people = new Map<string, { title: string; tasks: TaskRow[] }>();
   const nobody: TaskRow[] = [];
   for (const task of tasks) {
-    const name = task.waiting_on?.trim() ?? "";
+    const name = task.blocked_on?.trim() ?? "";
     if (name === "") {
       nobody.push(task);
       continue;

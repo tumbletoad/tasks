@@ -127,7 +127,7 @@
         {
           "field": "tasks[].status",
           "flag": "--status",
-          "help": "A status of the space; default open",
+          "help": "open, review, blocked or backlog; default open",
           "repeat": false,
           "required": false,
           "type": "string"
@@ -135,7 +135,7 @@
         {
           "field": "tasks[].inbox",
           "flag": "--inbox",
-          "help": "Put it in the Inbox for the user",
+          "help": "New, for the user to sort; default without under or status",
           "repeat": false,
           "required": false,
           "type": "boolean"
@@ -166,9 +166,9 @@
           "type": "string"
         },
         {
-          "field": "tasks[].waiting_on",
-          "flag": "--waiting-on",
-          "help": "Who or what it waits on",
+          "field": "tasks[].blocked_on",
+          "flag": "--blocked-on",
+          "help": "Who or what blocks it; give status blocked with it",
           "repeat": false,
           "required": false,
           "type": "string"
@@ -1213,7 +1213,7 @@
             "priority",
             "effort",
             "due",
-            "waiting_on",
+            "blocked_on",
             "folder",
             "focus"
           ]
@@ -1280,13 +1280,13 @@
           },
           {
             "field": "set.status",
-            "help": "A status of the space",
+            "help": "open, review, blocked or backlog; it ends New",
             "key": "status",
             "type": "string"
           },
           {
             "field": "set.inbox",
-            "help": "Flag for the Inbox, left where it is; under \"space\" moves it out",
+            "help": "New, for the user to sort; left where it is; under \"space\" ends it",
             "key": "inbox",
             "type": "boolean"
           },
@@ -1309,9 +1309,9 @@
             "type": "string"
           },
           {
-            "field": "set.waiting_on",
-            "help": "Who or what it waits on",
-            "key": "waiting_on",
+            "field": "set.blocked_on",
+            "help": "Who or what blocks it; give status blocked with it",
+            "key": "blocked_on",
             "type": "string"
           },
           {
@@ -1442,9 +1442,9 @@
           "values": [
             "today",
             "week",
+            "new",
             "review",
-            "waiting",
-            "inbox",
+            "blocked",
             "changes"
           ]
         },

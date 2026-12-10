@@ -401,8 +401,8 @@ type Restored = NonNullable<Awaited<ReturnType<Client["task"]["delete"]>>["resto
 /** The list a status's open task is in: its own view, or Open for a status of the space's own. */
 const STATUS_LIST: Readonly<Record<string, Msg["id"]>> = {
   open: "nav.open",
-  waiting: "nav.waiting",
   review: "nav.review",
+  blocked: "nav.blocked",
   backlog: "nav.backlog",
 };
 
@@ -461,7 +461,7 @@ const FIELD_WORDS: Readonly<Record<string, Msg["id"]>> = {
   priority: "field.priority",
   effort: "field.effort",
   due: "field.due",
-  waiting_on: "field.waitingOn",
+  blocked_on: "field.blockedOn",
   under: "field.project",
   focus: "field.focus",
   lifecycle: "field.lifecycle",

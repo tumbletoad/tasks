@@ -23,8 +23,8 @@ function chipWords(chip: Chip, clock: Clock): string | undefined {
     }
     case "area":
       return chip.project?.title ?? chip.area.title;
-    case "waiting":
-      return `${WORDS.fact.waitingOn} ${chip.who}`;
+    case "blocked":
+      return `${WORDS.fact.blockedOn} ${chip.who}`;
     case "star":
       return WORDS.section.focus;
     case "effort":

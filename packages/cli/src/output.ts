@@ -230,7 +230,7 @@ function backIn(task: Result): string {
       : task["lifecycle"] === "archived"
         ? "Completed, dropped"
         : task["inbox"] === true
-          ? "the Inbox"
+          ? "New"
           : str(task["status"]).charAt(0).toUpperCase() + str(task["status"]).slice(1);
   const under = task["under"];
   const why =

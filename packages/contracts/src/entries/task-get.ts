@@ -206,7 +206,7 @@ const Learnings = z.array(z.string()).describe("Learnings");
 const TaskDetail = TaskRow.extend({
   brief: z.string().describe("One line: what the task is now, whole"),
   description: z.string().describe("Markdown: the first 800 characters"),
-  waiting_on: z.string().describe("Who or what it waits on").optional(),
+  blocked_on: z.string().describe("Who or what blocks it").optional(),
   focus: z.boolean().describe("Starred: in Today's Focus until the star is cleared"),
   created: z.string().regex(patterns.instant).describe("When it was created").optional(),
   folder: DigestFolder.describe(

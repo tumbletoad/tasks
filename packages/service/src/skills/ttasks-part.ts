@@ -45,7 +45,7 @@ function tool(entryName: string): string {
 /** The words a part's lines are said in: each call, and how a write is kept safe. */
 interface Say {
   readonly status: string;
-  readonly inbox: string;
+  readonly new: string;
   readonly search: string;
   readonly librarySearch: string;
   readonly libraryMore: string;
@@ -95,7 +95,7 @@ const tools = (): Say => {
   const status = tool("space.status");
   return {
     status,
-    inbox: `${status} with include ["inbox"]`,
+    new: `${status} with include ["new"]`,
     search,
     librarySearch: `${search} scope "library"`,
     libraryMore: `${search} with scope "library"`,
@@ -124,7 +124,7 @@ const tools = (): Say => {
     effort: `effort takes exactly one size's name, in ${addTasks} or in ${updateTask}'s set (with base); ${updateTask} with clear ["effort"] empties it.`,
     changeTask: () => `${updateTask} with base.`,
     changeAny: `${updateTask}. clear empties ${CLEARED}; description takes mode "replace" (an empty text clears it) or "append". set, clear and a description replace take base; a description append takes none.`,
-    filing: `- Filing: ${updateTask} with set.under, the project's path or ID, and set.status and set.inbox false in the same call. It takes base, the as_of of your ${getTask}, and a new request_id.`,
+    filing: `- Filing: ${updateTask} with set.under, the project's path or ID, and set.status in the same call: a status ends New. It takes base, the as_of of your ${getTask}, and a new request_id.`,
     groupChange: (what) =>
       `Each needs base, the as_of of an answer that listed ${what}, and a new request_id.`,
     writes: `A write takes a new request_id, reused only to retry it. On a conflict, read the task again. ${SEND_AGAIN}`,
@@ -162,7 +162,7 @@ const commands = (surface: CliSurface, list?: Taught[]): Say => {
   const onStdin = (words: string, stdin: string) => `${cli(words, stdin)} with ${stdin} on stdin`;
   return {
     status: cli("status"),
-    inbox: cli("status --include inbox"),
+    new: cli("status --include new"),
     search: cli("find <text>"),
     librarySearch: cli("find <text> --scope library"),
     libraryMore: cli("find <text> --scope library"),
@@ -195,7 +195,7 @@ const commands = (surface: CliSurface, list?: Taught[]): Say => {
     effort: `effort takes exactly one size's name: ${cli("add <title> --effort <size>")}, or ${cli("set <task> effort=<size>")}; ${cli("set <task> --clear effort")} empties it.`,
     changeTask: (field) => `${cli(`set <task> ${field}=<text>`)}. ${base}`,
     changeAny: `${cli("set <task> <field>=<value>")}, and ${cli("set <task> --clear <field>")} empties ${CLEARED}. A description goes on stdin: ${onStdin("set <task> --input -", '{"description": {"mode": "replace", "text": "<text>"}}')} replaces it (an empty text clears it), and ${onStdin("set <task> --input -", '{"description": {"mode": "append", "text": "<text>"}}')} adds to it, which needs no base. ${base}`,
-    filing: `- Filing: ${cli("set <task> under=<path> status=<status> inbox=false")}. ${base}`,
+    filing: `- Filing: ${cli("set <task> under=<path> status=<status>")}: a status ends New. ${base}`,
     groupChange: (what) =>
       surface.person
         ? "The command reads the base itself."
@@ -238,7 +238,7 @@ const library = (s: Say): string[] => [
 
 /** Organizing: one kind of project at any depth, named by its path. */
 const organizing = (s: Say): string[] => [
-  `- The Inbox: ${s.inbox}. Projects at any depth, each with its path and open tasks: ${s.list}; path lists one project and all under it; ${s.archived}.`,
+  `- New tasks, which wait for the user to sort them: ${s.new}. Projects at any depth, each with its path and open tasks: ${s.list}; path lists one project and all under it; ${s.archived}.`,
   `- The same work elsewhere: ${s.search} the task's title words first; project:<path> keeps it to one project and all under it.`,
   `- While sorting, use ${s.addEntry} only for what the user must know.`,
   s.filing,
@@ -254,7 +254,7 @@ const STEP_DRAFT = `- under in a draft: a project's path or ID files it there; a
 const DEDUPE_DAYS = readPreference("tasks.dedupe_window_days", undefined).value as number;
 
 const writing = (s: Say): string[] => [
-  `- ${s.draft} (at most ${String(AGENT_LIMITS.title)} characters), brief (one line, at most ${String(AGENT_LIMITS.brief)}), description (Markdown, at most ${String(AGENT_LIMITS.description)}). A draft with no under goes to the Inbox, unless its folder (such as "cwd") is in a project's folder: then it joins that project.`,
+  `- ${s.draft} (at most ${String(AGENT_LIMITS.title)} characters), brief (one line, at most ${String(AGENT_LIMITS.brief)}), description (Markdown, at most ${String(AGENT_LIMITS.description)}). A draft with no under and no status is New, unless its folder (such as "cwd") is in a project's folder: then it joins that project.`,
   ...(s.several === undefined ? [] : [s.several]),
   STEP_DRAFT,
   `- An item from email, chat or a ticket gets a source with its key (jira:KEY): adding it again returns that task instead of a second one, also when it was finished in the last ${String(DEDUPE_DAYS)} days (the space may change that): check its lifecycle. Other links go in sources without a key.`,

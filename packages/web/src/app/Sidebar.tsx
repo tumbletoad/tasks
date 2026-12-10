@@ -4,8 +4,8 @@
 // however long the tree is. Every view
 // is always there, each in its fixed place, while the page loads, after an error, in an empty space
 // and in the narrow drawer: people find these by position, so an entry that came and went with its
-// content would break that. Counts sit at the inline end of Inbox, Open, Waiting, Review and
-// Backlog; a count is part of its link's name ("Waiting, 2 tasks"). A counted view that holds
+// content would break that. Counts sit at the inline end of Inbox, Open, Blocked, Review and
+// Backlog; a count is part of its link's name ("Blocked, 2 tasks"). A counted view that holds
 // nothing shows no count and a quieter label, and its name says so ("Inbox, no tasks").
 //
 // The projects are the space's tree, at whatever depth it has. Each lists the projects beneath it

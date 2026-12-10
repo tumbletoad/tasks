@@ -233,7 +233,7 @@ const EVERY_FIELD = [
   "effort",
   "focus",
   "owner",
-  "waiting_on",
+  "blocked_on",
   "due",
   "under",
   "lifecycle",

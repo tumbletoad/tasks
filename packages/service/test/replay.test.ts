@@ -94,7 +94,7 @@ describe("[S2.replay.dates] dates, a star and a wait in drafts and updates", () 
           op: "task.add",
           input: {
             tasks: [
-              { title: "Pay the invoice", due: "2026-12-01", focus: true, waiting_on: "The bank" },
+              { title: "Pay the invoice", due: "2026-12-01", focus: true, blocked_on: "The bank" },
             ],
           },
           as: "pay",
@@ -126,13 +126,13 @@ describe("[S2.replay.dates] dates, a star and a wait in drafts and updates", () 
         },
         {
           op: "task.update",
-          input: { task: "{pay}", clear: ["due", "waiting_on"] },
+          input: { task: "{pay}", clear: ["due", "blocked_on"] },
           base: true,
           user: true,
         },
         {
           op: "task.update",
-          input: { task: "{pay}", clear: ["due", "waiting_on"] },
+          input: { task: "{pay}", clear: ["due", "blocked_on"] },
           base: true,
           user: true,
         },
@@ -167,7 +167,7 @@ describe("[S2.replay.dates] dates, a star and a wait in drafts and updates", () 
       });
       expect(said(got[3])["fields"]).toEqual(["due"]);
       expect(said(got[5])["fields"]).toEqual(["focus"]);
-      expect(said(got[6])).toMatchObject({ result: "updated", fields: ["due", "waiting_on"] });
+      expect(said(got[6])).toMatchObject({ result: "updated", fields: ["due", "blocked_on"] });
       expect(said(got[7])).toMatchObject({ result: "no_change", fields: [] });
     },
     LONG,
@@ -224,7 +224,11 @@ describe("[S2.replay.search] search by words and the filters a person and an age
           as: "c",
           user: true,
         },
-        { op: "task.update", input: { task: "{b}", set: { status: "waiting" } }, base: true },
+        {
+          op: "task.update",
+          input: { task: "{b}", set: { status: "blocked", inbox: true } },
+          base: true,
+        },
         {
           op: "entry.add",
           input: { task: "{a}", kind: "note", text: "Ask about the photo booth" },
@@ -233,13 +237,13 @@ describe("[S2.replay.search] search by words and the filters a person and an age
         { op: "entry.add", input: { task: "{c}", kind: "question", text: "Which branch?" } },
         search("photo"),
         search("passport OR invoice"),
-        search("status:waiting"),
+        search("status:blocked"),
         search("due<2026-12-05"),
         search("project:Home"),
         search("project:Papers photo"),
         search("project:Home is:focus"),
-        search("status:waiting due<2026-12-05"),
-        search("is:inbox"),
+        search("status:blocked due<2026-12-05"),
+        search("is:new"),
         search("is:focus"),
         search("id:{a}"),
         search("bank -photo"),
@@ -908,7 +912,7 @@ describe("[A3.3.6.mcp.skills] what a tree space's skills tell an agent is so", (
         });
         await ok({
           op: "task.update",
-          input: { task: "{t}", set: { status: "waiting", inbox: false } },
+          input: { task: "{t}", set: { status: "blocked", inbox: false } },
           base: true,
         });
         const found = await ok({ op: "task.search", input: { q: "project:Home/Papers" } });
@@ -1006,7 +1010,7 @@ describe("[A3.3.6.mcp.skills] what a tree space's skills tell an agent is so", (
           const base = asOf(await agent.call("task.get", { task: ref }));
           await write("task.update", {
             task: ref,
-            set: { under: "Home/Papers/Tax", status: "waiting", inbox: false },
+            set: { under: "Home/Papers/Tax", status: "blocked", inbox: false },
             base,
           });
           const filed = await agent.call("task.search", { q: 'project:"Home/Papers"' });

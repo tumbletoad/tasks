@@ -30,7 +30,7 @@ export interface TaskRow {
   readonly planned_for?: string;
   readonly focus_on?: string;
   readonly owner?: string;
-  readonly waiting_on?: string;
+  readonly blocked_on?: string;
   /** The node it sits under: a project, or the space; a subtask's, the nearest project above it. */
   readonly parent: string;
   /** On a tree, the task it is a step of. */
@@ -46,10 +46,10 @@ export interface TaskRow {
    */
   readonly completed_on?: string;
   /**
-   * When its current wait began, in milliseconds since the epoch: the Waiting view's
+   * When its current wait began, in milliseconds since the epoch: the Blocked view's
    * age. Absent until the service's compact row carries it.
    */
-  readonly waiting_since?: number;
+  readonly blocked_since?: number;
   /**
    * How a finished task ended, one line: why it was dropped, or its outcome once wrapped up. Only
    * a read gives it (Completed, a search); the feed's rows never carry it, so a feed row leaves it
@@ -161,7 +161,7 @@ export const TASK_FIELD_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   planned_for: ["planned_for"],
   focus: ["focus_on"],
   owner: ["owner"],
-  waiting_on: ["waiting_on"],
+  blocked_on: ["blocked_on"],
   source_at: ["source_at"],
   reviewed_at: ["reviewed_at"],
   due: ["due_date", "due_at", "due_tz"],
@@ -184,7 +184,7 @@ const TASK_COLUMNS: ReadonlySet<string> = new Set([
   "ran",
   "questions",
   "questions_more",
-  "waiting_since",
+  "blocked_since",
   "finished_at",
 ]);
 
@@ -403,7 +403,7 @@ const FIXED: Readonly<Record<string, Scales["effortsFixed"]>> = {
 
 /** A space's scales until its preferences say otherwise (`tasks.statuses`, `tasks.effort_scale`). */
 export const DEFAULT_SCALES: Scales = {
-  statuses: ["open", "waiting", "review", "backlog"],
+  statuses: ["open", "review", "blocked", "backlog"],
   efforts: EFFORT_LEVELS,
 };
 
@@ -554,7 +554,7 @@ export function taskRow(value: unknown): TaskRow | undefined {
     !optional(v["above"], isString) ||
     !optional(v["deleted_at"], isNumber) ||
     !optional(v["touched"], isNumber) ||
-    !optional(v["waiting_since"], isNumber) ||
+    !optional(v["blocked_since"], isNumber) ||
     !optional(v["finished_at"], isNumber) ||
     !optional(v["ending"], isString) ||
     !optional(v["sources"], isSources) ||

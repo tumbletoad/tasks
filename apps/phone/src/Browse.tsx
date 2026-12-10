@@ -11,7 +11,7 @@ import { WORDS } from "./words.ts";
 
 /** The views Browse lists: the status views, whose tasks are all in the phone's feed. */
 export type BrowseView = keyof typeof WORDS.view;
-const BROWSE_VIEWS: readonly BrowseView[] = ["open", "waiting", "review", "backlog"];
+const BROWSE_VIEWS: readonly BrowseView[] = ["open", "review", "blocked", "backlog"];
 
 export function Browse(props: {
   tasks: ReadonlyMap<string, TaskRow>;

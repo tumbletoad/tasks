@@ -15,14 +15,14 @@ describe("[S2.status.line] a project's status line from its open tasks", () => {
   test("counts the open, the waiting, the time of the sized ones, the unsized ones and the next due day", () => {
     const tasks = [
       task({ effort: "M", due_date: "2026-12-09" }),
-      task({ effort: "S", status: "waiting", due_date: "2026-12-03" }),
-      task({ effort: "XS", status: "waiting" }),
+      task({ effort: "S", status: "blocked", due_date: "2026-12-03" }),
+      task({ effort: "XS", status: "blocked" }),
       task(),
       task({ effort: "", status: "backlog" }),
     ];
     expect(projectStatus(tasks, EFFORT_LEVELS, clock("2026-11-28"))).toEqual([
       { kind: "open", count: 5 },
-      { kind: "waiting", count: 2 },
+      { kind: "blocked", count: 2 },
       { kind: "effort", minutes: 4 * 60 + 60 + 10 },
       { kind: "unsized", count: 2 },
       { kind: "due", date: "2026-12-03", late: false },

@@ -115,8 +115,8 @@ describe("[A5.3.13.web.capture] a quick capture reads its shortcuts and leaves t
   test("@person waits on them; an address or a lone @ stays text", () => {
     expect(read("Contract signed @Ana").draft).toMatchObject({
       title: "Contract signed",
-      status: "waiting",
-      waiting_on: "Ana",
+      status: "blocked",
+      blocked_on: "Ana",
       inbox: false,
     });
     for (const text of ["Mail ana@example.com", "Meet @ noon", "Ping @, then"]) {
@@ -210,7 +210,7 @@ describe("[A5.3.13.web.capture] a quick capture reads its shortcuts and leaves t
       ["due", "tomorrow"],
       ["area", "#home"],
       ["priority", "p2"],
-      ["waiting", "@Jonas"],
+      ["blocked", "@Jonas"],
     ]);
     expect(capture.title).toBe("Fix the sink");
   });

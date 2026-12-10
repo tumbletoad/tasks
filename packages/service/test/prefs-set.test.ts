@@ -166,7 +166,7 @@ describe("[A3.3.4.prefs.set] the person changes a space's settings, and everythi
       message: "This setting is fixed in this build.",
     });
     expect(await asOf()).toBe(before);
-    expect(await get("tasks.statuses")).toEqual(["open", "waiting", "review", "backlog"]);
+    expect(await get("tasks.statuses")).toEqual(["open", "review", "blocked", "backlog"]);
     for (const who of [person, script]) {
       const read = PrefsReadResult.parse(
         await call(who, "prefs.manage", { action: "describe", keys: ["tasks.statuses"] }),

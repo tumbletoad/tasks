@@ -276,7 +276,7 @@ export function rowOfFacts(facts: TaskFacts, nodes: Nodes, today: string): TaskR
     ...(typeof due === "string" ? { due_date: due } : {}),
     ...(typeof due === "object" ? { due_at: Date.parse(due.at), due_tz: due.tz } : {}),
     ...(facts.focus ? { focus_on: today } : {}),
-    ...(facts.waiting_on === undefined ? {} : { waiting_on: facts.waiting_on }),
+    ...(facts.blocked_on === undefined ? {} : { blocked_on: facts.blocked_on }),
     parent: nodeAt(nodes, facts.under),
     // First in its group: the injected row sits at the top of it.
     position: "",

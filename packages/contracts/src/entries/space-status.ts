@@ -14,7 +14,7 @@ import {
 } from "../schemas.ts";
 import { AS_OF, M14, M15, PORTAL, SPACE_ID } from "./fixture.ts";
 
-const INCLUDE = ["today", "week", "review", "waiting", "inbox", "changes"] as const;
+const INCLUDE = ["today", "week", "new", "review", "blocked", "changes"] as const;
 /** `24h`, `7d` or an ISO date and time with an offset, with seconds and fractions optional. */
 const SINCE =
   /^(?:24h|7d|[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:\.[0-9]{1,9})?)?(?:Z|[+-][0-9]{2}:[0-9]{2}))$/u;
@@ -25,8 +25,8 @@ const MAX_SKILLS = 6;
 /** The example space's counts per status, in the space's order. */
 const STATUS_COUNTS = [
   { status: "open", count: 11 },
-  { status: "waiting", count: 2 },
   { status: "review", count: 2 },
+  { status: "blocked", count: 2 },
   { status: "backlog", count: 1 },
 ];
 
@@ -100,11 +100,11 @@ export const SpaceStatusResult = z.strictObject({
         .array(
           z.strictObject({
             status: z.string().describe("Status key"),
-            count: Count.describe("Active tasks with it, outside the Inbox"),
+            count: Count.describe("Active tasks with it that are not New"),
           }),
         )
         .describe("Per status, in the space's order; the sidebar counts custom statuses in Open"),
-      inbox: Count.describe("Tasks in the Inbox"),
+      new: Count.describe("New tasks: the user has not sorted them yet"),
     })
     .describe("Counts of active tasks"),
   sections: z
@@ -225,7 +225,7 @@ export const spaceStatus = defineEntry({
         here_total: 2,
         counts: {
           statuses: STATUS_COUNTS,
-          inbox: 0,
+          new: 0,
         },
         skills: [
           SIZING,
@@ -248,7 +248,7 @@ export const spaceStatus = defineEntry({
         session: { state: "unbound", instance: "codex-work", app: "codex" },
         counts: {
           statuses: STATUS_COUNTS,
-          inbox: 0,
+          new: 0,
         },
         sections: [
           {
@@ -280,7 +280,7 @@ export const spaceStatus = defineEntry({
         session: { state: "unbound", instance: "claude-code", app: "claude-code" },
         counts: {
           statuses: STATUS_COUNTS,
-          inbox: 0,
+          new: 0,
         },
         asked: [
           {

@@ -200,8 +200,8 @@ function chipLabel(
       return t("capture.effort", { effort: chip.effort });
     case "area":
       return place(chip.project?.id ?? chip.area.id);
-    case "waiting":
-      return t("capture.waiting", { who: chip.who });
+    case "blocked":
+      return t("capture.blocked", { who: chip.who });
     case "star":
       return t("capture.star");
     case "repeat": {
@@ -415,7 +415,7 @@ export function TopBar({
   const toInbox =
     params.project !== undefined &&
     capture.archived === undefined &&
-    !capture.chips.some((chip) => chip.kind === "area" || chip.kind === "waiting");
+    !capture.chips.some((chip) => chip.kind === "area" || chip.kind === "blocked");
   // What the text's shortcuts became, an archived group a `#name` named instead, or the Inbox.
   const read = capture.chips.length > 0 || capture.archived !== undefined || toInbox;
   // The project the screen shows goes by its name alone; any other by its path from the top.
@@ -475,8 +475,8 @@ export function TopBar({
       draft.repeat !== undefined
         ? t("nav.routines")
         : area === undefined
-          ? draft.status === "waiting"
-            ? t("nav.waiting")
+          ? draft.status === "blocked"
+            ? t("nav.blocked")
             : t("capture.inbox")
           : chipLabel(t, area, clock.locale, place);
     // Through the live store: no optimistic row, and the text goes when the feed confirms the

@@ -14,7 +14,7 @@ export const DAY_CLOCK: DayClock = {
 export interface DayCase {
   readonly name: string;
   /** `inbox` is a status the space defines itself, not the Inbox. */
-  readonly status: "open" | "waiting" | "review" | "backlog" | "inbox";
+  readonly status: "open" | "blocked" | "review" | "backlog" | "inbox";
   readonly inbox?: true;
   readonly priority?: 1 | 2 | 3;
   readonly due_date?: string;
@@ -37,7 +37,7 @@ export const DAY_CASES: readonly DayCase[] = [
     priority: 2,
     due_date: "2026-11-20",
   },
-  { name: "waiting, due today", status: "waiting", due_date: "2026-11-20" },
+  { name: "blocked, due today", status: "blocked", due_date: "2026-11-20" },
   { name: "starred today in the backlog", status: "backlog", focus_on: "2026-11-20" },
   { name: "starred yesterday", status: "open", focus_on: "2026-11-19" },
   { name: "planned for today", status: "open", priority: 1, planned_for: "2026-11-20" },
@@ -61,7 +61,7 @@ export const DAY_TODAY = [
   "due tonight",
   "in the Inbox, due today",
   "due today",
-  "waiting, due today",
+  "blocked, due today",
   "planned for today",
   "starred today in the backlog",
   "starred yesterday",
@@ -78,10 +78,10 @@ export const DAY_WEEK = [
 export const DAY_STARRED = ["starred today in the backlog", "starred yesterday"] as const;
 
 /** The statuses the space defines for the table: the defaults and one named like the Inbox. */
-export const DAY_STATUSES = ["open", "waiting", "review", "backlog", "inbox"] as const;
+export const DAY_STATUSES = ["open", "review", "blocked", "backlog", "inbox"] as const;
 
 /** What the active tasks count toward: the Inbox by its flag, else their status. */
 export const DAY_COUNTS = {
   inbox: 1,
-  statuses: { open: 11, waiting: 1, review: 0, backlog: 3, inbox: 1 },
+  statuses: { open: 11, review: 0, blocked: 1, backlog: 3, inbox: 1 },
 } as const;

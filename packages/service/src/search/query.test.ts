@@ -34,14 +34,14 @@ describe("[A3.5.search.parser] the query language", () => {
     expect(q.groups[1]?.[0]).toMatchObject({ type: "text", phrase: true, negated: false });
     expect(q.groups[4]?.[0]).toMatchObject({ type: "filter", key: "p", op: "<=", value: "2" });
     const second = parseQuery(
-      "-status:waiting is:overdue has:learnings source:jira:LUM-212 by:agent updated>-24h " +
+      "-status:blocked is:overdue has:learnings source:jira:LUM-212 by:agent updated>-24h " +
         "completed>2026-10-01 on:cwd id:M-14",
     );
     expect(second.groups.flat()).toHaveLength(9);
     expect(second.groups[0]?.[0]).toMatchObject({ key: "status", negated: true });
     expect(second.groups[3]?.[0]).toMatchObject({ key: "source", value: "jira:LUM-212" });
     expect(printQuery(second)).toBe(
-      "-status:waiting is:overdue has:learnings source:jira:LUM-212 by:agent updated>-24h " +
+      "-status:blocked is:overdue has:learnings source:jira:LUM-212 by:agent updated>-24h " +
         "completed>2026-10-01 on:cwd id:M-14",
     );
   });
@@ -83,8 +83,8 @@ describe("[A3.5.search.parser] the query language", () => {
     expect(refusal(() => parseQuery("proj:portal")).hint).toBe("Did you mean project?");
     expect(refusal(() => parseQuery("-projects:portal")).hint).toBe("Did you mean project?");
     expect(refusal(() => parseQuery("stat:open")).hint).toBe("Did you mean status?");
-    expect(refusal(() => parseQuery("is:inbx")).hint).toBe(
-      "Did you mean inbox? is: takes inbox, focus, overdue, bound, completed, archived, unwrapped.",
+    expect(refusal(() => parseQuery("is:nwe")).hint).toBe(
+      "Did you mean new? is: takes new, focus, overdue, bound, completed, archived, unwrapped.",
     );
   });
 
@@ -187,7 +187,7 @@ describe("[A3.5.search.parser] the query language", () => {
     expect(namesLifecycle(parseQuery("is:completed"))).toBe(true);
     expect(namesLifecycle(parseQuery("completed>2026-01-01"))).toBe(true);
     expect(namesLifecycle(parseQuery("-is:archived zone"))).toBe(false);
-    expect(namesLifecycle(parseQuery("is:inbox"))).toBe(false);
+    expect(namesLifecycle(parseQuery("is:new"))).toBe(false);
   });
 
   test("random strings parse or are refused as invalid_input, and parsed reads back the same", () => {

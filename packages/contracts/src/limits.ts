@@ -14,7 +14,7 @@ export const USER_LIMITS = {
   outcome: 4_096,
   sourceTitle: 300,
   url: 2_048,
-  waitingOn: 80,
+  blockedOn: 80,
 } as const;
 
 /**

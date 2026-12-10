@@ -232,8 +232,8 @@ export const prefsManage = defineEntry({
         prefs: [
           {
             key: "tasks.statuses",
-            value: ["open", "waiting", "review", "backlog"],
-            default: ["open", "waiting", "review", "backlog"],
+            value: ["open", "review", "blocked", "backlog"],
+            default: ["open", "review", "blocked", "backlog"],
             is_default: true,
             writable: false,
             fixed: true,

@@ -38,10 +38,10 @@ const NODES = treeOf(
 );
 const TASKS: TaskRow[] = [
   task({ inbox: true }),
-  task({ inbox: true, status: "waiting" }),
+  task({ inbox: true, status: "blocked" }),
   task({ status: "open", parent: "ar_a" }),
   task({ status: "open", parent: "pj_1" }),
-  task({ status: "waiting", parent: "ar_b" }),
+  task({ status: "blocked", parent: "ar_b" }),
   task({ status: "review" }),
   task({ status: "backlog", parent: "pj_1" }),
   task({ status: "someday" }),
@@ -51,7 +51,7 @@ describe("[A5.3.3.web.views] the sidebar's views and counts", () => {
   test("the status views and the Inbox are disjoint, and their counts add up", () => {
     const counts = viewCounts(TASKS);
     // A status of the space's own without a view ("someday") is in Open.
-    expect(counts).toEqual({ inbox: 2, open: 3, waiting: 1, review: 1, backlog: 1 });
+    expect(counts).toEqual({ inbox: 2, open: 3, blocked: 1, review: 1, backlog: 1 });
     // A task in the Inbox appears in no status view until triaged.
     for (const t of TASKS) {
       const holders = COUNTED.filter((view) => viewFilter(view)?.(t) === true);
@@ -75,7 +75,7 @@ describe("[A5.3.3.web.views] the sidebar's views and counts", () => {
       "today",
       "inbox",
       "open",
-      "waiting",
+      "blocked",
       "review",
       "backlog",
       "routines",
@@ -118,7 +118,7 @@ describe("[A5.3.3.web.views] the sidebar's views and counts", () => {
       today: { empty: false },
       inbox: { count: 2, empty: false },
       open: { count: 3, empty: false },
-      waiting: { count: 1, empty: false },
+      blocked: { count: 1, empty: false },
       review: { count: 0, empty: true },
       backlog: { count: 1, empty: false },
       routines: { empty: false },

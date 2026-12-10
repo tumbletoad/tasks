@@ -1010,14 +1010,14 @@ const STATUS_ORDER: Statement = {
   sql: "SELECT value, schema_ver FROM preferences WHERE key = 'tasks.statuses'",
   mode: "get",
 };
-/** A task counts once, as on the page: in the Inbox by its flag, else under its status (day.ts). */
+/** A task counts once, as on the page: as New by its flag, else under its status (day.ts). */
 const COUNTS: Statement = {
   sql:
     `SELECT t.status, count(*) AS n FROM main.tasks t ${TASK_NODE} WHERE t.lifecycle = 'active' ` +
     "AND n.deleted_at IS NULL AND t.inbox = 0 GROUP BY t.status",
   mode: "all",
 };
-const INBOX: Statement = {
+const NEW: Statement = {
   sql:
     `SELECT count(*) AS n FROM main.tasks t ${TASK_NODE} WHERE t.lifecycle = 'active' ` +
     "AND n.deleted_at IS NULL AND t.inbox = 1",
@@ -1040,18 +1040,18 @@ const SECTION_SQL: Readonly<Record<string, Statement>> = {
   review: {
     sql:
       ROW_SQL +
-      "((t.lifecycle = 'active' AND t.status = 'review') OR t.wrap_state = 'pending') " +
+      "t.lifecycle = 'active' AND t.status = 'review' " +
       `ORDER BY n.touched DESC ${SECTION_LIMIT}`,
     mode: "all",
   },
-  waiting: {
+  blocked: {
     sql:
       ROW_SQL +
-      "t.lifecycle = 'active' AND (t.status = 'waiting' OR t.waiting_on IS NOT NULL) " +
+      "t.lifecycle = 'active' AND t.status = 'blocked' " +
       `ORDER BY n.touched DESC ${SECTION_LIMIT}`,
     mode: "all",
   },
-  inbox: {
+  new: {
     sql: ROW_SQL + `t.lifecycle = 'active' AND t.inbox = 1 ORDER BY t.ref DESC ${SECTION_LIMIT}`,
     mode: "all",
   },
@@ -1308,7 +1308,7 @@ export async function readStatus(
 ): Promise<{
   space: SpaceFacts;
   statuses: { status: string; count: number }[];
-  inbox: number;
+  new: number;
   sections: {
     name: string;
     tasks: Record<string, unknown>[];
@@ -1335,7 +1335,7 @@ export async function readStatus(
       SPACE,
       STATUS_ORDER,
       COUNTS,
-      INBOX,
+      NEW,
       ...(options.bound === undefined ? [] : [BOUND]),
       ...(options.here === undefined ? [] : [HERE_TASKS]),
       ...(day ? [DAY_CANDIDATES] : []),
@@ -1351,7 +1351,7 @@ export async function readStatus(
       bound: options.bound ?? null,
     },
   );
-  const [space, order, counts, inbox, ...rest] = results;
+  const [space, order, counts, fresh, ...rest] = results;
   const boundRow = options.bound === undefined ? undefined : rest.shift();
   const here = options.here === undefined ? [] : ((rest.shift() ?? []) as Row[]);
   const days = day ? daySections((rest.shift() ?? []) as Row[], clock) : undefined;
@@ -1390,7 +1390,7 @@ export async function readStatus(
   return {
     space: facts,
     statuses: keys.map((status) => ({ status, count: byStatus.get(status) ?? 0 })),
-    inbox: Number((inbox as Row | null)?.["n"] ?? 0),
+    new: Number((fresh as Row | null)?.["n"] ?? 0),
     sections,
     here,
     bound:

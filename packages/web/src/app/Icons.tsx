@@ -47,7 +47,7 @@ const VIEW_SHAPES: Readonly<Record<View, ReactNode>> = {
     </>
   ),
   // Hourglass.
-  waiting: (
+  blocked: (
     <>
       <path d="M6 3h12M6 21h12" />
       <path d="M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9s10 4 10 9" />

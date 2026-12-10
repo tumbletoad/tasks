@@ -168,11 +168,11 @@ describe("[A5.3.6.web.render-row] renderRow, one case per view", () => {
     expect(under.description.map(say)).not.toContain("Lumen Health › Import the CSV");
   });
 
-  test("Today: a waiting task carries its person's chip", () => {
+  test("Today: a blocked task carries its person's chip", () => {
     const photos = task({
       title: "New product photos",
-      status: "waiting",
-      waiting_on: "Tom Haas",
+      status: "blocked",
+      blocked_on: "Tom Haas",
       priority: 4,
     });
     const r = read(renderRow(row(photos, BRIGHTSIDE), ctx("today", "flat")));
@@ -181,7 +181,7 @@ describe("[A5.3.6.web.render-row] renderRow, one case per view", () => {
     expect(r.priority).toBeUndefined();
     expect(r.description).toEqual([
       "Brightside Bikes",
-      "waiting on Tom Haas",
+      "blocked on Tom Haas",
       "created Wednesday 11 November",
     ]);
   });
@@ -210,14 +210,14 @@ describe("[A5.3.6.web.render-row] renderRow, one case per view", () => {
     expect(later.starred).toBe(false);
   });
 
-  test("Waiting, under person labels: no chip, the due column shows the due date", () => {
+  test("Blocked, under person labels: no chip, the due column shows the due date", () => {
     const photos = task({
       title: "New product photos",
-      status: "waiting",
-      waiting_on: "Tom Haas",
+      status: "blocked",
+      blocked_on: "Tom Haas",
       due_date: "2026-11-20",
     });
-    const r = read(renderRow(row(photos, BRIGHTSIDE), ctx("waiting", "person")));
+    const r = read(renderRow(row(photos, BRIGHTSIDE), ctx("blocked", "person")));
     expect(r).toMatchObject({
       chip: undefined,
       due: "20 Nov",
@@ -225,38 +225,38 @@ describe("[A5.3.6.web.render-row] renderRow, one case per view", () => {
     });
   });
 
-  test("Waiting: the age is the time spent waiting, from when the wait began", () => {
+  test("Blocked: the age is the time spent blocked, from when the block began", () => {
     const photos = task({
       title: "New product photos",
-      status: "waiting",
-      waiting_on: "Tom Haas",
+      status: "blocked",
+      blocked_on: "Tom Haas",
       created_at: daysAgo(100),
     });
     const model = renderRow(
-      row(photos, { ...BRIGHTSIDE, waitingSince: daysAgo(3) }),
-      ctx("waiting", "person"),
+      row(photos, { ...BRIGHTSIDE, blockedSince: daysAgo(3) }),
+      ctx("blocked", "person"),
     );
     expect(say(model.age?.text)).toBe("3d");
-    expect(say(model.age?.tip)).toBe("Waiting since Monday 9 November");
-    expect(model.description.map(say)).toContain("waiting since Monday 9 November");
+    expect(say(model.age?.tip)).toBe("Blocked since Monday 9 November");
+    expect(model.description.map(say)).toContain("blocked since Monday 9 November");
     // Other views keep the task's own age.
     const open = renderRow(
-      row(photos, { ...BRIGHTSIDE, waitingSince: daysAgo(3) }),
+      row(photos, { ...BRIGHTSIDE, blockedSince: daysAgo(3) }),
       ctx("today", "flat"),
     );
     expect(say(open.age?.text)).toBe("3mo");
-    // Until the page gets the wait's start, the Waiting row says plainly that it shows the creation.
-    const unknown = renderRow(row(photos, BRIGHTSIDE), ctx("waiting", "person"));
+    // Until the page gets the wait's start, the Blocked row says plainly that it shows the creation.
+    const unknown = renderRow(row(photos, BRIGHTSIDE), ctx("blocked", "person"));
     expect(say(unknown.age?.tip)).toBe("Created Tuesday 4 August");
   });
 
-  test("Waiting without person labels: the person's chip stays", () => {
-    const photos = task({ title: "New product photos", status: "waiting", waiting_on: "Tom Haas" });
-    const model = renderRow(row(photos, BRIGHTSIDE), ctx("waiting", "area"));
+  test("Blocked without person labels: the person's chip stays", () => {
+    const photos = task({ title: "New product photos", status: "blocked", blocked_on: "Tom Haas" });
+    const model = renderRow(row(photos, BRIGHTSIDE), ctx("blocked", "area"));
     expect(say(model.chip?.text)).toBe("Tom Haas");
     expect(model.chip?.person).toBe(true);
-    // A waiting task with nobody named: the status view already says waiting.
-    const nobody = renderRow(row(task({ title: "X", status: "waiting" })), ctx("waiting", "area"));
+    // A blocked task with nobody named: the status view already says blocked.
+    const nobody = renderRow(row(task({ title: "X", status: "blocked" })), ctx("blocked", "area"));
     expect(nobody.chip).toBeUndefined();
   });
 
@@ -274,10 +274,10 @@ describe("[A5.3.6.web.render-row] renderRow, one case per view", () => {
 
   test("An area view, under project labels: status chips on rows that are not open", () => {
     const area = ctx("area", "project");
-    const chips = ["open", "waiting", "review", "backlog", "someday"].map((status) =>
+    const chips = ["open", "review", "blocked", "backlog", "someday"].map((status) =>
       say(renderRow(row(task({ title: status, status }), LUMEN), area).chip?.text),
     );
-    expect(chips).toEqual([undefined, "Waiting", "Review", "Backlog", "someday"]);
+    expect(chips).toEqual([undefined, "Review", "Blocked", "Backlog", "someday"]);
     const r = renderRow(row(task({ title: "x", status: "review" }), LUMEN), area);
     expect(r.prefix).toBeUndefined();
     expect(r.chip?.kind).toBe("review");
@@ -293,8 +293,8 @@ describe("[A5.3.6.web.render-row] renderRow, one case per view", () => {
     const exit = renderRow(row(capture), ctx("inbox", "flat")).move;
     expect([exit?.kind, say(exit?.text)]).toEqual(["triage", "Move to Open"]);
     // It names the status the task leaves the Inbox with: the one the person chose.
-    const waiting = task({ title: "Confirm the slot", inbox: true, status: "waiting" });
-    expect(say(renderRow(row(waiting), ctx("inbox", "flat")).move?.text)).toBe("Move to Waiting");
+    const blocked = task({ title: "Confirm the slot", inbox: true, status: "blocked" });
+    expect(say(renderRow(row(blocked), ctx("inbox", "flat")).move?.text)).toBe("Move to Blocked");
     const docs = task({ title: "Check the docs", status: "review" });
     const back = renderRow(row(docs, LUMEN), ctx("review", "flat")).move;
     expect([back?.kind, say(back?.text)]).toEqual(["reopen", "Back to open"]);
@@ -428,9 +428,9 @@ describe("[A5.3.6.web.row-columns] renderRow's columns", () => {
     expect(due({ due_at: Date.UTC(2026, 10, 12, 23, 30) }).text).toBe("Tomorrow");
   });
 
-  test("without a due date the column is empty, on a waiting row too", () => {
+  test("without a due date the column is empty, on a blocked row too", () => {
     expect(due({}).text).toBeUndefined();
-    expect(due({ status: "waiting" }).text).toBeUndefined();
+    expect(due({ status: "blocked" }).text).toBeUndefined();
   });
 
   test("a day filter that implies the due date leaves the column empty", () => {

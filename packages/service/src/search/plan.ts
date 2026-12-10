@@ -435,7 +435,7 @@ function filterCondition(term: FilterTerm, ctx: PlanContext, b: Binder): string 
       return instantCondition(UPDATED, term, ctx, b);
     case "is":
       switch (value) {
-        case "inbox":
+        case "new":
           return "t.inbox = 1";
         case "focus":
           // Starred for today or a day before, as the Focus view shows it.
@@ -616,7 +616,7 @@ const shownRows = (kind: "task" | Presented): string =>
   `${lifecycleOf(kind, "n", "t")} AS lifecycle, ` +
   "t.status, t.inbox, t.priority, t.effort, " +
   `${kind === "routine" ? ROUTINE_DUE : "t.due_date, t.due_at, t.due_tz"}, ` +
-  "t.planned_for, NULL AS owner, t.focus_on, t.waiting_on, t.source_at, t.completed_at, t.completed_by, t.outcome, t.archived_reason, " +
+  "t.planned_for, NULL AS owner, t.focus_on, t.blocked_on, t.source_at, t.completed_at, t.completed_by, t.outcome, t.archived_reason, " +
   `t.wrap_state, t.reviewed_at, n.touched, ${kind === "project" ? "n.version" : "max(n.version, t.version)"} AS version, ` +
   "n.deleted_at, n.deleted_by, n.created_at, n.created_by, " +
   `${kind === "project" ? "n" : "t"}.created_seq, ${FIELD_SEQS("fp")} AS fp, ` +

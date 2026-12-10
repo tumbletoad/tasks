@@ -32,7 +32,7 @@ interface Digest {
     readonly under?: string;
     readonly focus: boolean;
     readonly status: string;
-    readonly waiting_on?: string;
+    readonly blocked_on?: string;
     readonly inbox: boolean;
   };
 }
@@ -128,12 +128,12 @@ test.describe("[A7.3.12.m5-10.e2e.capture] A capture shows its shortcuts before 
     await expect(page.locator("main b")).toHaveCount(0);
 
     await field.fill(`Signed lease ${word} @Ana`);
-    await expect(panel(page).getByRole("listitem")).toHaveText(["Waiting on Ana"]);
+    await expect(panel(page).getByRole("listitem")).toHaveText(["Blocked on Ana"]);
     await field.press("Enter");
-    await expect(toast(page)).toHaveText("Added to Waiting");
+    await expect(toast(page)).toHaveText("Added to Blocked");
     expect(await taskTitled(world, word, `Signed lease ${word}`)).toMatchObject({
-      status: "waiting",
-      waiting_on: "Ana",
+      status: "blocked",
+      blocked_on: "Ana",
       inbox: false,
     });
   });
@@ -753,8 +753,8 @@ test.describe("[A7.3.12.m5-10.e2e.screens] The capture and the search in both th
       {
         title: `Ask about ${word} rootstock`,
         under: "lumen",
-        status: "waiting",
-        waiting_on: "Ana Reyes",
+        status: "blocked",
+        blocked_on: "Ana Reyes",
         inbox: false,
       },
       { title: `Plant ${word} whips`, under: "home", priority: 3 },

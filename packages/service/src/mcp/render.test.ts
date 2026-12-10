@@ -140,9 +140,9 @@ describe("[A3.3.2.5.mcp.result-budget] every tool's text fits its result budget"
         status: `${long(38, "s")}${String(n)}`,
         count: 999_999,
       })),
-      inbox: 999_999,
+      new: 999_999,
     };
-    status["sections"] = ["today", "week", "review", "waiting", "inbox", "changes"].map((name) => ({
+    status["sections"] = ["today", "week", "new", "review", "blocked", "changes"].map((name) => ({
       name,
       tasks: Array.from({ length: 8 }, (_, n) => row(n + 100, cjk(200))),
       total: 8,
@@ -254,7 +254,7 @@ describe("[A3.3.2.5.mcp.result-budget] every tool's text fits its result budget"
       "priority",
       "effort",
       "due",
-      "waiting_on",
+      "blocked_on",
       "under",
       "folder",
       "focus",
@@ -627,7 +627,7 @@ describe("[A3.3.10.mcp.framing] stored text and editable names appear only insid
   test("every editable name and stored text, in every tool's result and in errors", () => {
     const status = example("space.status", 0);
     status["space"] = { ...(status["space"] as Json), name: INJECTION };
-    status["counts"] = { statuses: [{ status: INJECTION, count: 1 }], inbox: 0 };
+    status["counts"] = { statuses: [{ status: INJECTION, count: 1 }], new: 0 };
     status["here"] = [
       {
         ...row(14, INJECTION),
@@ -649,7 +649,7 @@ describe("[A3.3.10.mcp.framing] stored text and editable names appear only insid
       status: INJECTION,
       effort: INJECTION,
       under: INJECTION,
-      waiting_on: INJECTION,
+      blocked_on: INJECTION,
       outcome: INJECTION,
     });
     task["notes"] = [

@@ -201,18 +201,18 @@ test.describe("[A7.3.12.new-task.e2e.draft] What a person typed or set in the ne
     await showsSpace(page, world.mira.name);
     const win = newWindow(page);
     await page.locator('[data-part="top-new"]').click();
-    await choose(win, "status", "Waiting");
-    await win.locator('[data-part="new-waiting"]').fill("Ana");
+    await choose(win, "status", "Blocked");
+    await win.locator('[data-part="new-blocked"]').fill("Ana");
     await page.keyboard.press("Escape");
     await expect(win).toHaveCount(0);
     await page.locator('[data-part="top-new"]').click();
-    await expect(chip(win, "status")).toHaveText("Waiting");
-    await expect(win.locator('[data-part="new-waiting"]')).toHaveValue("Ana");
+    await expect(chip(win, "status")).toHaveText("Blocked");
+    await expect(win.locator('[data-part="new-blocked"]')).toHaveValue("Ana");
     // Discard has an Undo.
     await win.locator('[data-part="new-discard"]').click();
-    await expect(win.locator('[data-part="new-waiting"]')).toHaveCount(0);
+    await expect(win.locator('[data-part="new-blocked"]')).toHaveCount(0);
     await page.locator('[data-part="toast-action"]').click();
-    await expect(win.locator('[data-part="new-waiting"]')).toHaveValue("Ana");
+    await expect(win.locator('[data-part="new-blocked"]')).toHaveValue("Ana");
     await win.locator('[data-part="new-discard"]').click();
     await page.keyboard.press("Escape");
     await expect(win).toHaveCount(0);

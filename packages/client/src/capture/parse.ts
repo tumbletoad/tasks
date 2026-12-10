@@ -72,7 +72,7 @@ export type Chip =
       /** From the view the person is in, not from the text. */
       readonly fromView?: true;
     })
-  | (Span & { readonly kind: "waiting"; readonly who: string })
+  | (Span & { readonly kind: "blocked"; readonly who: string })
   | (Span & { readonly kind: "star" })
   /** A schedule in words: the capture is a routine you do. `rule` is its stored form. */
   | (Span & { readonly kind: "repeat"; readonly rule: string });
@@ -89,7 +89,7 @@ export interface CaptureDraft {
   readonly effort?: string;
   readonly due?: string;
   readonly status?: string;
-  readonly waiting_on?: string;
+  readonly blocked_on?: string;
   readonly focus?: true;
   /** A routine's schedule in the words typed: `task.add`'s `repeat`. */
   readonly repeat?: string;
@@ -466,7 +466,7 @@ export function parseCapture(text: string, ctx: CaptureContext): Capture {
     const person = PERSON.exec(word.text);
     if (person !== null) {
       const who = person[1] ?? "";
-      if (one({ kind: "waiting", key: keyOf("waiting", s.text), ...s, who })) continue;
+      if (one({ kind: "blocked", key: keyOf("blocked", s.text), ...s, who })) continue;
     }
     const group = treeGroupOf(
       word.text,
@@ -537,8 +537,8 @@ function draftOf(title: string, chips: readonly Chip[]): CaptureDraft {
       case "star":
         draft.focus = true;
         break;
-      case "waiting":
-        draft = { ...draft, status: "waiting", waiting_on: chip.who, inbox: false };
+      case "blocked":
+        draft = { ...draft, status: "blocked", blocked_on: chip.who, inbox: false };
         break;
       case "repeat":
         draft.repeat = chip.text;

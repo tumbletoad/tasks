@@ -22,7 +22,7 @@ export type Field =
   | "priority"
   | "effort"
   | "due"
-  | "waiting_on"
+  | "blocked_on"
   | "under"
   | "focus";
 
@@ -65,7 +65,7 @@ type Source =
   | { readonly kind: "due"; readonly date?: string; readonly words?: string }
   | { readonly kind: "status"; readonly status: string }
   | { readonly kind: "inbox"; readonly status: string }
-  | { readonly kind: "waiting"; readonly person?: string }
+  | { readonly kind: "blocked"; readonly person?: string }
   | {
       readonly kind: "grouping";
       readonly area: Named;
@@ -176,11 +176,12 @@ export function dueChange(date: string | undefined, words: Words | undefined): C
       };
 }
 
+/** A status chosen: the task is no longer New, as the writer has it. */
 export function statusChange(status: string): Change {
   return {
     fields: ["status"],
     set: { status },
-    overlay: { set: { status } },
+    overlay: { set: { status, inbox: false } },
     said: { id: "toast.status", values: { value: statusWords(status) } },
     shown: statusWords(status),
     source: { kind: "status", status },
@@ -188,8 +189,8 @@ export function statusChange(status: string): Change {
 }
 
 /**
- * Out of the Inbox, with the status the task has: a task the person set to Waiting is filed as
- * Waiting. The status is only the toast's word.
+ * Out of the Inbox, with the status the task has: a task the person set to Blocked is filed as
+ * Blocked. The status is only the toast's word.
  */
 export function triageChange(status: string): Change {
   return {
@@ -202,23 +203,23 @@ export function triageChange(status: string): Change {
   };
 }
 
-export function waitingChange(person: string | undefined): Change {
+export function blockedChange(person: string | undefined): Change {
   return person === undefined
     ? {
-        fields: ["waiting_on"],
-        clear: ["waiting_on"],
-        overlay: { set: {}, clear: ["waiting_on"] },
-        said: { id: "toast.waitingCleared" },
+        fields: ["blocked_on"],
+        clear: ["blocked_on"],
+        overlay: { set: {}, clear: ["blocked_on"] },
+        said: { id: "toast.blockedCleared" },
         shown: none,
-        source: { kind: "waiting" },
+        source: { kind: "blocked" },
       }
     : {
-        fields: ["waiting_on"],
-        set: { waiting_on: person },
-        overlay: { set: { waiting_on: person } },
-        said: { id: "toast.waiting", values: { value: person } },
+        fields: ["blocked_on"],
+        set: { blocked_on: person },
+        overlay: { set: { blocked_on: person } },
+        said: { id: "toast.blocked", values: { value: person } },
         shown: plain(person),
-        source: { kind: "waiting", person },
+        source: { kind: "blocked", person },
       };
 }
 
@@ -292,9 +293,9 @@ export function changeTo(field: string, value: unknown): Change | undefined {
     case "effort":
       if (value === null) return effortChange(undefined);
       return typeof value === "string" && value !== "" ? effortChange(value) : undefined;
-    case "waiting_on":
-      if (value === null) return waitingChange(undefined);
-      return typeof value === "string" && value !== "" ? waitingChange(value) : undefined;
+    case "blocked_on":
+      if (value === null) return blockedChange(undefined);
+      return typeof value === "string" && value !== "" ? blockedChange(value) : undefined;
     case "focus":
       // The star's value is its day; putting it back stars the task for today.
       if (value === null) return starChange(false, "");
@@ -408,9 +409,9 @@ export function changeOf(source: unknown): Change | undefined {
         : undefined;
     case "inbox":
       return text(s["status"], 40) ? triageChange(s["status"]) : undefined;
-    case "waiting":
-      if (s["person"] === undefined) return waitingChange(undefined);
-      return text(s["person"], 300) ? waitingChange(s["person"]) : undefined;
+    case "blocked":
+      if (s["person"] === undefined) return blockedChange(undefined);
+      return text(s["person"], 300) ? blockedChange(s["person"]) : undefined;
     case "grouping": {
       const area = namedOf(s["area"]);
       const project = s["project"] === undefined ? undefined : namedOf(s["project"]);

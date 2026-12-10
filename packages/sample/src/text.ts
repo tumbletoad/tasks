@@ -68,7 +68,7 @@ export const OUTCOMES = [
   "Dropped: no longer needed.",
 ];
 
-export const STATUSES = ["open", "open", "waiting", "review", "backlog"];
+export const STATUSES = ["open", "open", "blocked", "review", "backlog"];
 // S, M and L: three of the levels a space starts with.
 export const EFFORTS = [null, ...EFFORT_LEVELS.slice(1, 4).map((level) => level.key)];
 export const LOG_KINDS = ["progress", "evidence", "decision", "question"] as const;

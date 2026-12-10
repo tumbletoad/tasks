@@ -295,8 +295,8 @@ test.describe("[A7.3.12.m5-04.e2e.today] Today: its date, its numbers and its se
       await expect(row(page, deposit)).toHaveCount(0);
       await page.goBack();
     });
-    await numbers.getByRole("link", { name: /^Waiting on others: / }).click();
-    await expect(page).toHaveURL(/\/waiting$/);
+    await numbers.getByRole("link", { name: /^Blocked: / }).click();
+    await expect(page).toHaveURL(/\/blocked$/);
   });
 
   test("screenshots in Sumi and Washi at 1,440 and 390 px, axe clean, no horizontal scroll", async ({

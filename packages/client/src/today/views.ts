@@ -2,10 +2,10 @@
 // the counts are unit tests. Today's numbers are `dayNumbersOf`, its sections `todayOf`; each status
 // view's grouping is `VIEW_LIST`.
 //
-// - Status views are disjoint: Inbox holds the tasks with the inbox flag, and Open, Waiting,
+// - Status views are disjoint: Inbox holds the tasks with the inbox flag, and Open, Blocked,
 //   Review and Backlog hold the other active tasks by status (Open also a status with no view of
 //   its own). So the counts add up, and every open task is in one view.
-// - Counts appear on Inbox, Open, Waiting, Review and Backlog only, and only in the sidebar.
+// - Counts appear on Inbox, Open, Blocked, Review and Backlog only, and only in the sidebar.
 // - Every view is always in the sidebar, in its fixed place, whatever it holds.
 // - Completed, Agents, Activity and the Trash read data the live store does not hold (completed and
 //   removed tasks are never in it): Completed and the Trash are paged queries, Agents the tab's
@@ -34,7 +34,7 @@ export const VIEWS = [
   "today",
   "inbox",
   "open",
-  "waiting",
+  "blocked",
   "review",
   "backlog",
   "routines",
@@ -49,14 +49,14 @@ export type View = (typeof VIEWS)[number];
 /** The landing view of a space: Today, a preference later. */
 export const LANDING: View = "today";
 
-export const COUNTED = ["inbox", "open", "waiting", "review", "backlog"] as const;
+export const COUNTED = ["inbox", "open", "blocked", "review", "backlog"] as const;
 export type CountedView = (typeof COUNTED)[number];
 
 export const VIEW_LABEL: { readonly [V in View]: `nav.${V}` } = {
   today: "nav.today",
   inbox: "nav.inbox",
   open: "nav.open",
-  waiting: "nav.waiting",
+  blocked: "nav.blocked",
   review: "nav.review",
   backlog: "nav.backlog",
   routines: "nav.routines",
@@ -82,15 +82,15 @@ export function countedViewOf(task: TaskRow): CountedView {
   return status === null ? "inbox" : (STATUS_VIEWS.find((view) => view === status) ?? "open");
 }
 
-/** The views of the default statuses (`tasks.statuses`: open, waiting, review, backlog). */
-const STATUS_VIEWS = ["open", "waiting", "review", "backlog"] as const;
+/** The views of the default statuses (`tasks.statuses`: open, blocked, review, backlog). */
+const STATUS_VIEWS = ["open", "blocked", "review", "backlog"] as const;
 
 /** The sidebar's counts, from the open tasks. */
 export function viewCounts(tasks: Iterable<TaskRow>): Readonly<Record<CountedView, number>> {
   const counts: Record<CountedView, number> = {
     inbox: 0,
     open: 0,
-    waiting: 0,
+    blocked: 0,
     review: 0,
     backlog: 0,
   };
@@ -156,7 +156,7 @@ export type Grouping =
   | "area"
   /** Project labels inside one area (the area view). */
   | "project"
-  /** Person labels (Waiting). */
+  /** Person labels (Blocked). */
   | "person";
 
 /** How a status view lists what it holds, and the line it shows when it holds nothing. */
@@ -174,7 +174,7 @@ export const VIEW_LIST: Readonly<Record<CountedView, ViewList>> = {
   // Area headings, then project labels.
   open: { grouping: "area", group: groupTasks, empty: "view.empty.open" },
   // By the person waited on, who is the group's heading.
-  waiting: { grouping: "person", group: personGroups, empty: "view.empty.waiting" },
+  blocked: { grouping: "person", group: personGroups, empty: "view.empty.blocked" },
   // Flat, newest first.
   review: { grouping: "flat", group: flatGroups, empty: "view.empty.review" },
   backlog: { grouping: "area", group: groupTasks, empty: "view.empty.backlog" },
@@ -286,8 +286,8 @@ export interface DayNumbers {
   readonly dueToday: number;
   /** The routines you do that Today shows whose time is today. */
   readonly dueRoutines: number;
-  /** What the Waiting view lists. */
-  readonly waiting: number;
+  /** What the Blocked view lists. */
+  readonly blocked: number;
 }
 
 export function dayNumbersOf(
@@ -301,15 +301,15 @@ export function dayNumbersOf(
   const dueRoutines = shown.filter((r) => dueDayOf(r, clock) === clock.today).length;
   let late = 0;
   let dueToday = 0;
-  let waiting = 0;
+  let blocked = 0;
   for (const task of tasks) {
     if (task.lifecycle !== "active") continue;
     const due = dueDayOf(task, clock);
     if (due !== undefined && due < clock.today) late += 1;
     else if (due === clock.today) dueToday += 1;
-    if (countedViewOf(task) === "waiting") waiting += 1;
+    if (countedViewOf(task) === "blocked") blocked += 1;
   }
-  return { late, lateRoutines, dueToday, dueRoutines, waiting };
+  return { late, lateRoutines, dueToday, dueRoutines, blocked };
 }
 
 /** The first day of the week `today` is in: Monday. */

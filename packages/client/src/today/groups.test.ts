@@ -72,7 +72,7 @@ describe("[A5.3.5.web.groups] open tasks by area and project", () => {
   test("inside a group, open first and backlog last; every task appears exactly once", () => {
     const tasks = [
       task({ title: "Later", parent: "a_home", status: "backlog" }),
-      task({ title: "Waits", parent: "a_home", status: "waiting" }),
+      task({ title: "Waits", parent: "a_home", status: "blocked" }),
       task({ title: "Now", parent: "a_home", status: "open" }),
       task({ title: "Unknown project", parent: "p_gone" }),
       task({ title: "Unknown area", parent: "a_gone", inbox: true }),
@@ -224,7 +224,7 @@ describe("[S2.nav.tree] the side menu's tree and a project's groups, at any dept
 
   test("a project's own tasks first under no heading, then each project below it as a group of all it holds", () => {
     const tasks = [
-      task({ title: "Store the zone", parent: "n_lumen", status: "waiting" }),
+      task({ title: "Store the zone", parent: "n_lumen", status: "blocked" }),
       task({ title: "Fix time zones", parent: "n_lumen" }),
       task({ title: "Login copy", parent: "n_login" }),
       task({ title: "Portal plan", parent: "n_portal" }),

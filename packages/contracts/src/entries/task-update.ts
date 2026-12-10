@@ -33,7 +33,7 @@ export const CLEARABLE = [
   "priority",
   "effort",
   "due",
-  "waiting_on",
+  "blocked_on",
   "folder",
   "focus",
 ] as const;
@@ -44,17 +44,19 @@ export const TaskUpdateInput = z.strictObject({
     .strictObject({
       title: TitleInput.describe("Title: read skill writing-tasks first").optional(),
       brief: BriefInput.describe("One line: what the task is now").optional(),
-      status: safeLine(40).describe("A status of the space").optional(),
+      status: safeLine(40).describe("open, review, blocked or backlog; it ends New").optional(),
       inbox: z
         .boolean()
-        .describe('Flag for the Inbox, left where it is; under "space" moves it out')
+        .describe('New, for the user to sort; left where it is; under "space" ends it')
         .optional(),
       priority: Priority.describe("1 highest, 4 none").optional(),
       effort: safeLine(EFFORT_KEY_MAX)
         .describe("A size of the space: read skill sizing-effort first")
         .optional(),
       due: safeLine(40).describe("ISO date or phrase: fri, +3d").optional(),
-      waiting_on: safeLine(USER_LIMITS.waitingOn).describe("Who or what it waits on").optional(),
+      blocked_on: safeLine(USER_LIMITS.blockedOn)
+        .describe("Who or what blocks it; give status blocked with it")
+        .optional(),
       under: UnderInput.describe(
         'Move: project path or ID, "space", or a task to be a subtask of (alone)',
       ).optional(),

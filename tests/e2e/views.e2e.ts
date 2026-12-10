@@ -4,7 +4,7 @@
 // Verify line: counts add up across disjoint views (also a property test,
 // `A5.3.5.web.counts-add-up`), no view has a heading element that names it, and a task that starts
 // to match Completed appears there. Also: every sidebar view in its fixed place when it is empty,
-// Waiting by person, Inbox's and Review's visible moves, the area view by project, and screenshots
+// Blocked by person, Inbox's and Review's visible moves, the area view by project, and screenshots
 // with axe in Sumi and Washi at 1,440 and 390 px. The world's other tests add tasks of their own,
 // so the assertions name this test's tasks, never a whole list.
 import { expect, type Page } from "@playwright/test";
@@ -27,7 +27,7 @@ const VIEWS = [
   "Today",
   "Inbox",
   "Open",
-  "Waiting",
+  "Blocked",
   "Review",
   "Backlog",
   "Routines",
@@ -76,16 +76,16 @@ test.describe("[A7.3.12.m5-05.e2e.views] the status views, the area view, Comple
       {
         title: `New product photos (${tag})`,
         under: "home",
-        status: "waiting",
-        waiting_on: person,
+        status: "blocked",
+        blocked_on: person,
       },
       {
         title: `Invoice for the van (${tag})`,
         under: "lumen",
-        status: "waiting",
-        waiting_on: person,
+        status: "blocked",
+        blocked_on: person,
       },
-      { title: `Signed contract (${tag})`, status: "waiting", waiting_on: `Ana Reyes (${tag})` },
+      { title: `Signed contract (${tag})`, status: "blocked", blocked_on: `Ana Reyes (${tag})` },
       { title: `Call the plumber (${tag})`, inbox: true },
       {
         title: `Docs migration (${tag})`,
@@ -108,7 +108,7 @@ test.describe("[A7.3.12.m5-05.e2e.views] the status views, the area view, Comple
     }
     await watchViolations(page);
 
-    // The sidebar of a space whose Waiting, Review and Backlog are empty: every view is there, in
+    // The sidebar of a space whose Blocked, Review and Backlog are empty: every view is there, in
     // its fixed order, an empty one without a count and named so.
     await open(page, world, "today", world.studio);
     const links = sidebar(page).locator("a[data-view]");
@@ -127,8 +127,8 @@ test.describe("[A7.3.12.m5-05.e2e.views] the status views, the area view, Comple
     await expect(page.locator("main")).toContainText("Backlog is empty.", { timeout: SLOW_MS });
     await noViewHeading(page, "Backlog");
 
-    // Waiting: grouped by the person, who names the group; the row repeats no chip.
-    await open(page, world, "waiting");
+    // Blocked: grouped by the person, who names the group; the row repeats no chip.
+    await open(page, world, "blocked");
     const tom = page.getByRole("group", { name: person, exact: true });
     await expect(tom.locator(`li[data-task="${photos}"]`)).toBeVisible({ timeout: SLOW_MS });
     await expect(tom.locator(`li[data-task="${invoice}"]`)).toBeVisible();
@@ -138,14 +138,14 @@ test.describe("[A7.3.12.m5-05.e2e.views] the status views, the area view, Comple
         .getByRole("group", { name: `Ana Reyes (${tag})`, exact: true })
         .locator(`li[data-task="${other}"]`),
     ).toBeVisible();
-    await noViewHeading(page, "Waiting");
+    await noViewHeading(page, "Blocked");
 
     // The counts add up: each view lists exactly its sidebar count, each task in one view.
     const seen = new Map<string, string>();
     for (const [view, name] of [
       ["inbox", "Inbox"],
       ["open", "Open"],
-      ["waiting", "Waiting"],
+      ["blocked", "Blocked"],
       ["review", "Review"],
       ["backlog", "Backlog"],
     ] as const) {
@@ -300,7 +300,7 @@ test.describe("[A7.3.12.e2e.sidebar-fixed] every entry of the side menu keeps it
         items.map((item) => item.querySelector("span")?.textContent ?? ""),
       ),
     ).toEqual(VIEWS);
-    for (const view of ["inbox", "open", "waiting", "review", "backlog"]) {
+    for (const view of ["inbox", "open", "blocked", "review", "backlog"]) {
       const link = sidebar(page).locator(`a[data-view="${view}"]`);
       await expect(link).toHaveAttribute("data-empty", "true");
       await expect(link).toHaveAttribute("aria-label", /, no tasks$/);
@@ -348,21 +348,21 @@ test.describe("[A7.3.12.e2e.sidebar-fixed] every entry of the side menu keeps it
 });
 
 test.describe("[A7.3.12.m5-05.e2e.screens] the views in both themes at 1,440 and 390 px", () => {
-  test("screenshots of Waiting, Completed, an area view and the sidebar with empty views, axe clean, no horizontal scroll", async ({
+  test("screenshots of Blocked, Completed, an area view and the sidebar with empty views, axe clean, no horizontal scroll", async ({
     browser,
     world,
   }) => {
     const tag = `${test.info().project.name}-screens`;
-    const [waiting, done] = await add(world, [
+    const [blocked, done] = await add(world, [
       {
         title: `New product photos (${tag})`,
         under: "home",
-        status: "waiting",
-        waiting_on: `Tom Haas (${tag})`,
+        status: "blocked",
+        blocked_on: `Tom Haas (${tag})`,
       },
       { title: `File the VAT return (${tag})`, under: "home", priority: 2 },
     ]);
-    if (waiting === undefined || done === undefined) throw new Error("the tasks were not added");
+    if (blocked === undefined || done === undefined) throw new Error("the tasks were not added");
     await world.op(world.mira.id, "task.finish", {
       task: done,
       outcome: `Filed on time (${tag}).`,
@@ -378,7 +378,7 @@ test.describe("[A7.3.12.m5-05.e2e.screens] the views in both themes at 1,440 and
       try {
         const page = await context.newPage();
         for (const [name, path, ref] of [
-          ["waiting", "waiting", waiting],
+          ["blocked", "blocked", blocked],
           ["completed", "completed", done],
           ["area", `project/${areaId}`, undefined],
         ] as const) {
@@ -405,7 +405,7 @@ test.describe("[A7.3.12.m5-05.e2e.screens] the views in both themes at 1,440 and
           await picture(page, `views-${name}-${theme}-390.png`, { fullPage: true });
         }
 
-        // The sidebar of a space whose Open, Waiting, Review and Backlog are empty: every entry in
+        // The sidebar of a space whose Open, Blocked, Review and Backlog are empty: every entry in
         // its place, the empty ones quieter; at 390 px the same entries in the drawer.
         await page.setViewportSize({ width: 1440, height: 1000 });
         await open(page, world, "today", world.studio);

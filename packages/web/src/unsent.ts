@@ -424,7 +424,7 @@ export function keepNewTitle(
  * Reply.tsx). Each is kept under its owner's ID: the task's, the page's or the node's.
  */
 export type TextPart =
-  | "waiting_on"
+  | "blocked_on"
   | `${"n" | "l"}${number}`
   | "title"
   | "brief"
@@ -436,7 +436,7 @@ export type TextPart =
   | `reply_${string}`;
 
 const PART =
-  /^(?:waiting_on|[nl][1-9][0-9]{0,5}|title|brief|body|description|for_agents|words|schedule|reply_ru_[0-9a-z]{26})$/u;
+  /^(?:blocked_on|[nl][1-9][0-9]{0,5}|title|brief|body|description|for_agents|words|schedule|reply_ru_[0-9a-z]{26})$/u;
 
 const isTextPart = (value: string): value is TextPart => PART.test(value);
 
@@ -573,7 +573,7 @@ const FIELDS: ReadonlySet<string> = new Set<Field>([
   "priority",
   "effort",
   "due",
-  "waiting_on",
+  "blocked_on",
   "under",
   "focus",
 ]);

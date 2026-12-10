@@ -1,7 +1,7 @@
 /*
  * Today's day line: the date, then a few numbers, each a quiet link to what it counts. A
  * number keeps its place and width as it changes: tabular figures in cells of one width. A count
- * above zero takes its meaning's hue: late red, due ochre, waiting indigo, done moss. Tokens only.
+ * above zero takes its meaning's hue: late red, due ochre, blocked indigo, done moss. Tokens only.
  */
 
 .day {
@@ -67,8 +67,8 @@
   color: var(--k-due);
 }
 
-.number[data-kind="waiting"] .value:not([data-zero]) {
-  color: var(--k-waiting);
+.number[data-kind="blocked"] .value:not([data-zero]) {
+  color: var(--k-blocked);
 }
 
 .number[data-kind="done"] .value:not([data-zero]) {

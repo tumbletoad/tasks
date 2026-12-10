@@ -20,7 +20,7 @@ const SUBTREE =
   "WHERE p.deleted_at IS NULL AND p.archived_at IS NULL) " +
   "SELECT n.id, n.kind, n.parent_id, s.depth, n.title, n.brief, n.archived_at, n.deleted_at, " +
   "n.touched, n.position, t.ref, t.lifecycle, t.status, t.inbox, t.due_date, t.due_at, t.due_tz, " +
-  `t.waiting_on, CASE WHEN t.lifecycle <> 'active' THEN ${FINISHED_AT_SQL} END AS finished_at ` +
+  `t.blocked_on, CASE WHEN t.lifecycle <> 'active' THEN ${FINISHED_AT_SQL} END AS finished_at ` +
   "FROM sub s JOIN main.nodes n ON n.id = s.id LEFT JOIN main.tasks t ON t.id = n.id"; // nodes_children
 
 const SPACE_ROW = "SELECT * FROM main.space WHERE one = 1";
@@ -189,7 +189,7 @@ function rowOf(node: Node, root: string, brief: boolean): MapRow {
       : typeof dueAt === "number" && typeof row["due_tz"] === "string"
         ? { due: { at: new Date(dueAt).toISOString(), tz: row["due_tz"] } }
         : {};
-  const waiting = text(row["waiting_on"]);
+  const waiting = text(row["blocked_on"]);
   const summary = text(row["brief"]);
   return {
     key: node.key,
@@ -209,7 +209,7 @@ function rowOf(node: Node, root: string, brief: boolean): MapRow {
                 status: text(row["status"]),
                 ...(row["inbox"] === 1 ? { inbox: true as const } : {}),
                 ...due,
-                ...(waiting === "" ? {} : { waiting_on: waiting }),
+                ...(waiting === "" ? {} : { blocked_on: waiting }),
               }),
         }),
     ...(brief && summary !== "" ? { brief: summary } : {}),

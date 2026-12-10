@@ -52,7 +52,7 @@ const VIEW_KEYS = {
   today: "t",
   inbox: "i",
   open: "o",
-  waiting: "w",
+  blocked: "w",
   review: "r",
   backlog: "b",
   routines: "u",

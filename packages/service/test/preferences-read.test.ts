@@ -39,13 +39,13 @@ const status = () =>
 describe("[A1.3.16.prefs.read] the service reads preferences through the registry", () => {
   test("status follows the space's statuses, and their default after a reset", async () => {
     const before = await status();
-    expect(before.statuses.map((s) => s.status)).toEqual(["open", "waiting", "review", "backlog"]);
+    expect(before.statuses.map((s) => s.status)).toEqual(["open", "review", "blocked", "backlog"]);
     submit("tasks.statuses", ["open", "doing"]);
     const set = await status();
     expect(set.statuses.map((s) => s.status)).toEqual(["open", "doing"]);
     submit("tasks.statuses", null);
     const reset = await status();
-    expect(reset.statuses.map((s) => s.status)).toEqual(["open", "waiting", "review", "backlog"]);
+    expect(reset.statuses.map((s) => s.status)).toEqual(["open", "review", "blocked", "backlog"]);
   });
 
   test("the snapshot carries every space preference; a batch names a changed one", async () => {

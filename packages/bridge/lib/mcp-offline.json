@@ -174,6 +174,11 @@
                 "items": {
                   "additionalProperties": false,
                   "properties": {
+                    "blocked_on": {
+                      "description": "Who or what blocks it; give status blocked with it",
+                      "maxLength": 80,
+                      "type": "string"
+                    },
                     "brief": {
                       "description": "One line: what the task is now",
                       "maxLength": 240,
@@ -210,7 +215,7 @@
                       "type": "string"
                     },
                     "inbox": {
-                      "description": "Put it in the Inbox for the user",
+                      "description": "New, for the user to sort; default without under or status",
                       "type": "boolean"
                     },
                     "log": {
@@ -295,7 +300,7 @@
                       "type": "array"
                     },
                     "status": {
-                      "description": "A status of the space; default open",
+                      "description": "open, review, blocked or backlog; default open",
                       "maxLength": 40,
                       "type": "string"
                     },
@@ -307,11 +312,6 @@
                     "under": {
                       "description": "Path (\"Home/Garden\"), ID or task (M-14); only its last level may be new",
                       "maxLength": 250,
-                      "type": "string"
-                    },
-                    "waiting_on": {
-                      "description": "Who or what it waits on",
-                      "maxLength": 80,
                       "type": "string"
                     }
                   },
@@ -365,6 +365,11 @@
                 "items": {
                   "additionalProperties": false,
                   "properties": {
+                    "blocked_on": {
+                      "description": "Who or what blocks it; give status blocked with it",
+                      "maxLength": 80,
+                      "type": "string"
+                    },
                     "brief": {
                       "description": "One line: what the task is now",
                       "maxLength": 240,
@@ -401,7 +406,7 @@
                       "type": "string"
                     },
                     "inbox": {
-                      "description": "Put it in the Inbox for the user",
+                      "description": "New, for the user to sort; default without under or status",
                       "type": "boolean"
                     },
                     "log": {
@@ -481,7 +486,7 @@
                       "type": "array"
                     },
                     "status": {
-                      "description": "A status of the space; default open",
+                      "description": "open, review, blocked or backlog; default open",
                       "maxLength": 40,
                       "type": "string"
                     },
@@ -493,11 +498,6 @@
                     "under": {
                       "description": "Path (\"Home/Garden\"), ID or task (M-14); only its last level may be new",
                       "maxLength": 250,
-                      "type": "string"
-                    },
-                    "waiting_on": {
-                      "description": "Who or what it waits on",
-                      "maxLength": 80,
                       "type": "string"
                     }
                   },
@@ -1016,9 +1016,9 @@
                   "enum": [
                     "today",
                     "week",
+                    "new",
                     "review",
-                    "waiting",
-                    "inbox",
+                    "blocked",
                     "changes"
                   ],
                   "type": "string"
@@ -1129,7 +1129,7 @@
                     "priority",
                     "effort",
                     "due",
-                    "waiting_on",
+                    "blocked_on",
                     "folder",
                     "focus"
                   ],
@@ -1205,6 +1205,11 @@
                 "additionalProperties": false,
                 "description": "Fields to change",
                 "properties": {
+                  "blocked_on": {
+                    "description": "Who or what blocks it; give status blocked with it",
+                    "maxLength": 80,
+                    "type": "string"
+                  },
                   "brief": {
                     "description": "One line: what the task is now",
                     "maxLength": 240,
@@ -1231,7 +1236,7 @@
                     "type": "string"
                   },
                   "inbox": {
-                    "description": "Flag for the Inbox, left where it is; under \"space\" moves it out",
+                    "description": "New, for the user to sort; left where it is; under \"space\" ends it",
                     "type": "boolean"
                   },
                   "priority": {
@@ -1241,7 +1246,7 @@
                     "type": "integer"
                   },
                   "status": {
-                    "description": "A status of the space",
+                    "description": "open, review, blocked or backlog; it ends New",
                     "maxLength": 40,
                     "type": "string"
                   },
@@ -1253,11 +1258,6 @@
                   "under": {
                     "description": "Move: project path or ID, \"space\", or a task to be a subtask of (alone)",
                     "maxLength": 250,
-                    "type": "string"
-                  },
-                  "waiting_on": {
-                    "description": "Who or what it waits on",
-                    "maxLength": 80,
                     "type": "string"
                   }
                 },
@@ -1564,6 +1564,11 @@
                 "items": {
                   "additionalProperties": false,
                   "properties": {
+                    "blocked_on": {
+                      "description": "Who or what blocks it; give status blocked with it",
+                      "maxLength": 80,
+                      "type": "string"
+                    },
                     "brief": {
                       "description": "One line: what the task is now",
                       "maxLength": 240,
@@ -1600,7 +1605,7 @@
                       "type": "string"
                     },
                     "inbox": {
-                      "description": "Put it in the Inbox for the user",
+                      "description": "New, for the user to sort; default without under or status",
                       "type": "boolean"
                     },
                     "log": {
@@ -1685,7 +1690,7 @@
                       "type": "array"
                     },
                     "status": {
-                      "description": "A status of the space; default open",
+                      "description": "open, review, blocked or backlog; default open",
                       "maxLength": 40,
                       "type": "string"
                     },
@@ -1697,11 +1702,6 @@
                     "under": {
                       "description": "Path (\"Home/Garden\"), ID or task (M-14); only its last level may be new",
                       "maxLength": 250,
-                      "type": "string"
-                    },
-                    "waiting_on": {
-                      "description": "Who or what it waits on",
-                      "maxLength": 80,
                       "type": "string"
                     }
                   },
@@ -1755,6 +1755,11 @@
                 "items": {
                   "additionalProperties": false,
                   "properties": {
+                    "blocked_on": {
+                      "description": "Who or what blocks it; give status blocked with it",
+                      "maxLength": 80,
+                      "type": "string"
+                    },
                     "brief": {
                       "description": "One line: what the task is now",
                       "maxLength": 240,
@@ -1791,7 +1796,7 @@
                       "type": "string"
                     },
                     "inbox": {
-                      "description": "Put it in the Inbox for the user",
+                      "description": "New, for the user to sort; default without under or status",
                       "type": "boolean"
                     },
                     "log": {
@@ -1871,7 +1876,7 @@
                       "type": "array"
                     },
                     "status": {
-                      "description": "A status of the space; default open",
+                      "description": "open, review, blocked or backlog; default open",
                       "maxLength": 40,
                       "type": "string"
                     },
@@ -1883,11 +1888,6 @@
                     "under": {
                       "description": "Path (\"Home/Garden\"), ID or task (M-14); only its last level may be new",
                       "maxLength": 250,
-                      "type": "string"
-                    },
-                    "waiting_on": {
-                      "description": "Who or what it waits on",
-                      "maxLength": 80,
                       "type": "string"
                     }
                   },
@@ -2406,9 +2406,9 @@
                   "enum": [
                     "today",
                     "week",
+                    "new",
                     "review",
-                    "waiting",
-                    "inbox",
+                    "blocked",
                     "changes"
                   ],
                   "type": "string"
@@ -2519,7 +2519,7 @@
                     "priority",
                     "effort",
                     "due",
-                    "waiting_on",
+                    "blocked_on",
                     "folder",
                     "focus"
                   ],
@@ -2595,6 +2595,11 @@
                 "additionalProperties": false,
                 "description": "Fields to change",
                 "properties": {
+                  "blocked_on": {
+                    "description": "Who or what blocks it; give status blocked with it",
+                    "maxLength": 80,
+                    "type": "string"
+                  },
                   "brief": {
                     "description": "One line: what the task is now",
                     "maxLength": 240,
@@ -2621,7 +2626,7 @@
                     "type": "string"
                   },
                   "inbox": {
-                    "description": "Flag for the Inbox, left where it is; under \"space\" moves it out",
+                    "description": "New, for the user to sort; left where it is; under \"space\" ends it",
                     "type": "boolean"
                   },
                   "priority": {
@@ -2631,7 +2636,7 @@
                     "type": "integer"
                   },
                   "status": {
-                    "description": "A status of the space",
+                    "description": "open, review, blocked or backlog; it ends New",
                     "maxLength": 40,
                     "type": "string"
                   },
@@ -2643,11 +2648,6 @@
                   "under": {
                     "description": "Move: project path or ID, \"space\", or a task to be a subtask of (alone)",
                     "maxLength": 250,
-                    "type": "string"
-                  },
-                  "waiting_on": {
-                    "description": "Who or what it waits on",
-                    "maxLength": 80,
                     "type": "string"
                   }
                 },

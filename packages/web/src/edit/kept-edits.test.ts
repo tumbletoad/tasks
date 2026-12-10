@@ -17,7 +17,7 @@ import {
   statusChange,
   titleChange,
   triageChange,
-  waitingChange,
+  blockedChange,
   type Change,
 } from "./change.ts";
 import type { Unsaved } from "./edits.ts";
@@ -89,10 +89,10 @@ describe("[A5.3.11.web.kept-edits] an edit the service did not take survives a r
       effortChange(undefined),
       dueChange("2026-11-20", "Fri 20 Nov"),
       dueChange(undefined, undefined),
-      statusChange("waiting"),
-      triageChange("waiting"),
-      waitingChange("Ana"),
-      waitingChange(undefined),
+      statusChange("blocked"),
+      triageChange("blocked"),
+      blockedChange("Ana"),
+      blockedChange(undefined),
       groupingChange(AREA, PROJECT),
       groupingChange(AREA, undefined),
       groupingChange(AREA, PROJECT, "Home › Renovation › Kitchen"),

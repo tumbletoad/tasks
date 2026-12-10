@@ -167,11 +167,11 @@ test.describe("[A5.row-menu.e2e] A right click on a row opens its menu", () => {
       await press(page.getByRole("menuitemradio", { name: status, exact: true }));
       await expect(menu).toHaveCount(0);
     };
-    await setStatus("Waiting");
-    await expect(row.locator('[data-kind="waiting"]')).toContainText("Waiting");
-    // Opened again, the menu says the status the window's chip says: Waiting, not Inbox.
+    await setStatus("Blocked");
+    await expect(row.locator('[data-kind="blocked"]')).toContainText("Blocked");
+    // Opened again, the menu says the status the window's chip says: Blocked.
     await rightClick(page, row, 100);
-    await expect(menu.getByRole("menuitem", { name: "Status" })).toContainText("Waiting");
+    await expect(menu.getByRole("menuitem", { name: "Status" })).toContainText("Blocked");
     await page.keyboard.press("Escape");
     await setStatus("Open");
     await expect
@@ -445,7 +445,7 @@ test.describe("[A5.row-menu.e2e] A right click on a row opens its menu", () => {
           .boundingBox();
         if (status === null) throw new Error("no Status entry");
         await page.mouse.move(status.x + 20, status.y + status.height / 2);
-        await expect(page.getByRole("menuitemradio", { name: "Waiting" })).toBeVisible();
+        await expect(page.getByRole("menuitemradio", { name: "Blocked" })).toBeVisible();
       });
       await shoot("/completed", `finished-${theme}`, doneTitle, async () => {
         const row = rowOf(page, doneRef ?? "");

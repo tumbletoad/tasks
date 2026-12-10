@@ -241,9 +241,9 @@
   height: 12px;
 }
 
-.chip[data-kind="waiting"] {
-  background: var(--k-waiting-soft);
-  color: var(--k-waiting);
+.chip[data-kind="blocked"] {
+  background: var(--k-blocked-soft);
+  color: var(--k-blocked);
 }
 
 .chip[data-kind="review"] {
