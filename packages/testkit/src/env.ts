@@ -4,16 +4,20 @@
 // is removed (a test run inside an agent app must not make every call an agent's), and the Agent
 // Monitor named is a file that does not exist, so no service a test starts runs the `ttam` of the
 // machine, and T3 Code's home is a folder that does not exist, so none reaches the T3 Code of the
-// machine. A test of the monitor names the test kit's fake in `extra`.
+// machine. A test of the monitor names the test kit's fake in `extra`. Every variable that names a
+// home names this process's scratch home (scratch-home.ts), so no process a test starts can reach
+// the person's: a test that needs another home gives it in `extra`.
 import { ENV_PREFIX, envVar } from "@ttasks/brand";
 import { isAgentMarker } from "@ttasks/bridge/protocol";
 import { NO_MONITOR, NO_T3_HOME } from "./no-monitor.ts";
+import { homeVariables, scratchHome } from "./scratch-home.ts";
 
 const AGENT_APP = /^(CLAUDE|CODEX_|T3CODE_)/iu;
 
 /**
- * This process's environment without any TTasks or agent app variable, with no Agent Monitor, then
- * `extra`: an undefined value removes a name, and on Windows names compare without case.
+ * This process's environment without any TTasks or agent app variable, with no Agent Monitor and
+ * its home in this process's scratch home, then `extra`: an undefined value removes a name, and on
+ * Windows names compare without case.
  */
 export function testEnv(
   extra: Readonly<Record<string, string | undefined>> = {},
@@ -21,6 +25,7 @@ export function testEnv(
   const windows = process.platform === "win32";
   const key = (name: string) => (windows ? name.toUpperCase() : name);
   const given: Readonly<Record<string, string | undefined>> = {
+    ...homeVariables(scratchHome()),
     [envVar("MONITOR")]: NO_MONITOR,
     T3CODE_HOME: NO_T3_HOME,
     ...extra,

@@ -339,6 +339,15 @@ export default defineConfig([
     },
   },
   {
+    // The tests' scratch home: in the OS temporary folder, with the Windows folders that name a
+    // home (APPDATA, LOCALAPPDATA) inside it, so no process a test starts finds the person's.
+    files: ["packages/testkit/src/scratch-home.ts"],
+    rules: {
+      "no-restricted-syntax": ["error", ...noShell, ...noUmask, ...noReport, ...noConsoleless],
+      "no-restricted-imports": ["error", { paths: umaskImports }],
+    },
+  },
+  {
     // The test-ID check loads every test file, so it collects them in a temporary folder of its own.
     files: ["scripts/test-ids.ts"],
     rules: { "no-restricted-imports": ["error", { paths: umaskImports }] },
