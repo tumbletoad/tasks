@@ -20,6 +20,10 @@ every line. The first opening of TTasks offers the same choice.
 An app that is open already gets the tools when it starts again. Claude Desktop needs a quit and
 reopen.
 
+An app works in the space you turned it on in. To move it to another space, open Settings > Agent
+apps there, turn the app off and press **Apply**, then turn it on and press **Apply** again. A
+background run works in every space.
+
 From a terminal, `ttasks setup agents` shows what it would change, and `ttasks setup instances`
 shows the apps Open can start; each prints the command that applies it. `ttasks setup t3` pairs
 TTasks with T3 Code. For another app that speaks MCP, such as Cursor, Gemini CLI, OpenCode, Zed or
