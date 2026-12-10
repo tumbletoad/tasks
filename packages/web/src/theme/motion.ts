@@ -197,17 +197,23 @@ export const dimMotion = (element: HTMLElement | null): (() => void) | undefined
 /** Where each item of a list stands on screen, by its key. */
 export type Places = ReadonlyMap<string, number>;
 
+/** The way a list runs: down, as rows, or across, as a row of tabs. */
+type Axis = "x" | "y";
+
+const startOf = (rect: DOMRect, axis: Axis) => (axis === "x" ? rect.left : rect.top);
+const sizeOf = (rect: DOMRect, axis: Axis) => (axis === "x" ? rect.width : rect.height);
+
 /**
  * The items of a list or a tree (`[data-key]` under `root`) where they are seen now. A list not
  * in the page (an empty one shows its line instead) has none: what comes into it arrives.
  */
-export function places(root: Element | null): Places | undefined {
+export function places(root: Element | null, axis: Axis = "y"): Places | undefined {
   if (timing("move") === undefined) return undefined;
   const found = new Map<string, number>();
   if (root === null) return found;
   for (const element of root.querySelectorAll<HTMLElement>("[data-key]")) {
     const key = element.dataset["key"];
-    if (key !== undefined) found.set(key, element.getBoundingClientRect().top);
+    if (key !== undefined) found.set(key, startOf(element.getBoundingClientRect(), axis));
   }
   return found;
 }
@@ -216,13 +222,16 @@ export function places(root: Element | null): Places | undefined {
 const shifts = new WeakMap<Element, Animation>();
 
 /** Where an item stands on screen once the shift it may still be playing has ended. */
-export function restingTop(element: HTMLElement): number {
-  const top = element.getBoundingClientRect().top;
-  return shifts.has(element) ? top - translateY(element) : top;
+export const restingTop = (element: HTMLElement): number => restingAt(element, "y");
+
+function restingAt(element: HTMLElement, axis: Axis): number {
+  const at = startOf(element.getBoundingClientRect(), axis);
+  return shifts.has(element) ? at - translated(element, axis) : at;
 }
 
-/** Whether a point of the page, from `top` down `height`, is on screen. */
-const seen = (top: number, height: number) => top + height > 0 && top < window.innerHeight;
+/** Whether a stretch of the page along `axis`, from `start` and `size` long, is on screen. */
+const seen = (start: number, size: number, axis: Axis = "y") =>
+  start + size > 0 && start < (axis === "x" ? window.innerWidth : window.innerHeight);
 
 /**
  * Before a change the person made lands: each item under `root` that does not `stay` leaves. Call
@@ -247,6 +256,7 @@ export function shift(
   root: Element | null,
   before: Places,
   brought: (key: string) => boolean,
+  axis: Axis = "y",
 ): void {
   const time = timing("move");
   if (root === null || time === undefined) return;
@@ -256,23 +266,21 @@ export function shift(
   for (const element of root.querySelectorAll<HTMLElement>("[data-key]")) {
     const key = element.dataset["key"];
     if (key === undefined) continue;
-    const rect = element.getBoundingClientRect();
-    const top = restingTop(element);
+    const size = sizeOf(element.getBoundingClientRect(), axis);
+    const at = restingAt(element, axis);
     const was = before.get(key);
     if (was === undefined) {
-      if (brought(key) && seen(top, rect.height)) arrivals.push(element);
+      if (brought(key) && seen(at, size, axis)) arrivals.push(element);
       continue;
     }
-    const by = was - top;
-    if (Math.abs(by) < 1 || (!seen(was, rect.height) && !seen(top, rect.height))) continue;
+    const by = was - at;
+    if (Math.abs(by) < 1 || (!seen(was, size, axis) && !seen(at, size, axis))) continue;
     moves.push([element, by]);
   }
   for (const [element, by] of moves) {
     shifts.get(element)?.cancel();
-    const animation = element.animate(
-      [{ translate: `0 ${String(by)}px` }, { translate: "0 0" }],
-      time,
-    );
+    const from = axis === "x" ? `${String(by)}px 0` : `0 ${String(by)}px`;
+    const animation = element.animate([{ translate: from }, { translate: "0 0" }], time);
     shifts.set(element, animation);
     const done = () => {
       if (shifts.get(element) === animation) shifts.delete(element);
@@ -282,20 +290,20 @@ export function shift(
   for (const element of arrivals) arrive(element, "row");
 }
 
-function translateY(element: HTMLElement): number {
+function translated(element: HTMLElement, axis: Axis): number {
   const parts = getComputedStyle(element).translate.split(" ");
-  const y = Number.parseFloat(parts[1] ?? "0");
-  return Number.isFinite(y) ? y : 0;
+  const by = Number.parseFloat((axis === "x" ? parts[0] : parts[1]) ?? "0");
+  return Number.isFinite(by) ? by : 0;
 }
 
 /**
  * A change the person makes in place, such as a branch of a tree that opens or closes: the items
  * under `root` move from where they stood to where the change puts them. It is made at once.
  */
-export function moveWith(root: Element | null, change: () => void): void {
-  const before = places(root);
+export function moveWith(root: Element | null, change: () => void, axis: Axis = "y"): void {
+  const before = places(root, axis);
   flushSync(change);
-  if (before !== undefined) shift(root, before, () => false);
+  if (before !== undefined) shift(root, before, () => false, axis);
 }
 
 /**

@@ -13,3 +13,19 @@ const width = () => window.innerWidth;
 
 /** The window's width in CSS pixels, again on every resize. */
 export const useViewportWidth = (): number => useSyncExternalStore(subscribe, width);
+
+function subscribePage(onChange: () => void): () => void {
+  const watch = new ResizeObserver(onChange);
+  watch.observe(document.documentElement);
+  return () => {
+    watch.disconnect();
+  };
+}
+
+const pageWidth = () => document.documentElement.clientWidth;
+
+/**
+ * The width the page lays out in: the window's less the scroll bar it may show, again when either
+ * changes. What divides the page exactly (the side menu, the list and the side panel) measures by it.
+ */
+export const usePageWidth = (): number => useSyncExternalStore(subscribePage, pageWidth);

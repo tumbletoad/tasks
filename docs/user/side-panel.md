@@ -30,7 +30,8 @@ its tabs, and what you typed in them.
 
 ## Tabs
 
-Click a tab to show what it holds. Activity, Agents and the Library come back as you left them, at
+Click a tab to show what it holds. Drag a tab along the row to put it elsewhere, or press
+Ctrl+Shift+← or → on it. Activity, Agents and the Library come back as you left them, at
 the same lines and the same row, until you reload the page. Close a tab with its ×, a middle click,
 or Delete. Right-click a tab, or press Shift+F10 on it, for **Open as a window** (a page, Activity,
 Agents or the Library: **Open in the main view**), **Close** and **Close the others**; a file's
@@ -54,13 +55,16 @@ routine that stops repeating, stays in its tab.
 
 ## Width
 
-Drag the panel's left edge to make it wider or narrower; double-click it for the usual width. The
-list keeps room for itself, and the side menu narrows first. The button beside the panel's, or
-Ctrl+Alt+E, gives the panel the whole view, and back. There, Esc gives the list back, and so does
-`/`, which goes on to the search.
+The panel and the list share the room beside the side menu evenly. Drag the panel's left edge to
+make it wider or narrower: it settles on half as you pass it, and double-clicking it goes back to
+half. The panel keeps its share as the window or the side menu changes width. The list keeps room
+for itself, and the side menu narrows first, so in a window too narrow for two halves the list keeps
+its least width and the panel takes the rest. The button beside the panel's, or Ctrl+Alt+E, gives
+the panel the whole view, and back. There, Esc gives the list back, and so does `/`, which goes on
+to the search.
 
 In a narrow window the panel takes the list's place, so it has the whole view already. Going to a
 view, Esc, `/`, or opening the page that narrow puts it away until there is room beside the
 list again; its button brings it back.
 
-The panel's tabs are kept in this browser for each space, also after a reload.
+The panel's tabs, in your order, are kept in this browser for each space, also after a reload.
