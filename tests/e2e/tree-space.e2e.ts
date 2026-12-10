@@ -395,7 +395,10 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     const none = main(page).getByText("No open tasks", { exact: true });
     await expect(none).toBeVisible();
     // An agent adds the first task while the folder chooser is open: it stays, with what was typed.
-    await main(page).locator('[data-part="place"]').click();
+    // The pill opens the chooser once the project's folder is read: it has none.
+    const place = main(page).locator('[data-part="place"]');
+    await expect(place).toHaveAttribute("data-state", "none");
+    await place.click();
     const chooser = page.getByRole("dialog", { name: "Folder for Pantry" });
     const typed = chooser.getByRole("combobox", { name: "Folder" });
     await typed.fill("~/pantry-notes");
