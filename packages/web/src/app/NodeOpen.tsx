@@ -1,4 +1,4 @@
-// Open, Run and Copy on a project or the space: an agent started there reads its overview, the person's
+// Open, Run and Copy on a project or the space, Copy as an icon: an agent started there reads its overview, the person's
 // notes for agents and what is under it, and logs on it. Open uses the agent app the space last
 // opened in here, else the first in Settings' order, and its menu offers the others, as a task's
 // does; the answer is told as a task's is (useOpenAnswer). A task's own window stays the place
@@ -10,10 +10,12 @@ import { requestId } from "../api.ts";
 import { Session } from "../context.ts";
 import { useT } from "../i18n/intl.tsx";
 import { afterRun, agentFor, openers, startsRun } from "../row/launch.ts";
+import { CopyIcon } from "../row/icons.tsx";
 import { refusedBy, useOpenAnswer } from "../row/useOpenAnswer.ts";
 import { useLive } from "../store/hooks.ts";
 import { AgentMenu } from "../task/AgentMenu.tsx";
 import { receiptText } from "../task/Thread.tsx";
+import { toolClass } from "../window/Window.tsx";
 import { AppMark } from "./AppMark.tsx";
 import css from "./ProjectScreen.module.css";
 import { classes } from "./css.ts";
@@ -161,13 +163,14 @@ export function NodeOpen({ on, name }: { readonly on: string; readonly name: str
         }}
       />
       <Button
-        className={styles.add}
+        className={toolClass}
         data-part="node-copy"
         aria-label={t("node.copyLabel", { name })}
+        data-tip={t("node.copyLabel", { name })}
         isDisabled={busy}
         onPress={copy}
       >
-        {t("node.copy")}
+        <CopyIcon />
       </Button>
     </>
   );

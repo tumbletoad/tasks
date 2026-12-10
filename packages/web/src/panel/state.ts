@@ -117,7 +117,7 @@ export interface PanelMoves {
    */
   readonly add: (tab: PanelTab) => void;
   readonly show: (ref: string) => void;
-  /** Closes a tab: the next one shows, else the one before it. */
+  /** Closes a tab: the next one shows, else the one before it; the panel closes with its last. */
   readonly close: (ref: string) => void;
   readonly closeOthers: (ref: string) => void;
   /** Puts a tab at place `to` of the row. */
@@ -176,7 +176,8 @@ export function usePanelState(space: string): readonly [PanelState, PanelMoves] 
           if (at < 0) return before;
           const tabs = before.tabs.filter((t) => t.ref !== ref);
           const shown = before.shown === ref ? (tabs[at] ?? tabs[at - 1])?.ref : before.shown;
-          return { ...before, tabs, shown, wide: before.wide && tabs.length > 0 };
+          const left = tabs.length > 0;
+          return { tabs, shown, open: before.open && left, wide: before.wide && left };
         });
       },
       closeOthers: (ref) => {

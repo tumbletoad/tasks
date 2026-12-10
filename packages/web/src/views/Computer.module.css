@@ -315,7 +315,7 @@
   min-width: 0;
 }
 
-.asked ul {
+.asked > ul {
   display: grid;
   gap: 6px;
   margin: 0;
@@ -336,16 +336,18 @@
   color: var(--k-text-2);
 }
 
+/* Three lines at most, whatever the Markdown holds; a cut fades as the side menu's does. */
 .words {
-  display: -webkit-box;
+  max-height: calc(3 * 1.25rem);
   margin: 0;
   overflow: hidden;
   line-height: 1.25rem;
   color: var(--k-text);
   overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
+}
+
+.words[data-cut] {
+  mask-image: linear-gradient(to bottom, var(--k-bg) calc(100% - 1.25rem), transparent);
 }
 
 .more {

@@ -186,7 +186,7 @@ test.describe("[A5.3.7.e2e.effort-scales] one level, ten levels and the longest 
               new RegExp(escaped(`effort ${tipOf(timed, scale)}`), "u"),
             );
             await picture(page, `effort-row-tip-${String(at)}-timed-focus.png`);
-            // Finished, the window's chip says the same on focus.
+            // Finished, the window's chip says the same on focus, after its field's name.
             const read = (await world.op(space.id, "task.get", { task: ref })) as { as_of: string };
             await world.op(space.id, "task.finish", { task: ref, base: read.as_of });
             await page.goto(`${world.origin}${to}`);
@@ -195,13 +195,13 @@ test.describe("[A5.3.7.e2e.effort-scales] one level, ten levels and the longest 
             const heading = row.locator('[data-part="window-heading"]');
             await heading.focus();
             await tabTo(page, done);
-            await expect(tooltip).toHaveText(tipOf(timed, scale));
+            await expect(tooltip).toHaveText(`Effort: ${tipOf(timed, scale)}`);
             await expect(done).toHaveAccessibleDescription(tipOf(timed, scale));
             await picture(page, `effort-card-finished-tip-${String(at)}-1440-focus.png`);
             await page.setViewportSize({ width: 390, height: 1000 });
             await heading.focus();
             await tabTo(page, done);
-            await expect(tooltip).toHaveText(tipOf(timed, scale));
+            await expect(tooltip).toHaveText(`Effort: ${tipOf(timed, scale)}`);
             await picture(page, `effort-card-finished-tip-${String(at)}-390-focus.png`);
           }
         });

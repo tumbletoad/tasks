@@ -526,7 +526,7 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
     expect(await violations(page)).toEqual([]);
   });
 
-  test("a tab closes by its button, a middle click, Delete or its menu, each the focus on its row from the panel; Delete keeps it in the strip till the last; a task that is gone keeps its tab, and the shown tab is in sight", async ({
+  test("a tab closes by its button, a middle click, Delete or its menu, each the focus on its row from the panel; Delete keeps it in the strip till the last, with which the panel closes; a task that is gone keeps its tab, and the shown tab is in sight", async ({
     page,
     tree: world,
   }) => {
@@ -556,9 +556,9 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
     await expect(tab(page, tree.measure.ref)).toBeVisible();
     await tab(page, tree.measure.ref).locator('[data-part="panel-tab-close"]').click();
     await expect(tabs(page)).toHaveCount(0);
-    // As a window's Close: back on the task's row.
+    // As a window's Close: back on the task's row, and the panel closes with its last tab.
     await expect(title(page, tree.measure.ref)).toBeFocused();
-    await expect(panel(page).locator('[data-part="panel-empty"]')).toBeVisible();
+    await expect(panel(page)).toHaveCount(0);
 
     // Tabs kept for tasks this space does not hold, more than the strip shows, and one it does.
     await page.evaluate(

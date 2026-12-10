@@ -5,7 +5,9 @@
 // entry; and a title or who a task waits on, still being typed, back after a reload, unsent, in the
 // tab that typed it alone. At 1,440 and 390 px in both themes. Fixture data only.
 import { expect, type Locator, type Page } from "@playwright/test";
+import { rmSync } from "node:fs";
 import { onOneDay } from "./days.ts";
+import { png, written } from "./files.ts";
 import { test } from "./fixture.ts";
 import { axeFound, eachTheme, LINE_END, openTask, picture, showsSpace, signIn } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
@@ -172,6 +174,58 @@ test.describe("[A5.while-away.e2e.question] an agent's questions wait under Need
     await page.reload();
     await showsSpace(page, world.mira.name);
     await expect(waiting).toHaveCount(0, { timeout: SLOW_MS });
+  });
+});
+
+test.describe("[A5.while-away.e2e.question-lines] a question under Needs you keeps to its three lines", () => {
+  test("a list, a code block or a picture in its Markdown is cut at three lines, the cut shows, and a list keeps its bullets", async ({
+    page,
+    world,
+  }) => {
+    const ask = async (title: string, text: string, files?: readonly string[]) => {
+      const ref = await newTask(world, title);
+      await world.op(
+        world.mira.id,
+        "entry.add",
+        { task: ref, kind: "question", text, ...(files === undefined ? {} : { files }) },
+        "agent",
+      );
+      return ref;
+    };
+    const list = await ask(
+      "Pick the export columns",
+      "Which columns should stay?\n\n- Date\n- Amount\n- Account\n- Reference\n- Note",
+    );
+    const code = await ask(
+      "Check the export query",
+      "Is this the query to run?\n\n```\nselect date, amount\nfrom ledger\nwhere month = 11\norder by date\n```",
+    );
+    const { folder, path } = written({
+      "layout.png": png(600, 400, (x, y) => [200, 180 + ((x + y) % 60), 150]),
+    });
+    const picture = await ask(
+      "Approve the export layout",
+      "Does this layout work?\n\n![layout.png](attachment:1)",
+      [path["layout.png"] ?? ""],
+    );
+    rmSync(folder, { recursive: true });
+    await openAgents(page, world);
+    await page.setViewportSize({ width: 390, height: 900 });
+    for (const ref of [list, code, picture]) {
+      const words = rowIn(page, "Needs you", ref).locator('[data-part="question"] li > div');
+      await expect(words).toBeVisible({ timeout: SLOW_MS });
+      await expect(words).toHaveAttribute("data-cut", "true", { timeout: SLOW_MS });
+      const box = await words.boundingBox();
+      const line = await words.evaluate((element) =>
+        parseFloat(getComputedStyle(element).lineHeight),
+      );
+      expect(box?.height, `the question of ${ref}`).toBeLessThanOrEqual(3 * line + 0.5);
+    }
+    const bullets = rowIn(page, "Needs you", list).locator('[data-part="question"] li > div ul');
+    expect(await bullets.evaluate((element) => getComputedStyle(element).listStyleType)).not.toBe(
+      "none",
+    );
+    await shots(page, world, "question-lines");
   });
 });
 
