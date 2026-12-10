@@ -125,11 +125,15 @@ const shownFacts = (dialog: Locator) =>
       .filter((text) => text !== "");
   });
 
-/** Where the list is: the page's scroll and where a row stands on screen. */
+/** Where the list is: the page's scroll, and where a row stands on screen and how wide. */
 const placeOf = (page: Page, ref: string) =>
   page.evaluate((r) => {
-    const row = document.querySelector(`main li[data-task="${r}"]`);
-    return { scroll: window.scrollY, top: row?.getBoundingClientRect().top ?? Number.NaN };
+    const box = document.querySelector(`main li[data-task="${r}"]`)?.getBoundingClientRect();
+    return {
+      scroll: window.scrollY,
+      top: box?.top ?? Number.NaN,
+      width: box?.width ?? Number.NaN,
+    };
   }, ref);
 
 test.describe("[A7.3.12.m5-06.e2e.expanded] The task's window: each fact once, untrusted text as text", () => {
