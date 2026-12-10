@@ -80,15 +80,21 @@ async function holdUploads(page: Page): Promise<Route[]> {
   return held;
 }
 
-/** Brings `scope` into view and waits until every picture in it has loaded. */
+/** Brings `scope` into view and waits until every picture in it, each preview's too, has loaded. */
 async function drawn(scope: Locator): Promise<void> {
   await scope.scrollIntoViewIfNeeded();
   await expect
     .poll(
       () =>
-        scope.evaluate((root) =>
-          [...root.querySelectorAll("img")].every((img) => img.complete && img.naturalWidth > 0),
-        ),
+        scope.evaluate((root) => {
+          const loaded = (img: HTMLImageElement | null) =>
+            img !== null && img.complete && img.naturalWidth > 0;
+          return (
+            [...root.querySelectorAll("figure")].every((figure) =>
+              loaded(figure.querySelector("img")),
+            ) && [...root.querySelectorAll("img")].every(loaded)
+          );
+        }),
       { timeout: SLOW_MS },
     )
     .toBe(true);
