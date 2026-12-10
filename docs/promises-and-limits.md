@@ -142,7 +142,8 @@ lists only what is built; each section ends with its limits.
   from. A restore never resumes a run or an agent session the backup held open, and an agent opened
   before it changes nothing in the restored space.
 - A space is upgraded only after a backup of it has passed a trial restore. A failed upgrade leaves
-  the old data readable, and an older TTasks never writes a newer data format.
+  the old data as it was, and an older TTasks never writes a newer data format. Until its upgrade
+  runs, the space shows an error in place of its tasks.
 - Backups and exports carry the files attached to notes and runs. A backup that lacks a file the
   space still holds is never counted as verified, so clean-up keeps an older one that has it.
 - A lost file never stops a restore or sends it to an older backup: every task and note comes back,
