@@ -186,14 +186,15 @@ export const AGENT_CHANGE_TASKS = 100;
  * Each live task's newest commit by an agent or a routine since `$since`, newest first, at most
  * `AGENT_CHANGE_TASKS`; the tasks of one commit by their IDs, the highest first, also where the
  * limit falls among them. Commit times only move forward, so the week is the newest commits: the
- * walk goes back from the newest one by one and stops at the first one older.
+ * walk goes back from the newest one by one and stops at the first one older, and the week leads the
+ * joins, so the read grows with the week and not with the history.
  */
 const AGENT_CHANGED =
   "WITH RECURSIVE week(seq) AS (SELECT seq FROM main.commits WHERE seq = (SELECT max(seq) " +
   "FROM main.commits) AND at >= $since UNION ALL SELECT c.seq FROM week w JOIN main.commits c " +
   "ON c.seq = (SELECT max(seq) FROM main.commits WHERE seq < w.seq) WHERE c.at >= $since), " +
-  "recent AS (SELECT c.node_id AS task, max(w.seq) AS seq FROM week w JOIN main.commits k " +
-  "ON k.seq = w.seq JOIN main.changes c ON c.seq = w.seq JOIN main.nodes t ON t.id = c.node_id " +
+  "recent AS (SELECT c.node_id AS task, max(w.seq) AS seq FROM week w CROSS JOIN main.commits k " +
+  "ON k.seq = w.seq CROSS JOIN main.changes c ON c.seq = w.seq JOIN main.nodes t ON t.id = c.node_id " +
   "AND t.kind = 'task' WHERE k.actor_kind IN ('agent', 'routine') AND t.deleted_at IS NULL " +
   "GROUP BY c.node_id ORDER BY seq DESC, task DESC LIMIT " +
   `${String(AGENT_CHANGE_TASKS)}) `;
@@ -281,19 +282,21 @@ const MOVED_BELOW =
 const RUN_TASKS =
   "SELECT id, node_id FROM main.runs WHERE node_id IS NOT NULL AND id IN " +
   `(${changedOf("c.entity = 'runs'", "c.seq > $after")})`;
+/**
+ * The tasks a batch reaches, as one set of IDs: the set is read once, so a quiet batch reads no
+ * task row, however many the space holds.
+ */
 const TASK_ROWS =
-  `SELECT ${taskColumns()} FROM main.tasks t ${TASK_NODE} WHERE t.id IN (${changedOf(OF_TASK)}) OR t.id IN ` +
-  `(SELECT task_id FROM (${named(C_IN_BATCH)}) WHERE task_id IS NOT NULL AND type IN ` +
-  `(${ROW_CHILDREN.map((c) => `'${c}'`).join(", ")}))` +
+  `SELECT ${taskColumns()} FROM main.tasks t ${TASK_NODE} WHERE t.id IN (${changedOf(OF_TASK)} ` +
+  `UNION SELECT task_id FROM (${named(C_IN_BATCH)}) WHERE task_id IS NOT NULL AND type IN ` +
+  `(${ROW_CHILDREN.map((c) => `'${c}'`).join(", ")})` +
   // A level above the task moved, or its folder changed: where it sits and opens may too.
-  ` OR EXISTS (SELECT 1 FROM main.changes c ${CHANGE_JOINS} WHERE ${C_IN_BATCH} ` +
-  `AND ${TASK_MOVED} AND c.entity_id IN ` +
-  `(SELECT id FROM ${levelsAbove("t.id")}))` +
-  " OR EXISTS (SELECT 1 FROM main.folders f WHERE f.id IN " +
-  `(${touched("folders")}) AND f.owner_id IN (SELECT id FROM ${levelsAbove("t.id")}))` +
-  ` OR t.id IN (SELECT node_id FROM main.runs WHERE id IN ` +
-  `(${touched("runs")})) OR t.id IN (SELECT node_id FROM launches WHERE id IN ` +
-  `(${touched("launches")}))`;
+  ` UNION SELECT n.id FROM main.changes c ${CHANGE_JOINS} CROSS JOIN main.nodes n ON n.kind = 'task' ` +
+  `AND c.entity_id IN (SELECT id FROM ${levelsAbove("n.id")}) WHERE ${C_IN_BATCH} AND ${TASK_MOVED}` +
+  " UNION SELECT n.id FROM main.folders f CROSS JOIN main.nodes n ON n.kind = 'task' AND f.owner_id IN " +
+  `(SELECT id FROM ${levelsAbove("n.id")}) WHERE f.id IN (${touched("folders")})` +
+  ` UNION SELECT node_id FROM main.runs WHERE id IN (${touched("runs")})` +
+  ` UNION SELECT node_id FROM launches WHERE id IN (${touched("launches")}))`;
 /**
  * The tasks of the launches a commit after `$after` changed. A launch's changes name no task (it is
  * no child of its task), but its task's row shows the agent it was last opened in, and a tab that
