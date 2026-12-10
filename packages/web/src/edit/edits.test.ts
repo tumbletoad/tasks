@@ -82,6 +82,8 @@ class World {
   /** The changes the page moved its lists with, and those it still moves them for. */
   moved = 0;
   moving = 0;
+  /** The tasks whose rows the page was told to let go as the person's own hold ended. */
+  readonly left: string[] = [];
 
   constructor(
     rows: readonly TaskRow[],
@@ -142,6 +144,7 @@ class World {
           this.moved += 1;
         };
       },
+      left: (task) => this.left.push(task),
       gone: (then) => {
         this.#gone.add(then);
         return () => this.#gone.delete(then);
@@ -1148,6 +1151,8 @@ describe("[A5.3.12.web.undo] check-off with its hold, undo and redo, and their c
     await vi.advanceTimersByTimeAsync(HOLD_MS);
     expect(w.edits.getState().leaving.has("t_00001")).toBe(false);
     expect({ moved: w.moved, moving: w.moving }).toEqual({ moved: 0, moving: 0 });
+    // Focus on it keeps it: someone else's change does not move the person.
+    expect(w.left).toEqual([]);
   });
 
   test("a check-off shows the row checked for a moment and then it leaves, never open again while its write is on its way; clicking again during the hold undoes it", async () => {
@@ -1165,10 +1170,12 @@ describe("[A5.3.12.web.undo] check-off with its hold, undo and redo, and their c
     // shows it finished until the write is confirmed.
     expect(w.row("t_00001")).toBeUndefined();
     expect(w.edits.getState().finishing.get("t_00001")?.lifecycle).toBe("completed");
-    // Then it leaves, and the list moves with it: the person's own change.
+    // Then it leaves, and the list moves with it: the person's own change, which focus on the
+    // row does not keep.
     await vi.advanceTimersByTimeAsync(HOLD_MS);
     expect(w.edits.getState().leaving.has("t_00001")).toBe(false);
     expect({ moved: w.moved, moving: w.moving }).toEqual({ moved: 1, moving: 0 });
+    expect(w.left).toEqual(["t_00001"]);
     // The answer and the feed come late: the row stays gone, and the feed holds it no second time.
     await vi.advanceTimersByTimeAsync(3_000);
     expect(w.row("t_00001")).toBeUndefined();

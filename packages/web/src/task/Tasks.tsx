@@ -28,7 +28,7 @@ import { useT } from "../i18n/intl.tsx";
 import { Latest } from "../latest.ts";
 import type { OpenWith, RowActions } from "../row/actions.ts";
 import { afterRun, MARKER_REASONS, runAgent, runAsked, type FolderRefusal } from "../row/launch.ts";
-import { focusAfter } from "../row/Row.tsx";
+import { focusAfter } from "../list/reach.ts";
 import { sayMsg } from "../row/say.ts";
 import { useClock } from "../row/useClock.ts";
 import { refusedBy, useOpenAnswer } from "../row/useOpenAnswer.ts";
@@ -156,6 +156,7 @@ function rowsAround(key: string | undefined): Around {
 
 /**
  * Focus on the row a window was opened from, or else the nearest one left: the next, the one before.
+ * A row checked off and leaving is passed over, as after a check-off in the list.
  * A walk through the list in the window may end on a row out of sight: it comes into view, clear of
  * the top bar.
  */
@@ -167,7 +168,7 @@ function focusNear({ key, keys }: Around): void {
       const near = keys[i];
       if (near === undefined) continue;
       const title = document.querySelector<HTMLElement>(
-        `#main [data-list] li[data-key="${CSS.escape(near)}"] [data-part="title"]`,
+        `#main [data-list] li[data-key="${CSS.escape(near)}"]:not([data-done]) [data-part="title"]`,
       );
       if (title !== null) {
         title.focus({ preventScroll: true });
