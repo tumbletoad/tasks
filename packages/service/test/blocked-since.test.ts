@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { checkedDriver } from "@ttasks/testkit";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { migrateSpaceWith } from "../../storage/src/migrate/runner.ts";
+import { THIS_BUILD } from "../../storage/test/stand-in-steps.ts";
 import { treeHistoryProblems } from "../../storage/test/tree-helpers.ts";
 import { readSnapshot } from "../src/http/feed.ts";
 import { tempRoot } from "./harness.ts";
@@ -112,7 +113,7 @@ describe("[A5.3.5.service.blocked-step] the step to Blocked between a move to Op
       { backupDir: backups, now: () => THURSDAY - DAY },
       {},
     );
-    expect(migrated).toMatchObject({ state: "migrated", to: { major: 1, minor: 4 } });
+    expect(migrated).toMatchObject({ state: "migrated", to: THIS_BUILD });
     const older = await treeHost(folder, Date.now, { made: true });
     try {
       const stored = () =>

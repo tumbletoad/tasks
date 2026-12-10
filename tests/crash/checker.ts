@@ -17,9 +17,10 @@
 //   folders complete, which the restart completes. Never neither.
 // - space-opens, integrity: the space opens with no reason to refuse its next writer but an older
 //   revision, and passes integrity_check and foreign_key_check.
-// - migration-atomic: the schema revision is one the build reaches by whole migrations (1.4 or the
-//   stand-in 1.5, never one between), the stand-in's table, column and index are there exactly at
-//   1.5, the format matches, and the history holds the migration commit at 1.5 only.
+// - migration-atomic: the schema revision is one the build reaches by whole migrations (this
+//   build's or the stand-in next, never one between), the stand-in's table, column and index are
+//   there exactly at the next, the format matches, and the history holds the migration commit
+//   there only.
 // - seq-gapless: commits are numbered 1 to last_seq without a gap.
 // - counters-monotonic: within an incarnation, last_seq and the next task reference never go back
 //   between checks; a task keeps its reference; references and entry ordinals are unique.
@@ -74,7 +75,15 @@ import {
 import { filesBelow } from "../../packages/projection/test/files-helpers.ts";
 import { FIXTURE_MACHINE } from "../../packages/storage/test/fixture-requests.ts";
 import { treeHistoryProblems } from "../../packages/storage/test/tree-helpers.ts";
-import { HARNESS_STEPS, REVISION_1_4, REVISION_1_5, TABLES_1_5 } from "./steps.ts";
+import {
+  NEXT,
+  NEXT_TEXT,
+  NEXT_VERSION,
+  STAND_IN_TABLE,
+  THIS_BUILD,
+  THIS_BUILD_VERSION,
+} from "../../packages/storage/test/stand-in-steps.ts";
+import { HARNESS_STEPS } from "./steps.ts";
 
 const BUSY_TIMEOUT_MS = 60_000;
 
@@ -168,7 +177,7 @@ export async function checkSpace(
   const { conn } = opened;
   // The next writer must be able to open what the kill left: a reader's reason other than the
   // older revision the writer migrates would refuse it, which a reader alone hides.
-  const allowed = encodeRevision(opened.revision) < REVISION_1_5 ? ["older_revision"] : [];
+  const allowed = encodeRevision(opened.revision) < NEXT_VERSION ? ["older_revision"] : [];
   for (const reason of opened.readOnlyReasons) {
     if (!allowed.includes(reason)) {
       found.add("space-opens", `the space opens read-only for its writer (${reason})`);
@@ -423,31 +432,31 @@ function reconcile(space: SpaceRow, ledger: Ledger, found: Found): void {
 }
 
 function checkMigration(conn: Connection, space: SpaceRow, revision: number, found: Found): void {
-  if (revision !== REVISION_1_4 && revision !== REVISION_1_5) {
+  if (revision !== THIS_BUILD_VERSION && revision !== NEXT_VERSION) {
     found.add(
       "migration-atomic",
       `the schema is at revision ${String(revision)}, between whole migrations`,
     );
     return;
   }
-  const at = revision === REVISION_1_5 ? { major: 1, minor: 5 } : { major: 1, minor: 4 };
+  const at = revision === NEXT_VERSION ? NEXT : THIS_BUILD;
   if (space.format.major !== at.major || space.format.minor !== at.minor) {
     found.add("migration-atomic", "the space's format is not its revision's");
   }
-  // The stand-in 1.5: its table, its column on the tasks and its index.
+  // The stand-in next step: its table, its column on the tasks and its index.
   const count = (sql: string): unknown => one(conn, sql);
   const table = count(
-    `SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name = '${TABLES_1_5[0] ?? ""}'`,
+    `SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name = '${STAND_IN_TABLE}'`,
   );
   const column = count("SELECT count(*) FROM pragma_table_info('tasks') WHERE name = 'test_flag'");
   const index = count(
-    "SELECT count(*) FROM sqlite_schema WHERE type = 'index' AND name = 'test_labels_name'",
+    `SELECT count(*) FROM sqlite_schema WHERE type = 'index' AND name = '${STAND_IN_TABLE}_name'`,
   );
-  const at15 = revision === REVISION_1_5;
-  if ((table === 1) !== at15 || (column === 1) !== at15 || (index === 1) !== at15) {
+  const atNext = revision === NEXT_VERSION;
+  if ((table === 1) !== atNext || (column === 1) !== atNext || (index === 1) !== atNext) {
     found.add(
       "migration-atomic",
-      "the 1.5 step's table, column and index do not match the revision",
+      "the next step's table, column and index do not match the revision",
     );
   }
   const steps = conn
@@ -457,7 +466,7 @@ function checkMigration(conn: Connection, space: SpaceRow, revision: number, fou
     const entry = (JSON.parse(s.ops) as { input?: { to?: string } }[])[0];
     return entry?.input?.to ?? "?";
   });
-  const expected = at15 ? ["1.5"] : [];
+  const expected = atNext ? [NEXT_TEXT] : [];
   if (targets.join() !== expected.join()) {
     found.add(
       "migration-atomic",
