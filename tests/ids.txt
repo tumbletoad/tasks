@@ -954,6 +954,7 @@ A7.3.12.new-task.e2e.add
 A7.3.12.new-task.e2e.draft
 A7.3.12.new-task.e2e.screens
 A7.3.12.new-task.e2e.shortcuts
+A7.3.12.new-task.e2e.suggest
 A7.3.12.page.close
 A7.3.12.page.close.runs
 A7.3.12.panel.e2e

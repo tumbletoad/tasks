@@ -3,8 +3,8 @@
 // goes ends the header's path, as a task's reference does. Add task makes it in one write, and the same window then shows
 // the task (window/history.ts). What is typed is kept for the tab (newDraft.ts), so closing the
 // window, Back and a reload lose none of it; Discard lets it go. The title reads the quick add's
-// shortcuts as they are typed: the words read are marked in it, and what they set shows in the
-// fields.
+// shortcuts as they are typed: the words read are marked in it, what they set shows in the fields,
+// and a `#word` offers the projects it can name, as in the quick add.
 import { captureGroups, type Chip } from "@ttasks/client/capture";
 import { effortOptions, trail } from "@ttasks/client/store";
 import { USER_LIMITS } from "@ttasks/contracts/limits";
@@ -20,6 +20,7 @@ import {
 } from "react";
 import { requestId } from "../api.ts";
 import { classes } from "../app/css.ts";
+import { below, useGroupSuggestions } from "../capture/GroupSuggestions.tsx";
 import { useToast } from "../app/frame.ts";
 import { Session } from "../context.ts";
 import { readOnlyReason, readOnlyWhy } from "../edit/read-only.ts";
@@ -58,7 +59,16 @@ import { moverOf } from "./WindowPath.tsx";
 import editorCss from "./TextEditor.module.css";
 
 // The task window's own fields, rows and buttons: the two windows are one thing to the person.
-const task = classes(taskCss, ["titleEdit", "typed", "marks", "brief", "strip", "button", "hint"]);
+const task = classes(taskCss, [
+  "titleEdit",
+  "typed",
+  "marks",
+  "suggest",
+  "brief",
+  "strip",
+  "button",
+  "hint",
+]);
 const chip = classes(chipCss, ["facts"]);
 const editor = classes(editorCss, ["box", "field"]);
 
@@ -136,6 +146,19 @@ export function NewTaskWindow({
     [clock.today, areas, projects, archived, state.scales],
   );
   const { capture, task: shown } = useMemo(() => readTitle(draft, reading), [draft, reading]);
+  // A project chosen by hand leaves `#words` text: none is offered.
+  const suggest = useGroupSuggestions({
+    id: "new-suggestions",
+    field: title,
+    text: draft.title,
+    setText: (next) => {
+      set({ title: next });
+    },
+    on: !sending && draft.hand?.includes("area") !== true,
+    chips: capture.chips,
+    areas,
+    projects,
+  });
   // The marks scroll with the title's words.
   const follow = () => {
     if (marks.current !== null && title.current !== null) {
@@ -259,22 +282,30 @@ export function NewTaskWindow({
               data-rest=""
               aria-label={t("new.title")}
               aria-describedby={capture.chips.length === 0 ? undefined : "new-task-read"}
+              {...suggest.aria}
               placeholder={t("new.titlePlaceholder")}
               value={draft.title}
               maxLength={TYPED_MAX}
               readOnly={sending}
               dir="auto"
               onChange={(event) => {
+                suggest.track(event.target);
                 set({ title: event.target.value });
               }}
               onScroll={follow}
-              onSelect={follow}
+              onSelect={(event) => {
+                suggest.track(event.currentTarget);
+                follow();
+              }}
               onKeyDown={(event) => {
-                if (!adds(event, true)) return;
+                if (suggest.key(event) || !adds(event, true)) return;
                 event.preventDefault();
                 add();
               }}
             />
+            {suggest.list === null ? null : (
+              <div className={`${below} ${task.suggest}`}>{suggest.list}</div>
+            )}
           </span>
         }
         title={

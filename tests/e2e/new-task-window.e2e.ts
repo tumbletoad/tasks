@@ -483,8 +483,77 @@ test.describe("[A7.3.12.new-task.e2e.shortcuts] The new task's title reads the q
   });
 });
 
+test.describe("[A7.3.12.new-task.e2e.suggest] The new task's title suggests projects after #, as the quick add does", () => {
+  test("two letters and Enter take the marked project and the next Enter adds; the arrows move the mark and Tab takes it; Escape closes the list before the window; a project chosen by hand offers none", async ({
+    page,
+    world,
+  }) => {
+    const tag = test.info().project.name;
+    await signIn(page, world, `/s/${world.mira.id}/inbox`);
+    await showsSpace(page, world.mira.name);
+    await page.locator('[data-part="top-new"]').click();
+    const win = newWindow(page);
+    const title = win.locator('[data-part="new-title"]');
+    const list = win.getByRole("listbox", { name: "Projects" });
+    const options = list.getByRole("option");
+    const marked = list.locator("[data-marked]");
+
+    await title.pressSequentially(`Prune the roses (${tag}) #ga`);
+    await expect(marked).toHaveText("#garden");
+    await expect(title).toHaveAttribute(
+      "aria-activedescendant",
+      (await marked.getAttribute("id")) ?? "",
+    );
+    await title.press("Enter");
+    await expect(title).toHaveValue(`Prune the roses (${tag}) #garden `);
+    await expect(list).toHaveCount(0);
+    await expect(marks(win)).toHaveText(["#garden"]);
+    await expect(win.locator('[data-part="window-path"]')).toHaveText("Home › Garden");
+    await expect(title).toBeFocused();
+    await title.press("Enter");
+    await expect(page).toHaveURL(/\?task=/u, { timeout: SLOW_MS });
+    expect(await read(world, refIn(page))).toMatchObject({
+      title: `Prune the roses (${tag})`,
+      under: "Home/Garden",
+    });
+    await page.keyboard.press("Escape");
+    await expect(taskWindow(page, refIn(page))).toHaveCount(0);
+
+    await page.locator('[data-part="top-new"]').click();
+    await title.pressSequentially("Tie up the beans #");
+    await expect(options.first()).toHaveAttribute("data-marked", "true");
+    await title.press("ArrowDown");
+    await expect(options.nth(1)).toHaveAttribute("data-marked", "true");
+    const second = (await options.nth(1).textContent()) ?? "";
+    await title.press("Tab");
+    await expect(title).toHaveValue(`Tie up the beans ${second} `);
+    await expect(title).toBeFocused();
+
+    // Beside a project already chosen nothing is marked, and Escape closes the list first.
+    await title.pressSequentially("#l");
+    await expect(options.first()).toBeVisible();
+    await expect(marked).toHaveCount(0);
+    await title.press("Escape");
+    await expect(list).toHaveCount(0);
+    await expect(win).toBeVisible();
+    await win.locator('[data-part="new-discard"]').click();
+
+    // A project chosen by hand keeps `#words` as text: none is offered.
+    await win.getByRole("button", { name: "Project, Inbox" }).click();
+    await page.keyboard.type("Lumen");
+    await page.keyboard.press("Enter");
+    await expect(win.locator('[data-part="window-path"]')).toHaveText("Lumen");
+    await title.focus();
+    await title.pressSequentially("Book the hall #ga");
+    await expect(marks(win)).toHaveCount(0);
+    await expect(list).toHaveCount(0);
+    await title.press("Escape");
+    await expect(win).toHaveCount(0);
+  });
+});
+
 test.describe("[A7.3.12.new-task.e2e.screens] The new task's window in both themes", () => {
-  test("empty and written with shortcuts, at 1,440 and 390 px: axe clean, nothing sideways", async ({
+  test("empty, written with shortcuts and suggesting projects, at 1,440 and 390 px: axe clean, nothing sideways, the list inside the window", async ({
     page,
     world,
   }) => {
@@ -508,6 +577,23 @@ test.describe("[A7.3.12.new-task.e2e.screens] The new task's window in both them
         );
         expect(sideways, `sideways at ${String(width)} px`).toBeLessThanOrEqual(0);
         await picture(page, `new-task-written-${theme}-${String(width)}.png`);
+        // The projects a `#word` can name stand under the title, inside the window.
+        const title = win.locator('[data-part="new-title"]');
+        await title.fill("Plan the garden beds fri p2 #l");
+        const list = win.getByRole("listbox", { name: "Projects" });
+        await expect(list).toBeVisible();
+        expect(await axeFound(page)).toEqual([]);
+        const [field, shown, frame] = await Promise.all(
+          [title, list, win].map(async (box) => (await box.boundingBox()) ?? undefined),
+        );
+        expect(shown?.y ?? 0).toBeGreaterThan((field?.y ?? 0) + (field?.height ?? 0));
+        expect((shown?.x ?? 0) + (shown?.width ?? 0)).toBeLessThanOrEqual(
+          (frame?.x ?? 0) + (frame?.width ?? 0),
+        );
+        expect((shown?.y ?? 0) + (shown?.height ?? 0)).toBeLessThanOrEqual(
+          (frame?.y ?? 0) + (frame?.height ?? 0),
+        );
+        await picture(page, `new-task-suggest-${theme}-${String(width)}.png`);
         await win.locator('[data-part="new-discard"]').click();
         await page.keyboard.press("Escape");
         await expect(win).toHaveCount(0);

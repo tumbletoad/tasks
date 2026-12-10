@@ -21,17 +21,11 @@
 // space stops its store, which then confirms nothing), an add the service took drops its text from
 // the space's kept draft.
 import { useNavigate, useParams, useRouter, useRouterState } from "@tanstack/react-router";
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "react-aria-components";
-import {
-  captureGroups,
-  HERE_KEY,
-  groupSuggestions,
-  groupTyped,
-  parseCapture,
-  type Chip,
-} from "@ttasks/client/capture";
+import { captureGroups, HERE_KEY, parseCapture, type Chip } from "@ttasks/client/capture";
 import { parseRule } from "@ttasks/contracts/schedule";
+import { below, useGroupSuggestions } from "../capture/GroupSuggestions.tsx";
 import { joinRest, splitPaste } from "../capture/paste.ts";
 import { requestId } from "../api.ts";
 import { Session } from "../context.ts";
@@ -76,8 +70,6 @@ const styles = classes(css, [
   "rest",
   "restLabel",
   "restText",
-  "suggestion",
-  "suggestions",
   "title",
 ]);
 
@@ -253,14 +245,11 @@ export function TopBar({
   const [query, setQuery] = useState(routeQuery);
   /** The keys of shortcuts the person kept as text, for as long as the draft lasts. */
   const [kept, setKept] = useState<ReadonlySet<string>>(() => readTop(space)?.kept ?? new Set());
-  const [caret, setCaret] = useState(0);
   /** Focus is in the field or its panel: the panel shows. */
   const [within, setWithin] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   const newTask = useRef<HTMLButtonElement>(null);
   const wrapper = useRef<HTMLDivElement>(null);
-  /** Where the caret goes after the next render (a suggestion was taken). */
-  const placeCaret = useRef<number | undefined>(undefined);
   /** The query this bar last wrote into the route: the route changing to it is no news. */
   const written = useRef(routeQuery);
   /** The route the person was on before searching, to go back to. */
@@ -317,14 +306,6 @@ export function TopBar({
     },
     [],
   );
-
-  useLayoutEffect(() => {
-    const at = placeCaret.current;
-    if (at === undefined) return;
-    placeCaret.current = undefined;
-    field.current?.setSelectionRange(at, at);
-    setCaret(at);
-  });
 
   /**
    * Writes the search into the tab's history entry (route.ts), replacing it: typing is not a
@@ -414,23 +395,16 @@ export function TopBar({
     const titles = trail(state.nodes, id).map((node) => node.title);
     return id === params.project ? (titles.at(-1) ?? "") : pathText(titles, 0, t);
   };
-  const typed = adds ? groupTyped(text, caret) : undefined;
-  const suggestions = typed === undefined ? [] : groupSuggestions(typed.typed, areas, projects, 5);
-  // The suggestion Enter takes: marked only when taking it makes it the task's project, so not when
-  // the `#word` already names one as it stands, nor when another `#word` already chose one (the
-  // first chosen is the project, and a second would stay in the title). Tab takes the first always.
-  const marked = capture.chips.some((chip) => chip.kind === "area" && chip.fromView !== true)
-    ? undefined
-    : suggestions[0];
-
-  const take = (insert: string) => {
-    if (typed === undefined) return;
-    const rest = text.slice(typed.start + typed.typed.length).replace(/^\s*/u, "");
-    const next = `${text.slice(0, typed.start)}${insert} ${rest}`;
-    placeCaret.current = typed.start + insert.length + 1;
-    setText(next);
-    field.current?.focus();
-  };
+  const suggest = useGroupSuggestions({
+    id: "top-suggestions",
+    field,
+    text,
+    setText,
+    on: adds,
+    chips: capture.chips,
+    areas,
+    projects,
+  });
 
   /**
    * The words the window takes, unless it holds words of its own. It reads their shortcuts as the
@@ -555,7 +529,7 @@ export function TopBar({
     within &&
     !ended &&
     adds &&
-    (rest !== "" || (text.trim() !== "" && (read || suggestions.length > 0)));
+    (rest !== "" || (text.trim() !== "" && (read || suggest.list !== null)));
 
   return (
     <div className={styles.bar}>
@@ -591,13 +565,14 @@ export function TopBar({
           aria-label={label}
           aria-keyshortcuts={adds ? undefined : ariaKeys(keysOf("search", singleKeys), mac)}
           aria-describedby={showPanel ? "top-capture" : undefined}
+          {...(showPanel ? suggest.aria : {})}
           autoComplete="off"
           spellCheck={adds}
           disabled={!live && !ended}
           readOnly={ended}
           onChange={(event) => {
             const next = event.target.value;
-            setCaret(event.target.selectionStart ?? next.length);
+            suggest.track(event.target);
             if (adds) {
               setText(next);
               return;
@@ -614,7 +589,7 @@ export function TopBar({
             }, QUIET_MS);
           }}
           onSelect={(event) => {
-            setCaret(event.currentTarget.selectionStart ?? 0);
+            suggest.track(event.currentTarget);
           }}
           onPaste={(event) => {
             const pasted = event.clipboardData.getData("text/plain");
@@ -633,7 +608,7 @@ export function TopBar({
             const split = splitPaste(input.value, start, end, pasted, TYPED_MAX);
             if (split === undefined) return;
             event.preventDefault();
-            placeCaret.current = split.caret;
+            suggest.place(split.caret);
             setText(split.text);
             if (split.rest !== "") setRest((kept) => joinRest(kept, split.rest).slice(0, REST_MAX));
           }}
@@ -654,15 +629,11 @@ export function TopBar({
               }
               return;
             }
-            const taken =
-              action === "suggestion" ? suggestions[0] : action === "add" ? marked : undefined;
+            if (suggest.key(event)) return;
             if (close) {
               // The draft stays for the next switch to the quick add.
               event.preventDefault();
               setQuick(false);
-            } else if (taken !== undefined) {
-              event.preventDefault();
-              take(taken.insert);
             } else if (action === "add") {
               event.preventDefault();
               add();
@@ -678,27 +649,8 @@ export function TopBar({
           </kbd>
         )}
         {showPanel ? (
-          <div className={styles.panel} id="top-capture" data-surface="">
-            {suggestions.length === 0 ? null : (
-              <div className={styles.suggestions} role="group" aria-label={t("place.suggestions")}>
-                {suggestions.map((s) => (
-                  <button
-                    key={s.insert}
-                    type="button"
-                    className={styles.suggestion}
-                    data-marked={s === marked || undefined}
-                    onMouseDown={(event) => {
-                      event.preventDefault();
-                    }}
-                    onClick={() => {
-                      take(s.insert);
-                    }}
-                  >
-                    <span dir="auto">{s.insert}</span>
-                  </button>
-                ))}
-              </div>
-            )}
+          <div className={`${below} ${styles.panel}`} id="top-capture" data-surface="">
+            {suggest.list}
             {!read ? null : (
               <ul className={styles.chips}>
                 {capture.chips.map((chip) => {

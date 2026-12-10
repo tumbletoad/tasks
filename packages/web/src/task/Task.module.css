@@ -934,6 +934,7 @@ a + .muted,
 /* A title whose shortcuts are read as it is typed: the words read are marked on a copy of the text
    that lies behind the field, in the same box, and the field lets it through. */
 .typed {
+  position: relative;
   display: grid;
 }
 
@@ -957,6 +958,17 @@ a + .muted,
 
 .typed:focus-within > .marks {
   background: var(--k-sunken);
+}
+
+/* The projects a `#word` can name (capture/GroupSuggestions.tsx), while the title has the keys:
+   lined up with the field's box, which reaches past its place by its margins. */
+.typed > .suggest {
+  top: calc(100% + 9px);
+  inset-inline-start: -6px;
+}
+
+.typed:not(:focus-within) > .suggest {
+  display: none;
 }
 
 .marks > mark {

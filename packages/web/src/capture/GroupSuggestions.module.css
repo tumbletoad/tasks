@@ -1,0 +1,39 @@
+.below {
+  position: absolute;
+  z-index: 3;
+  top: calc(100% + 6px);
+  inset-inline: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--k-line-strong);
+  border-radius: 12px;
+  background: var(--k-raised);
+}
+
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.suggestion {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding-inline: 10px;
+  border: 1px dashed var(--k-line-strong);
+  border-radius: 999px;
+  color: var(--k-text);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.suggestion:hover {
+  background: var(--k-hover);
+}
+
+/* The one Enter takes: drawn whole, as a chip it is about to become. */
+.suggestion[data-marked] {
+  border-style: solid;
+  border-color: var(--k-accent);
+}
