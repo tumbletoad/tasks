@@ -195,6 +195,8 @@ export interface EditDeps {
   readonly leaving?: () => Promise<unknown>;
   /** The page moves its lists with the change that follows, until the returned function is called. */
   readonly moves?: () => () => void;
+  /** The person's own check-off of the task ends its hold: its row leaves, also under focus. */
+  readonly left?: (task: string) => void;
 }
 
 /** The task a kept action is shown on, and the request ID its Try again sends. */
@@ -1961,6 +1963,7 @@ export class Edits {
       if (this.#state.leaving.get(row.id)?.done !== true) return;
       // The person's own check-off moves the list as the row leaves; another's leaves still.
       const moved = who.by === undefined ? this.#deps.moves?.() : undefined;
+      if (who.by === undefined) this.#deps.left?.(row.id);
       this.#drop(row.id);
       moved?.();
     }, HOLD_MS);

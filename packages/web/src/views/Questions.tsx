@@ -6,7 +6,7 @@ import type { TaskRow } from "@ttasks/client/store";
 import { useCallback, useState } from "react";
 import { classes } from "../app/css.ts";
 import { useT } from "../i18n/intl.tsx";
-import { focusAfter } from "../row/Row.tsx";
+import { focusAfter } from "../list/reach.ts";
 import { sayMsg } from "../row/say.ts";
 import { Markdown } from "../task/markdown.tsx";
 import { questionBy } from "../task/runs.ts";
