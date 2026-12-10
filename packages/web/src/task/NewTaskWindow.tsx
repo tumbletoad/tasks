@@ -120,7 +120,7 @@ export function NewTaskWindow({
   const title = useRef<HTMLInputElement>(null);
   const marks = useRef<HTMLSpanElement>(null);
   const description = useRef<HTMLTextAreaElement>(null);
-  const pictures = usePictureField("new", description, draft.description);
+  const pictures = usePictureField(space, "new", description, draft.description);
   /** The add waits for the pictures the description names to be uploaded. */
   const [waiting, setWaiting] = useState(false);
   const keyLabel = useKeyLabel();

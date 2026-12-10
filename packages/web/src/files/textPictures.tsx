@@ -81,16 +81,16 @@ export interface PictureField {
   readonly save: (words: string) => PictureSave;
 }
 
-/** The pictures of the text `holder` keeps beside its draft, in the field `area`. */
+/** The pictures of the text `holder` keeps beside its draft, in the field `area` that holds `typed`. */
 export function usePictureField(
+  space: string,
   holder: string,
   area: { readonly current: HTMLTextAreaElement | null },
   typed: string,
 ): PictureField {
   const t = useT();
   const say = useToast();
-  const { api, live } = useContext(Session);
-  const space = live.spaceId ?? "";
+  const { api } = useContext(Session);
   const bar = useBar(api, space, holder, (name) => {
     say(t("attached.tooLarge", { name }));
   });

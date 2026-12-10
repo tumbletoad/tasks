@@ -32,7 +32,7 @@ import { useT } from "../i18n/intl.tsx";
 import { commandHeld } from "../keys/keymap.ts";
 import { BarFiles } from "../files/BarFiles.tsx";
 import { DraftPictures } from "../files/Files.tsx";
-import { PickPictures, usePictureField } from "../files/textPictures.tsx";
+import { PickPictures, usePictureField, type PictureField } from "../files/textPictures.tsx";
 import { EyeIcon, PencilIcon } from "../row/icons.tsx";
 import {
   keepRefusedText,
@@ -50,6 +50,7 @@ import css from "./TextEditor.module.css";
 
 const styles = classes(css, ["pen", "add", "box", "row", "field", "preview"]);
 const line = classes(unsaved, ["line", "why", "act", "value"]);
+const NO_PICTURES = new Map<number, never>();
 
 /** A log entry's own limit, the writer's: shorter than a note's or a description's. */
 export const LOG_MAX = 16_384;
@@ -271,7 +272,21 @@ export interface TextEditorProps {
   readonly opener?: RefObject<HTMLButtonElement | null>;
 }
 
-export function TextEditor({
+export function TextEditor(props: TextEditorProps) {
+  return props.pictures === true ? <PictureEditor {...props} /> : <Editor {...props} />;
+}
+
+type Field = HTMLTextAreaElement & HTMLInputElement;
+
+/** A box that takes pictures: only such a box reaches for the uploads. */
+function PictureEditor(props: TextEditorProps) {
+  const field = useRef<Field>(null);
+  const [typed, setTyped] = useState("");
+  const pics = usePictureField(props.space, textHolder(props.owner, props.part), field, typed);
+  return <Editor {...props} field={field} pics={pics} onTyped={setTyped} />;
+}
+
+function Editor({
   space,
   owner,
   part,
@@ -281,16 +296,24 @@ export function TextEditor({
   paragraphs = false,
   clears = false,
   preview,
-  pictures = false,
   max,
   base,
   save,
   onDone,
   opener,
-}: TextEditorProps) {
+  field: given,
+  pics,
+  onTyped,
+}: TextEditorProps & {
+  readonly field?: RefObject<Field | null>;
+  readonly pics?: PictureField;
+  /** Hears the words as they are typed, from the words the box opens with. */
+  readonly onTyped?: (typed: string) => void;
+}) {
   const t = useT();
   const say = useToast();
-  const field = useRef<HTMLTextAreaElement & HTMLInputElement>(null);
+  const own = useRef<Field>(null);
+  const field = given ?? own;
   const box = useRef<HTMLDivElement>(null);
   /** The Preview in sight: what was typed, in the height the box had. */
   const [shown, setShown] = useState<{ readonly typed: string; readonly height: number }>();
@@ -312,9 +335,9 @@ export function TextEditor({
         ...(base === undefined ? {} : { base }),
       },
   );
-  /** The words as typed, for the pictures they name. */
-  const [typed, setTyped] = useState(opened.typed);
-  const pics = usePictureField(textHolder(owner, part), field, pictures ? typed : "");
+  useLayoutEffect(() => {
+    onTyped?.(opened.typed);
+  }, [onTyped, opened]);
   /** A save waits for the pictures its words name to be uploaded. */
   const [waiting, setWaiting] = useState(false);
   /**
@@ -379,7 +402,7 @@ export function TextEditor({
       close(undefined);
       return;
     }
-    const sent = pictures ? pics.save(words) : undefined;
+    const sent = pics?.save(words);
     if (sent !== undefined && sent.state !== "ready") {
       // The box stays open on the words: a picture on its way saves them once it is there, and
       // one that is not uploaded says so above the words.
@@ -431,12 +454,12 @@ export function TextEditor({
     dir: "auto",
     onInput: (event: { currentTarget: { value: string } }) => {
       keep(event.currentTarget.value);
-      setTyped(event.currentTarget.value);
+      onTyped?.(event.currentTarget.value);
       fit();
     },
   };
   // A save that waited goes once no picture its words name is on its way.
-  const uploading = pics.files.some((file) => file.state === "uploading");
+  const uploading = pics?.files.some((file) => file.state === "uploading") === true;
   useEffect(() => {
     if (waiting && !uploading) finish(true);
   });
@@ -466,7 +489,7 @@ export function TextEditor({
   const input = single ? (
     <input {...props} />
   ) : (
-    <textarea {...props} {...(pictures ? pics.props : {})} rows={1} hidden={shown !== undefined} />
+    <textarea {...props} {...pics?.props} rows={1} hidden={shown !== undefined} />
   );
   return (
     <div
@@ -489,7 +512,7 @@ export function TextEditor({
               tabIndex={-1}
               style={{ "--k-h": `${String(shown.height)}px` } as CSSProperties}
             >
-              <DraftPictures.Provider value={pics.pictures}>
+              <DraftPictures.Provider value={pics?.pictures ?? NO_PICTURES}>
                 {preview(shown.typed)}
               </DraftPictures.Provider>
             </div>
@@ -516,16 +539,16 @@ export function TextEditor({
           >
             <EyeIcon />
           </button>
-          {pictures ? <PickPictures field={pics} className={styles.pen} /> : null}
+          {pics === undefined ? null : <PickPictures field={pics} className={styles.pen} />}
         </div>
       )}
-      {pictures ? (
+      {pics === undefined ? null : (
         // Only a picture that is not uploaded yet: the words already name the others.
         <BarFiles
           files={pics.files.filter((file) => file.state !== "kept")}
           actions={pics.actions}
         />
-      ) : null}
+      )}
       {unanswered ? (
         <span className={line.line} data-part="text-unanswered" role="status">
           <span className={line.why}>{t("edit.notSaved")}</span>
