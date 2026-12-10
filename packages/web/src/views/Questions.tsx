@@ -3,6 +3,7 @@
 // box's lines.
 import type { Instance } from "@ttasks/contracts/runs";
 import type { TaskRow } from "@ttasks/client/store";
+import { useCallback, useState } from "react";
 import { classes } from "../app/css.ts";
 import { useT } from "../i18n/intl.tsx";
 import { focusAfter } from "../row/Row.tsx";
@@ -47,7 +48,7 @@ export function Questions({
               <p className={styles.asks}>
                 {sayMsg(t, { id: "agents.asks", values: { by: questionBy(question, instances) } })}
               </p>
-              <Markdown text={question.text} className={`${styles.words} ${md}`} />
+              <Words text={question.text} />
             </li>
           ))}
         </ul>
@@ -69,6 +70,32 @@ export function Questions({
           {t("agents.dismiss")}
         </button>
       )}
+    </div>
+  );
+}
+
+/**
+ * A question's words in its Markdown, kept to the box's three lines whatever it holds (a picture, a
+ * list, a code block), the cut faded. The words' own size is watched: a picture that loads grows it.
+ */
+function Words({ text }: { readonly text: string }) {
+  const [cut, setCut] = useState(false);
+  const ref = useCallback((box: HTMLDivElement | null) => {
+    const words = box?.firstElementChild ?? null;
+    if (box === null || words === null) return;
+    const measure = () => {
+      setCut(words.getBoundingClientRect().height > box.clientHeight + 1);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(words);
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
+  return (
+    <div ref={ref} className={styles.words} data-cut={cut || undefined}>
+      <Markdown text={text} className={md} />
     </div>
   );
 }
