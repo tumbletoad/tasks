@@ -1054,6 +1054,7 @@ A7.testkit.clean-env
 A7.toast.place.e2e
 A7.top.e2e.search-first
 A7.undo.move.e2e
+M6.e2e.hidden-models
 M6.e2e.open-choice
 M6.page.busy-read
 M6.page.e2e.earlier-asks
@@ -1068,6 +1069,7 @@ M6.page.e2e.run-finished
 M6.page.e2e.run-node
 M6.page.e2e.screens
 M6.page.e2e.stop
+M6.page.hidden-models
 M6.page.last-agents
 M6.page.open-choice
 M6.page.open-folder-question

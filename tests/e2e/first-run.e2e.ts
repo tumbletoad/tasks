@@ -2,8 +2,8 @@
 // fresh install (first-run.ts): no space yet, a Claude Code and a Codex home whose commands are
 // fakes. From the sign-in through the welcome to a space with its agent apps without a terminal,
 // by keyboard alone, opening a space folder the person has, Skip, a second visit in Settings, a
-// home that changed between the view and the click, removing again, and the space switcher's New
-// space and Open folder. The tests run in order on one worker's install.
+// home that changed between the view and the click, removing again, an account's models, and the
+// space switcher's New space and Open folder. The tests run in order on one worker's install.
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test as base, type Page, type Route } from "@playwright/test";
@@ -15,12 +15,14 @@ import { checkedDriver } from "../../packages/testkit/src/index.ts";
 import { startFresh, SLOW_MS, type FreshWorld } from "./first-run.ts";
 import {
   answerOf,
+  atRest,
   axeFound,
   eachTheme,
   picture,
   showsSpace,
   signIn,
   spaceSwitcher,
+  taskWindow,
   violations,
   watchViolations,
 } from "./page.ts";
@@ -708,6 +710,81 @@ test.describe("[A7.3.12.m5-12.e2e.first-start] The first start: a space, two app
     });
     // The prefix the person chose numbers its tasks.
     await expect(row).toHaveAttribute("data-task", "ST-1");
+  });
+});
+
+test.describe("[M6.e2e.hidden-models] An account's models in Settings: the ones switched off leave the agent picker", () => {
+  test("Claude Code's Models lists what it offers; a model switched off is gone from the picker, and back on Restore defaults @one-browser", async ({
+    page,
+    fresh,
+  }) => {
+    await signIn(page, fresh, "/");
+    await showsSpace(page, "Studio");
+    const space = spaceOf(page);
+    const picker = async (name: string): Promise<string[]> => {
+      await page.goto(`${fresh.origin}/s/${space}/task/ST-1`);
+      const window = taskWindow(page, "ST-1");
+      await expect(window).toBeVisible({ timeout: SLOW_MS });
+      await window.locator('[data-part="agent"]').click();
+      const models = page.getByRole("listbox", { name: "Model" }).getByRole("option");
+      // The app is asked for its models when its account starts: they follow the default.
+      await expect(models.filter({ hasText: "Opus" })).toBeVisible({ timeout: SLOW_MS });
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        await atRest(page);
+        await picture(page, `${name}-${String(width)}.png`);
+      }
+      await page.setViewportSize({ width: 1440, height: 900 });
+      const names = await models.allInnerTexts();
+      await page.keyboard.press("Escape");
+      return names;
+    };
+    /** Agent apps, where Claude Code's Models says how many it offers, then its page. */
+    const modelsPage = async (shown: number, name?: string): Promise<void> => {
+      await page.goto(`${fresh.origin}/s/${space}/settings/apps`);
+      await expect(appsHeading(page)).toBeVisible();
+      const entry = apps(page).locator('[data-part="models-entry"][data-instance="claude"]');
+      await expect(entry).toContainText(`${String(shown)} of 3 in the picker`);
+      if (name !== undefined) await widths(page, name);
+      await entry.click();
+      await expect(page.getByRole("heading", { name: /Claude Code/u })).toBeFocused();
+    };
+
+    await eachTheme(fresh, async (theme) => {
+      const every = ["Default model", "Opus", "Sonnet", "Haiku (older)"];
+      expect(await picker(`picker-before-${theme}`)).toEqual(every);
+      await modelsPage(3, `settings-apps-models-${theme}`);
+      // A model's switch is named by its name and its ID, and turned over by a press on its row.
+      await page.locator('[data-model="fake-haiku-old"]').click();
+      await expect(toggle(page, "Haiku (older) fake-haiku-old")).not.toBeChecked();
+      await expect(page.locator('[data-part="models-count"]')).toHaveText(
+        "3 models, 1 left out of the picker",
+      );
+      await widths(page, `settings-models-hidden-${theme}`);
+      expect(await picker(`picker-after-${theme}`)).toEqual(["Default model", "Opus", "Sonnet"]);
+      expect(fresh.machineToml()).toContain('"agents.hidden_models" = ["claude/fake-haiku-old"]');
+      // A project's Run menu offers the same models.
+      const made = (await fresh.op(space, "group.manage", {
+        action: "create",
+        path: `Fixture yard ${theme}`,
+      })) as { project: { id: string } };
+      await page.goto(`${fresh.origin}/s/${space}/project/${made.project.id}`);
+      await page.locator('[data-part="run-other"]').click();
+      await page.getByRole("menuitem", { name: "Run with Claude Code" }).click();
+      const runMenu = page.getByRole("menu", { name: "Run with Claude Code" });
+      await expect(runMenu.getByRole("menuitemradio")).toHaveText([
+        "Default model",
+        "Opus",
+        "Sonnet",
+      ]);
+      await page.keyboard.press("Escape");
+
+      // Restore defaults gives the picker every model again.
+      await modelsPage(2);
+      await page.getByRole("button", { name: "Restore defaults" }).click();
+      await expect(toggle(page, "Haiku (older) fake-haiku-old")).toBeChecked();
+      expect(await picker(`picker-restored-${theme}`)).toEqual(every);
+    });
   });
 });
 

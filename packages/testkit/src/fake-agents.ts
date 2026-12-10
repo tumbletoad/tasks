@@ -15,6 +15,7 @@
 //   <tool> once over MCP, as a model told to call it would. Exit 0 when the call was answered
 //   without an error. FAKE_AGENT_TASKS (`{"path", "argv"}`) runs an entry whose command is `path`
 //   as `argv` followed by its arguments: a scratch install's command can stand for the CLI.
+// - `claude -p --input-format stream-json …` (the model ask) lists three models.
 //
 // A fake refuses to run unless FAKE_AGENT_HOME names the scratch user home, and refuses a file
 // outside it, so a test can never reach a real home. Each run appends one JSON line to
@@ -124,6 +125,31 @@ const file = dir ? path.join(dir, ".claude.json") : path.join(base, ".claude.jso
 if (!inside(file)) process.exit(98);
 const modes = failModes.filter((f) => f.startsWith("claude"));
 const read = () => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {});
+if (args[0] === "-p" && args.includes("stream-json")) {
+  // The model ask: answers each control request on stdin, and ends when stdin does.
+  const models = [
+    { value: "default", displayName: "Default" },
+    { value: "fake-opus", displayName: "Opus" },
+    { value: "fake-sonnet", displayName: "Sonnet" },
+    { value: "fake-haiku-old", displayName: "Haiku (older)" },
+  ];
+  let buffer = "";
+  process.stdin.setEncoding("utf8").on("data", (data) => {
+    buffer += data;
+    for (let i = buffer.indexOf("\n"); i !== -1; i = buffer.indexOf("\n")) {
+      const line = buffer.slice(0, i);
+      buffer = buffer.slice(i + 1);
+      let message;
+      try { message = JSON.parse(line); } catch { continue; }
+      if (message.type !== "control_request") continue;
+      const response = message.request.subtype === "initialize" ? { models } : {};
+      process.stdout.write(JSON.stringify({ type: "control_response",
+        response: { subtype: "success", request_id: message.request_id, response } }) + "\n");
+    }
+  });
+  process.stdin.on("end", () => process.exit(0));
+  return;
+}
 if (args[0] === "-p") {
   // A headless run: the model "calls" the one tool --allowedTools names.
   readStdin();
@@ -238,6 +264,17 @@ function place(bin: string, name: string, pkg: string, entry: string, source: st
   }
 }
 
+/** What Node needs to start a program, from this process: on Windows only; it names no home. */
+export function nodeStartEnv(): Record<string, string> {
+  if (process.platform !== "win32") return {};
+  const env: Record<string, string> = { PATHEXT: ".COM;.EXE;.BAT;.CMD" };
+  for (const name of ["SystemRoot", "windir", "TEMP", "TMP"]) {
+    const value = process.env[name];
+    if (value !== undefined) env[name] = value;
+  }
+  return env;
+}
+
 /**
  * Lays out fake `claude` and `codex` commands in `<root>/bin` for the scratch user home `home`, and
  * returns the agent environment that finds them (and Node, from this test's own runtime).
@@ -249,18 +286,11 @@ export function installFakeAgents(root: string, home: string): FakeAgents {
   place(bin, "codex", "@openai/codex", "bin/codex.js", CODEX);
   const log = join(root, "calls.jsonl");
   const env: Record<string, string> = {
+    ...nodeStartEnv(),
     PATH: [bin, dirname(process.execPath)].join(delimiter),
     FAKE_AGENT_HOME: home,
     FAKE_AGENT_LOG: log,
   };
-  if (process.platform === "win32") {
-    // Node needs these to start; they name no home.
-    for (const name of ["SystemRoot", "windir", "TEMP", "TMP"]) {
-      const value = process.env[name];
-      if (value !== undefined) env[name] = value;
-    }
-    env["PATHEXT"] = ".COM;.EXE;.BAT;.CMD";
-  }
   return {
     bin,
     env,

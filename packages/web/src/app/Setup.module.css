@@ -225,6 +225,125 @@
   line-height: 1rem;
 }
 
+/* The way from an app's row to its account's models: a row as wide as a switch's, with the count
+   and an arrow at its end. */
+.entry {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--k-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.entry[data-hovered] {
+  background: var(--k-hover);
+}
+
+.entry[data-focus-visible],
+.back[data-focus-visible] {
+  outline: 2px solid var(--k-focus);
+  outline-offset: 2px;
+}
+
+.count {
+  margin-inline-start: auto;
+  color: var(--k-muted);
+  font-size: 0.8125rem;
+}
+
+.entry svg,
+.back svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--k-muted);
+}
+
+.entry svg:dir(rtl),
+.back svg:dir(rtl) {
+  transform: scaleX(-1);
+}
+
+/* An account's page in place of the list: the way back, its name and home, its models. */
+.account {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-self: stretch;
+  max-width: 560px;
+}
+
+.back {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  margin-inline-start: -4px;
+  padding: 0 8px 0 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--k-muted);
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.back[data-hovered] {
+  background: var(--k-hover);
+  color: var(--k-text);
+}
+
+.account .head {
+  padding-inline: 0;
+}
+
+.account :is(h2, h3) {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.account :is(h2, h3):focus-visible {
+  outline: none;
+}
+
+.models {
+  display: flex;
+  flex-direction: column;
+  margin: 4px 0 0 -10px;
+  padding: 0;
+  list-style: none;
+}
+
+/* Each switch as wide as the list, so its model's ID ends at the list's edge. */
+.model > * {
+  display: flex;
+}
+
+.model > * > * {
+  flex: 1;
+  min-width: 0;
+}
+
+.modelId {
+  min-width: 0;
+  margin-inline-start: auto;
+  overflow: hidden;
+  color: var(--k-muted);
+  font-family: var(--k-font-mono);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .changes {
   display: flex;
   flex-direction: column;

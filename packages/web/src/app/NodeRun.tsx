@@ -32,6 +32,7 @@ import { runName, unansweredRuns } from "../views/unanswered.ts";
 import { AppMark } from "./AppMark.tsx";
 import css from "./ProjectScreen.module.css";
 import { classes } from "./css.ts";
+import { useMachine } from "./machine.ts";
 import { useToast } from "./frame.ts";
 
 const styles = classes(css, ["add", "runs", "long", "short"]);
@@ -100,7 +101,8 @@ export function NodeRunButton({
   const list = runners(useLive().instances);
   const start = useStartRun(on);
   const [busy, setBusy] = useState(false);
-  const choice = runFor(list, {}, last);
+  const { hiddenModels } = useMachine();
+  const choice = runFor(list, {}, last, hiddenModels);
   if (choice === undefined) return null;
   const first = choice.instance;
   const run = (chosen: RunChoice): void => {

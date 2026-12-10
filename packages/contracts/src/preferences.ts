@@ -71,6 +71,17 @@ export const PREFERENCE_KEY_MAX = 64;
 /** The largest stored value, as JSON. Every shape stays far below it. */
 export const PREFERENCE_VALUE_BYTES = 16 * 1024;
 
+/**
+ * A model the agent picker leaves out: an instance's key (launch's INSTANCE_ID), a slash, and the
+ * model's ID as its program lists it (runs' MODEL_ID). The key holds no slash, so the first one
+ * ends it.
+ */
+const HIDDEN_MODEL = /^[a-z0-9][a-z0-9-]{0,39}\/[^\s\p{C}-][^\s\p{C}]{0,199}$/u;
+const HIDDEN_MODEL_MAX = 241;
+
+/** The entry of `agents.hidden_models` that hides `model` of the instance with key `instance`. */
+export const hiddenModel = (instance: string, model: string): string => `${instance}/${model}`;
+
 /** A status key, as the writer checks `tasks.status`. */
 const STATUS_KEY = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,39}$/;
 /** A space's statuses until it names its own, in the order every list shows them. */
@@ -171,6 +182,19 @@ export const PREFERENCES: readonly PreferenceSpec[] = [
     shape: { type: "boolean" },
     default: true,
     summary: "Keys without Ctrl or Alt, such as n and /, on this machine",
+  }),
+  // A hide list, so a model an agent app lists for the first time is offered.
+  pref("agents.hidden_models", {
+    scope: "machine",
+    shape: {
+      type: "list",
+      item: { type: "text", max: HIDDEN_MODEL_MAX, pattern: HIDDEN_MODEL },
+      min: 0,
+      max: 200,
+      unique: "self",
+    },
+    default: [],
+    summary: "The models the agent picker leaves out, each as instance/model",
   }),
   pref("tasks.statuses", {
     scope: "space",
