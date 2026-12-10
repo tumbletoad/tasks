@@ -118,7 +118,8 @@ export class Transcript {
     return this.#want !== undefined;
   }
 
-  add(line: unknown): void {
+  /** `meaning`: what a difference on this line says, when it says more than the line itself. */
+  add(line: unknown, meaning?: string): void {
     const text = JSON.stringify(line);
     const at = this.#lines.length;
     this.#lines.push(text);
@@ -126,7 +127,9 @@ export class Transcript {
     const want = this.#want[at];
     if (text === want) return;
     const where = `${this.#file}, line ${String(at + 1)}`;
-    expect(line, `${where} differs from its recording`).toEqual(
+    const why = meaning === undefined ? "" : `: ${meaning}`;
+    const differs = `${where} differs from its recording${why}`;
+    expect(line, differs).toEqual(
       want === undefined ? "<no more lines>" : (JSON.parse(want) as unknown),
     );
     // Equal as values, other as text: a key moved.

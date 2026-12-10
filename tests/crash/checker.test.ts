@@ -57,7 +57,12 @@ const draft = (
   },
 });
 import { backupsBeside, reduce, type Acked, type BackupFacts } from "./protocol.ts";
-import { HARNESS_STEPS, REVISION_1_4, REVISION_1_5 } from "./steps.ts";
+import {
+  NEXT,
+  NEXT_VERSION,
+  THIS_BUILD_VERSION,
+} from "../../packages/storage/test/stand-in-steps.ts";
+import { HARNESS_STEPS } from "./steps.ts";
 
 const made: string[] = [];
 afterEach(() => {
@@ -73,16 +78,16 @@ interface Built {
 }
 
 /**
- * A space at 1.4 with a history the ledger acknowledged: creates (one with a note and a source in
- * the same request), an agent actor's registration and its first request, patches, a request
- * decided twice-in-one, a note, a log entry, a conflict and a rejection.
+ * A space at this build's revision with a history the ledger acknowledged: creates (one with a note
+ * and a source in the same request), an agent actor's registration and its first request, patches,
+ * a request decided twice-in-one, a note, a log entry, a conflict and a rejection.
  */
 async function build(): Promise<Built> {
   const dir = mkdtempSync(join(tmpdir(), "ttasks-crash-checker-"));
   made.push(dir);
   mkdirSync(join(dir, "s1"));
   const checked = await checkedDriver();
-  // At 1.4, as the harness creates its spaces (steps.ts).
+  // At this build's revision, as the harness creates its spaces (steps.ts).
   const created = createSpace(checked, join(dir, "s1", "space"), {
     name: "Crash",
     ownerLabel: "Crash owner",
@@ -95,7 +100,7 @@ async function build(): Promise<Built> {
   ledger.incarnation = authority.incarnation;
   ledger.epoch = authority.epoch;
   ledger.epochs.add(authority.epoch);
-  ledger.revision = REVISION_1_4;
+  ledger.revision = THIS_BUILD_VERSION;
   const { conn } = openSpace(checked, created.folder, { role: "writer" });
   const writer = new TreeSpaceWriter(conn, FIXTURE_MACHINE);
   writer.registerMachine();
@@ -343,12 +348,12 @@ describe(
     });
 
     test("a migration half done: the step's revision without its table, or its table without its revision", async () => {
-      // What a migration cut short would leave: the 1.5 revision without its table, or its table at
-      // 1.4. The build's chain has no revision between the two.
+      // What a migration cut short would leave: the next revision without its table, or its table
+      // at this build's revision. The build's chain has no revision between the two.
       const bare = await build();
       damage(
         bare,
-        `UPDATE space SET format_minor = 5; PRAGMA user_version = ${String(REVISION_1_5)}`,
+        `UPDATE space SET format_minor = ${String(NEXT.minor)}; PRAGMA user_version = ${String(NEXT_VERSION)}`,
       );
       expect(names(await check(bare))).toContain("migration-atomic");
       const table = await build();

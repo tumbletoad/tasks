@@ -36,6 +36,8 @@
     "packages/service/src/version/release-keys.ts": ["duplicates"],
     // The remote command's shape, which linked machines will build on: fixed now, used by nothing yet.
     "packages/contracts/src/remote.ts": ["exports", "types"],
+    // A step's user_version is for the step after it: the newest step's waits for its first user.
+    "packages/storage/migrations/*.ts": ["exports"],
   },
   // Programs of the operating system, which the tests and the service run by name.
   "ignoreBinaries": [

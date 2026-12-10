@@ -26,6 +26,7 @@ import type { TreeRequest } from "../src/tree/tx.ts";
 import type { Credential } from "../src/write/request.ts";
 import { WRITER_LOCK_FILE } from "../src/writer-lock.ts";
 import { checkedDriver, createFixtureSpace, tempFolders, TEST_MACHINE } from "./space-helpers.ts";
+import { THIS_BUILD } from "./stand-in-steps.ts";
 import { blocked, heldReplyWorker, rejection, sent, workerWithSteps } from "./worker-helpers.ts";
 import { draftCommand, FIXTURE_MACHINE as MACHINE } from "./fixture-requests.ts";
 
@@ -481,7 +482,7 @@ describe("[A1.5.writer.named-space] a writer named for one space never opens ano
     const b = await createFixtureSpace(parent, "b");
     const beforeB = snapshot(b.folder);
     // A build one revision further: a writer that opened b would migrate it first.
-    const worker = await workerWithSteps("1.5");
+    const worker = await workerWithSteps("next");
     workers.push(worker);
     const call = worker.call.bind(worker);
     worker.call = (kind, args) => {
@@ -506,7 +507,7 @@ describe("[A1.5.writer.named-space] a writer named for one space never opens ano
       machine: MACHINE,
       spaceId: b.space.spaceId,
     });
-    expect(writer.revision).toEqual({ major: 1, minor: 4 });
+    expect(writer.revision).toEqual(THIS_BUILD);
     await writer.close();
   });
 });
