@@ -1,4 +1,4 @@
-// The top field's two modes end to end, in Chromium and Firefox against
+// The top field's search and quick add end to end, in Chromium and Firefox against
 // the real service process with fixture data: a capture's shortcuts shown before it is saved and
 // applied after, text that only looks like a shortcut kept as text, search results as one list
 // with check-off and undo, a result that changes while the list is open, the keyboard through
@@ -7,10 +7,19 @@
 import { expect, type Page } from "@playwright/test";
 import { beforeMidnight, day, onOneDay } from "./days.ts";
 import { test } from "./fixture.ts";
-import { eachTheme, taskWindow, axeFound, picture, showsSpace, signIn, stopClock } from "./page.ts";
+import {
+  quickAdd,
+  chip,
+  eachTheme,
+  taskWindow,
+  axeFound,
+  picture,
+  showsSpace,
+  signIn,
+  stopClock,
+} from "./page.ts";
 import { SLOW_MS, topProjects, type World } from "./world.ts";
 
-const adding = (page: Page) => page.getByRole("textbox", { name: "New task" });
 const searching = (page: Page) => page.getByRole("textbox", { name: "Search" });
 const panel = (page: Page) => page.locator("#top-capture");
 const toast = (page: Page) => page.locator('[data-part="toast-text"]');
@@ -32,7 +41,7 @@ interface Digest {
     readonly under?: string;
     readonly focus: boolean;
     readonly status: string;
-    readonly waiting_on?: string;
+    readonly blocked_on?: string;
     readonly inbox: boolean;
   };
 }
@@ -81,8 +90,7 @@ test.describe("[A7.3.12.m5-10.e2e.capture] A capture shows its shortcuts before 
       // Each attempt adds a task of its own.
       const word = `larkspur${String(attempt)}`;
       await open(page, world, "/inbox");
-      const field = adding(page);
-      await expect(field).toBeEnabled();
+      const field = await quickAdd(page);
       await field.fill(`Order the ${word} paint tomorrow p2 effort:m #home/garden *`);
       const chips = panel(page).getByRole("listitem");
       await expect(chips).toHaveText([/^Due /, "P2", "Effort M", "Home › Garden", "Starred"]);
@@ -116,7 +124,7 @@ test.describe("[A7.3.12.m5-10.e2e.capture] A capture shows its shortcuts before 
   }) => {
     const word = "tansy";
     await open(page, world, "/inbox");
-    const field = adding(page);
+    const field = await quickAdd(page);
     const title = `Close #3 by 10:30 for mail@ana.example <b>${word}</b> p10`;
     await field.fill(title);
     // Nothing became a shortcut: no panel, the title is the text.
@@ -128,12 +136,12 @@ test.describe("[A7.3.12.m5-10.e2e.capture] A capture shows its shortcuts before 
     await expect(page.locator("main b")).toHaveCount(0);
 
     await field.fill(`Signed lease ${word} @Ana`);
-    await expect(panel(page).getByRole("listitem")).toHaveText(["Waiting on Ana"]);
+    await expect(panel(page).getByRole("listitem")).toHaveText(["Blocked on Ana"]);
     await field.press("Enter");
-    await expect(toast(page)).toHaveText("Added to Waiting");
+    await expect(toast(page)).toHaveText("Added to Blocked");
     expect(await taskTitled(world, word, `Signed lease ${word}`)).toMatchObject({
-      status: "waiting",
-      waiting_on: "Ana",
+      status: "blocked",
+      blocked_on: "Ana",
       inbox: false,
     });
   });
@@ -148,7 +156,7 @@ test.describe("[A7.3.12.m5-10.e2e.capture] A capture shows its shortcuts before 
       .getByRole("navigation")
       .getByRole("link", { name: /^Home, / })
       .click();
-    const field = adding(page);
+    const field = await quickAdd(page);
     await field.fill(`Rake the ${word} leaves`);
     await expect(panel(page).getByRole("listitem")).toHaveText(["Home"]);
     await field.press("Enter");
@@ -166,8 +174,63 @@ test.describe("[A7.3.12.m5-10.e2e.capture] A capture shows its shortcuts before 
   });
 });
 
+test.describe("[A7.top.e2e.search-first] The top field searches first, and the quick add is one press away", () => {
+  test("a fresh load shows Search and typing searches; the quick add adds with its shortcuts and stays while the person adds; Escape or leaving it empty returns to search; New task opens the window over a search", async ({
+    page,
+    world,
+  }) => {
+    const word = "chokeberry";
+    await addTasks(world, [{ title: `Pick the ${word} fruit`, under: "home" }]);
+    await open(page, world, "/today");
+    const today = new RegExp(`/s/${world.mira.id}/today$`);
+    const field = searching(page);
+    await expect(field).toHaveAttribute("placeholder", "Search");
+    // Focus alone leaves the view where it is: the results come with typing.
+    await field.click();
+    await expect(page).toHaveURL(today);
+    await page.keyboard.type(word);
+    await expect(titles(page, "To do")).toHaveText([`Pick the ${word} fruit`]);
+    await expect(page).toHaveURL(new RegExp(`/s/${world.mira.id}/search$`));
+
+    // New task opens the window over the search, which stays.
+    await page.getByRole("button", { name: "New task" }).click();
+    const win = page.locator('[data-part="window-dialog"][data-ref="new"]');
+    await expect(win.locator('[data-part="new-title"]')).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(win).toHaveCount(0);
+    await expect(field).toHaveValue(word);
+    await field.press("Escape");
+    await expect(page).toHaveURL(today);
+    await expect(field).toHaveValue("");
+
+    // The quick add: its shortcuts show, Enter adds, and it waits for the next task.
+    const quick = await quickAdd(page);
+    await expect(quick).toBeFocused();
+    await quick.fill(`Stew the ${word} p1`);
+    await expect(panel(page).getByRole("listitem")).toHaveText(["P1"]);
+    await quick.press("Enter");
+    await expect(toast(page)).toHaveText("Added to Inbox");
+    await expect(quick).toHaveValue("");
+    await expect(quick).toBeFocused();
+    await expect(page).toHaveURL(today);
+    expect(await taskTitled(world, word, `Stew the ${word}`)).toMatchObject({ priority: 1 });
+
+    // Left empty, it searches again.
+    await quick.blur();
+    await expect(field).toHaveValue("");
+    // Escape searches again too; the draft waits for the next switch.
+    await quickAdd(page);
+    await quick.fill(`Jar the ${word}`);
+    await quick.press("Escape");
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue("");
+    await quickAdd(page);
+    await expect(quick).toHaveValue(`Jar the ${word}`);
+  });
+});
+
 test.describe("[A7.3.12.m5-10.e2e.search] Search results are a list like any other, and leaving keeps the draft", () => {
-  test("/ searches, results expand and check off with undo and stay put, Escape returns with the draft", async ({
+  test("/ goes to the search, results expand and check off with undo and stay put, Escape returns and the quick add's draft waits", async ({
     page,
     world,
   }) => {
@@ -177,12 +240,12 @@ test.describe("[A7.3.12.m5-10.e2e.search] Search results are a list like any oth
       { title: `Pick ${word} jam jars`, under: "home", priority: 2 },
     ]);
     await open(page, world, "/today");
-    await adding(page).fill("A draft kept while searching");
-    await adding(page).blur();
+    const draft = await quickAdd(page);
+    await draft.fill("A draft kept while searching");
+    await draft.blur();
     await page.keyboard.press("/");
     await expect(searching(page)).toBeFocused();
-    await expect(page).toHaveURL(new RegExp(`/s/${world.mira.id}/search$`));
-    await expect(page.locator("main")).toContainText("Type words or filters");
+    await expect(page).toHaveURL(new RegExp(`/s/${world.mira.id}/today$`));
 
     await searching(page).fill(word);
     await expect(titles(page, "To do")).toHaveCount(2);
@@ -207,15 +270,16 @@ test.describe("[A7.3.12.m5-10.e2e.search] Search results are a list like any oth
     await page.keyboard.press("ControlOrMeta+z");
     await expect(row.locator('[data-part="check"]')).not.toBeChecked({ timeout: SLOW_MS });
 
-    // Escape leaves the search for where the person was, with the draft as it was.
+    // Escape leaves the search for where the person was; the draft is as it was.
     await searching(page).click();
     await searching(page).press("Escape");
     await expect(page).toHaveURL(new RegExp(`/s/${world.mira.id}/today$`));
-    await expect(adding(page)).toHaveValue("A draft kept while searching");
-    await expect(adding(page)).toBeFocused();
+    await expect(searching(page)).toBeFocused();
+    await quickAdd(page);
+    await expect(draft).toHaveValue("A draft kept while searching");
   });
 
-  test("finished tasks are their own group; a search with words offers to add it as a task instead", async ({
+  test("finished tasks are their own group; a search with words offers to add it as a task in the new task's window, or in the quick add while the window holds a draft", async ({
     page,
     world,
   }) => {
@@ -271,11 +335,25 @@ test.describe("[A7.3.12.m5-10.e2e.search] Search results are a list like any oth
     answer();
     await expect(page.locator("main")).toContainText("Nothing matches.");
     expect(await add.boundingBox()).toEqual(offered);
-    // Only the words go into the new task: the search's filters and its sort stay behind.
+    // Only the words go into the new task: the search's filters and its sort stay behind, and its
+    // shortcuts are the task's facts.
     await add.click();
-    await expect(adding(page)).toHaveValue(`${word} pesto p1`);
-    await expect(adding(page)).toBeFocused();
-    await expect(panel(page).getByRole("listitem")).toHaveText(["P1"]);
+    const win = page.locator('[data-part="window-dialog"][data-ref="new"]');
+    await expect(win.locator('[data-part="new-title"]')).toHaveValue(`${word} pesto p1`);
+    await expect(win.locator('[data-part="new-title"]')).toBeFocused();
+    await expect(chip(win, "priority")).toHaveText("P1");
+
+    // Left with its draft, the window keeps it: the next words go to the quick add.
+    await page.keyboard.press("Escape");
+    await expect(win).toHaveCount(0);
+    await searching(page).fill(`${word} chutney`);
+    await page.getByRole("button", { name: `Add “${word} chutney” as a task` }).click();
+    await expect(win).toHaveCount(0);
+    const field = await quickAdd(page);
+    await expect(field).toHaveValue(`${word} chutney`);
+    await expect(field).toBeFocused();
+    await page.locator('[data-part="top-new"]').click();
+    await expect(win.locator('[data-part="new-title"]')).toHaveValue(`${word} pesto p1`);
   });
 
   test("a page is found by its title, with the project that holds it, and opens with the way back to the search, which focuses its row again", async ({
@@ -554,7 +632,7 @@ test.describe("[A5.3.13.e2e.search-address] What the person types in the top fie
     ]);
     const address = new RegExp(`/s/${world.mira.id}/search$`);
     await open(page, world, "/today");
-    await adding(page).fill(`Bottle the ${word}`);
+    await (await quickAdd(page)).fill(`Bottle the ${word}`);
     await page.getByRole("button", { name: "Search instead" }).click();
     await expect(searching(page)).toHaveValue(`Bottle the ${word}`);
     await expect(titles(page, "To do")).toHaveText([`Bottle the ${word} cordial`]);
@@ -604,7 +682,7 @@ test.describe("[A5.3.13.e2e.search-address] What the person types in the top fie
     await expect(searching(page)).toHaveValue(word);
     await page.goBack();
     await expect(page).toHaveURL(new RegExp(`/s/${world.mira.id}/today$`));
-    await expect(adding(page)).toBeVisible();
+    await expect(searching(page)).toHaveValue("");
     await page.goForward();
     await expect(searching(page)).toHaveValue(word);
     await expect(titles(page, "To do")).toHaveCount(2);
@@ -678,7 +756,7 @@ test.describe("[A5.3.13.e2e.search-day] A search left open is read again on the 
 });
 
 test.describe("[A7.3.12.m5-10.e2e.keyboard] Both modes by keyboard alone", () => {
-  test("/ and typing, Enter to the first result, arrows and Enter in the list, / back, Escape out; the lens carries the draft", async ({
+  test("/ and typing, Enter to the first result, arrows and Enter in the list, / back, Escape out; the switch carries the text", async ({
     page,
     world,
   }) => {
@@ -717,22 +795,23 @@ test.describe("[A7.3.12.m5-10.e2e.keyboard] Both modes by keyboard alone", () =>
     await expect(searching(page)).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(page).toHaveURL(new RegExp(`/s/${world.mira.id}/today$`));
-    await expect(adding(page)).toBeFocused();
+    await expect(searching(page)).toBeFocused();
 
-    // The lens switches with the draft as the search; the plus switches back with the draft kept.
+    // The switch takes the draft along as the search, and the search back along as the draft.
+    const field = await quickAdd(page);
     await page.keyboard.type(`Wrap the ${word}`);
     await page.getByRole("button", { name: "Search instead" }).click();
     await expect(searching(page)).toHaveValue(`Wrap the ${word}`);
     await expect(shown).toHaveText([`Wrap the ${word} crates`]);
-    await page.getByRole("button", { name: "Add a task instead" }).first().click();
-    await expect(adding(page)).toHaveValue(`Wrap the ${word}`);
-    await expect(adding(page)).toBeFocused();
+    await page.getByRole("button", { name: "Quick add" }).click();
+    await expect(field).toHaveValue(`Wrap the ${word}`);
+    await expect(field).toBeFocused();
 
     // The area type-ahead: Tab takes the first suggestion.
-    await adding(page).fill(`Stack ${word} #ho`);
+    await field.fill(`Stack ${word} #ho`);
     await expect(panel(page).getByRole("group", { name: "Projects" })).toBeVisible();
     await page.keyboard.press("Tab");
-    await expect(adding(page)).toHaveValue(`Stack ${word} #home `);
+    await expect(field).toHaveValue(`Stack ${word} #home `);
     await expect(panel(page).getByRole("listitem")).toHaveText(["Home"]);
   });
 });
@@ -753,8 +832,8 @@ test.describe("[A7.3.12.m5-10.e2e.screens] The capture and the search in both th
       {
         title: `Ask about ${word} rootstock`,
         under: "lumen",
-        status: "waiting",
-        waiting_on: "Ana Reyes",
+        status: "blocked",
+        blocked_on: "Ana Reyes",
         inbox: false,
       },
       { title: `Plant ${word} whips`, under: "home", priority: 3 },
@@ -777,7 +856,12 @@ test.describe("[A7.3.12.m5-10.e2e.screens] The capture and the search in both th
       try {
         const page = await context.newPage();
         await open(page, world, "/today");
-        await adding(page).fill(`Order ${word} netting by fri p1 #home/garden * @Jonas`);
+        await picture(page, `top-rest-${theme}-1440.png`);
+        await page.setViewportSize({ width: 390, height: 900 });
+        await picture(page, `top-rest-${theme}-390.png`);
+        await page.setViewportSize({ width: 1440, height: 900 });
+        const field = await quickAdd(page);
+        await field.fill(`Order ${word} netting by fri p1 #home/garden * @Jonas`);
         await expect(panel(page).getByRole("listitem")).toHaveCount(5);
         await picture(page, `capture-${theme}-1440.png`);
         // The bar with the capture's panel, and the results: the page has no heading by design.
@@ -789,8 +873,10 @@ test.describe("[A7.3.12.m5-10.e2e.screens] The capture and the search in both th
         await expectNoSideScroll(page);
 
         await page.setViewportSize({ width: 1440, height: 900 });
-        await adding(page).fill("");
-        await adding(page).blur();
+        await field.fill("");
+        await field.blur();
+        // The pointer leaves the switch it pressed, which would show its label.
+        await page.mouse.move(700, 600);
         await page.keyboard.press("/");
         await page.keyboard.type(word);
         // Three tasks, and the one the first theme's run added.

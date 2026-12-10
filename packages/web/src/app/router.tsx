@@ -5,7 +5,7 @@
 //
 //   /                                       the default space's landing view (`?task=` a task)
 //   /s/:space                               the space's landing view (Today)
-//   /s/:space/:view                         today, inbox, open, waiting, review, backlog,
+//   /s/:space/:view                         today, inbox, open, blocked, review, backlog,
 //                                           completed, agents, activity, library (the space's),
 //                                           trash
 //   /s/:space/project/:project              a project at any depth; `/library` after it, its

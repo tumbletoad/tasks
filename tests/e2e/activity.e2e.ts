@@ -241,7 +241,7 @@ test.describe("[A5.activity.e2e] the Activity screen", () => {
     const plumber = await add(world, `Call the plumber about the boiler (${project})`);
     await update(world, plumber, { under: "garden" }, "agent");
     await world.op(space, "entry.add", { task: plumber, text: "Fixture progress" }, "agent");
-    await update(world, plumber, { status: "waiting", waiting_on: "Ana Reyes" }, "agent");
+    await update(world, plumber, { status: "blocked", blocked_on: "Ana Reyes" }, "agent");
     const permit = await add(world, `Renew the parking permit (${project})`);
     await world.op(
       space,

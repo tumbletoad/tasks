@@ -46,8 +46,19 @@ const VIEW_SHAPES: Readonly<Record<View, ReactNode>> = {
       <path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01" />
     </>
   ),
+  // Every row: a box of three rows.
+  all: (
+    <>
+      <rect x="4" y="4" width="16" height="16" rx="2" />
+      <path d="M4 9.33h16M4 14.67h16" />
+    </>
+  ),
+  // A spark: a four-pointed star.
+  new: (
+    <path d="M12 3.5c.8 4.6 3.9 7.7 8.5 8.5-4.6.8-7.7 3.9-8.5 8.5-.8-4.6-3.9-7.7-8.5-8.5 4.6-.8 7.7-3.9 8.5-8.5Z" />
+  ),
   // Hourglass.
-  waiting: (
+  blocked: (
     <>
       <path d="M6 3h12M6 21h12" />
       <path d="M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9s10 4 10 9" />
@@ -171,6 +182,14 @@ export const SettingsIcon = () => (
     <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
     <circle cx="15" cy="7" r="2" />
     <circle cx="9" cy="17" r="2" />
+  </Icon>
+);
+
+/** A dial with its needle well up: how much of a plan is used. */
+export const UsageIcon = () => (
+  <Icon>
+    <path d="M6.3 18.7a8 8 0 1 1 11.4 0" />
+    <path d="m12 13 3.5-3.5" />
   </Icon>
 );
 

@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 //
-// The Agents page's parts from the Agent Monitor, in a DOM with the real live store: TTasks' own
-// rows first, then every state of the monitor in plain words, the sessions in the order that puts
-// what needs the person first, and each account's plan usage. Invented data only.
+// What the Agent Monitor sees, in a DOM with the real live store: on the Agents page TTasks' own
+// rows first, then every state of the monitor in plain words and the sessions in the order that
+// puts what needs the person first; in the Plan usage window beside it, each account's plan usage.
+// Invented data only.
 import {
   createMemoryHistory,
   createRootRoute,
@@ -27,6 +28,7 @@ import { I18n } from "../i18n/intl.tsx";
 import { Live } from "../live.ts";
 import type { SnapshotMessage, TaskRow } from "@ttasks/client/store";
 import { AgentsPage } from "./Agents.tsx";
+import { PlanUsage } from "./Computer.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -186,6 +188,10 @@ async function mount(tasks: readonly TaskRow[] = [working], instances: Instance[
             <Tasks>
               <AgentsPage />
             </Tasks>
+            {/* The Plan usage window's body, open beside the page. */}
+            <aside>
+              <PlanUsage />
+            </aside>
           </Session.Provider>
         </I18n>
       ),
@@ -239,7 +245,10 @@ describe("[A5.agents.web-page] the Agents page shows the monitor's every state i
     show({ picture: picture([session(1)]), trouble: null });
     const all = container.textContent;
     expect(all.indexOf("Fix appointment time zones")).toBeLessThan(all.indexOf("On this computer"));
-    expect(headings()).toEqual(["Working", "On this computer", "Plan usage"]);
+    // Plan usage is the window's alone.
+    expect(headings()).toEqual(["Working", "On this computer"]);
+    expect(document.querySelectorAll('[data-part="usage"]')).toHaveLength(1);
+    expect(document.querySelector('[data-part="usage"]')?.closest("aside")).not.toBeNull();
   });
 
   test("a monitor that is missing or does not fit is a damaged install: one quiet line and no part of its own", async () => {
@@ -256,11 +265,16 @@ describe("[A5.agents.web-page] the Agents page shows the monitor's every state i
 
   test("looking, settling, no agents at all", async () => {
     await mount();
+    expect(text("usage-status")).toBe("Reading the plans' usage.");
     show({ picture: null, trouble: null });
     expect(text("monitor-status")).toBe("Looking for agents on this computer.");
+    expect(text("usage-status")).toBe("Reading the plans' usage.");
     show({ picture: picture([session(1)], [], { settling: true }), trouble: null });
     expect(text("monitor-status")).toBe("Still looking: an agent may be missing for a moment.");
     expect(sessions()).toHaveLength(1);
+    expect(text("usage-status")).toBe(
+      "TTAM Core finds no agent app signed in to a plan on this computer.",
+    );
     show({ picture: picture([]), trouble: null });
     expect(text("monitor-status")).toBe("TTAM Core sees no agent on this computer.");
     // Plan usage still shows without a session.
@@ -282,7 +296,7 @@ describe("[A5.agents.web-page] the Agents page shows the monitor's every state i
     );
     expect(sessions()).toHaveLength(1);
     // Its states no longer look live.
-    expect(stale()).toEqual(["true"]);
+    expect(stale()).toEqual(["true", "true"]);
     show({ picture: picture([session(1)], [], { ageMs: 2 * MIN }), trouble: { kind: "slow" } });
     expect(text("monitor-status")).toBe(
       "TTAM Core has not answered for a while. Not updating: this is what TTAM Core saw 2 min ago.",
@@ -302,7 +316,9 @@ describe("[A5.agents.web-page] the Agents page shows the monitor's every state i
     // The monitor stops answering: both parts say so, and no check is said to run.
     show({ picture: now, trouble: { kind: "failed", reason: "exited" } });
     expect(stale()).toEqual(["true", "true"]);
-    expect(text("usage-status")).toBe("Not updating: this is what TTAM Core saw 1 min ago.");
+    expect(text("usage-status")).toBe(
+      "TTAM Core stopped answering. If this lasts, run ttasks doctor. Not updating: this is what TTAM Core saw 1 min ago.",
+    );
     expect(text("account")).not.toContain("Checking now");
     // The feed is cut (the service restarts): the page's own bar says why, the parts how old.
     show({ picture: now, trouble: null });
@@ -323,6 +339,16 @@ describe("[A5.agents.web-page] the Agents page shows the monitor's every state i
     show({ picture: now, trouble: null });
     expect(stale()).toEqual([undefined, undefined]);
     expect(text("account")).toContain("Checking now");
+  });
+
+  test("Plan usage with a monitor that is missing or does not fit says the install needs mending", async () => {
+    await mount();
+    const mend = "Run TTasks's one-line install again to see the plans' usage here.";
+    show({ picture: null, trouble: { kind: "missing" } });
+    expect(text("usage-status")).toBe(`TTAM Core is missing from TTasks. ${mend}`);
+    show({ picture: null, trouble: { kind: "does_not_fit", found: null } });
+    expect(text("usage-status")).toBe(`This TTAM Core does not fit TTasks. ${mend}`);
+    expect(document.querySelector('[data-part="account"]')).toBeNull();
   });
 
   test("a monitor slow before its first answer is said in its part, not as the quiet line", async () => {

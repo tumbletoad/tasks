@@ -588,8 +588,8 @@ test.describe("[A7.3.12.m5-08.e2e.screens] Editing in both themes: screenshots a
         priority: 2,
         effort: "M",
         due: day(4).iso,
-        status: "waiting",
-        waiting_on: "Ana Reyes",
+        status: "blocked",
+        blocked_on: "Ana Reyes",
         inbox: false,
       },
     ]);
@@ -650,7 +650,7 @@ test.describe("[A7.3.12.m5-08.e2e.screens] Editing in both themes: screenshots a
 });
 
 test.describe("[A5.3.11.e2e.row-base] A row's button changes the task as its row shows it", () => {
-  test("an Inbox row held under focus after an agent moved the task to Waiting: its Move to Open overwrites nothing and says who changed it", async ({
+  test("an Inbox row held under focus after an agent moved the task to Blocked: its Move to Open overwrites nothing and says who changed it", async ({
     page,
     world,
   }) => {
@@ -664,13 +664,13 @@ test.describe("[A5.3.11.e2e.row-base] A row's button changes the task as its row
     const row = rowOf(page, ref);
     const title = row.locator('[data-part="title"]');
     await title.focus();
-    await agentSets(world, ref, { status: "waiting", inbox: false });
+    await agentSets(world, ref, { status: "blocked", inbox: false });
     // Held under focus, the row stays as the person saw it, with its Move to Open, whether or not
     // the feed brought the agent's change yet: either way the click is a change of what it shows.
     await row.locator('[data-part="move"]').click();
     await expect(toast(page)).toContainText(" changed ", { timeout: SLOW_MS });
     const now = (await read(world, ref)) as unknown as { task: { status: string; inbox: boolean } };
-    expect(now.task).toMatchObject({ status: "waiting", inbox: false });
+    expect(now.task).toMatchObject({ status: "blocked", inbox: false });
     await picture(page, "row-held-conflict-1440.png");
     await page.setViewportSize({ width: 390, height: 900 });
     await picture(page, "row-held-conflict-390.png");

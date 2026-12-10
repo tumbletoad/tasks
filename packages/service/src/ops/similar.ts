@@ -51,7 +51,7 @@ const same = (a: Destination, b: Destination): boolean =>
 
 /** How a warning names the place the two share. */
 const where = (d: Destination): string =>
-  d.project !== null ? "same project" : d.inbox ? "both in the Inbox" : "both in no project";
+  d.project !== null ? "same project" : d.inbox ? "both New" : "both in no project";
 
 /**
  * The warning for a draft at input path `path` landing at `destination`, or undefined: the active

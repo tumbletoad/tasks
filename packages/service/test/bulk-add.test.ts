@@ -107,11 +107,11 @@ function fullDraft(k: number, label: string, folder: string): Json {
     title: wide(200, `${label} ${String(k)}`),
     brief: wide(240, "Next"),
     under: `${label} ${WORDS[k] ?? ""} work`,
-    status: "waiting",
+    status: "blocked",
     priority: 2,
     effort: "M",
     due: "2027-01-24",
-    waiting_on: wide(80, "Ops"),
+    blocked_on: wide(80, "Ops"),
     folder,
     description: wide(8_000, "Context"),
     log: wide(2_000, "Log"),
@@ -400,7 +400,7 @@ describe("[A3.bulk.refusals] a refusal says what to change", () => {
       tasks: [{ ...plain("Delegated"), status: "delegated" }],
       request_id: rid(),
     });
-    expect(status).toContain("Use one of the space's statuses: open, waiting, review, backlog.");
+    expect(status).toContain("Use one of the space's statuses: open, review, blocked, backlog.");
     expect(status).toContain("- tasks.0.status: Not a status of this space");
   });
 
@@ -508,15 +508,15 @@ describe("[A3.bulk.small] the counts and warnings an agent checks its work by", 
   test("a section says how many of its tasks an earlier section lists", async () => {
     await call("task.add", {
       tasks: [
-        { title: "Waits and is due", under: "Waits", status: "waiting", due: "today" },
-        { title: "Waits on a person", under: "Waits", status: "waiting", waiting_on: "Ops" },
+        { title: "Waits and is due", under: "Waits", status: "blocked", due: "today" },
+        { title: "Waits on a person", under: "Waits", status: "blocked", blocked_on: "Ops" },
       ],
       request_id: rid(),
     });
-    const status = await call("space.status", { include: ["today", "waiting"] });
+    const status = await call("space.status", { include: ["today", "blocked"] });
     const sections = status["sections"] as Json[];
-    expect(sections[1]).toMatchObject({ name: "waiting", above: 1 });
-    const text = await tool("status", { include: ["today", "waiting"] });
-    expect(text).toMatch(/^waiting \(\d+ of \d+, 1 listed above\):$/mu);
+    expect(sections[1]).toMatchObject({ name: "blocked", above: 1 });
+    const text = await tool("status", { include: ["today", "blocked"] });
+    expect(text).toMatch(/^blocked \(\d+ of \d+, 1 listed above\):$/mu);
   });
 });

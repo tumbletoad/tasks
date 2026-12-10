@@ -13,6 +13,7 @@ import {
   eachTheme,
   expectWords,
   inWindow,
+  openRow,
   picture,
   promptField,
   showsSpace,
@@ -33,9 +34,9 @@ function treeOf(world: World): Tree {
 }
 
 const panel = (page: Page): Locator => page.locator("aside[data-panel]");
-const tabs = (page: Page): Locator => panel(page).locator('[data-part="panel-tab"]');
+const tabs = (page: Page): Locator => page.locator('[data-part="panel-tab"]');
 const tab = (page: Page, ref: string): Locator =>
-  panel(page).locator(`[data-part="panel-tab"][data-tab="${ref}"]`);
+  page.locator(`[data-part="panel-tab"][data-tab="${ref}"]`);
 const shownTask = (page: Page, ref: string): Locator =>
   panel(page).locator(`[data-part="panel-task"][data-ref="${ref}"]`);
 const title = (page: Page, ref: string): Locator =>
@@ -72,7 +73,7 @@ async function intoPanel(page: Page, ref: string): Promise<Locator> {
   return shown;
 }
 
-/** Whether the open window's dim covers the middle of `target`. */
+/** Whether the open window's dim covers `target`, above the window, which starts 24 px down. */
 async function dimmed(page: Page, target: Locator): Promise<boolean> {
   const box = await target.boundingBox();
   if (box === null) throw new Error("not drawn");
@@ -82,7 +83,7 @@ async function dimmed(page: Page, target: Locator): Promise<boolean> {
       const hit = document.elementFromPoint(x ?? 0, y ?? 0);
       return dialog !== null && hit !== null && hit !== dialog && hit.contains(dialog);
     },
-    [box.x + box.width / 2, box.y + box.height / 2],
+    [box.x + box.width / 2, Math.min(box.y + box.height / 2, 16)],
   );
 }
 
@@ -209,14 +210,16 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
     await expect(window).toBeVisible({ timeout: SLOW_MS });
     for (const width of [1280, 1920]) {
       await page.setViewportSize({ width, height: 900 });
-      expect(await dimmed(page, page.locator('[data-part="top-new"]'))).toBe(true);
+      // The window takes its place for the new width first.
+      await expect.poll(() => dimmed(page, page.locator('[data-part="top-new"]'))).toBe(true);
       expect(await dimmed(page, page.locator("header input").first())).toBe(true);
       expect(await dimmed(page, toggle(page))).toBe(false);
       expect(await dimmed(page, page.locator('[data-part="panel-wide"]'))).toBe(false);
     }
+    // Where it shows above the window: the window's top may cross the button.
     const newTask = await page.locator('[data-part="top-new"]').boundingBox();
     if (newTask === null) throw new Error("not drawn");
-    await page.mouse.click(newTask.x + newTask.width / 2, newTask.y + newTask.height / 2);
+    await page.mouse.click(newTask.x + newTask.width / 2, newTask.y + 4);
     await expect(window).toHaveCount(0);
     await expect(page.locator('[data-part="new-title"]')).toHaveCount(0);
 
@@ -327,16 +330,8 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
     await watchViolations(page);
     const tree = await worktop(page, world, 1920);
 
-    // The top field stands where it stood, with the panel empty and with a tab in it.
-    const field = page.locator("header input").first();
-    const placeOf = async () => {
-      const box = await field.boundingBox();
-      return box === null ? undefined : { x: Math.round(box.x), width: Math.round(box.width) };
-    };
-    const before = await placeOf();
     await page.keyboard.press("ControlOrMeta+Alt+b");
     await expect(panel(page).locator('[data-part="panel-empty"]')).toBeVisible();
-    expect(await placeOf()).toEqual(before);
     await expect(panel(page).locator('[data-part="panel-body"]')).toBeFocused();
     await expect(page.locator('[data-part="panel-wide"]')).toHaveCount(0);
     await pictures(page, world, "panel-empty", [1920, 1280]);
@@ -346,33 +341,23 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
 
     await intoPanel(page, tree.measure.ref);
     await expect(page.locator('[data-part="panel-wide"]')).toBeVisible();
-    expect(await placeOf()).toEqual(before);
-    // With the system's controls at the row's end (Windows' 138 px, made up): centred on the row
-    // where there is room, giving way where there is not, and still when the slot loses a button.
-    const centre = async (selector: string) => {
-      const box = await page.locator(selector).first().boundingBox();
-      return box === null ? Number.NaN : Math.round(box.x + box.width / 2);
-    };
+    // With the system's controls at the row's end (Windows' 138 px, made up): the panel's buttons
+    // end before them, with the panel shown and hidden, and the field keeps clear of the buttons.
     for (const width of [1920, 1100]) {
       await page.setViewportSize({ width, height: 900 });
       await controlsAt(page, { x: 0, width: width - 138 });
-      if (width === 1920) await toggle(page).click();
-      await expect(page.locator('[data-part="panel-wide"]')).toHaveCount(0);
-      const place = await placeOf();
-      const slot = await page.locator('[data-slot="top-end"]').boundingBox();
-      const group = await page.locator("header > div").first().boundingBox();
-      if (slot === null || group === null) throw new Error("not drawn");
-      expect(slot.x + slot.width).toBeLessThanOrEqual(width - 138 + 0.5);
-      expect(group.x + group.width).toBeLessThanOrEqual(slot.x);
-      if (width === 1920) {
-        expect(
-          Math.abs((await centre("header > div")) - (await centre("header"))),
-        ).toBeLessThanOrEqual(1);
+      for (const shown of [true, false]) {
+        if (shown !== (await panel(page).count()) > 0) await toggle(page).click();
+        // Where the panel cannot stand beside the list it is the whole view already: one button.
+        await expect(page.locator('[data-part="panel-wide"]')).toHaveCount(
+          shown && width === 1920 ? 1 : 0,
+        );
+        const slot = await page.locator('[data-slot="top-end"]').boundingBox();
+        const group = await page.locator("header > div").first().boundingBox();
+        if (slot === null || group === null) throw new Error("not drawn");
+        expect(slot.x + slot.width).toBeLessThanOrEqual(width - 138 + 0.5);
+        expect(group.x + group.width).toBeLessThanOrEqual(slot.x);
       }
-      await toggle(page).click();
-      // Where the panel cannot stand beside the list it is the whole view already: one button.
-      await expect(page.locator('[data-part="panel-wide"]')).toHaveCount(width === 1920 ? 1 : 0);
-      expect(await placeOf()).toEqual(place);
     }
     await toggle(page).click();
     await page.evaluate(() => {
@@ -424,7 +409,7 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
     expect(await violations(page)).toEqual([]);
   });
 
-  test("in the app's window the panel, its tabs' menu and its buttons take a press, the row above the panel moves the window, and over a window's dim the row's controls take a press that closes it", async ({
+  test("in the app's window the panel, its tabs' menu and its buttons take a press, the panel's row of the title bar moves the window beside them, and over a window's dim the row's controls take a press that closes it", async ({
     page,
     tree: world,
     browserName,
@@ -448,11 +433,10 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
       expect(await pressable(page, entry)).toBe(true);
     }
     await page.keyboard.press("Escape");
-    // The row's empty part above the panel moves the window.
-    const aside = await panel(page).boundingBox();
+    // The panel's row of the title bar moves the window between its tabs and its buttons.
     const wide = await page.locator('[data-part="panel-wide"]').boundingBox();
-    if (aside === null || wide === null) throw new Error("not drawn");
-    expect(await atPoint(page, (aside.x + wide.x) / 2, 24)).toBe(false);
+    if (wide === null) throw new Error("not drawn");
+    expect(await atPoint(page, wide.x - 16, 24)).toBe(false);
 
     // Over a window's dim, the row's controls take the press, which closes the window.
     await title(page, tree.quote.ref).click();
@@ -462,7 +446,7 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
     expect(await dimmed(page, add)).toBe(true);
     expect(await pressable(page, add)).toBe(true);
     expect(await pressable(page, page.locator("header input").first())).toBe(true);
-    await add.click({ force: true });
+    await add.click({ force: true, position: { x: 16, y: 4 } });
     await expect(window).toHaveCount(0);
     await expect(page.locator('[data-part="new-title"]')).toHaveCount(0);
     expect(await violations(page)).toEqual([]);
@@ -610,6 +594,254 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
     await page.setViewportSize({ width: 1280, height: 900 });
     await expect(tab(page, tree.measure.ref)).toBeInViewport({ ratio: 1 });
     expect(await violations(page)).toEqual([]);
+  });
+});
+
+/** The widths of the side menu, the main view and the panel beside it, as they stand. */
+async function split(page: Page): Promise<{ menu: number; list: number; panel: number }> {
+  return page.evaluate(() => {
+    const aside = document.querySelector("aside[data-panel]")?.getBoundingClientRect();
+    const nav = document
+      .querySelector("aside[data-panel]")
+      ?.parentElement?.querySelector(":scope > nav");
+    if (aside === undefined) throw new Error("no panel beside the list");
+    const menu = nav === null || nav === undefined ? 0 : nav.getBoundingClientRect().width;
+    return { menu, list: aside.left - menu, panel: aside.width };
+  });
+}
+
+/** The order of the panel's tabs, by their references. */
+const order = (page: Page): Promise<string[]> =>
+  tabs(page).evaluateAll((all) => all.map((one) => one.getAttribute("data-tab") ?? ""));
+
+/** The window `width` wide, once the page has measured it and laid itself out again. */
+async function widen(page: Page, width: number): Promise<void> {
+  await page.setViewportSize({ width, height: 900 });
+  await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(width);
+  await page.evaluate(
+    () =>
+      new Promise((done) => {
+        requestAnimationFrame(() => requestAnimationFrame(done));
+      }),
+  );
+}
+
+/** Drags the divider by `dx` CSS pixels, in steps, as a hand does. */
+async function dragEdge(page: Page, dx: number): Promise<void> {
+  const box = await page.getByRole("separator", { name: "Side panel width" }).boundingBox();
+  if (box === null) throw new Error("no divider");
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + dx, y, { steps: 8 });
+  await page.mouse.up();
+}
+
+test.describe("[A7.3.12.panel.e2e.width] the side panel takes half the room unless the person chose otherwise", () => {
+  test("with nothing kept the panel and the main view each take half, with the side menu shown and hidden and at any width; a dragged share holds through a resize and a reload; a drag near half lands on it, the keys pass it, and a double click goes back to it", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = await worktop(page, world, 1920);
+    await intoPanel(page, tree.measure.ref);
+    // A width kept in pixels by an older build is no share: it is dropped.
+    await page.evaluate((space) => {
+      const name = Object.keys(localStorage).find((key) => key.endsWith(`panel.${space}`));
+      if (name === undefined) throw new Error("nothing kept");
+      localStorage.setItem(name.replace(`panel.${space}`, "panel.width"), "560");
+    }, tree.id);
+    await page.reload();
+    await expect(shownTask(page, tree.measure.ref)).toBeVisible({ timeout: SLOW_MS });
+    const even = async () => {
+      await expect
+        .poll(async () => {
+          const { list, panel: width } = await split(page);
+          return Math.abs(list - width);
+        })
+        .toBeLessThanOrEqual(1);
+    };
+    for (const width of [1920, 3440, 1600]) {
+      await widen(page, width);
+      await even();
+    }
+    await page.keyboard.press("ControlOrMeta+b");
+    await expect.poll(async () => (await split(page)).menu).toBe(0);
+    for (const width of [1280, 3440]) {
+      await widen(page, width);
+      await even();
+    }
+    await page.keyboard.press("ControlOrMeta+b");
+    await widen(page, 1920);
+    await page.mouse.move(150, 780);
+    await pictures(page, world, "panel-half", [1920, 3440]);
+    await widen(page, 1920);
+
+    // A share of the person's: the same proportion in a wider window, and after a reload.
+    await dragEdge(page, 240);
+    const share = async () => {
+      const { list, panel: width } = await split(page);
+      return width / (list + width);
+    };
+    const chosen = await share();
+    expect(chosen).toBeLessThan(0.4);
+    await widen(page, 3440);
+    await expect.poll(share).toBeCloseTo(chosen, 2);
+    expect((await split(page)).panel).toBeGreaterThan(1000);
+    await page.reload();
+    await expect(shownTask(page, tree.measure.ref)).toBeVisible({ timeout: SLOW_MS });
+    await expect.poll(share).toBeCloseTo(chosen, 2);
+    await widen(page, 1920);
+
+    // Back toward half: a few pixels short of it, the divider lands on it.
+    const { list, panel: width } = await split(page);
+    await dragEdge(page, -((list - width) / 2 - 5));
+    await even();
+    await widen(page, 3440);
+    await even();
+    await widen(page, 1920);
+    // The keys step past it.
+    const edge = page.getByRole("separator", { name: "Side panel width" });
+    await edge.press("ArrowLeft");
+    expect((await split(page)).panel - (await split(page)).list).toBeCloseTo(80, 0);
+    // A double click forgets the share: half again, at any width.
+    await edge.dblclick();
+    await even();
+    await widen(page, 2560);
+    await even();
+  });
+
+  test("beside the panel a drag of the side menu's edge to the right never narrows the menu, and a key step the bounds stop keeps the panel's share", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = await worktop(page, world, 1500);
+    await intoPanel(page, tree.measure.ref);
+    await widen(page, 1500);
+    // Where the list keeps its least width the menu gives way to the panel; dragged to the right
+    // it follows the pointer, however slowly, and never the other way.
+    const box = await page.getByRole("separator", { name: "Side menu width" }).boundingBox();
+    if (box === null) throw new Error("no side menu edge");
+    const y = box.y + box.height / 2;
+    await page.mouse.move(box.x + box.width / 2, y);
+    await page.mouse.down();
+    const menus = [(await split(page)).menu];
+    for (let step = 1; step <= 10; step += 1) {
+      await page.mouse.move(box.x + box.width / 2 + step * 4, y);
+      await widen(page, 1500);
+      menus.push((await split(page)).menu);
+    }
+    await page.mouse.up();
+    for (const [i, menu] of menus.entries()) {
+      expect(menu, `after ${String(i)} steps: ${menus.join(", ")}`).toBeGreaterThanOrEqual(
+        menus[i - 1] ?? menu,
+      );
+    }
+    await page.getByRole("separator", { name: "Side menu width" }).dblclick();
+
+    // 60% at 1,920; at 1,280 the bounds hold the panel at its most, where a key step changes
+    // nothing; back at 1,920 it has its 60% again.
+    await page.evaluate((space) => {
+      const name = Object.keys(localStorage).find((key) => key.endsWith(`panel.${space}`));
+      if (name === undefined) throw new Error("nothing kept");
+      localStorage.setItem(name.replace(`panel.${space}`, "panel.width"), "0.6");
+    }, tree.id);
+    await page.reload();
+    await expect(shownTask(page, tree.measure.ref)).toBeVisible({ timeout: SLOW_MS });
+    await widen(page, 1280);
+    const edge = page.getByRole("separator", { name: "Side panel width" });
+    const before = (await split(page)).panel;
+    await edge.press("ArrowLeft");
+    expect((await split(page)).panel).toBe(before);
+    await widen(page, 1920);
+    const { list, panel: width } = await split(page);
+    expect(width / (list + width)).toBeCloseTo(0.6, 2);
+  });
+});
+
+test.describe("[A7.3.12.panel.e2e.order] the side panel's tabs are put in order by the person", () => {
+  test("a tab dragged along the row takes its place there with the others making room, a short press is a click, the command key and Shift with an arrow move the focused tab, a reload keeps the order, and the middle button's press starts nothing of the browser's", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = await worktop(page, world, 1920);
+    const third = await ownTask(world, tree, "Order the worktop's edge");
+    await expect(title(page, third)).toBeVisible({ timeout: SLOW_MS });
+    await intoPanel(page, tree.measure.ref);
+    await intoPanel(page, tree.quote.ref);
+    await intoPanel(page, third);
+    const first = tree.measure.ref;
+    expect(await order(page)).toEqual([first, tree.quote.ref, third]);
+
+    // A second browser tab on the space, showing the same tabs.
+    const second = await page.context().newPage();
+    await second.goto(page.url());
+    await expect(tabs(second)).toHaveCount(3, { timeout: SLOW_MS });
+
+    // Dragged past the last tab: the others move aside under the pointer, and it takes the end.
+    const from = await tab(page, first).boundingBox();
+    const to = await tab(page, third).boundingBox();
+    if (from === null || to === null) throw new Error("not drawn");
+    const y = from.y + from.height / 2;
+    await page.mouse.move(from.x + from.width / 2, y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + from.width / 2 + 40, y, { steps: 4 });
+    await expect(tab(page, first)).toHaveAttribute("data-dragged", "true");
+    await atRest(page);
+    await picture(page.locator('[data-part="panel-tabs"]'), "panel-tab-drag-1.png");
+    await page.mouse.move(to.x + to.width / 2 + 8, y, { steps: 6 });
+    await atRest(page);
+    await picture(page.locator('[data-part="panel-tabs"]'), "panel-tab-drag-2.png");
+    const passed = await tab(page, third).boundingBox();
+    expect(passed?.x ?? 0).toBeLessThan(to.x);
+    await page.mouse.move(to.x + to.width, y, { steps: 2 });
+    await page.mouse.up();
+    await atRest(page);
+    await picture(page.locator('[data-part="panel-tabs"]'), "panel-tab-drag-3.png");
+    expect(await order(page)).toEqual([tree.quote.ref, third, first]);
+    // Let go, the tab keeps no ring of the keyboard's focus.
+    await expect(tab(page, first).locator(":focus-visible")).toHaveCount(0);
+    // The drag showed nothing: the tab shown before stays shown.
+    await expect(tab(page, third)).toHaveAttribute("data-shown", "true");
+    // A tab shown in the second browser tab, which read the old order, keeps the new one.
+    await tab(second, tree.quote.ref).getByRole("tab").click();
+    await expect(tab(second, tree.quote.ref)).toHaveAttribute("data-shown", "true");
+    expect(await order(second)).toEqual([tree.quote.ref, third, first]);
+    await second.close();
+
+    // A press that moves a pixel or two is a click.
+    const box = await tab(page, tree.quote.ref).boundingBox();
+    if (box === null) throw new Error("not drawn");
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + 2, box.y + box.height / 2);
+    await page.mouse.up();
+    await expect(tab(page, tree.quote.ref)).toHaveAttribute("data-shown", "true");
+    expect(await order(page)).toEqual([tree.quote.ref, third, first]);
+
+    // The keys move the focused tab a place, and it keeps the focus.
+    await tab(page, first).getByRole("tab").focus();
+    await page.keyboard.press("ControlOrMeta+Shift+ArrowLeft");
+    expect(await order(page)).toEqual([tree.quote.ref, first, third]);
+    await expect(tab(page, first).getByRole("tab")).toBeFocused();
+    await page.keyboard.press("ControlOrMeta+Shift+ArrowLeft");
+    await page.keyboard.press("ControlOrMeta+Shift+ArrowLeft");
+    expect(await order(page)).toEqual([first, tree.quote.ref, third]);
+
+    await page.reload();
+    await expect(tabs(page)).toHaveCount(3, { timeout: SLOW_MS });
+    expect(await order(page)).toEqual([first, tree.quote.ref, third]);
+
+    // The middle button's press is the tab's: no scrolling of the browser's starts on it.
+    const pressed = await tab(page, third).evaluate(
+      (element) =>
+        !element.dispatchEvent(
+          new MouseEvent("mousedown", { button: 1, buttons: 4, bubbles: true, cancelable: true }),
+        ),
+    );
+    expect(pressed).toBe(true);
+    await tab(page, third).click({ button: "middle" });
+    expect(await order(page)).toEqual([first, tree.quote.ref]);
   });
 });
 
@@ -1535,7 +1767,7 @@ test.describe("[A7.3.12.panel.file] a task's file reads in the side panel", () =
       ["saw.log", "text"],
       ["saw.png", "picture"],
     ] as const) {
-      await panel(page).locator('[data-part="panel-tab"]', { hasText: name }).click();
+      await tabs(page).filter({ hasText: name }).click();
       await edge.blur();
       await pictures(page, world, `panel-file-${kind}`, [1440]);
     }
@@ -1550,9 +1782,7 @@ test.describe("[A7.3.12.panel.file] a task's file reads in the side panel", () =
     await expect(gone).toHaveText("sharpened.log is no longer in this space.", {
       timeout: SLOW_MS,
     });
-    await expect(
-      panel(page).locator('[data-part="panel-tab"]', { hasText: "sharpened.log" }),
-    ).toHaveCount(1);
+    await expect(tabs(page).filter({ hasText: "sharpened.log" })).toHaveCount(1);
     await expect(fileTab(page, "sharpened.log").locator('[data-part="file-save"]')).toHaveCount(0);
   });
 
@@ -1582,7 +1812,7 @@ test.describe("[A7.3.12.panel.file] a task's file reads in the side panel", () =
     const scroll = log.getByLabel("fitting.log");
     await expect(log.locator("pre")).toBeVisible({ timeout: SLOW_MS });
     await expect(chip).toBeFocused();
-    const fileTabOf = panel(page).locator('[data-part="panel-tab"]', { hasText: "fitting.log" });
+    const fileTabOf = tabs(page).filter({ hasText: "fitting.log" });
 
     // Its place, through another tab and back, and through a hide and back.
     await scroll.evaluate((element) => {
@@ -1614,5 +1844,100 @@ test.describe("[A7.3.12.panel.file] a task's file reads in the side panel", () =
     await log.locator('[data-part="file-owner"]').click();
     await expect(body(page, "panel-project", tree.worktop.id)).toBeVisible({ timeout: SLOW_MS });
     await expect(fileTabOf).toHaveCount(1);
+  });
+});
+
+test.describe("[A7.3.13.e2e.own-links] a link in a text to a thing of this space opens in TTasks", () => {
+  test("an address of a task or a page in a note or a page's text, at another port, opens in place, beside a panel tab it stands in, and in the panel by the command key; an address of elsewhere opens a new tab", async ({
+    page,
+    tree: world,
+  }) => {
+    await watchViolations(page);
+    const tree = treeOf(world);
+    const own = await ownTask(world, tree, "Fixture plane the boards");
+    const other = await ownTask(world, tree, "Fixture glue the frame");
+    const written = (await world.op(tree.id, "page.write", {
+      action: "create",
+      on: own,
+      title: "Fixture glue times",
+      body: `Fixture: clamp for an hour, then http://127.0.0.1:1/s/${tree.id}/task/${other}.`,
+    })) as { target: string };
+    const sheet = written.target;
+    await world.op(tree.id, "entry.add", {
+      task: own,
+      kind: "note",
+      text: `Fixture: the times are in [the sheet](http://localhost:2/s/${tree.id}/page/${sheet}); the maker says https://glue.example/times.`,
+    });
+    await worktop(page, world, 1920);
+    const noteIn = (scope: Locator) =>
+      scope.locator('[data-entry="note"]', { hasText: "the times are in" });
+
+    // A plain click opens the page in place, in this browser tab.
+    const window = await openRow(page, own);
+    const elsewhere = noteIn(window).getByRole("link", { name: "https://glue.example/times" });
+    await expect(elsewhere).toHaveAttribute("target", "_blank");
+    await expect(elsewhere).toHaveAttribute("href", "https://glue.example/times");
+    await noteIn(window).getByRole("link", { name: "the sheet" }).click();
+    await expect(page).toHaveURL(new RegExp(`/s/${tree.id}/page/${sheet}$`, "u"), {
+      timeout: SLOW_MS,
+    });
+    expect(page.context().pages()).toHaveLength(1);
+
+    // The page's bare address of a task shows its reference; the command key opens it beside.
+    const toOther = page.getByRole("main").getByRole("link", { name: other, exact: true });
+    await toOther.click({ modifiers: ["ControlOrMeta"], timeout: SLOW_MS });
+    await expect(shownTask(page, other)).toBeVisible({ timeout: SLOW_MS });
+    await expect(page).toHaveURL(new RegExp(`/page/${sheet}$`, "u"));
+
+    // Inside a panel tab, a plain click opens the page as a tab beside it.
+    await page.goto(new URL(`/s/${tree.id}/project/${tree.worktop.id}`, page.url()).href);
+    const task = await intoPanel(page, own);
+    await noteIn(task).getByRole("link", { name: "the sheet" }).click();
+    await expect(body(page, "panel-page", sheet)).toBeVisible({ timeout: SLOW_MS });
+    await expect(tab(page, sheet)).toHaveAttribute("data-shown", "true");
+    await expect(page).toHaveURL(new RegExp(`/project/${tree.worktop.id}$`, "u"));
+    expect(page.context().pages()).toHaveLength(1);
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test("a link in the Preview of a page being edited opens outside, and the editor stays open with what was typed", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = treeOf(world);
+    const make = async (title: string) =>
+      (
+        (await world.op(tree.id, "page.write", {
+          action: "create",
+          on: tree.worktop.id,
+          title,
+          body: "Fixture: to be written.",
+        })) as { target: string }
+      ).target;
+    const editing = await make("Fixture clamp order");
+    const linked = await make("Fixture clamp sizes");
+    await worktop(page, world, 1920);
+    await page.goto(new URL(`/s/${tree.id}/page/${editing}`, page.url()).href);
+    const main = page.getByRole("main");
+    await main.locator('[data-part="page-body"] [data-part="pen"]').click({ timeout: SLOW_MS });
+    const words = `Fixture: the sizes are in http://127.0.0.1:1/s/${tree.id}/page/${linked}`;
+    await textBox(main).fill(words);
+    await main.locator('[data-part="text-preview-toggle"]').click();
+    const link = main.locator('[data-part="text-preview"]').getByRole("link");
+    await expect(link).toHaveAttribute("target", "_blank");
+    // The new tab itself is the browser's: held back here, after the page has had the click.
+    await page.evaluate(() => {
+      window.addEventListener(
+        "click",
+        (event) => {
+          event.preventDefault();
+        },
+        { once: true },
+      );
+    });
+    await link.click();
+    await expect(page).toHaveURL(new RegExp(`/page/${editing}$`, "u"));
+    await main.locator('[data-part="text-preview-toggle"]').click();
+    await expect(textBox(main)).toHaveValue(words);
   });
 });

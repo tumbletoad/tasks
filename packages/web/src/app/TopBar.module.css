@@ -1,4 +1,4 @@
-/* The field and its two buttons: the top row's centre column, which centres them (Shell.module.css). */
+/* The field and its two buttons, as wide as the main view under them (Shell.module.css). */
 .bar {
   display: flex;
   align-items: center;
@@ -7,14 +7,13 @@
   container: top-bar / inline-size;
 }
 
-/* The field: at most 440 px, a pill, with its `/` hint. */
+/* The field: a pill, with its `/` hint. */
 .field {
   position: relative;
   display: flex;
   flex: 1;
   align-items: center;
   min-width: 0;
-  max-width: 440px;
 }
 
 .input {
@@ -60,7 +59,7 @@
   visibility: hidden;
 }
 
-/* The mode at the field's start: a plus while adding, a lens while searching. It switches. */
+/* The switch at the field's start: a lens while the field searches, a plus in the quick add. */
 .mode {
   position: absolute;
   z-index: 1;
@@ -82,11 +81,12 @@
   color: var(--k-text);
 }
 
-.field[data-mode="search"] .mode {
+/* The quick add is the mode a person chose: it shows. */
+.field[data-mode="add"] .mode {
   color: var(--k-accent);
 }
 
-.field[data-mode="search"] .input {
+.field[data-mode="add"] .input {
   border-color: var(--k-accent);
 }
 

@@ -451,7 +451,7 @@ describe("[A3.cli.service-text] a command prints the text the tools read, its ne
       const { as_of: base } = await w.aside("task.get", { task: ref }, "person");
       await person("task.update", {
         task: ref,
-        set: { status: "waiting", waiting_on: "Fixture paper stock" },
+        set: { status: "blocked", blocked_on: "Fixture paper stock" },
         base,
       });
       const own = (args: readonly string[]) =>
@@ -461,10 +461,10 @@ describe("[A3.cli.service-text] a command prints the text the tools read, its ne
       expect(done.stdout).toMatch(new RegExp(`^completed ${ref} in \\S+ · wrap-up pending`, "u"));
       const finished = await own(["show", ref]);
       expect(finished.stdout).toContain("completed · wrap-up pending");
-      expect(finished.stdout).not.toContain("Waiting on");
+      expect(finished.stdout).not.toContain("Blocked on");
       expect(finished.stdout).not.toContain("not its session");
       expect((await own(["reopen", ref, "--reason", "Fixture again."])).code).toBe(0);
-      expect((await own(["show", ref])).stdout).toContain("Waiting on: Fixture paper stock");
+      expect((await own(["show", ref])).stdout).toContain("Blocked on: Fixture paper stock");
     },
     LONG,
   );

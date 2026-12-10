@@ -18,7 +18,7 @@
 }
 
 .cue[data-priority="3"] {
-  --ring: var(--k-waiting);
-  --fill: var(--k-waiting-soft);
+  --ring: var(--k-blocked);
+  --fill: var(--k-blocked-soft);
   --weight: 1.5px;
 }

@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Search · TTasks docs</title>
-    <meta name="description" content="Press / or Ctrl+K, or the + at the start of the New task field, and type. The field searches the whole space as you type: projects, open tasks, finished ones, and the pages and sources of the Library. A task whose notes hold the words says In its notes." />
+    <meta name="description" content="Type in the field at the top of every view, or press / or Ctrl+K to get there. It searches the whole space as you type: projects, open tasks, finished ones, and the pages and sources of the Library. A task whose notes hold the words says In its notes." />
     <link rel="icon" href="../brand/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="../brand/icon-192.png" />
     <link rel="stylesheet" href="../theme.css" />
@@ -40,12 +40,12 @@
       <main id="page">
         <article class="prose">
 <h1 id="search">Search</h1>
-<p>Press <code>/</code> or Ctrl+K, or the <strong>+</strong> at the start of the New task field, and type. The field
-searches the whole space as you type: projects, open tasks, finished ones, and the pages and
-sources of the Library. A task whose notes hold the words says <strong>In its notes</strong>.</p>
-<p>Press ↓ to go into the results, and Esc to close the search. <strong>Add &quot;…&quot; as a task</strong>, above the
-results, puts what you typed in New task, unless a draft is there already: press Enter there to add
-it.</p>
+<p>Type in the field at the top of every view, or press <code>/</code> or Ctrl+K to get there. It searches the
+whole space as you type: projects, open tasks, finished ones, and the pages and sources of the
+Library. A task whose notes hold the words says <strong>In its notes</strong>.</p>
+<p>Press ↓ to go into the results, and Esc to go back to where you were. <strong>Add &quot;…&quot; as a task</strong>, above
+the results, opens the new task&#39;s window with what you typed. While a draft waits in the window,
+it puts what you typed in the quick add instead.</p>
 <h2 id="words">Words</h2>
 <p>Every word must be in the task, its notes or its log, in any order. A word of two letters or more
 without quotes also finds longer words that start with it: <code>zone</code> finds &quot;time zones&quot; and <code>boek</code>
@@ -66,8 +66,8 @@ not find &quot;zone&quot;.</p>
 </tr>
 </thead>
 <tbody><tr>
-<td><code>status:waiting</code></td>
-<td>Tasks with that status: <code>open</code>, <code>waiting</code>, <code>review</code>, <code>backlog</code>.</td>
+<td><code>status:blocked</code></td>
+<td>Tasks with that status: <code>open</code>, <code>review</code>, <code>blocked</code>, <code>backlog</code>.</td>
 </tr>
 <tr>
 <td><code>project:garden</code></td>
@@ -82,8 +82,8 @@ not find &quot;zone&quot;.</p>
 <td>Due within seven days (late ones too), today, or without a date.</td>
 </tr>
 <tr>
-<td><code>is:overdue</code>, <code>is:inbox</code>, <code>is:completed</code></td>
-<td>Late tasks, tasks in the Inbox, finished tasks.</td>
+<td><code>is:overdue</code>, <code>is:new</code>, <code>is:inbox</code>, <code>is:completed</code></td>
+<td>Late tasks, New tasks, what the Inbox shows (New tasks and those in Review), finished tasks.</td>
 </tr>
 <tr>
 <td><code>has:questions</code>, <code>has:notes</code></td>
@@ -98,7 +98,7 @@ not find &quot;zone&quot;.</p>
 <td>The smallest work first. <code>sort:-effort</code> puts the largest first.</td>
 </tr>
 </tbody></table>
-<p>A filter takes <code>-</code> too: <code>status:waiting -p:1</code>. A misspelt filter, such as <code>stauts:open</code>, is not
+<p>A filter takes <code>-</code> too: <code>status:blocked -p:1</code>. A misspelt filter, such as <code>stauts:open</code>, is not
 read as words: TTasks names the filter you meant.</p>
 <p>A project&#39;s screen links to <strong>Completed in this project</strong>, a search you can change.</p>
 <p>From a terminal, <code>ttasks find &quot;fence OR gate&quot;</code> takes the same words and filters, in quotes as one

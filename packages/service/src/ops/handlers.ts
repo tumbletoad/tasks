@@ -2234,7 +2234,7 @@ async function draftFolders(
         const project = await bound;
         chosen = live.find((p) => p.project === project);
         if (chosen === undefined) {
-          const where = toInbox(draft, agent) ? "in the Inbox" : "in no project";
+          const where = toInbox(draft, agent) ? "New" : "in no project";
           shared[String(k)] = live.map((p) => p.project);
           warnings.push(
             `${at}: several projects have the folder, so the task is ${where}. Name one of them as its project to file it there.`,
@@ -2287,12 +2287,12 @@ function draftOutcome(
 }
 
 /**
- * Where an agent's draft goes without a group: the Inbox, unless it says
+ * Whether an agent's draft is New: without a project or a status it is, unless it says
  * `inbox: false`. The user's own faces decide where a capture lands themselves.
  */
 function toInbox(draft: Record<string, unknown>, agent: boolean): boolean {
   if (typeof draft["inbox"] === "boolean") return draft["inbox"];
-  return agent && draft["under"] === undefined;
+  return agent && draft["under"] === undefined && draft["status"] === undefined;
 }
 
 /** A draft's project and Inbox flag, as the writer will place its task. */
@@ -2457,7 +2457,7 @@ async function duplicateWarnings(
 /**
  * A task draft as the tree's block takes it: its fields in the tree's names, its log
  * entry and its sources. A draft with a keyed source upserts by it: `on_existing` says what
- * a match takes. An agent's draft without a project goes to the Inbox (`toInbox`).
+ * a match takes. An agent's draft without a project or a status is New (`toInbox`).
  */
 function draftOf(
   call: Call,
@@ -2475,7 +2475,7 @@ function draftOf(
   // `return`, the default: an active match takes the draft's log entry, nothing else.
   const existing = draft["on_existing"];
   if (existing === "add_sources" || existing === "create_new") out["on_existing"] = existing;
-  for (const key of ["brief", "status", "effort", "waiting_on", "description", "under"] as const) {
+  for (const key of ["brief", "status", "effort", "blocked_on", "description", "under"] as const) {
     if (typeof draft[key] === "string") out[key] = draft[key];
   }
   if (typeof draft["priority"] === "number") out["priority"] = draft["priority"];
@@ -4467,7 +4467,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
             })),
             here_total: here.length,
           }),
-      counts: { statuses: status.statuses, inbox: status.inbox },
+      counts: { statuses: status.statuses, new: status.new },
       ...(include.length === 0 ? {} : { sections: status.sections }),
       ...skillFields,
       ...(hint === undefined ? {} : { hint }),
@@ -4736,7 +4736,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       });
     }
     const values: Record<string, unknown> = {};
-    for (const key of ["title", "brief", "status", "inbox", "priority", "effort", "waiting_on"]) {
+    for (const key of ["title", "brief", "status", "inbox", "priority", "effort", "blocked_on"]) {
       if (set[key] !== undefined) values[key] = set[key];
     }
     const date = due(set["due"], today, "set.due");
@@ -5650,9 +5650,14 @@ async function oneAtATime<T>(space: string, work: () => Promise<T>): Promise<T> 
 }
 
 /** A project made, as the tree's command takes it: in the project `under`, else at the top. */
-const projectMade = (id: string, title: string, under?: string): TreeCommand => ({
+const projectMade = (id: string, title: string, under?: string, before?: string): TreeCommand => ({
   command: "project.make",
-  input: { id, title, ...(under === undefined ? {} : { under }) },
+  input: {
+    id,
+    title,
+    ...(under === undefined ? {} : { under }),
+    ...(before === undefined ? {} : { before }),
+  },
 });
 
 /** A folder given to a project or a task, with the owners inside the old one it takes along. */
@@ -5880,6 +5885,16 @@ function groupConflict(face: Face): string {
   return forFace(face, `${read}. ${SEND_AGAIN}`, () => `${read}. ${AGAIN}`);
 }
 
+/** The project a new one goes just above, by the path or ID `before` names. */
+const besideOf = (
+  call: Call,
+  projects: readonly TreeProject[],
+  space: string,
+): string | undefined =>
+  typeof call.input["before"] === "string"
+    ? lookupProject(projects, space, call.input["before"], "before", faceOf(call)).id
+    : undefined;
+
 /**
  * organize's writes on a tree space, each one of the tree's own commands: create a project at any
  * depth (the new levels above it too), rename one, move one with everything under it to another
@@ -5932,6 +5947,7 @@ async function treeGroupWrite(call: Call, action: string): Promise<unknown> {
       return answerOf(call, found);
     }
     id = newId("p");
+    const before = besideOf(call, projects, space);
     sent = {
       command: "project.create",
       input: {
@@ -5939,6 +5955,7 @@ async function treeGroupWrite(call: Call, action: string): Promise<unknown> {
         under: made.under,
         title: made.title,
         ...(made.above.length === 0 ? {} : { above: made.above }),
+        ...(before === undefined ? {} : { before }),
       },
     };
   } else {
@@ -6049,9 +6066,11 @@ async function treeFolderWrite(
     } else {
       let above = made.under === space ? undefined : made.under;
       id = newId("p");
+      const before = besideOf(call, projects, space);
       for (const [k, title] of [...made.above, made.title].entries()) {
-        const level = k === made.above.length ? id : newId("p");
-        commands.push(projectMade(level, title, above));
+        const last = k === made.above.length;
+        const level = last ? id : newId("p");
+        commands.push(projectMade(level, title, above, last ? before : undefined));
         above = level;
       }
     }

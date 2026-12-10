@@ -85,11 +85,11 @@ describe("[A5.3.4.day.one-rule] an agent's day follows the page's rule", () => {
     expect(week?.total).toBe(unplanned(DAY_WEEK).length);
   });
 
-  test("each active task counts once: the Inbox by its flag, else its status", async () => {
+  test("each active task counts once: New by its flag, else its status", async () => {
     const { counts } = await status();
     const of = (c: typeof counts, status: string) =>
       c.statuses.find((s) => s.status === status)?.count ?? 0;
-    expect(counts.inbox - before.inbox).toBe(DAY_COUNTS.inbox);
+    expect(counts.new - before.new).toBe(DAY_COUNTS.inbox);
     for (const key of DAY_STATUSES) {
       expect(of(counts, key) - of(before, key), key).toBe(DAY_COUNTS.statuses[key]);
     }

@@ -1,11 +1,11 @@
-// What the person just did stays true on a tree space, against the real service: a task set to
-// Waiting in the Inbox leaves it as Waiting; a task finished with all its steps takes every step off
-// its project's list at once, after a finish of the task alone, its Undo, Redo and Undo; and Undo
-// and Redo name what they did and to which task. Made-up text only.
+// What the person just did stays true on a tree space, against the real service: a task in the
+// Inbox given a status leaves it with that status at once; a task finished with all its steps takes
+// every step off its project's list at once, after a finish of the task alone, its Undo, Redo and
+// Undo; and Undo and Redo name what they did and to which task. Made-up text only.
 import { expect, type Page } from "@playwright/test";
 import { day } from "./days.ts";
 import { test } from "./fixture.ts";
-import { choose, picture, signIn } from "./page.ts";
+import { chip, choose, picture, showMore, signIn } from "./page.ts";
 import type { TreeSpace } from "./tree.ts";
 import { SLOW_MS, type SpaceInfo, type World } from "./world.ts";
 
@@ -49,7 +49,7 @@ async function pictures(page: Page, name: string): Promise<void> {
 }
 
 test.describe("[P1.tree.e2e] what the person just did stays true on a tree space", () => {
-  test("a task set to Waiting in the Inbox leaves it as Waiting, named on its button", async ({
+  test("a task in the Inbox given a status leaves the Inbox with it in one step, which Undo takes back", async ({
     page,
     tree: world,
   }) => {
@@ -61,28 +61,33 @@ test.describe("[P1.tree.e2e] what the person just did stays true on a tree space
     await open(page, world, "/inbox");
     await row(page, title).locator('[data-part="title"]').click();
     const task = page.locator('[data-part="window-dialog"]');
-    await choose(task, "status", "Waiting");
-    const exit = task.locator('[data-part="triage"]');
-    await expect(exit).toHaveText("Move to Waiting", { timeout: SLOW_MS });
-    await pictures(page, "inbox-exit-waiting");
-    await exit.click();
-    await expect(toast(page)).toHaveText("Moved to Waiting", { timeout: SLOW_MS });
-    // The toast shows as the page sends the change: the service holds it a moment later.
+    await expect(chip(task, "status")).toHaveText("New", { timeout: SLOW_MS });
+    const held = async () =>
+      (
+        (await world.op(treeOf(world).id, "task.get", { task: ref })) as {
+          task: { status: string; inbox: boolean };
+        }
+      ).task;
+    // Choosing Open ends New in one step, which Undo takes back.
+    await choose(task, "status", "Open");
+    await expect(chip(task, "status")).toHaveText("Open", { timeout: SLOW_MS });
+    await expect.poll(held, { timeout: SLOW_MS }).toMatchObject({ status: "open", inbox: false });
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(chip(task, "status")).toHaveText("New", { timeout: SLOW_MS });
+    await expect.poll(held, { timeout: SLOW_MS }).toMatchObject({ status: "open", inbox: true });
+    await choose(task, "status", "Blocked");
+    await expect(chip(task, "status")).toHaveText("Blocked", { timeout: SLOW_MS });
+    await expect(task.locator('[data-part="triage"]')).toHaveCount(0);
+    await pictures(page, "inbox-exit-blocked");
+    // The chip shows as the page sends the change: the service holds it a moment later.
     await expect
-      .poll(
-        async () =>
-          (
-            (await world.op(treeOf(world).id, "task.get", { task: ref })) as {
-              task: { status: string; inbox: boolean };
-            }
-          ).task,
-        { timeout: SLOW_MS },
-      )
-      .toMatchObject({ status: "waiting", inbox: false });
+      .poll(held, { timeout: SLOW_MS })
+      .toMatchObject({ status: "blocked", inbox: false });
     await task.locator('[data-part="window-close"]').click();
     await expect(task).toHaveCount(0);
+    await showMore(menu(page));
     await menu(page)
-      .getByRole("link", { name: /^Waiting, / })
+      .getByRole("link", { name: /^Blocked, / })
       .click();
     await expect(row(page, title)).toBeVisible({ timeout: SLOW_MS });
   });

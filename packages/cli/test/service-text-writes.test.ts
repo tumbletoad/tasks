@@ -191,12 +191,12 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
             }),
         ],
         [
-          () => based("M-1", ["set", "M-1", "status=waiting", "waiting_on=Fixture paper stock"]),
+          () => based("M-1", ["set", "M-1", "status=blocked", "blocked_on=Fixture paper stock"]),
           undefined,
           async () =>
             tool("update_task", {
               task: "M-1",
-              set: { status: "waiting", waiting_on: "Fixture paper stock" },
+              set: { status: "blocked", blocked_on: "Fixture paper stock" },
               base: await baseOf("M-1"),
               request_id: id(),
             }),
@@ -712,7 +712,7 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
   test("a task's description is replaced, cleared and added to as the writing skill teaches", async () => {
     const skill = (await shell(["status", "--skill", "writing-tasks"])).stdout;
     expect(skill).toContain('{"description": {"mode": "replace", "text": "<text>"}}');
-    expect(skill).toContain("empties one of brief, priority, effort, due, waiting_on");
+    expect(skill).toContain("empties one of brief, priority, effort, due, blocked_on");
     const context = async () => {
       const read = await shell(["show", "M-1", "--section", "description", "--json"]);
       const got = JSON.parse(read.stdout) as { as_of: string; sections: { description?: string } };

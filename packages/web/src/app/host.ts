@@ -9,6 +9,7 @@
 // | Completed, or archived (dropped)       | Completed                                    |
 // | In the Trash                           | The Trash, with Restore                      |
 // | Purged or unknown                      | The landing view, with "no longer exists"    |
+import { DEFAULT_STATUSES } from "@ttasks/contracts/preferences";
 import type { View } from "@ttasks/client/today";
 
 /** What the route knows of the task: from the live row, or from `task.get` for another lifecycle. */
@@ -28,8 +29,6 @@ export type Host =
   | { readonly kind: "trash" }
   | { readonly kind: "gone" };
 
-const STATUS_VIEWS: readonly View[] = ["open", "waiting", "review", "backlog"];
-
 export function hostOf(task: HostFacts | undefined): Host {
   if (task === undefined) return { kind: "gone" };
   if (task.deleted === true) return { kind: "trash" };
@@ -38,6 +37,6 @@ export function hostOf(task: HostFacts | undefined): Host {
   }
   if (task.inbox) return { kind: "view", view: "inbox" };
   if (task.project !== undefined) return { kind: "project", project: task.project };
-  const view = STATUS_VIEWS.find((v) => v === task.status);
+  const view = DEFAULT_STATUSES.find((v) => v === task.status);
   return { kind: "view", view: view ?? "open" };
 }

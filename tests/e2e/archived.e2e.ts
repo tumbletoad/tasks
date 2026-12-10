@@ -5,7 +5,7 @@
 // 390 px in both themes. The file's other tests share Mira, so the groups here are this test's.
 import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { axeFound, eachTheme, picture, showsSpace, signIn } from "./page.ts";
+import { quickAdd, axeFound, eachTheme, picture, showsSpace, signIn } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 const sidebar = (page: Page) => page.getByRole("navigation", { name: "Views and projects" });
@@ -16,7 +16,6 @@ const linkTo = (scope: Locator, name: string) =>
 const toast = (page: Page) => page.locator('[data-part="toast-text"]');
 const thing = (page: Page) => page.locator('[data-part="toast-thing"]');
 const toastAction = (page: Page) => page.locator('[data-part="toast-action"]');
-const adding = (page: Page) => page.getByRole("textbox", { name: "New task" });
 const capture = (page: Page) => page.locator("#top-capture");
 
 /** Colours and the drawer move in transitions: a picture and axe take them once they are there. */
@@ -138,11 +137,25 @@ test.describe("[A5.archived.e2e.sidebar] an archived area or project is out of t
     await archived.getByRole("link", { name: `${attic}, 2 tasks` }).click();
     const line = page.locator('[data-part="archived-line"]');
     await expect(line).toContainText("Archived. Its open tasks stay in your views.");
-    await adding(page).fill(`Fold the blankets #garage-${tag}`);
+    const field = await quickAdd(page);
+    await field.fill(`Fold the blankets #garage-${tag}`);
     await expect(capture(page).getByRole("listitem")).toHaveText([garage]);
-    await adding(page).fill(`Fold the blankets #attic-${tag}`);
+    await field.fill(`Fold the blankets #attic-${tag}`);
     await expect(capture(page).getByRole("listitem")).toHaveText([`${attic} is archived`]);
-    await adding(page).fill("");
+    // Its words go to the new task's window, which files the task in the Inbox, as the field would.
+    await field.fill(`Fold the blankets (${tag})`);
+    await field.press("ControlOrMeta+Enter");
+    const made = page.locator('[data-part="window-dialog"][data-ref="new"]');
+    await expect(made.locator('[data-part="window-path"]')).toHaveText("Inbox");
+    await made.locator('[data-part="new-title"]').press("Enter");
+    await expect(page).toHaveURL(/\?task=/u, { timeout: SLOW_MS });
+    const madeRef = new URL(page.url()).searchParams.get("task") ?? "";
+    const added = (await world.op(world.mira.id, "task.get", { task: madeRef })) as {
+      task: { inbox: boolean };
+    };
+    expect(added.task.inbox).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(made).toHaveCount(0);
 
     // The task's window says its area is archived.
     const row = page.locator("main li[data-task]").filter({ hasText: sort });
@@ -315,10 +328,11 @@ test.describe("[A5.archived.e2e.address] a project's screen keeps its one addres
     await showsSpace(page, world.mira.name);
     await at(address);
     await expect(listedTask).toBeVisible({ timeout: SLOW_MS });
-    await adding(page).fill(`Sweep the hut (${tag})`);
+    const field = await quickAdd(page);
+    await field.fill(`Sweep the hut (${tag})`);
     await expect(chips).toHaveText([hut]);
     await shots(page, world, "loose-capture", "page");
-    await adding(page).fill("");
+    await field.fill("");
 
     // Moved into an area while the screen is open: the address stays, the crumbs follow it.
     const before = await steps();
@@ -333,9 +347,10 @@ test.describe("[A5.archived.e2e.address] a project's screen keeps its one addres
     await showsSpace(page, world.mira.name);
     await expect(listedTask).toBeVisible({ timeout: SLOW_MS });
     const door = `Fix the door (${tag})`;
-    await adding(page).fill(door);
+    await quickAdd(page);
+    await field.fill(door);
     await expect(chips).toHaveText([hut]);
-    await adding(page).press("Enter");
+    await field.press("Enter");
     await expect(toast(page)).toHaveText(`Added to ${hut}`);
     expect(await taskOf(world, door)).toMatchObject({ under: `${yard}/${hut}` });
     await expect(page.locator("main li[data-task]").filter({ hasText: door })).toBeVisible();

@@ -1,12 +1,12 @@
 # Search
 
-Press `/` or Ctrl+K, or the **+** at the start of the New task field, and type. The field
-searches the whole space as you type: projects, open tasks, finished ones, and the pages and
-sources of the Library. A task whose notes hold the words says **In its notes**.
+Type in the field at the top of every view, or press `/` or Ctrl+K to get there. It searches the
+whole space as you type: projects, open tasks, finished ones, and the pages and sources of the
+Library. A task whose notes hold the words says **In its notes**.
 
-Press ↓ to go into the results, and Esc to close the search. **Add "…" as a task**, above the
-results, puts what you typed in New task, unless a draft is there already: press Enter there to add
-it.
+Press ↓ to go into the results, and Esc to go back to where you were. **Add "…" as a task**, above
+the results, opens the new task's window with what you typed. While a draft waits in the window,
+it puts what you typed in the quick add instead.
 
 ## Words
 
@@ -25,16 +25,16 @@ A filter narrows the search. Put it beside words or alone.
 
 | Filter | Finds |
 |---|---|
-| `status:waiting` | Tasks with that status: `open`, `waiting`, `review`, `backlog`. |
+| `status:blocked` | Tasks with that status: `open`, `review`, `blocked`, `backlog`. |
 | `project:garden` | Tasks in that project and every project inside it. `project:home/garden` names a path. |
 | `p:1`, `p<=2` | That priority, or higher. |
 | `due<7d`, `due:today`, `due:none` | Due within seven days (late ones too), today, or without a date. |
-| `is:overdue`, `is:inbox`, `is:completed` | Late tasks, tasks in the Inbox, finished tasks. |
+| `is:overdue`, `is:new`, `is:inbox`, `is:completed` | Late tasks, New tasks, what the Inbox shows (New tasks and those in Review), finished tasks. |
 | `has:questions`, `has:notes` | Tasks with a question in their log, answered or not, or with notes. The questions that still wait for you are in the Agents view. |
 | `effort:s` | That effort level. |
 | `sort:effort` | The smallest work first. `sort:-effort` puts the largest first. |
 
-A filter takes `-` too: `status:waiting -p:1`. A misspelt filter, such as `stauts:open`, is not
+A filter takes `-` too: `status:blocked -p:1`. A misspelt filter, such as `stauts:open`, is not
 read as words: TTasks names the filter you meant.
 
 A project's screen links to **Completed in this project**, a search you can change.

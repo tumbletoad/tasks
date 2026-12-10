@@ -115,8 +115,8 @@ describe("[A5.3.13.web.capture] a quick capture reads its shortcuts and leaves t
   test("@person waits on them; an address or a lone @ stays text", () => {
     expect(read("Contract signed @Ana").draft).toMatchObject({
       title: "Contract signed",
-      status: "waiting",
-      waiting_on: "Ana",
+      status: "blocked",
+      blocked_on: "Ana",
       inbox: false,
     });
     for (const text of ["Mail ana@example.com", "Meet @ noon", "Ping @, then"]) {
@@ -187,6 +187,18 @@ describe("[A5.3.13.web.capture] a quick capture reads its shortcuts and leaves t
     expect(by.chips).toEqual([]);
   });
 
+  test("a kind the surface does not read stays text, every word of it, and a schedule whole", () => {
+    const unread = new Set(["due", "priority", "repeat"] as const);
+    const said = read("Pay rent by fri p1 p2 #home every monday", { unread });
+    expect(said.title).toBe("Pay rent by fri p1 p2 every monday");
+    expect(said.chips.map((chip) => chip.kind)).toEqual(["area"]);
+    expect(said.draft).toEqual({
+      title: "Pay rent by fri p1 p2 every monday",
+      inbox: false,
+      under: "a_home",
+    });
+  });
+
   test("the view's area applies unless the text names another or the person turns it off", () => {
     const here = { area: "a_home", project: "p_garden" };
     expect(read("Weed the beds", { here }).draft).toMatchObject({
@@ -210,7 +222,7 @@ describe("[A5.3.13.web.capture] a quick capture reads its shortcuts and leaves t
       ["due", "tomorrow"],
       ["area", "#home"],
       ["priority", "p2"],
-      ["waiting", "@Jonas"],
+      ["blocked", "@Jonas"],
     ]);
     expect(capture.title).toBe("Fix the sink");
   });

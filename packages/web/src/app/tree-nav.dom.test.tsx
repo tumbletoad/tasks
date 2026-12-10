@@ -75,7 +75,7 @@ function task(title: string, parent: string, fields: Partial<TaskRow> = {}): Tas
 // Due days far ahead, so the line reads the same on any day the test runs.
 const tasks = [
   task("Fix appointment time zones", LUMEN, { effort: "M", due_date: "2099-12-03" }),
-  task("Store the clinic's zone ID", LUMEN, { effort: "S", status: "waiting" }),
+  task("Store the clinic's zone ID", LUMEN, { effort: "S", status: "blocked" }),
   task("Monthly report", LUMEN),
   task("Portal plan", PORTAL, { effort: "XS" }),
   task("Login page copy", LOGIN, { due_date: "2099-12-09" }),
@@ -95,14 +95,21 @@ let container: HTMLDivElement;
 let root: Root;
 let live: Live;
 let api: Api;
+/** What organize was asked for: the page's writes go no further. */
+let manage: ReturnType<typeof vi.fn>;
+/** Archived is open in the side menu. */
+let shelf = false;
 
 beforeEach(() => {
   localStorage.clear();
   const never = () => new Promise(() => undefined);
+  manage = vi.fn(never);
+  shelf = false;
   api = {
     client: {
       task: { trash: never, get: never },
       page: { read: never },
+      group: { manage },
     },
     projectFolder: never,
     busy: () => Promise.resolve({ busy: [], last: {} }),
@@ -158,7 +165,7 @@ async function mount(at: string) {
       return (
         <>
           <nav aria-label="menu">
-            <Sidebar space={SPACE.id} shelfOpen={false} onShelf={() => undefined} />
+            <Sidebar space={SPACE.id} shelfOpen={shelf} onShelf={() => undefined} />
           </nav>
           <main>
             <ProjectScreen key={project} project={project} tab={tab} />
@@ -218,6 +225,156 @@ const click = async (element: Element | null | undefined) => {
 };
 const part = (name: string) => main()?.querySelector<HTMLElement>(`[data-part="${name}"]`);
 
+/** A right click on `target`. */
+const rightClick = (target: Element | null | undefined) => {
+  act(() => {
+    target?.dispatchEvent(
+      new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 }),
+    );
+  });
+};
+/** The open menu's entries, top to bottom; a line between groups as `-`. */
+const entries = () =>
+  [
+    ...document.querySelectorAll(
+      '[data-context-menu] [role="menu"] :is([role^="menuitem"], [role="separator"])',
+    ),
+  ].map((entry) => entry.textContent || "-");
+const linkOf = (name: string) => menu()?.querySelector<HTMLElement>(`a[aria-label^="${name}, "]`);
+const header = (part: "projects-new" | "projects-fold") =>
+  menu()?.querySelector<HTMLButtonElement>(`[data-part="${part}"]`);
+
+/** Names a new project in the open window and adds it: what organize is asked to make. */
+async function addNamed(name: string): Promise<unknown> {
+  const field = document.querySelector<HTMLInputElement>('[data-part="new-project-name"]');
+  expect(field).toBeTruthy();
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(field, name);
+    field?.dispatchEvent(new Event("input", { bubbles: true }));
+    await Promise.resolve();
+  });
+  await act(async () => {
+    field?.form?.requestSubmit();
+    for (let i = 0; i < 10; i += 1) await Promise.resolve();
+  });
+  return manage.mock.calls.at(-1)?.[0];
+}
+
+describe("[S2.nav.projects] the Projects header and a project's menu make projects where the person points", () => {
+  test("the header folds every project away and keeps it; each opens again as it was, and folded it is the way back", async () => {
+    await mount(at(LOGIN));
+    await click(foldOf("Client work"));
+    const fold = header("projects-fold");
+    expect(fold?.getAttribute("aria-label")).toBe("Fold Projects");
+    await click(fold);
+    expect(lines()).toEqual([]);
+    expect(header("projects-fold")?.getAttribute("aria-expanded")).toBe("false");
+    // The project on screen is in there: the header is the way back to it.
+    expect(
+      menu()?.querySelector<HTMLElement>('[data-part="projects-header"]')?.dataset["within"],
+    ).toBe("true");
+
+    act(() => {
+      root.unmount();
+    });
+    root = createRoot(container);
+    await mount(at(INTERNAL));
+    expect(lines()).toEqual([]);
+    await click(header("projects-fold"));
+    expect(lines()).toEqual([
+      ["Client work, 5 tasks", 1],
+      ["Internal, 1 task", 1],
+      ["Ideas, no tasks", 1],
+      ["Garden plan, no tasks", 2],
+    ]);
+    // This tab's folds outlive the test.
+    await click(foldOf("Client work"));
+  });
+
+  test("the header's + makes a project at the end of the top level", async () => {
+    await mount(at(INTERNAL));
+    await click(header("projects-new"));
+    expect(await addNamed("Errands")).toMatchObject({ action: "create", path: "Errands" });
+    expect(manage.mock.calls.at(-1)?.[0]).not.toHaveProperty("before");
+  });
+
+  test("a project's menu, without a side panel, adds one just above or below it, at the top and deeper", async () => {
+    await mount(at(INTERNAL));
+    rightClick(linkOf("Internal"));
+    expect(entries()).toEqual(["Add project above", "Add project below", "-", "Open"]);
+    await act(async () => {
+      document.querySelector<HTMLElement>('[data-part="menu-add-above"]')?.click();
+      await Promise.resolve();
+    });
+    expect(await addNamed("Errands")).toMatchObject({ path: "Errands", before: INTERNAL });
+  });
+
+  test("below a project deeper down, it goes just above the next one there", async () => {
+    await mount(at(INTERNAL));
+    rightClick(linkOf("Portal"));
+    await act(async () => {
+      document.querySelector<HTMLElement>('[data-part="menu-add-below"]')?.click();
+      await Promise.resolve();
+    });
+    // Below Portal is just above Billing, in Lumen Health.
+    expect(await addNamed("Intake")).toMatchObject({
+      path: `${LUMEN}/Intake`,
+      before: "n_billing",
+    });
+  });
+
+  test("an archived project, and a project inside it, offers no place for a new one", async () => {
+    act(() => {
+      live.store.push({
+        ...snapshot,
+        nodes: [
+          ...nodes,
+          areaNode(
+            { id: "a_old", title: "Old clients", position: "d", state: "archived" },
+            SPACE.id,
+          ),
+          projectNode("a_old", { id: "n_dusty", title: "Dusty", position: "a" }),
+        ],
+      });
+      live.store.flush();
+    });
+    shelf = true;
+    await mount(at(INTERNAL));
+    for (const name of ["Old clients", "Dusty"]) {
+      expect(linkOf(name), name).toBeTruthy();
+      rightClick(linkOf(name));
+      // Without a side panel it has nothing of its own to offer: the browser's menu.
+      expect(entries(), name).toEqual([]);
+    }
+    rightClick(linkOf("Internal"));
+    expect(entries()).toContain("Add project above");
+  });
+
+  test("below the last project it goes last; the keys open the same menu", async () => {
+    await mount(at(INTERNAL));
+    const ideas = linkOf("Ideas");
+    act(() => {
+      ideas?.focus();
+      ideas?.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "F10",
+          shiftKey: true,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    });
+    expect(entries()).toEqual(["Add project above", "Add project below", "-", "Open"]);
+    await act(async () => {
+      document.querySelector<HTMLElement>('[data-part="menu-add-below"]')?.click();
+      await Promise.resolve();
+    });
+    const sent = await addNamed("Someday");
+    expect(sent).toMatchObject({ path: "Someday" });
+    expect(sent).not.toHaveProperty("before");
+  });
+});
+
 describe("[S2.nav.screen] the side menu and a project's screen, four levels deep", () => {
   test("the menu nests every level with its count; the third level starts folded and the person's folds stay", async () => {
     await mount(at(INTERNAL));
@@ -267,7 +424,7 @@ describe("[S2.nav.screen] the side menu and a project's screen, four levels deep
     const crumbs = [...(part("crumbs")?.querySelectorAll("li") ?? [])].map((li) => li.textContent);
     expect(crumbs).toEqual(["Client work", "Lumen Health"]);
     expect(part("project-status")?.textContent).toBe(
-      "5 open · 1 waiting · about 5 h · 2 not sized · next due Thu 3 Dec 2099",
+      "5 open · 1 blocked · about 5 h · 2 not sized · next due Thu 3 Dec 2099",
     );
     // The status line counts the open tasks: the Tasks tab does not say it again.
     expect(part("node-tabs")?.textContent).toBe("TasksLibraryNotes");

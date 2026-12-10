@@ -13,7 +13,7 @@ export type StatusTask = DueTask & {
 /** One part of the status line, in the line's order. A part that would be zero is left out. */
 export type StatusPart =
   | { readonly kind: "open"; readonly count: number }
-  | { readonly kind: "waiting"; readonly count: number }
+  | { readonly kind: "blocked"; readonly count: number }
   /** The sized tasks' typical time together, from the space's effort levels. */
   | { readonly kind: "effort"; readonly minutes: number }
   | { readonly kind: "unsized"; readonly count: number }
@@ -45,14 +45,14 @@ export function projectStatus(
     ),
   );
   let open = 0;
-  let waiting = 0;
+  let blocked = 0;
   let minutes = 0;
   let unsized = 0;
   let due: string | undefined;
   let late = false;
   for (const task of tasks) {
     open += 1;
-    if (task.status === "waiting") waiting += 1;
+    if (task.status === "blocked") blocked += 1;
     if (task.effort === undefined || task.effort === null || task.effort === "") unsized += 1;
     else minutes += minutesOf.get(task.effort) ?? 0;
     const day = dueDayOf(task, today);
@@ -61,7 +61,7 @@ export function projectStatus(
   }
   const parts: StatusPart[] = [];
   if (open > 0) parts.push({ kind: "open", count: open });
-  if (waiting > 0) parts.push({ kind: "waiting", count: waiting });
+  if (blocked > 0) parts.push({ kind: "blocked", count: blocked });
   if (minutes > 0) parts.push({ kind: "effort", minutes });
   if (unsized > 0) parts.push({ kind: "unsized", count: unsized });
   if (due !== undefined) parts.push({ kind: "due", date: due, late });

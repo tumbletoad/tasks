@@ -1,6 +1,6 @@
 ---
 name: setting-priority
-description: Use before you give a task a priority or a due date, when you add tasks or sort the Inbox.
+description: Use before you give a task a priority or a due date, when you add tasks or sort New tasks.
 ---
 
 # Setting priority

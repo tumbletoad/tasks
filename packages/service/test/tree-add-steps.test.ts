@@ -119,7 +119,7 @@ describe("[S2.tree.add.steps] adding a task on a tree space costs the same in a 
     const small = await stepsOfAdd("small", draft);
     const large = await stepsOfAdd("large", draft);
     expect(large.answer["warnings"]).toEqual([
-      expect.stringMatching(/^tasks\.0: possible duplicate of M-\d+.*\(both in the Inbox/u),
+      expect.stringMatching(/^tasks\.0: possible duplicate of M-\d+.*\(both New/u),
     ]);
     expect(large.steps).toBeLessThan(small.steps * 1.1);
   });

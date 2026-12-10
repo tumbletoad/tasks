@@ -145,12 +145,12 @@ describe("[A5.activity.service] the lines of what agents did", () => {
     const text = await update(codex, task, {
       set: { brief: "Fixture words that stay off the line" },
     });
-    const waiting = await update(codex, task, { set: { waiting_on: "Fixture person waited on" } });
+    const waiting = await update(codex, task, { set: { blocked_on: "Fixture person waited on" } });
     const moved = await update(codex, task, { set: { under: "Lumen/Portal" } });
     const { lines } = await activity();
     expect(only(lines, text).targets[0]?.acts).toEqual([{ op: "task.patch", field: "brief" }]);
     expect(only(lines, waiting).targets[0]?.acts).toEqual([
-      { op: "task.patch", field: "waiting_on" },
+      { op: "task.patch", field: "blocked_on" },
     ]);
     expect(JSON.stringify(lines)).not.toContain("Fixture words");
     expect(JSON.stringify(lines)).not.toContain("Fixture person waited on");

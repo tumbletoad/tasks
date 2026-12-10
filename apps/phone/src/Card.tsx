@@ -121,7 +121,7 @@ export function Card(props: {
   const crumbs = [...trail(nodes, task.parent).map((node) => node.title), task.ref];
   const level = levelOf(task.priority);
   const properties = [
-    [WORDS.fact.status, task.inbox ? WORDS.tab.inbox : statusWord(task.status)],
+    [WORDS.fact.status, task.inbox ? WORDS.new : statusWord(task.status)],
     [WORDS.fact.due, dueWhen(task, clock)],
     [
       WORDS.fact.planned,
@@ -130,7 +130,7 @@ export function Card(props: {
     [WORDS.fact.priority, level === undefined ? undefined : WORDS.level(level)],
     [WORDS.fact.effort, task.effort],
     // Who it waits on, only while it waits: the name stays stored when the status moves on.
-    [WORDS.fact.waitingOn, task.status === "waiting" ? task.waiting_on : undefined],
+    [WORDS.fact.blockedOn, task.status === "blocked" ? task.blocked_on : undefined],
     // A finished task found by a search carries no creation time (0): it is left out.
     [WORDS.fact.created, task.created_at === 0 ? undefined : formatWhen(task.created_at, clock)],
   ].filter((row): row is [string, string] => row[1] !== undefined && row[1] !== "");
@@ -324,7 +324,7 @@ export function Card(props: {
 
 /** A status as the page names it; one of the space's own by its name. */
 function statusWord(status: string): string {
-  return status === "open" || status === "waiting" || status === "review" || status === "backlog"
+  return status === "open" || status === "blocked" || status === "review" || status === "backlog"
     ? WORDS.view[status]
     : status;
 }

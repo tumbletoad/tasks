@@ -31,9 +31,9 @@ export const TreeRow = z.strictObject({
   title: z.string().describe("Title"),
   lifecycle: Lifecycle.optional(),
   status: z.string().describe("Status key, while it is open").optional(),
-  inbox: z.literal(true).describe("In the Inbox").optional(),
+  inbox: z.literal(true).describe("New: the user has not sorted it yet").optional(),
   due: DueOutput.describe("Due date, or a due time with its zone").optional(),
-  waiting_on: z.string().describe("Who or what it waits on").optional(),
+  blocked_on: z.string().describe("Who or what blocks it").optional(),
   finished: z.string().regex(patterns.instant).describe("When it was finished").optional(),
   brief: z.string().describe("One line: what it is").optional(),
   description: z

@@ -674,7 +674,7 @@ export function PageView({
             max={TEXT_MAX}
             paragraphs
             clears
-            preview={(typed) => <Markdown text={typed} className={styles.md} headings />}
+            preview={(typed) => <Markdown text={typed} className={styles.md} headings preview />}
             partial={whole ? undefined : t("text.partial")}
             save={
               editable ? (words, from) => writes.page(view.ref, { body: words }, from) : undefined

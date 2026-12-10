@@ -103,21 +103,24 @@ export interface TreeHost {
 
 /**
  * Makes a tree space in `folder` (a path that is not there yet) and serves it in this thread.
- * `defaults: false` leaves its levels unstored, as a space is before its first open.
+ * `defaults: false` leaves its levels unstored, as a space is before its first open. `made`: the
+ * space this machine made in `folder` before, at this build's revision.
  */
 export async function treeHost(
   folder: string,
   now: () => number = Date.now,
-  options: { readonly defaults?: false } = {},
+  options: { readonly defaults?: false; readonly made?: true } = {},
 ): Promise<TreeHost> {
   const checked = await checkedDriver();
-  const created = createSpace(checked, folder, {
-    name: "Mira",
-    refPrefix: "M",
-    machineId: TREE_MACHINE.id,
-    ownerLabel: "user",
-    now,
-  });
+  if (options.made !== true) {
+    createSpace(checked, folder, {
+      name: "Mira",
+      refPrefix: "M",
+      machineId: TREE_MACHINE.id,
+      ownerLabel: "user",
+      now,
+    });
+  }
   const conn = openSpaceConnection(checked, join(folder, DATABASE_FILE), "writer");
   // No flush per commit: a test space is thrown away, never read after a crash, and a flush costs
   // milliseconds on a busy runner, which a test of thousands of commits pays each time.
@@ -127,7 +130,7 @@ export async function treeHost(
   const tree = new TreeSpaceWriter(conn, TREE_MACHINE, () => clock.at ?? now());
   tree.registerMachine();
   if (options.defaults !== false) tree.storeDefaults();
-  const spaceId = created.space.spaceId;
+  const spaceId = conn.prepare("SELECT space_id FROM space").get()?.["space_id"] as Id<"sp">;
   const credential = (kind: "human" | "agent", label: string, scope: string): Credential => ({
     scope_id: scope,
     principal_id: tree.actor(kind, label),
@@ -163,7 +166,9 @@ export async function treeHost(
     });
   };
   let sent = 0;
-  const id = (): string => `fixture-tree-host-${String((sent += 1)).padStart(6, "0")}`;
+  // A space made before holds the first IDs already.
+  const prefix = options.made === true ? "fixture-tree-host-again" : "fixture-tree-host";
+  const id = (): string => `${prefix}-${String((sent += 1)).padStart(6, "0")}`;
   const served = (name = "Mira"): ServedSpace => ({
     id: spaceId,
     name,

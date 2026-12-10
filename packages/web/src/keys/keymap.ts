@@ -52,7 +52,10 @@ const VIEW_KEYS = {
   today: "t",
   inbox: "i",
   open: "o",
-  waiting: "w",
+  // Every letter of "All" and "New" but e is taken: All is everything from a to z.
+  all: "z",
+  new: "e",
+  blocked: "w",
   review: "r",
   backlog: "b",
   routines: "u",

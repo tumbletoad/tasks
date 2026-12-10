@@ -35,6 +35,18 @@ export const modOf = (page: Page): Promise<"Control" | "Meta"> =>
     return /mac|iphone|ipad/i.test(platform) ? "Meta" : "Control";
   });
 
+/**
+ * The top field switched to the quick add, where a title and Enter add a task. The field searches
+ * until a person switches it, or holds a draft from before.
+ */
+export async function quickAdd(page: Page): Promise<Locator> {
+  const field = page.getByRole("textbox", { name: "New task" });
+  const search = page.getByRole("textbox", { name: "Search" });
+  await expect(field.or(search)).toBeVisible();
+  if (await search.isVisible()) await page.getByRole("button", { name: "Quick add" }).click();
+  return field;
+}
+
 /** What can make a sign-in link: every world. */
 interface SignsIn {
   signInUrl(to: string): Promise<string>;
@@ -125,6 +137,13 @@ export async function showsSpace(page: Page, name: string): Promise<void> {
   await page.evaluate(async () => {
     await Promise.all([...document.fonts].map((face) => face.load()));
   });
+}
+
+/** Opens More in a side menu, where the lists a person needs less often stand, unless it is open. */
+export async function showMore(menu: Locator): Promise<void> {
+  const more = menu.locator('[data-part="more"]');
+  if ((await more.getAttribute("aria-expanded")) !== "true") await more.click();
+  await expect(more).toHaveAttribute("aria-expanded", "true");
 }
 
 /** A task's window over the view, by the task's reference: there is one at a time. */

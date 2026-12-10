@@ -221,10 +221,10 @@ describe("[A5.3.15.web.store.own-writes] own writes", () => {
   test("a write that made no commit settles when the feed reaches its as_of, a snapshot too", async () => {
     const { model, frames, store, id } = live();
     const sent = store.write(() => Promise.resolve(asOf(5)), {
-      tasks: [{ id, set: { status: "waiting" } }],
+      tasks: [{ id, set: { status: "blocked" } }],
     });
     await sent.answer;
-    expect(store.getState().tasks.get(id)?.status).toBe("waiting");
+    expect(store.getState().tasks.get(id)?.status).toBe("blocked");
     // A heartbeat at 3 is not far enough; then a snapshot at 5 covers it.
     store.push({
       ...titled(3, store.getState().tasks.get(id) as TaskRow, "x", "r"),
@@ -244,7 +244,7 @@ describe("[A5.3.15.web.store.own-writes] own writes", () => {
   test("a write whose authority another claim replaced at the same epoch settles", async () => {
     const { model, frames, store, id } = live();
     const sent = store.write(() => Promise.resolve(asOf(5)), {
-      tasks: [{ id, set: { status: "waiting" } }],
+      tasks: [{ id, set: { status: "blocked" } }],
     });
     await sent.answer;
     expect(store.pending).toBe(1);
@@ -263,7 +263,7 @@ describe("[A5.3.15.web.store.own-writes] own writes", () => {
     const { model, frames, store, id } = live();
     const newer = "ai_bbbbbbbbbbbbbbbbbbbbbbbbbb";
     const sent = store.write(() => Promise.resolve({ as_of: "1.5.bbbbbbbb" }), {
-      tasks: [{ id, set: { status: "waiting" } }],
+      tasks: [{ id, set: { status: "blocked" } }],
     });
     await sent.answer;
     // A heartbeat of the old authority: the write's is still ahead.
@@ -274,7 +274,7 @@ describe("[A5.3.15.web.store.own-writes] own writes", () => {
     });
     frames.frame();
     expect(store.pending).toBe(1);
-    expect(store.getState().tasks.get(id)?.status).toBe("waiting");
+    expect(store.getState().tasks.get(id)?.status).toBe("blocked");
     // The feed reaches the new authority at the write's seq.
     store.push({ ...model.snapshot(), cursor: { epoch: 1, incarnation: newer, seq: 5 } });
     frames.frame();
@@ -289,7 +289,7 @@ describe("[A5.3.15.web.store.own-writes] own writes", () => {
         new Promise((resolve) => {
           answer = resolve;
         }),
-      { tasks: [{ id, set: { status: "waiting" } }] },
+      { tasks: [{ id, set: { status: "blocked" } }] },
     );
     store.push({
       ...model.snapshot(),

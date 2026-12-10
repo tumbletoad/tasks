@@ -14,6 +14,8 @@ import { openTree } from "../../storage/test/tree-helpers.ts";
 import { bridge, launchContext, Refused } from "./agents.ts";
 import { contractWorld, type ContractWorld } from "./contract/suite.ts";
 import { readSnapshot } from "../src/http/feed.ts";
+import { taskRow } from "@ttasks/client/store";
+import { holds } from "@ttasks/client/today";
 import {
   backend,
   foldersUnder,
@@ -94,7 +96,7 @@ describe("[S2.replay.dates] dates, a star and a wait in drafts and updates", () 
           op: "task.add",
           input: {
             tasks: [
-              { title: "Pay the invoice", due: "2026-12-01", focus: true, waiting_on: "The bank" },
+              { title: "Pay the invoice", due: "2026-12-01", focus: true, blocked_on: "The bank" },
             ],
           },
           as: "pay",
@@ -126,13 +128,13 @@ describe("[S2.replay.dates] dates, a star and a wait in drafts and updates", () 
         },
         {
           op: "task.update",
-          input: { task: "{pay}", clear: ["due", "waiting_on"] },
+          input: { task: "{pay}", clear: ["due", "blocked_on"] },
           base: true,
           user: true,
         },
         {
           op: "task.update",
-          input: { task: "{pay}", clear: ["due", "waiting_on"] },
+          input: { task: "{pay}", clear: ["due", "blocked_on"] },
           base: true,
           user: true,
         },
@@ -167,7 +169,7 @@ describe("[S2.replay.dates] dates, a star and a wait in drafts and updates", () 
       });
       expect(said(got[3])["fields"]).toEqual(["due"]);
       expect(said(got[5])["fields"]).toEqual(["focus"]);
-      expect(said(got[6])).toMatchObject({ result: "updated", fields: ["due", "waiting_on"] });
+      expect(said(got[6])).toMatchObject({ result: "updated", fields: ["due", "blocked_on"] });
       expect(said(got[7])).toMatchObject({ result: "no_change", fields: [] });
     },
     LONG,
@@ -189,7 +191,7 @@ const refs = (answer: Answer | undefined): string[] =>
 
 describe("[S2.replay.search] search by words and the filters a person and an agent use most", () => {
   test(
-    "words, OR and a negation; status, due, area and project, alone and together; the Inbox, the star, id: and has:questions; a finished task by scope",
+    "words, OR and a negation; status, due, area and project, alone and together; New and the Inbox, the star, id: and has:questions; a finished task by scope",
     async () => {
       const search = (q: string, more: Record<string, unknown> = {}): Step => ({
         op: "task.search",
@@ -224,7 +226,12 @@ describe("[S2.replay.search] search by words and the filters a person and an age
           as: "c",
           user: true,
         },
-        { op: "task.update", input: { task: "{b}", set: { status: "waiting" } }, base: true },
+        {
+          op: "task.update",
+          input: { task: "{b}", set: { status: "blocked", inbox: true } },
+          base: true,
+        },
+        { op: "task.update", input: { task: "{c}", set: { status: "review" } }, base: true },
         {
           op: "entry.add",
           input: { task: "{a}", kind: "note", text: "Ask about the photo booth" },
@@ -233,12 +240,13 @@ describe("[S2.replay.search] search by words and the filters a person and an age
         { op: "entry.add", input: { task: "{c}", kind: "question", text: "Which branch?" } },
         search("photo"),
         search("passport OR invoice"),
-        search("status:waiting"),
+        search("status:blocked"),
         search("due<2026-12-05"),
         search("project:Home"),
         search("project:Papers photo"),
         search("project:Home is:focus"),
-        search("status:waiting due<2026-12-05"),
+        search("status:blocked due<2026-12-05"),
+        search("is:new"),
         search("is:inbox"),
         search("is:focus"),
         search("id:{a}"),
@@ -254,7 +262,7 @@ describe("[S2.replay.search] search by words and the filters a person and an age
       expect(got.map((a) => a.code ?? a.status)).toEqual(got.map(() => "ok"));
       const ref = refsOf(got, steps);
       const [a, b, c] = ["a", "b", "c"].map((name) => ref.get(name) ?? name);
-      const found = got.slice(7).map((answer) => refs(answer).sort());
+      const found = got.slice(8).map((answer) => refs(answer).sort());
       expect(found).toEqual([
         [a],
         [a, b].sort(),
@@ -265,6 +273,7 @@ describe("[S2.replay.search] search by words and the filters a person and an age
         [c],
         [b],
         [b],
+        [b, c].sort(),
         [c],
         [a],
         [c],
@@ -275,6 +284,67 @@ describe("[S2.replay.search] search by words and the filters a person and an age
         [a],
         [a],
       ]);
+    },
+    LONG,
+  );
+});
+
+describe("[S2.replay.inbox] the page's Inbox and is:inbox hold the same tasks", () => {
+  test(
+    "a New task and one in Review are in both, an open and a blocked task in neither; an agent's sections list a New task in New only",
+    async () => {
+      const steps: Step[] = [
+        { op: "group.manage", input: { action: "create", path: "Home" }, user: true },
+        { op: "task.add", input: { tasks: [{ title: "Captured" }] }, as: "n" },
+        ...["Draft", "Planned", "Lease"].map((title): Step => ({
+          op: "task.add",
+          input: { tasks: [{ title, under: "Home" }] },
+          as: title,
+          user: true,
+        })),
+        { op: "task.update", input: { task: "{Draft}", set: { status: "review" } }, base: true },
+        {
+          op: "task.update",
+          input: { task: "{Lease}", set: { status: "blocked", blocked_on: "Ana" } },
+          base: true,
+        },
+        { op: "task.search", input: { q: "is:inbox" }, user: true },
+        // A blocked task made New again is in New only, as the counts have it.
+        { op: "task.update", input: { task: "{Lease}", set: { inbox: true } }, base: true },
+        { op: "space.status", input: { include: ["new", "review", "blocked"] }, user: true },
+        { op: "task.search", input: { q: "is:inbox" }, user: true },
+      ];
+      const space = await newSpace(w, "inbox");
+      try {
+        const got = (await play(w, space, steps, outside)).map((played) => played.answer);
+        const reader = w.service.ops.spaces().find((x) => x.id === space.id)?.reader;
+        if (reader === undefined) throw new Error("The space is not served");
+        const page = (await readSnapshot(reader)).tasks
+          .map(taskRow)
+          .filter((row) => row !== undefined && holds("inbox", row))
+          .map((row) => row?.ref);
+        const ref = refsOf(got, steps);
+        const [n, draft, lease] = ["n", "Draft", "Lease"].map((name) => ref.get(name) ?? name);
+        expect(refs(got.at(-4)).sort()).toEqual([n, draft].sort());
+        const status = said(got.at(-2)) as {
+          counts: { statuses: { status: string; count: number }[]; new: number };
+          sections: { name: string; tasks: { ref: string }[] }[];
+        };
+        const section = (name: string) =>
+          status.sections
+            .find((x) => x.name === name)
+            ?.tasks.map((t) => t.ref)
+            .sort();
+        expect(section("new")).toEqual([n, lease].sort());
+        expect(section("review")).toEqual([draft]);
+        expect(section("blocked") ?? []).toEqual([]);
+        expect(status.counts.new).toBe(2);
+        expect(status.counts.statuses.find((x) => x.status === "blocked")?.count).toBe(0);
+        expect(page.sort()).toEqual([n, draft, lease].sort());
+        expect(refs(got.at(-1)).sort()).toEqual(page);
+      } finally {
+        await space.close();
+      }
     },
     LONG,
   );
@@ -908,7 +978,7 @@ describe("[A3.3.6.mcp.skills] what a tree space's skills tell an agent is so", (
         });
         await ok({
           op: "task.update",
-          input: { task: "{t}", set: { status: "waiting", inbox: false } },
+          input: { task: "{t}", set: { status: "blocked", inbox: false } },
           base: true,
         });
         const found = await ok({ op: "task.search", input: { q: "project:Home/Papers" } });
@@ -1006,7 +1076,7 @@ describe("[A3.3.6.mcp.skills] what a tree space's skills tell an agent is so", (
           const base = asOf(await agent.call("task.get", { task: ref }));
           await write("task.update", {
             task: ref,
-            set: { under: "Home/Papers/Tax", status: "waiting", inbox: false },
+            set: { under: "Home/Papers/Tax", status: "blocked", inbox: false },
             base,
           });
           const filed = await agent.call("task.search", { q: 'project:"Home/Papers"' });

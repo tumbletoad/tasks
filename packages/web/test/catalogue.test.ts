@@ -216,11 +216,11 @@ describe("[A5.3.23.web.catalogue] the page's message catalogue", () => {
     }
     expect(errors).toEqual([]);
     // Plurals and selects are ICU's, never built by hand.
-    expect(intl.formatMessage({ id: "nav.counted" }, { view: "Waiting", count: 1 })).toBe(
-      "Waiting, 1 task",
+    expect(intl.formatMessage({ id: "nav.counted" }, { view: "Blocked", count: 1 })).toBe(
+      "Blocked, 1 task",
     );
-    expect(intl.formatMessage({ id: "nav.counted" }, { view: "Waiting", count: 2 })).toBe(
-      "Waiting, 2 tasks",
+    expect(intl.formatMessage({ id: "nav.counted" }, { view: "Blocked", count: 2 })).toBe(
+      "Blocked, 2 tasks",
     );
     // A folder's toast says why the folders inside the old one stayed.
     const folderSet = (values: Record<string, string | number>) =>

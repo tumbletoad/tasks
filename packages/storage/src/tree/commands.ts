@@ -413,7 +413,7 @@ const tasksAdd: Run = (tx, input) => {
           priority,
           ...dueColumns(draft["due"]),
           focus_on: typeof draft["focus"] === "string" ? draft["focus"] : null,
-          waiting_on: str(draft, "waiting_on") ?? null,
+          blocked_on: str(draft, "blocked_on") ?? null,
           created_session: tx.request.actor.session_id ?? null,
         },
         id,
@@ -468,10 +468,12 @@ const taskUpdate: Run = (tx, input) => {
   if (set["effort"] !== undefined) {
     fields["effort"] = set["effort"] === null ? null : listed("tasks.effort_scale", "effort");
   }
+  // Choosing a status labels the task: it is no longer New, unless the same change says it is.
   if (set["inbox"] !== undefined) fields["inbox"] = set["inbox"] === true ? 1 : 0;
+  else if (set["status"] !== undefined) fields["inbox"] = 0;
   if (set["priority"] !== undefined) fields["priority"] = Number(set["priority"]);
   if (set["reviewed_at"] !== undefined) fields["reviewed_at"] = set["reviewed_at"] as SqlValue;
-  if (set["waiting_on"] !== undefined) fields["waiting_on"] = str(set, "waiting_on") ?? null;
+  if (set["blocked_on"] !== undefined) fields["blocked_on"] = str(set, "blocked_on") ?? null;
   if (set["focus"] !== undefined) fields["focus"] = str(set, "focus") ?? null;
   if (Object.keys(node).length > 0) tx.set("nodes", id, id, node);
   const due = set["due"] === undefined ? {} : { due: dueColumns(set["due"]) };
@@ -488,6 +490,9 @@ const taskUpdate: Run = (tx, input) => {
     const now = key in node ? node[key] : fields[key];
     return now !== undefined && now !== task[column];
   });
+  if (set["inbox"] === undefined && set["status"] !== undefined && task["inbox"] === 1) {
+    changed.push("inbox");
+  }
   return { task: { id, ref: refText(tx, task["ref"]) }, fields: changed };
 };
 
@@ -895,8 +900,15 @@ const noteGone =
     return { note: { id: note["id"], ordinal: note["ordinal"] }, changed: !done, ...on };
   };
 
-/** A new project at the end of `under`'s, its slug free there. */
-function newProject(tx: Tx, under: string, title: string, brief: string, id: string): string {
+/** A new project in `under` at `position`, its slug free there. */
+function newProject(
+  tx: Tx,
+  under: string,
+  title: string,
+  brief: string,
+  id: string,
+  position = endOf(tx, under, "project"),
+): string {
   const slug = freeSlug(
     title,
     "project",
@@ -908,7 +920,7 @@ function newProject(tx: Tx, under: string, title: string, brief: string, id: str
       id,
       kind: "project",
       parent_id: under,
-      position: endOf(tx, under, "project"),
+      position,
       title,
       brief,
       slug,
@@ -920,7 +932,24 @@ function newProject(tx: Tx, under: string, title: string, brief: string, id: str
   return slug;
 }
 
-/** A project, and first the new projects `above` it names, top down, each inside the one before. */
+/**
+ * Just before the project `before` names, which must stand where the new one goes: the place a
+ * person points at among its siblings.
+ */
+function placeBefore(tx: Tx, under: string, before: unknown): string {
+  const next = projectOf(tx, before);
+  if (next["parent_id"] !== under) {
+    problem("VALIDATION_FAILED", "That project is not where the new one goes", "before");
+  }
+  const position = String(next["position"]);
+  const above = tx.get(SQL.positionBefore, { parent: under, kind: "project", position })?.["p"];
+  return positionBetween(typeof above === "string" ? above : undefined, position);
+}
+
+/**
+ * A project, and first the new projects `above` it names, top down, each inside the one before. It
+ * goes last among its siblings, or just before the one `before` names.
+ */
 const projectCreate: Run = (tx, input) => {
   const parent = parentFor(tx, input["under"], "under");
   if (parent["kind"] === "task")
@@ -933,7 +962,16 @@ const projectCreate: Run = (tx, input) => {
     under = made;
   }
   const id = str(input, "id") ?? tx.newId("p");
-  const slug = newProject(tx, under, str(input, "title") ?? "", str(input, "brief") ?? "", id);
+  const position =
+    input["before"] === undefined ? undefined : placeBefore(tx, under, input["before"]);
+  const slug = newProject(
+    tx,
+    under,
+    str(input, "title") ?? "",
+    str(input, "brief") ?? "",
+    id,
+    position,
+  );
   tx.named.push({ entity: "node", id, status: "created" });
   return { project: { id, slug } };
 };
@@ -1086,7 +1124,7 @@ export function draftFields(f: Fields): Input {
     effort: (k) => f.level(k),
     due: (k) => f.due(k),
     focus: (k) => f.dateOrNull(k),
-    waiting_on: (k) => f.nullableText(k, { chars: WRITE_LIMITS.line, line: true }),
+    blocked_on: (k) => f.nullableText(k, { chars: WRITE_LIMITS.line, line: true }),
     log: (k) => f.text(k, { bytes: WRITE_LIMITS.log }),
     sources: (k) => f.each(k, 10).map((source) => ({ ...sourceFields(source) })),
     on_existing: (k) => f.oneOf(k, ON_EXISTING),
@@ -1122,7 +1160,7 @@ const checkUpdate: Check = (f) => {
     priority: (k) => s.int(k, 1, 4),
     effort: (k) => (s.raw(k) === null ? null : s.level(k)),
     reviewed_at: (k) => s.instantOrNull(k),
-    waiting_on: (k) => s.nullableText(k, { chars: WRITE_LIMITS.line, line: true }),
+    blocked_on: (k) => s.nullableText(k, { chars: WRITE_LIMITS.line, line: true }),
     due: (k) => s.due(k),
     focus: (k) => s.dateOrNull(k),
   });
@@ -1213,6 +1251,7 @@ const checkProjectCreate: Check = (f) => {
     },
     title: (k) => f.text(k, TITLE),
     brief: (k) => f.text(k, BRIEF),
+    before: (k) => f.name(k),
   });
 };
 

@@ -14,8 +14,8 @@ describe("[A5.3.3.web.task-host] a task link's host view, for every kind of task
     ["active, in a project", active({ project: "pj_1" }), { kind: "project", project: "pj_1" }],
     [
       "active, in no project, waiting",
-      active({ status: "waiting" }),
-      { kind: "view", view: "waiting" },
+      active({ status: "blocked" }),
+      { kind: "view", view: "blocked" },
     ],
     [
       "active, in no project, review",

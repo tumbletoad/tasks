@@ -401,8 +401,8 @@ type Restored = NonNullable<Awaited<ReturnType<Client["task"]["delete"]>>["resto
 /** The list a status's open task is in: its own view, or Open for a status of the space's own. */
 const STATUS_LIST: Readonly<Record<string, Msg["id"]>> = {
   open: "nav.open",
-  waiting: "nav.waiting",
   review: "nav.review",
+  blocked: "nav.blocked",
   backlog: "nav.backlog",
 };
 
@@ -441,12 +441,12 @@ const STEP_FIELDS: ReadonlySet<string> = new Set(["title", "brief", "under"]);
 
 /**
  * Whether an edit of `task` is an undoable step, as the service decides it: words, a move, or the
- * Inbox left, whose old value the page offers no way to choose again. Any other value is put back
- * by choosing it again.
+ * end of New (a status chosen ends it too), whose old value the page offers no way to choose
+ * again. Any other value is put back by choosing it again.
  */
 function isStep(task: Pick<TaskRow, "inbox">, change: Change): boolean {
   if (change.fields.every((field) => STEP_FIELDS.has(field))) return true;
-  return task.inbox && change.set?.["inbox"] === false;
+  return task.inbox && change.overlay.set["inbox"] === false;
 }
 
 /** The key of a task's field in the maps of unsaved edits and others' changes. */
@@ -461,7 +461,7 @@ const FIELD_WORDS: Readonly<Record<string, Msg["id"]>> = {
   priority: "field.priority",
   effort: "field.effort",
   due: "field.due",
-  waiting_on: "field.waitingOn",
+  blocked_on: "field.blockedOn",
   under: "field.project",
   focus: "field.focus",
   lifecycle: "field.lifecycle",

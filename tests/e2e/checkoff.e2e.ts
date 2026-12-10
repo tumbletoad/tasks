@@ -6,7 +6,16 @@
 // page. Fixture data only.
 import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { caughtUp, LINE_END, picture, showsSpace, signIn, stopClock, taskWindow } from "./page.ts";
+import {
+  quickAdd,
+  caughtUp,
+  LINE_END,
+  picture,
+  showsSpace,
+  signIn,
+  stopClock,
+  taskWindow,
+} from "./page.ts";
 import { SLOW_MS, startWorld, type World } from "./world.ts";
 
 const rowOf = (page: Page, ref: string) => page.locator(`main li[data-task="${ref}"]`);
@@ -340,7 +349,7 @@ test.describe("[A5.3.12.e2e.press-held] A press holds the list still until it ha
       await expect(rowOf(page, aimed)).toBeVisible({ timeout: SLOW_MS });
       await expect(rowOf(page, other)).toBeVisible();
       if (where === "the new task field") {
-        await page.getByRole("textbox", { name: "New task" }).focus();
+        await quickAdd(page);
       } else {
         await rowOf(page, other).locator('[data-part="title"]').focus();
       }

@@ -80,6 +80,8 @@ export interface SchemaStep {
   verify(conn: Connection): void;
   /** For a step that needs judgement: the prompt an agent follows afterwards. */
   reviewPrompt?: string;
+  /** The statuses this step renames, from the older key to the new one. */
+  renamesStatuses?: Readonly<Record<string, string>>;
 }
 
 // ---------------------------------------------------------------------------------------------

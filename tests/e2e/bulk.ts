@@ -85,7 +85,7 @@ const placed = (
 
 /** Task n's draft. */
 function bulkTask(n: number): Draft {
-  const status = ["open", "open", "open", "waiting", "review", "open", "backlog"][n % 7] ?? "open";
+  const status = ["open", "open", "open", "blocked", "review", "open", "backlog"][n % 7] ?? "open";
   const project = PLACES[n % PLACES.length];
   // Mixed so that no column follows another: each uses another part of n.
   const priority = (Math.floor(n / 6) % 4) + 1;
@@ -99,7 +99,7 @@ function bulkTask(n: number): Draft {
     inbox: project === undefined,
     priority,
     ...(project === undefined ? {} : { project }),
-    ...(status === "waiting" && n % 5 !== 3 ? { waiting_on: person } : {}),
+    ...(status === "blocked" && n % 5 !== 3 ? { blocked_on: person } : {}),
     ...(n % 5 === 0 ? { due: { date: day((n % 23) - 4).iso } } : {}),
     ...(n % 17 === 0 ? { focus: day(0).iso } : {}),
   };

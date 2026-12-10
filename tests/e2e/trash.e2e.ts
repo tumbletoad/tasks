@@ -10,6 +10,7 @@ import { expect, type Page } from "@playwright/test";
 import { PRODUCT_ID } from "../../packages/brand/src/index.ts";
 import { test } from "./fixture.ts";
 import {
+  quickAdd,
   eachTheme,
   taskWindow,
   axeFound,
@@ -19,6 +20,7 @@ import {
   openTask,
   trashFrom,
   promptField,
+  showMore,
   showsSpace,
   signIn,
   violations,
@@ -703,6 +705,9 @@ test.describe("[A5.trash.e2e.terminal] An agent in a terminal on a removed task 
 
 /** The Trash's mark in the side menu: how many tasks agents moved there since it was open. */
 const trashMark = (page: Page) => page.locator('nav [data-view="trash"] [data-mark]');
+/** The same mark on More while it is closed. */
+const moreMark = (page: Page) => page.locator('nav [data-part="more"] [data-mark]');
+const nav = (page: Page) => page.getByRole("navigation", { name: "Views and projects" });
 
 test.describe("[A5.trash.e2e.agents] What an agent moved to the Trash", () => {
   test("the side menu counts what agents moved to the Trash that it has not shown, also before it was ever opened; a restore takes tasks out of the count; an agent's removal is one change under its name with Restore these; in both themes at 1,440 and 390 px", async ({
@@ -735,10 +740,17 @@ test.describe("[A5.trash.e2e.agents] What an agent moved to the Trash", () => {
     const tidy = await agentRemoves(tidied);
     await signIn(page, world, `/s/${space}/open`);
     await showsSpace(page, world.mira.name);
-    await expect(trashMark(page)).toHaveText("2", { timeout: SLOW_MS });
+    // More is closed: it carries the mark.
+    await expect(moreMark(page)).toHaveText("2", { timeout: SLOW_MS });
+    await expect(page.locator('nav [data-part="more"]')).toHaveAttribute(
+      "aria-label",
+      "More, 2 tasks moved to the Trash by agents since you last looked",
+    );
     // Restored elsewhere, here by the agent, the tasks leave the count.
     await world.op(space, "task.delete", { restore: true, change: tidy }, "agent");
-    await expect(trashMark(page)).toHaveCount(0, { timeout: SLOW_MS });
+    await expect(moreMark(page)).toHaveCount(0, { timeout: SLOW_MS });
+    // Open, More leaves the mark to the Trash.
+    await showMore(nav(page));
 
     await eachTheme(world, async (theme) => {
       await agentRemoves([
@@ -859,7 +871,7 @@ test.describe("[A5.trash.e2e.key] Delete on a focused row", () => {
     await expect(rowOf(page, next)).toBeVisible();
 
     // In the top field, the composer and the sheet the key is theirs.
-    await page.getByRole("textbox", { name: "New task" }).fill("Typed words");
+    await (await quickAdd(page)).fill("Typed words");
     await page.keyboard.press("Delete");
     await titleOf(third).click();
     const composer = promptField(taskWindow(page, third));

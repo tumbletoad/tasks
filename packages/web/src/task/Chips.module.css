@@ -22,7 +22,7 @@
 }
 
 /* A chip reads as a quiet value: round, on a hairline that firms under the pointer. A priority
-   keeps its hue, a late date its colour, and the waiting field its focus. */
+   keeps its hue, a late date its colour, and the blocked field its focus. */
 .chips > .value {
   border-radius: 999px;
   box-shadow: inset 0 0 0 1px var(--k-line);

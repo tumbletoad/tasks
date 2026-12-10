@@ -28,9 +28,129 @@
   list-style: none;
 }
 
-/* The projects, after a gap. */
-.list[data-group="projects"] {
+/* The projects, after a gap, under their header. */
+.projects {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   margin-block-start: 20px;
+}
+
+.projects > [data-body] {
+  display: flex;
+  flex-direction: column;
+  transform-origin: top;
+}
+
+/* Quiet like the menu: its name, and its tools at the end while the pointer or focus is on it. */
+.header {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 32px;
+  padding-inline: 10px 3px;
+  border-radius: 8px;
+}
+
+.heading {
+  flex: 1;
+  margin: 0;
+  color: var(--k-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1rem;
+}
+
+/* Folded, the projects hold the page on screen: the way back to it. */
+.header[data-within="true"] {
+  background: var(--k-raised);
+}
+
+.header[data-within="true"] .heading {
+  color: var(--k-text);
+}
+
+.tool {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--k-muted);
+  cursor: pointer;
+  opacity: 0;
+  transition:
+    opacity var(--k-quick) var(--k-quick-ease),
+    background-color var(--k-quick) var(--k-quick-ease),
+    color var(--k-quick) var(--k-quick-ease);
+}
+
+.tool svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2;
+}
+
+.tool:hover {
+  background: var(--k-line);
+  color: var(--k-text);
+}
+
+/* Folded, its fold stays in sight: the projects are there, folded away. */
+.header:is(:hover, :has(:focus-visible)) .tool,
+.projects[data-folded="true"] [data-part="projects-fold"] {
+  opacity: 1;
+}
+
+[data-part="projects-fold"] svg {
+  transition: transform var(--k-quick) var(--k-quick-ease);
+}
+
+.projects[data-folded="true"] [data-part="projects-fold"] svg {
+  transform: rotate(-90deg);
+}
+
+[dir="rtl"] .projects[data-folded="true"] [data-part="projects-fold"] svg {
+  transform: rotate(90deg);
+}
+
+/* The way to a space's first project. */
+.projects > .item {
+  color: var(--k-muted);
+}
+
+/* The pages that are not lists, after a quiet gap. */
+.list[data-group="pages"] {
+  margin-block-start: 14px;
+}
+
+/* More's lists, a step in under it, unfolding from its line (motion.ts). */
+.more > .list {
+  margin-block-start: 2px;
+  padding-inline-start: 16px;
+  transform-origin: top;
+}
+
+.more > .item svg {
+  transition: transform var(--k-quick) var(--k-quick-ease);
+}
+
+.more[data-folded="true"] > .item svg {
+  transform: rotate(-90deg);
+}
+
+[dir="rtl"] .more[data-folded="true"] > .item svg {
+  transform: rotate(90deg);
+}
+
+/* Closed, More holds the list on screen: the way back to it. */
+.more > .item[data-within="true"] {
+  background: var(--k-raised);
+  color: var(--k-text);
 }
 
 .item {
@@ -57,13 +177,13 @@
   color: var(--k-text);
 }
 
-/* A view's icon takes its meaning's hue: here, waiting, asking, agents at work. */
+/* A view's icon takes its meaning's hue: here, blocked, asking, agents at work. */
 .item[data-view="today"] svg {
   color: var(--k-accent);
 }
 
-.item[data-view="waiting"] svg {
-  color: var(--k-waiting);
+.item[data-view="blocked"] svg {
+  color: var(--k-blocked);
 }
 
 .item[data-view="review"] svg {
@@ -118,7 +238,7 @@
 }
 
 /* Counts that ask for a look: what waits to be sorted, and what an agent asks. */
-.item:is([data-view="inbox"], [data-view="review"]) .count {
+.item:is([data-view="inbox"], [data-view="new"], [data-view="review"]) .count {
   color: var(--k-text-2);
   font-weight: 600;
 }
@@ -346,8 +466,8 @@ button.item {
 }
 
 @media (hover: none) {
-  .children .item {
-    padding-inline-end: 38px;
+  .tool {
+    opacity: 1;
   }
 }
 

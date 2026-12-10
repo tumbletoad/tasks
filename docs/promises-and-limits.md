@@ -54,9 +54,10 @@ lists only what is built; each section ends with its limits.
   it took back or made again.
 - A task's updates in its window start with who made it and when, and say who changed its title,
   brief or description, added a source or a page, or moved it to another project.
-- Your undo history survives a restart and is shared by your windows and the command line. In the
-  page, Undo reaches only what that tab did since it opened and since your last change Undo does not
-  cover, so it never takes back something you did not expect; `ttasks undo` reaches the rest.
+- Your undo history survives a restart and an upgrade of the data format, and is shared by your
+  windows and the command line. In the page, Undo reaches only what that tab did since it opened
+  and since your last change Undo does not cover, so it never takes back something you did not
+  expect; `ttasks undo` reaches the rest.
 - One Undo opens again a task finished with its open subtasks, and all of them.
 - Wrapping up a task keeps its description, notes, activity and sources. Reopening keeps the earlier
   outcome and what was learned.
@@ -72,8 +73,7 @@ lists only what is built; each section ends with its limits.
 
 **Limits**
 
-- Undo steps back through your own changes only, and nothing from before the last upgrade of the
-  data format.
+- Undo steps back through your own changes only.
 - A finish that also adds a follow-up task, or gives an outcome to a task already finished, has no
   Undo.
 - A new project whose creation you undid is archived, not gone.
@@ -142,7 +142,8 @@ lists only what is built; each section ends with its limits.
   from. A restore never resumes a run or an agent session the backup held open, and an agent opened
   before it changes nothing in the restored space.
 - A space is upgraded only after a backup of it has passed a trial restore. A failed upgrade leaves
-  the old data readable, and an older TTasks never writes a newer data format.
+  the old data as it was, and an older TTasks never writes a newer data format. Until its upgrade
+  runs, the space shows an error in place of its tasks.
 - Backups and exports carry the files attached to notes and runs. A backup that lacks a file the
   space still holds is never counted as verified, so clean-up keeps an older one that has it.
 - A lost file never stops a restore or sends it to an older backup: every task and note comes back,
@@ -373,8 +374,8 @@ lists only what is built; each section ends with its limits.
 ## The Agent Monitor
 
 - The Agent Monitor, TTAM Core, is part of TTasks: every install carries it, and an update, a
-  rollback or an uninstall takes it along with the rest of the program. Opening the Agents page
-  starts it, and it ends ten minutes after the page last asked.
+  rollback or an uninstall takes it along with the rest of the program. Opening the Agents page or
+  Plan usage starts it, and it ends ten minutes after the page last asked.
 - It reads the agent apps' own session files on this computer. Each time it looks, it also opens
   their sign-in files, only to tell accounts apart and to ask for plan usage, and keeps no secret
   from them.
@@ -398,10 +399,10 @@ lists only what is built; each section ends with its limits.
   unless you choose otherwise.
 - In TTasks's window the page's top row moves the window, also on the dimmed page around an open
   window: a press there moves the window and leaves the open window as it is.
-- In TTasks's window an `https:` or `http:` link opens in your default browser and a `mailto:`
-  link in your mail app. When your computer refuses one, the page says so, with the system's
-  reason when it gives one, and offers the address to copy. A link of any other kind, such as a
-  file, opens nothing.
+- In TTasks's window an `https:` or `http:` link to anywhere but the space on screen opens in your
+  default browser and a `mailto:` link in your mail app. When your computer refuses one, the page
+  says so, with the system's reason when it gives one, and offers the address to copy. A link of
+  any other kind, such as a file, opens nothing.
 - Task text cannot run scripts or load remote images, and a website you visit cannot read or change
   your tasks through the page.
 - An attached file never runs in the page: a picture is shown, Markdown and text are shown as
@@ -442,7 +443,9 @@ lists only what is built; each section ends with its limits.
   press it.
 - The side panel holds tasks, routines, projects, pages, Activity, Agents, the Library and the
   files attached to notes: a task list or a project's screen you open from it opens in the main
-  view. Its tabs are kept in this browser, so another browser starts with none.
+  view. Its tabs, their order and its width are kept in this browser, so another browser starts
+  with none and at half. A tab is dragged within the row in sight: past its end the row does not
+  scroll, and a finger on the row scrolls it rather than dragging.
 - A file's tab in the side panel shows the first 200 KB of Markdown and the first 1 MB of text;
   Save gives the whole file. It reads only files attached in the space: a file on your computer
   that a task names by its path opens in its own program, as before.

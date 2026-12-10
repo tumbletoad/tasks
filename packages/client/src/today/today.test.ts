@@ -76,10 +76,16 @@ describe("[A5.3.4.day.one-rule] the page's day follows the rule an agent's statu
     expect(today["week"]).toEqual(DAY_WEEK);
   });
 
-  test("the sidebar counts each task once: the Inbox by its flag, else its status", () => {
+  test("the side menu counts each task in New by its flag, else in its status's list", () => {
     const { inbox, statuses } = DAY_COUNTS;
-    // A status of the space's own has no view: the sidebar lists and counts it in Open.
-    expect(viewCounts(rows)).toEqual({ ...statuses, inbox, open: statuses.open + statuses.inbox });
+    // A status of the space's own has no list: the side menu lists and counts it in Open.
+    expect(viewCounts(rows)).toEqual({
+      ...statuses,
+      open: statuses.open + statuses.inbox,
+      new: inbox,
+      inbox: inbox + statuses.review,
+      all: rows.length,
+    });
   });
 
   test("the row is starred where the digest says focus", () => {
@@ -114,8 +120,8 @@ describe("[A5.3.4.web.today] Today's sections and numbers", () => {
       task({ title: "Sign the lease", due_date: "2026-11-14", parent: home, priority: 3 }),
       task({
         title: "New product photos",
-        status: "waiting",
-        waiting_on: "Tom Haas",
+        status: "blocked",
+        blocked_on: "Tom Haas",
         planned_for: "2026-11-16",
         parent: lumen,
       }),
@@ -160,7 +166,7 @@ describe("[A5.3.4.web.today] Today's sections and numbers", () => {
       lateRoutines: 0,
       dueToday: 0,
       dueRoutines: 0,
-      waiting: 1,
+      blocked: 1,
     });
   });
 
@@ -201,12 +207,12 @@ describe("[A5.3.4.web.today] Today's sections and numbers", () => {
     ]);
   });
 
-  test("This week: by the day that selects it, then priority; a waiting task by its follow-up day", () => {
+  test("This week: by the day that selects it, then priority; a blocked task by its follow-up day", () => {
     const tasks = [
       task({ title: "Tue P2", due_date: "2026-11-17", priority: 2 }),
       task({ title: "Tue P1", due_date: "2026-11-17", priority: 1 }),
       task({ title: "planned Fri, due later", planned_for: "2026-11-13", due_date: "2026-12-01" }),
-      task({ title: "waiting, follow up Mon", status: "waiting", planned_for: "2026-11-16" }),
+      task({ title: "blocked, follow up Mon", status: "blocked", planned_for: "2026-11-16" }),
       task({ title: "Wed, the last day", due_date: "2026-11-18" }),
       task({ title: "Thu next week: not this week", due_date: "2026-11-19" }),
       task({ title: "backlog Sat: not on Today", due_date: "2026-11-14", status: "backlog" }),
@@ -216,7 +222,7 @@ describe("[A5.3.4.web.today] Today's sections and numbers", () => {
     expect(titles(today).week).toEqual([
       "planned Fri, due later",
       "review Sat",
-      "waiting, follow up Mon",
+      "blocked, follow up Mon",
       "Tue P1",
       "Tue P2",
       "Wed, the last day",
@@ -231,7 +237,7 @@ describe("[A5.3.4.web.today] Today's sections and numbers", () => {
       task({ title: "P2 undated", priority: 2 }),
       task({ title: "P2 due Dec", priority: 2, due_date: "2026-12-10" }),
       task({ title: "P2 due Nov", priority: 2, due_date: "2026-11-25" }),
-      task({ title: "P1 undated, waiting", priority: 1, status: "waiting" }),
+      task({ title: "P1 undated, blocked", priority: 1, status: "blocked" }),
       task({ title: "P1 undated, Inbox", priority: 1, inbox: true }),
       task({ title: "P3 position a", priority: 3, position: "a" }),
       task({ title: "P3 position b", priority: 3, position: "b" }),
@@ -248,7 +254,7 @@ describe("[A5.3.4.web.today] Today's sections and numbers", () => {
     expect(titles(todayOf(tasks, CLOCK, { nextLimit: 0 })).next).toBeUndefined();
   });
 
-  test("the day's numbers: late by its due day, due today at any time of it, and what Waiting lists", () => {
+  test("the day's numbers: late by its due day, due today at any time of it, and what Blocked lists", () => {
     const tasks = [
       task({ title: "late", due_date: "2026-11-10" }),
       task({ title: "late backlog", due_date: "2026-11-01", status: "backlog" }),
@@ -256,8 +262,8 @@ describe("[A5.3.4.web.today] Today's sections and numbers", () => {
       task({ title: "today at 09:30", due_at: Date.UTC(2026, 10, 12, 8, 30) }),
       task({ title: "today", due_date: "2026-11-12", inbox: true }),
       task({ title: "tomorrow", due_date: "2026-11-13" }),
-      task({ title: "waiting", status: "waiting" }),
-      task({ title: "waiting in the Inbox", status: "waiting", inbox: true }),
+      task({ title: "blocked", status: "blocked" }),
+      task({ title: "blocked and New", status: "blocked", inbox: true }),
       task({ title: "done late", due_date: "2026-11-01", lifecycle: "completed" }),
     ];
     expect(dayNumbersOf(tasks, CLOCK)).toEqual({
@@ -265,7 +271,7 @@ describe("[A5.3.4.web.today] Today's sections and numbers", () => {
       lateRoutines: 0,
       dueToday: 2,
       dueRoutines: 0,
-      waiting: 1,
+      blocked: 1,
     });
     // The week starts on Monday: Thursday 12 November's is the 9th, a Monday's is itself.
     expect(weekStartOf("2026-11-12")).toBe("2026-11-09");
@@ -340,7 +346,7 @@ const maybe = <T>(arb: fc.Arbitrary<T>) => fc.option(arb, { nil: undefined });
 /** A day as an offset from the clock's today, so every draft lands around whatever today is. */
 const arbDay = maybe(fc.integer({ min: -10, max: 10 }));
 const arbTask = fc.record({
-  status: fc.constantFrom("open", "waiting", "review", "backlog", "someday"),
+  status: fc.constantFrom("open", "review", "blocked", "backlog", "someday"),
   inbox: fc.boolean(),
   priority: maybe(fc.integer({ min: 1, max: 4 })),
   due_date: arbDay,
@@ -473,7 +479,7 @@ describe("[A5.3.4.web.today-disjoint] property: no task in two sections", () => 
             lateRoutines: 0,
             dueToday: active.filter((t) => dueOf(t) === CLOCK.today).length,
             dueRoutines: 0,
-            waiting: active.filter((t) => t.status === "waiting" && !t.inbox).length,
+            blocked: active.filter((t) => t.status === "blocked" && !t.inbox).length,
           });
         },
       ),

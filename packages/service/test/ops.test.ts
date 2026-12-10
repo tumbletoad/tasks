@@ -309,7 +309,7 @@ describe("[A2.3.6.ops.request-path] op/call and op/list", () => {
     const now = TaskGetResult.parse(await call(s, "task.get", { task: ref }));
     await call(s, "task.update", {
       task: ref,
-      set: { status: "waiting", title: "Fixture replay task, renamed" },
+      set: { status: "blocked", title: "Fixture replay task, renamed" },
       base: now.as_of,
       request_id: rid(),
     });
@@ -458,7 +458,7 @@ describe("[A2.3.6.ops.request-path] op/call and op/list", () => {
     );
     const id = added.tasks[0]?.id;
     const status = SpaceStatusResult.parse(
-      await call(s, "space.status", { include: ["today", "inbox", "changes"] }),
+      await call(s, "space.status", { include: ["today", "new", "changes"] }),
     );
     const sections = status.sections ?? [];
     const shown = sections.flatMap((section) => section.tasks.map((task) => task.id));
@@ -478,30 +478,30 @@ describe("[A2.3.6.ops.request-path] op/call and op/list", () => {
         await call(s, "task.add", { tasks, request_id: rid() });
       }
     };
-    const section = async (name: "inbox" | "week") =>
+    const section = async (name: "new" | "week") =>
       SpaceStatusResult.parse(await call(s, "space.status", { include: [name] })).sections?.[0];
-    // The tests above leave a few tasks in the Inbox and due this week.
+    // The tests above leave a few tasks New and due this week.
     const before = {
-      inbox: (await section("inbox"))?.total ?? 0,
+      fresh: (await section("new"))?.total ?? 0,
       week: (await section("week"))?.total ?? 0,
     };
-    expect(before.inbox).toBeLessThan(8);
+    expect(before.fresh).toBeLessThan(8);
     await add(12, "+3d");
-    const inbox = await section("inbox");
-    expect(inbox?.tasks).toHaveLength(8);
-    expect(inbox?.total).toBe(before.inbox + 12);
-    expect(inbox?.more).toBeUndefined();
-    // Exactly as many as the read takes: all counted, none past it.
-    await add(48 - before.inbox - 12, "+4d");
-    const full = await section("inbox");
-    expect(full).toMatchObject({ total: 48 });
+    const fresh = await section("new");
+    expect(fresh?.tasks).toHaveLength(8);
+    expect(fresh?.total).toBe(before.fresh + 12);
+    expect(fresh?.more).toBeUndefined();
+    // Exactly as many as the read takes (8 rows for each of 7 sections): all counted, none past it.
+    await add(56 - before.fresh - 12, "+4d");
+    const full = await section("new");
+    expect(full).toMatchObject({ total: 56 });
     expect(full?.more).toBeUndefined();
     await add(1, "+4d");
-    expect(await section("inbox")).toMatchObject({ total: 48, more: true });
+    expect(await section("new")).toMatchObject({ total: 56, more: true });
     // The week is the page's This week, read whole: every task in it is counted.
     const week = await section("week");
     expect(week?.tasks).toHaveLength(8);
-    expect(week).toMatchObject({ total: before.week + 49 - before.inbox });
+    expect(week).toMatchObject({ total: before.week + 57 - before.fresh });
     expect(week?.more).toBeUndefined();
   }, 120_000);
 

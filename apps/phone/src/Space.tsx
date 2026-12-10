@@ -48,15 +48,16 @@ import {
   agentPages,
   CHANGES_DAYS,
   CHANGES_LIMIT,
-  countedViewOf,
   formatDay,
   formatWhen,
+  holds,
   searchOf,
   subtreeGroups,
   todayOf,
   underFilter,
   VIEW_LIST,
   type Clock,
+  type Group,
   type TaskChange,
   type TreeEntry,
 } from "@ttasks/client/today";
@@ -98,17 +99,24 @@ function useClock(): Clock {
   return clock;
 }
 
-/** Where a capture went, as the page names it: its project, Waiting, or the Inbox. */
+/** Where a capture went, as the page names it: its project, Blocked, or the Inbox. */
 function whereOf(draft: CaptureDraft, nodes: ReadonlyMap<string, NodeRow>): string {
   const title = draft.under === undefined ? undefined : nodes.get(draft.under)?.title;
   if (title !== undefined) return title;
-  return draft.status === "waiting" ? WORDS.waitingList : WORDS.inbox;
+  return draft.status === "blocked" ? WORDS.blockedList : WORDS.inbox;
 }
 
 interface Held {
   readonly task: TaskRow;
   readonly request: string;
 }
+
+/** A group's heading by its key. */
+const GROUP_LABEL: Readonly<Record<NonNullable<Group["label"]>, string>> = {
+  "group.nobody": WORDS.nobody,
+  "nav.new": WORDS.new,
+  "nav.review": WORDS.view.review,
+};
 
 /** A place of the bar other than Search, or a list Browse opened. */
 type Base =
@@ -288,16 +296,16 @@ export function Space(props: {
     if (place.kind === "browse") return [];
     const tree = nodes ?? new Map<string, NodeRow>();
     const counted = place.kind === "view" ? place.view : "inbox";
-    const [holds, group] =
+    const [filter, group] =
       place.kind === "project"
         ? [underFilter(tree, place.id), subtreeGroups(place.id)]
-        : [(task: TaskRow) => countedViewOf(task) === counted, VIEW_LIST[counted].group];
-    return group([...shown.values()].filter(holds), tree).flatMap((each) => {
+        : [(task: TaskRow) => holds(counted, task), VIEW_LIST[counted].group];
+    return group([...shown.values()].filter(filter), tree).flatMap((each) => {
       const heading =
-        each.label === "group.nobody"
-          ? WORDS.nobody
-          : each.kind === "inbox"
-            ? WORDS.tab.inbox
+        each.label !== undefined
+          ? GROUP_LABEL[each.label]
+          : each.kind === "new"
+            ? WORDS.new
             : each.kind === "loose"
               ? WORDS.noProject
               : each.title;

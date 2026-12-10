@@ -1,0 +1,85 @@
+{
+  "made_at": "0958f63ca",
+  "sent": [
+    {
+      "at": 1795770000000,
+      "command": "tasks.add",
+      "input": {
+        "tasks": [
+          {
+            "title": "Fixture stays waiting",
+            "status": "waiting",
+            "waiting_on": "Fixture Two"
+          }
+        ]
+      }
+    },
+    {
+      "at": 1795770000000,
+      "command": "tasks.add",
+      "input": {
+        "tasks": [
+          {
+            "title": "Fixture done while waiting",
+            "status": "waiting",
+            "waiting_on": "Fixture Three"
+          }
+        ]
+      }
+    },
+    {
+      "at": 1795856400000,
+      "command": "task.finish",
+      "input": {
+        "task": "t_2mrprz0ynr7xjm4f6z4z225whj",
+        "outcome": "Fixture outcome."
+      }
+    },
+    {
+      "at": 1795856400000,
+      "command": "tasks.add",
+      "input": {
+        "tasks": [
+          {
+            "title": "Fixture names someone",
+            "waiting_on": "Fixture Four"
+          }
+        ]
+      }
+    },
+    {
+      "at": 1795942800000,
+      "command": "tasks.add",
+      "input": {
+        "tasks": [
+          {
+            "title": "Fixture waits",
+            "inbox": true
+          }
+        ]
+      }
+    },
+    {
+      "at": 1796029200000,
+      "command": "task.patch",
+      "input": {
+        "task": "t_435x8qn4yz8tft2vp2rj3qd3jn",
+        "set": {
+          "status": "waiting",
+          "waiting_on": "Fixture One"
+        }
+      }
+    },
+    {
+      "at": 1796202000000,
+      "command": "task.patch",
+      "input": {
+        "task": "t_435x8qn4yz8tft2vp2rj3qd3jn",
+        "set": {
+          "inbox": false,
+          "status": "open"
+        }
+      }
+    }
+  ]
+}

@@ -45,15 +45,15 @@ function mapLines(text: string): string[] {
 }
 
 describe("[S2.tree.map.service] the map of what is under a task, as an agent reads it", () => {
-  test("a few steps show in full: state, due date, what a waiting step waits on, brief, description and pages; each under the row that holds it", () => {
+  test("a few steps show in full: state, due date, what blocks a blocked step, brief, description and pages; each under the row that holds it", () => {
     const text = read({
       counts: counts(3, 1),
       tier: "full",
       rows: [
         step(1, {
-          status: "waiting",
+          status: "blocked",
           due: "2026-11-20",
-          waiting_on: "the clinic",
+          blocked_on: "the clinic",
           brief: "Ask for the export",
           description: "The 11-12 export only.",
           pages: [{ ref: "M-180", title: "Time zone rules" }],
@@ -71,7 +71,7 @@ describe("[S2.tree.map.service] the map of what is under a task, as an agent rea
     expect(text).toContain(`Under ${ROOT}: 4 subtasks (3 open, 1 finished)`);
     const lines = mapLines(text);
     expect(lines).toEqual([
-      "- M-101 · waiting · due 2026-11-20 (Fri) · waits on the clinic · Step 1 · subtasks 1 open",
+      "- M-101 · blocked · due 2026-11-20 (Fri) · blocked on the clinic · Step 1 · subtasks 1 open",
       "  Ask for the export",
       "  The 11-12 export only.",
       "  Pages: M-180 Time zone rules",

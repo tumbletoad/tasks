@@ -1010,14 +1010,14 @@ const STATUS_ORDER: Statement = {
   sql: "SELECT value, schema_ver FROM preferences WHERE key = 'tasks.statuses'",
   mode: "get",
 };
-/** A task counts once, as on the page: in the Inbox by its flag, else under its status (day.ts). */
+/** A task counts once, as on the page: as New by its flag, else under its status (day.ts). */
 const COUNTS: Statement = {
   sql:
     `SELECT t.status, count(*) AS n FROM main.tasks t ${TASK_NODE} WHERE t.lifecycle = 'active' ` +
     "AND n.deleted_at IS NULL AND t.inbox = 0 GROUP BY t.status",
   mode: "all",
 };
-const INBOX: Statement = {
+const NEW: Statement = {
   sql:
     `SELECT count(*) AS n FROM main.tasks t ${TASK_NODE} WHERE t.lifecycle = 'active' ` +
     "AND n.deleted_at IS NULL AND t.inbox = 1",
@@ -1031,28 +1031,33 @@ const SECTION_ROWS = 8;
 /**
  * The sections `include` asks for. A task appears once, in its first section, so each
  * statement reads enough rows to fill its section after the earlier sections took theirs: at most
- * 8 rows for each of the 5 other sections, plus its own 8. One row more says whether there are
+ * 8 rows for each of the 6 other sections, plus its own 8. One row more says whether there are
  * more than it counts.
  */
-const SECTION_READ = SECTION_ROWS * 6;
+const SECTION_READ = SECTION_ROWS * 7;
 const SECTION_LIMIT = `LIMIT ${String(SECTION_READ + 1)}`;
+/** A New task is in New only, as the counts and the page have it. */
 const SECTION_SQL: Readonly<Record<string, Statement>> = {
   review: {
     sql:
       ROW_SQL +
-      "((t.lifecycle = 'active' AND t.status = 'review') OR t.wrap_state = 'pending') " +
+      "t.lifecycle = 'active' AND t.inbox = 0 AND t.status = 'review' " +
       `ORDER BY n.touched DESC ${SECTION_LIMIT}`,
     mode: "all",
   },
-  waiting: {
+  blocked: {
     sql:
       ROW_SQL +
-      "t.lifecycle = 'active' AND (t.status = 'waiting' OR t.waiting_on IS NOT NULL) " +
+      "t.lifecycle = 'active' AND t.inbox = 0 AND t.status = 'blocked' " +
       `ORDER BY n.touched DESC ${SECTION_LIMIT}`,
     mode: "all",
   },
-  inbox: {
+  new: {
     sql: ROW_SQL + `t.lifecycle = 'active' AND t.inbox = 1 ORDER BY t.ref DESC ${SECTION_LIMIT}`,
+    mode: "all",
+  },
+  unwrapped: {
+    sql: ROW_SQL + `t.wrap_state = 'pending' ORDER BY n.touched DESC ${SECTION_LIMIT}`,
     mode: "all",
   },
   changes: {
@@ -1308,7 +1313,7 @@ export async function readStatus(
 ): Promise<{
   space: SpaceFacts;
   statuses: { status: string; count: number }[];
-  inbox: number;
+  new: number;
   sections: {
     name: string;
     tasks: Record<string, unknown>[];
@@ -1335,7 +1340,7 @@ export async function readStatus(
       SPACE,
       STATUS_ORDER,
       COUNTS,
-      INBOX,
+      NEW,
       ...(options.bound === undefined ? [] : [BOUND]),
       ...(options.here === undefined ? [] : [HERE_TASKS]),
       ...(day ? [DAY_CANDIDATES] : []),
@@ -1351,7 +1356,7 @@ export async function readStatus(
       bound: options.bound ?? null,
     },
   );
-  const [space, order, counts, inbox, ...rest] = results;
+  const [space, order, counts, fresh, ...rest] = results;
   const boundRow = options.bound === undefined ? undefined : rest.shift();
   const here = options.here === undefined ? [] : ((rest.shift() ?? []) as Row[]);
   const days = day ? daySections((rest.shift() ?? []) as Row[], clock) : undefined;
@@ -1390,7 +1395,7 @@ export async function readStatus(
   return {
     space: facts,
     statuses: keys.map((status) => ({ status, count: byStatus.get(status) ?? 0 })),
-    inbox: Number((inbox as Row | null)?.["n"] ?? 0),
+    new: Number((fresh as Row | null)?.["n"] ?? 0),
     sections,
     here,
     bound:

@@ -86,7 +86,7 @@ describe("[A3.3.6.mcp.skills] the shipped skills", () => {
     expect(said("organizing")).toContain("project:<path> keeps it to one project");
     expect(said("organizing")).toContain("create or set_folder gives a project one");
     // What an agent is told to send is what the service takes (replay.test.ts sends each).
-    expect(said("organizing")).toContain("and set.status and set.inbox false in the same call");
+    expect(said("organizing")).toContain("and set.status in the same call: a status ends New");
     expect(said("organizing")).toContain("It takes base, the as_of of your");
     expect(said("organizing")).toContain("its own name is not checked");
   });

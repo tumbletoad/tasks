@@ -401,8 +401,8 @@ describe("[A3.5.registry.lint-rules] the registry check rejects each rule on a f
         ],
         [
           "field name",
-          n(z.strictObject({ waitingOn: z.string().max(3).describe("W") })),
-          "input.probe.waitingOn",
+          n(z.strictObject({ blockedOn: z.string().max(3).describe("W") })),
+          "input.probe.blockedOn",
           "field names are snake_case",
         ],
         [

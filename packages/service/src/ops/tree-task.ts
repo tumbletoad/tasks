@@ -30,7 +30,7 @@ export const PROJECT_ID = "CASE WHEN tg.id IS NOT NULL THEN tp.id END";
 export const TASK_ROW =
   "t.id, t.ref, n.title, n.brief, n.description, t.lifecycle, t.status, " +
   "t.inbox, t.priority, t.effort, t.due_date, t.due_at, t.due_tz, t.planned_for, t.focus_on, " +
-  "t.waiting_on, t.source_at, t.completed_at, t.completed_by, t.outcome, t.archived_reason, " +
+  "t.blocked_on, t.source_at, t.completed_at, t.completed_by, t.outcome, t.archived_reason, " +
   "t.wrap_state, t.reviewed_at, n.touched, max(n.version, t.version) AS version, n.deleted_at, " +
   "n.deleted_by, n.created_at, n.created_by, t.created_seq, " +
   `${fieldsOf("fp")} AS fp, ${fieldsOf("fv")} AS fv, n.position, ` +

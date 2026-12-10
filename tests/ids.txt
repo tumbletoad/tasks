@@ -75,6 +75,7 @@ A1.5.history.runs
 A1.5.ids.property
 A1.5.migration.attachments
 A1.5.migration.barrier
+A1.5.migration.blocked-statuses
 A1.5.migration.proven-barrier
 A1.5.migration.rehearsal
 A1.5.migration.stand-in-steps
@@ -226,6 +227,7 @@ A2.3.12.8.build.release-ci-sign
 A2.3.12.8.build.release-files
 A2.3.12.8.build.release-notes
 A2.3.12.8.build.release-rehearsal
+A2.3.12.8.build.release-sample-renames
 A2.3.12.8.build.release-script
 A2.3.12.8.build.release-settings
 A2.3.12.8.build.release-tag
@@ -481,6 +483,7 @@ A3.bulk.second-pass
 A3.bulk.shared-key
 A3.bulk.small
 A3.cli.service-text
+A3.digest.blocked-on
 A3.entry.correct
 A3.note.retract
 A3.note.retract.cli
@@ -694,6 +697,7 @@ A5.3.3.e2e.not-open
 A5.3.3.e2e.owner-screens
 A5.3.3.e2e.sidebar-folds
 A5.3.3.e2e.sidebar-foot
+A5.3.3.e2e.sidebar-projects
 A5.3.3.e2e.sidebar-width
 A5.3.3.e2e.top-row
 A5.3.3.e2e.ways-out
@@ -707,9 +711,10 @@ A5.3.4.e2e.new-day
 A5.3.4.web.today
 A5.3.4.web.today-disjoint
 A5.3.4.web.today-page
-A5.3.5.http.waiting-since
+A5.3.5.http.blocked-since
+A5.3.5.service.blocked-step
+A5.3.5.service.blocked-undo
 A5.3.5.service.finished
-A5.3.5.service.waiting-undo
 A5.3.5.web.completed
 A5.3.5.web.counts-add-up
 A5.3.5.web.groups
@@ -747,6 +752,7 @@ A5.activity.web
 A5.agents.e2e.links
 A5.agents.e2e.none
 A5.agents.e2e.screens
+A5.agents.e2e.usage
 A5.agents.fake-ttam
 A5.agents.links
 A5.agents.links.restored
@@ -847,11 +853,11 @@ A5.web.actor-names
 A5.web.desktop-token
 A5.web.motion.others
 A5.web.window-notice
+A5.while-away.e2e.blocked-draft
 A5.while-away.e2e.older
 A5.while-away.e2e.question
 A5.while-away.e2e.recent
 A5.while-away.e2e.title-draft
-A5.while-away.e2e.waiting-draft
 A5.while-away.service.question
 A5.while-away.service.reads
 A5.while-away.service.recent
@@ -869,6 +875,7 @@ A6.5.secrets.scanner
 A7.3.12.e2e.effort-sort
 A7.3.12.e2e.equals-filter
 A7.3.12.e2e.first-press
+A7.3.12.e2e.more
 A7.3.12.e2e.priority-circle
 A7.3.12.e2e.sidebar-fixed
 A7.3.12.e2e.use-here
@@ -947,16 +954,21 @@ A7.3.12.m5-14.web-write
 A7.3.12.new-task.e2e.add
 A7.3.12.new-task.e2e.draft
 A7.3.12.new-task.e2e.screens
+A7.3.12.new-task.e2e.shortcuts
 A7.3.12.page.close
 A7.3.12.page.close.runs
 A7.3.12.panel.e2e
 A7.3.12.panel.e2e.kinds
+A7.3.12.panel.e2e.order
+A7.3.12.panel.e2e.width
 A7.3.12.panel.file
 A7.3.12.panel.keys
 A7.3.12.panel.library
 A7.3.12.panel.views
+A7.3.12.panel.web.half
 A7.3.12.panel.web.kept
 A7.3.12.panel.web.layout
+A7.3.12.panel.web.pane
 A7.3.12.project-window.e2e
 A7.3.12.request.e2e.screens
 A7.3.12.request.e2e.thread
@@ -970,6 +982,8 @@ A7.3.12.settings.e2e.scale
 A7.3.12.settings.find
 A7.3.12.welcome.e2e.tempo
 A7.3.12.window-width.e2e
+A7.3.13.e2e.own-links
+A7.3.13.web.own-links
 A7.3.14.m6-11.e2e.pack
 A7.3.18.6.accept.parts
 A7.3.18.6.manifest-check
@@ -1007,6 +1021,7 @@ A7.3.9.m2-13.e2e.races
 A7.3.9.m2-13.e2e.two-tabs
 A7.3.9.m2-13.web.build
 A7.calm.page.e2e
+A7.frame.e2e
 A7.keys.press-focus
 A7.keys.reach-list.e2e
 A7.keys.views.e2e
@@ -1019,6 +1034,7 @@ A7.site.pictures
 A7.site.whole
 A7.testkit.clean-env
 A7.toast.place.e2e
+A7.top.e2e.search-first
 A7.undo.move.e2e
 M6.e2e.open-choice
 M6.page.busy-read
@@ -1053,6 +1069,7 @@ M6.page.run-words
 P1.tree.e2e
 P1.web.finish-focus
 S2.nav.e2e
+S2.nav.projects
 S2.nav.screen
 S2.nav.tree
 S2.older-tree.receipts
@@ -1062,6 +1079,7 @@ S2.replay.dates
 S2.replay.feed
 S2.replay.folders
 S2.replay.generated
+S2.replay.inbox
 S2.replay.knowledge
 S2.replay.notes
 S2.replay.pages

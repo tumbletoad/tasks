@@ -1,6 +1,6 @@
 // task.add: create 1 to 25 tasks in one transaction, upserting by source key. Its MCP
 // tool is add_tasks. Projects match by path, name or ID, ignoring case, and an agent's task
-// without one goes to the Inbox.
+// without one or a status is New.
 import { z } from "zod";
 import { defineEntry, under } from "../define.ts";
 import {
@@ -40,9 +40,7 @@ export const TaskAddResult = z.strictObject({
   tasks: z
     .array(
       z.strictObject({
-        result: z
-          .enum(["created", "exists", "inbox"])
-          .describe("created, matched an existing task, or created in the Inbox"),
+        result: z.enum(["created", "exists"]).describe("created, or matched an existing task"),
         id: TaskId.optional(),
         ref: TaskRef.optional(),
         title: z.string().describe("Its title now; absent when it could not be read").optional(),

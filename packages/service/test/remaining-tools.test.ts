@@ -809,7 +809,7 @@ describe("[A3.3.4.prefs.tool] preferences: the declared keys, their values, and 
     expect(got.prefs.map((p) => [p.key, p.value, p.is_default, p.writable])).toEqual([
       ["tasks.dedupe_window_days", 30, true, true],
       ["tasks.effort_scale", EFFORT_LEVELS, true, true],
-      ["tasks.statuses", ["open", "waiting", "review", "backlog"], true, false],
+      ["tasks.statuses", ["open", "review", "blocked", "backlog"], true, false],
     ]);
     const unknown = await refusal(
       call(fx, script, "prefs.manage", { action: "get", keys: ["tasks.statuss"] }),
@@ -834,7 +834,7 @@ describe("[A3.3.4.prefs.tool] preferences: the declared keys, their values, and 
     expect(got.prefs.map((p) => [p.key, p.value, p.is_default])).toEqual([
       ["tasks.dedupe_window_days", 30, true],
       ["tasks.effort_scale", EFFORT_LEVELS, true],
-      ["tasks.statuses", ["open", "waiting", "review", "backlog"], true],
+      ["tasks.statuses", ["open", "review", "blocked", "backlog"], true],
     ]);
     // A key no declaration has any more stays stored, unread: the space opens and lists the rest.
     await store("autonomy.level", JSON.stringify("suggest"));
