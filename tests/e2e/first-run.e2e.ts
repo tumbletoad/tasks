@@ -333,11 +333,8 @@ test.describe("[A7.3.12.m5-12.e2e.first-keyboard] The first opening by keyboard 
     await expect(page.getByRole("button", { name: "Skip for now" })).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("heading", { name: "Choose a look" })).toBeVisible();
-    await page.keyboard.press("Enter");
-    // The tutorial is advised, with the focus on starting it; the person passes it by.
-    await expect(page.getByRole("button", { name: "Start the tutorial" })).toBeFocused();
-    await page.keyboard.press("Tab");
-    await expect(page.getByRole("button", { name: "Skip it and go to your list" })).toBeFocused();
+    // Mira was on this computer before: the tutorial is offered in a line, and Enter goes on.
+    await expect(page.getByRole("button", { name: "Go to your list" })).toBeVisible();
     await page.keyboard.press("Enter");
     await showsSpace(page, "Atlas");
     await expect(page.getByRole("button", { name: "New task" })).toBeFocused();
