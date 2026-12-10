@@ -957,7 +957,8 @@ const projectCreate: Run = (tx, input) => {
     under = made;
   }
   const id = str(input, "id") ?? tx.newId("p");
-  const position = input["before"] === undefined ? undefined : placeBefore(tx, under, input["before"]);
+  const position =
+    input["before"] === undefined ? undefined : placeBefore(tx, under, input["before"]);
   const slug = newProject(
     tx,
     under,
