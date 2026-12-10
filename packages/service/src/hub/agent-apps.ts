@@ -26,7 +26,6 @@ import type { JsonObject } from "@ttasks/bridge/protocol";
 import { AppError } from "@ttasks/contracts";
 import {
   detect,
-  envValue,
   instanceEntry,
   instanceHome,
   appName,
@@ -64,12 +63,12 @@ import {
   accessOf,
   homeAnswer,
   homeGroups,
+  foundByName,
   homesReadiness,
   toolsOf,
   wireOf,
   withSetupLock,
   type AgentApp,
-  type HomeView,
   type Offer,
   type Outcome,
   type PlanItem,
@@ -344,27 +343,6 @@ async function look(host: AgentAppsHost): Promise<Look> {
     return "offer";
   };
 
-  // A home the person's environment selects (CODEX_HOME, CLAUDE_CONFIG_DIR) is one they use.
-  const selected = (view: HomeView): boolean => {
-    const named = envValue(env, view.home.variable, platform);
-    return named !== undefined && samePath(platform, named, view.home.home);
-  };
-  const byName = (view: HomeView): boolean =>
-    view.home.proposed === true &&
-    !selected(view) &&
-    view.state === "not_registered" &&
-    view.sha256 === null &&
-    view.home.hosts.length === 0 &&
-    detection.homes.some(
-      (h) => h.source === "home" && h.suffix !== "" && samePath(platform, h.path, view.home.home),
-    ) &&
-    !detection.proposals.some(
-      (p) =>
-        p.source === "wrapper" &&
-        p.configHome !== undefined &&
-        samePath(platform, p.configHome, view.home.home),
-    );
-
   for (const files of homeGroups(platform, plan, (item) => item.view.home)) {
     const [item] = files;
     if (item === undefined) continue;
@@ -402,7 +380,7 @@ async function look(host: AgentAppsHost): Promise<Look> {
       label,
       home: shown(home.home),
       also: home.hosts,
-      ...(byName(view) ? { byName: true as const } : {}),
+      ...(foundByName(input, view) ? { byName: true as const } : {}),
       ...(open === undefined ? {} : { open }),
       tools: toolsPart(input, files, shown),
       ...(instance === undefined ? {} : { instance }),
@@ -477,7 +455,7 @@ async function readyView(seen: Look): Promise<AppsView> {
   const { rows } = seen.view;
   const found = await homesReadiness(
     seen.input,
-    rows.map((row) => seen.items.get(row.key)?.[0]?.view.home),
+    rows.map((row) => seen.items.get(row.key)?.[0]?.view),
   );
   return {
     ...seen.view,
