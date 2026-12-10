@@ -42,6 +42,7 @@ import { KeptWords, LOG_MAX, Pen, TextEditor, useEditing, useSaved } from "./Tex
 
 const styles = classes(css, [
   "line",
+  "label",
   "thread",
   "earlier",
   "entry",
@@ -535,11 +536,26 @@ export function Thread({
       {t("thread.runsFailed")}
     </p>
   );
+  // The name the tutorial and the docs give this part of a window, in sight as its other parts' are.
+  // A reader hears it once: from the label alone, or from the list's own name where the list
+  // stands. The list is not named through the label: aria-labelledby crashes Firefox before 163
+  // when two scripts' worlds read the name (Mozilla bug 2090055).
+  const label = (spoken: boolean) => (
+    <p className={styles.label} aria-hidden={spoken ? undefined : true}>
+      {t("thread.label")}
+    </p>
+  );
   if (lines.length === 0 && !older) {
-    return runsFailed ? failedRuns : <p className={styles.line}>{t("thread.empty")}</p>;
+    return (
+      <>
+        {label(true)}
+        {runsFailed ? failedRuns : <p className={styles.line}>{t("thread.empty")}</p>}
+      </>
+    );
   }
   return (
     <>
+      {label(false)}
       {runsFailed ? failedRuns : null}
       {older && olderFailed ? (
         <p className={styles.line} role="status">

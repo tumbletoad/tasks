@@ -384,7 +384,8 @@ describe("[A5.pages.web.library] where the person is, and the pages first", () =
     for (const name of ["node-brief", "for-agents", "description"]) expect(part(name)).toBeNull();
     const details = part("details");
     expect(details?.getAttribute("aria-expanded")).toBe("false");
-    expect(details?.textContent).toContain("Brief, For agents, and Description");
+    for (const field of ["Brief", "For agents", "Description"])
+      expect(details?.textContent).toContain(field);
 
     await click(details);
     for (const name of ["node-brief", "for-agents", "description"])

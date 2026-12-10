@@ -240,6 +240,18 @@ test.describe("[A5.3.13.e2e.search-kinds] the search finds a routine, a page and
           await expect(sources(page)).toHaveCount(2, { timeout: SLOW_MS });
           await picture(page, `search-kinds-${theme}-${String(width)}.png`, { fullPage: true });
           expect(await sideways(page)).toBe(0);
+          // Every kind's heading, the tasks' among them, starts at one left edge.
+          const edges = await main(page)
+            .locator("h2")
+            .evaluateAll((headings) =>
+              headings.map((heading) => {
+                const range = document.createRange();
+                range.selectNodeContents(heading);
+                return Math.round(range.getBoundingClientRect().left);
+              }),
+            );
+          expect(edges.length).toBeGreaterThanOrEqual(4);
+          expect(new Set(edges).size, edges.join(", ")).toBe(1);
           expect(await axeFound(page, ["main"])).toEqual([]);
         } finally {
           await context.close();

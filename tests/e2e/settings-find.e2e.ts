@@ -192,13 +192,13 @@ test.describe("[A7.3.12.settings.e2e.restore] Restore puts a changed page back, 
       await choose(terminal(page), "kitty");
       await restore(page).click();
       await expect(
-        terminal(page).getByRole("radio", { name: "This machine's default" }),
+        terminal(page).getByRole("radio", { name: "This computer's default" }),
       ).toBeChecked();
       await expect(restore(page)).toHaveCount(0);
       await toast(page).getByRole("button", { name: "Undo" }).click();
       await expect(terminal(page).getByRole("radio", { name: "kitty" })).toBeChecked();
     } finally {
-      await choose(terminal(page), "This machine's default");
+      await choose(terminal(page), "This computer's default");
     }
   });
 

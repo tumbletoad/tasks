@@ -587,7 +587,7 @@ describe("[A5.3.6.web.row-columns] renderRow's columns", () => {
     };
     expect(folder()).toEqual(["empty", undefined]);
     expect(folder({ kind: "here" })).toEqual(["here", "Open folder"]);
-    expect(folder({ kind: "missing" })).toEqual(["missing", "Folder not found on this machine"]);
+    expect(folder({ kind: "missing" })).toEqual(["missing", "Folder not found on this computer"]);
     expect(folder({ kind: "elsewhere", machine: "mira-desktop" })).toEqual([
       "elsewhere",
       "On mira-desktop",

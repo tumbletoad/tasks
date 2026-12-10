@@ -3,6 +3,7 @@
 // opens its task, a reader's place holds while lines come, and older lines load as the end comes
 // near. Fixture text only.
 import { expect, type Page } from "@playwright/test";
+import { SOURCE_LOCALE } from "../../packages/web/src/i18n/locale.ts";
 import { test } from "./fixture.ts";
 import {
   answerOf,
@@ -73,7 +74,7 @@ test.describe("[A5.activity.e2e] the Activity screen", () => {
 
     // Two fields in one request: one line, with both values.
     await update(world, ref, { priority: 1, due: "2026-12-03" }, "agent");
-    const day = new Intl.DateTimeFormat("en", {
+    const day = new Intl.DateTimeFormat(SOURCE_LOCALE, {
       day: "numeric",
       month: "short",
       timeZone: "UTC",

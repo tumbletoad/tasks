@@ -73,6 +73,7 @@ import { dimMotion, surfaceMotion } from "../theme/motion.ts";
 
 const styles = classes(css, [
   "words",
+  "said",
   "label",
   "brief",
   "quiet",
@@ -1049,7 +1050,9 @@ function Words({
       view={(text, pen) => (
         <div className={styles.words} data-part="routine-words">
           <span className={styles.label}>{t("routine.words")}</span>
-          <span dir="auto">{text}</span>
+          <span className={styles.said} dir="auto">
+            {text}
+          </span>
           {pen}
         </div>
       )}

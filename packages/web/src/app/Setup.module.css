@@ -225,6 +225,12 @@
   line-height: 1rem;
 }
 
+/* A switch's way out stands under its note, its words where the note's begin. */
+.app > .quiet {
+  align-self: flex-start;
+  margin-inline-start: 48px;
+}
+
 /* The way from an app's row to its account's models: a row as wide as a switch's, with the count
    and an arrow at its end. */
 .entry {

@@ -101,7 +101,7 @@ test.describe("[A7.3.12.m5-11.e2e.terminal] Open's terminal: which one and why, 
     await open(page, world, "/settings/terminal");
     const group = terminal(page);
     await expect(group.getByRole("radio")).toHaveCount(3);
-    await expect(group.getByRole("radio", { name: "This machine's default" })).toBeChecked();
+    await expect(group.getByRole("radio", { name: "This computer's default" })).toBeChecked();
     await expect(group).toContainText("Open uses Ghostty: the first one found.");
     try {
       await choose(group, "kitty");
@@ -112,7 +112,7 @@ test.describe("[A7.3.12.m5-11.e2e.terminal] Open's terminal: which one and why, 
       await expect(terminal(page).getByRole("radio", { name: "kitty" })).toBeChecked();
       await picture(page, "terminal-kitty-1440.png");
     } finally {
-      await choose(terminal(page), "This machine's default");
+      await choose(terminal(page), "This computer's default");
     }
     await expect(terminal(page)).toContainText("Open uses Ghostty: the first one found.");
   });
@@ -123,7 +123,7 @@ test.describe("[A7.3.12.m5-11.e2e.terminal] Open's terminal: which one and why, 
   }) => {
     await open(page, world, "/settings/terminal");
     const group = terminal(page);
-    await expect(group.getByRole("radio", { name: "This machine's default" })).toBeChecked();
+    await expect(group.getByRole("radio", { name: "This computer's default" })).toBeChecked();
     // The next read reaches the service before the choice, and its answer comes after it.
     let release: () => void = () => undefined;
     const held = new Promise<void>((resolve) => {
@@ -160,7 +160,7 @@ test.describe("[A7.3.12.m5-11.e2e.terminal] Open's terminal: which one and why, 
     } finally {
       release();
       await page.unrouteAll({ behavior: "wait" });
-      await choose(terminal(page), "This machine's default");
+      await choose(terminal(page), "This computer's default");
     }
   });
 });
