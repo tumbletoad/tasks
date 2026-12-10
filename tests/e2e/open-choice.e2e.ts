@@ -168,7 +168,11 @@ test.describe("[M6.e2e.open-choice] One Open button names its agent; the others 
       await signIn(page, world, `/s/${world.mira.id}/library`);
       const here = page.locator('[data-part="space-open"]');
       const open = here.locator('[data-part="node-open"]');
-      await expect(open).toHaveText("Open in Claude Code", { timeout: SLOW_MS });
+      // What it says at this width: a narrow bar says only Open.
+      await expect(open).toHaveText("Open in Claude Code", {
+        timeout: SLOW_MS,
+        useInnerText: true,
+      });
       await here.getByRole("button", { name: "Open with another agent" }).click();
       await expect(menu(page).getByRole("menuitemradio")).toHaveCount(5);
       const sent = page.waitForRequest("**/api/v1/op/launch.open");
@@ -177,9 +181,15 @@ test.describe("[M6.e2e.open-choice] One Open button names its agent; the others 
         .click();
       expect((await sent).postDataJSON()).toMatchObject({ on: "space", instance: "codex-studio" });
       // The space's last choice is now that agent, after a reload too.
-      await expect(open).toHaveText("Open in Codex · studio", { timeout: SLOW_MS });
+      await expect(open).toHaveText("Open in Codex · studio", {
+        timeout: SLOW_MS,
+        useInnerText: true,
+      });
       await page.reload();
-      await expect(open).toHaveText("Open in Codex · studio", { timeout: SLOW_MS });
+      await expect(open).toHaveText("Open in Codex · studio", {
+        timeout: SLOW_MS,
+        useInnerText: true,
+      });
       expect(await violations(page)).toEqual([]);
     } finally {
       await world.close();

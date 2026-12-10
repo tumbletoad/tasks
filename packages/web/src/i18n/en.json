@@ -1328,6 +1328,8 @@
   "project.addAbove": "Add project above",
   "project.addBelow": "Add project below",
   "node.open": "Open in {label}",
+  "node.openShort": "Open",
+  "node.runShort": "Run",
   "node.openLabel": "Open {name} in {label}: the agent reads it and what is under it",
   "node.copyLabel": "Copy a prompt that opens {name} in an agent app",
   "node.opened": "Opening {name} in {label}",

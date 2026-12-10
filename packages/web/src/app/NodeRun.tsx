@@ -34,7 +34,7 @@ import css from "./ProjectScreen.module.css";
 import { classes } from "./css.ts";
 import { useToast } from "./frame.ts";
 
-const styles = classes(css, ["add", "runs"]);
+const styles = classes(css, ["add", "runs", "long", "short"]);
 
 /** How often the runs are read again while one may still work, or a read failed. */
 const RUNS_REREAD_MS = 60_000;
@@ -129,7 +129,8 @@ export function NodeRunButton({
         }}
       >
         <AppMark target={first.target} app={first.app} />
-        {t("composer.run", { label })}
+        <span className={styles.long}>{t("composer.run", { label })}</span>
+        <span className={styles.short}>{t("node.runShort")}</span>
       </Button>
       <AgentMenu
         part="run-other"
