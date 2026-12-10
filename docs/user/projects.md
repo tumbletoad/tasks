@@ -6,10 +6,14 @@ project, or in none.
 
 ## Make a project
 
-Press the **+** at the foot of the side menu. Give the project a name, choose where it goes from
-the path at the top of the window (Top level, or inside another project), and press **Add
-project**. You can choose its folder there too, or later. On a project's screen, **New project**
-makes one inside it.
+Point at **Projects** in the side menu and press its **+**. Give the project a name, choose where
+it goes from the path at the top of the window (Top level, or inside another project), and press
+**Add project**. You can choose its folder there too, or later. To put a new project in its place
+among the others, right-click a project in the side menu and choose **Add project above** or **Add
+project below**. On a project's screen, **New project** makes one inside it.
+
+The arrow beside **Projects** folds all your projects away, and Archived with them; when you open
+them again, each is folded or open as you left it.
 
 In a task's window, typing a name no project has in the list its reference opens offers **New
 project** with that name, and files the task in it.

@@ -735,6 +735,11 @@
             "maxLength": 40,
             "type": "string"
           },
+          "before": {
+            "description": "create only: insert just before this sibling (path or ID). Omit to append",
+            "maxLength": 250,
+            "type": "string"
+          },
           "cursor": {
             "description": "list: the last page's cursor, with the same path and archived",
             "maxLength": 330,

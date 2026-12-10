@@ -900,8 +900,15 @@ const noteGone =
     return { note: { id: note["id"], ordinal: note["ordinal"] }, changed: !done, ...on };
   };
 
-/** A new project at the end of `under`'s, its slug free there. */
-function newProject(tx: Tx, under: string, title: string, brief: string, id: string): string {
+/** A new project in `under` at `position`, its slug free there. */
+function newProject(
+  tx: Tx,
+  under: string,
+  title: string,
+  brief: string,
+  id: string,
+  position = endOf(tx, under, "project"),
+): string {
   const slug = freeSlug(
     title,
     "project",
@@ -913,7 +920,7 @@ function newProject(tx: Tx, under: string, title: string, brief: string, id: str
       id,
       kind: "project",
       parent_id: under,
-      position: endOf(tx, under, "project"),
+      position,
       title,
       brief,
       slug,
@@ -925,7 +932,24 @@ function newProject(tx: Tx, under: string, title: string, brief: string, id: str
   return slug;
 }
 
-/** A project, and first the new projects `above` it names, top down, each inside the one before. */
+/**
+ * Just before the project `before` names, which must stand where the new one goes: the place a
+ * person points at among its siblings.
+ */
+function placeBefore(tx: Tx, under: string, before: unknown): string {
+  const next = projectOf(tx, before);
+  if (next["parent_id"] !== under) {
+    problem("VALIDATION_FAILED", "That project is not where the new one goes", "before");
+  }
+  const position = String(next["position"]);
+  const above = tx.get(SQL.positionBefore, { parent: under, kind: "project", position })?.["p"];
+  return positionBetween(typeof above === "string" ? above : undefined, position);
+}
+
+/**
+ * A project, and first the new projects `above` it names, top down, each inside the one before. It
+ * goes last among its siblings, or just before the one `before` names.
+ */
 const projectCreate: Run = (tx, input) => {
   const parent = parentFor(tx, input["under"], "under");
   if (parent["kind"] === "task")
@@ -938,7 +962,16 @@ const projectCreate: Run = (tx, input) => {
     under = made;
   }
   const id = str(input, "id") ?? tx.newId("p");
-  const slug = newProject(tx, under, str(input, "title") ?? "", str(input, "brief") ?? "", id);
+  const position =
+    input["before"] === undefined ? undefined : placeBefore(tx, under, input["before"]);
+  const slug = newProject(
+    tx,
+    under,
+    str(input, "title") ?? "",
+    str(input, "brief") ?? "",
+    id,
+    position,
+  );
   tx.named.push({ entity: "node", id, status: "created" });
   return { project: { id, slug } };
 };
@@ -1218,6 +1251,7 @@ const checkProjectCreate: Check = (f) => {
     },
     title: (k) => f.text(k, TITLE),
     brief: (k) => f.text(k, BRIEF),
+    before: (k) => f.name(k),
   });
 };
 

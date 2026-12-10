@@ -696,6 +696,7 @@ A5.3.3.e2e.not-open
 A5.3.3.e2e.owner-screens
 A5.3.3.e2e.sidebar-folds
 A5.3.3.e2e.sidebar-foot
+A5.3.3.e2e.sidebar-projects
 A5.3.3.e2e.sidebar-width
 A5.3.3.e2e.top-row
 A5.3.3.e2e.ways-out
@@ -750,6 +751,7 @@ A5.activity.web
 A5.agents.e2e.links
 A5.agents.e2e.none
 A5.agents.e2e.screens
+A5.agents.e2e.usage
 A5.agents.fake-ttam
 A5.agents.links
 A5.agents.links.restored
@@ -1064,6 +1066,7 @@ M6.page.run-words
 P1.tree.e2e
 P1.web.finish-focus
 S2.nav.e2e
+S2.nav.projects
 S2.nav.screen
 S2.nav.tree
 S2.older-tree.receipts

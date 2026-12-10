@@ -20,8 +20,8 @@ Each row is an ordinary task: open it to see its notes and log, with its runs, *
 changed.
 
 When the Agent Monitor (TTAM) is installed on this computer, the view also shows **On this
-computer**, the other agents running here, and **Plan usage**: how much of each account's limits is
-used, and when each resets.
+computer**: the other agents running here. The gauge beside **Settings** at the foot of the side
+menu opens **Plan usage**: how much of each account's limits is used, and when each resets.
 What the monitor reads, and what it never passes on, is under
 [The Agent Monitor](../promises-and-limits.md#the-agent-monitor).
 

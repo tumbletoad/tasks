@@ -955,6 +955,14 @@
       "entry": "group.manage",
       "flags": [
         {
+          "field": "before",
+          "flag": "--before",
+          "help": "create only: insert just before this sibling (path or ID). Omit to append",
+          "repeat": false,
+          "required": false,
+          "type": "string"
+        },
+        {
           "field": "folder",
           "flag": "--folder",
           "help": "create, set_folder: the project's folder here, \"cwd\" or an absolute path",
