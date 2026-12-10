@@ -5,7 +5,7 @@
 import { expect, type Page } from "@playwright/test";
 import { day } from "./days.ts";
 import { test } from "./fixture.ts";
-import { choose, picture, signIn } from "./page.ts";
+import { choose, picture, showMore, signIn } from "./page.ts";
 import type { TreeSpace } from "./tree.ts";
 import { SLOW_MS, type SpaceInfo, type World } from "./world.ts";
 
@@ -81,6 +81,7 @@ test.describe("[P1.tree.e2e] what the person just did stays true on a tree space
       .toMatchObject({ status: "waiting", inbox: false });
     await task.locator('[data-part="window-close"]').click();
     await expect(task).toHaveCount(0);
+    await showMore(menu(page));
     await menu(page)
       .getByRole("link", { name: /^Waiting, / })
       .click();
