@@ -62,7 +62,7 @@ export interface SpaceInfo {
 }
 
 /** The demo in a world, with the references of its agents' routines, which it leaves paused. */
-export interface DemoInfo extends SpaceInfo {
+interface DemoInfo extends SpaceInfo {
   readonly agentRoutines: readonly string[];
 }
 
