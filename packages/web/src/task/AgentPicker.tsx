@@ -76,15 +76,26 @@ export function AgentPicker({
   list,
   choice,
   onChoose,
+  className,
+  below = false,
 }: {
   /** The agents that can run, in Settings' order. */
   readonly list: readonly Instance[];
   readonly choice: RunChoice;
   readonly onChoose: (choice: RunChoice) => void;
+  /** Added to the chip's own, to fit the row it stands in. */
+  readonly className?: string;
+  /**
+   * The menu opens under the chip from its left edge, kept inside the window it stands in, as in a
+   * routine's window and form; else above it, from its right edge, as over the prompt bar.
+   */
+  readonly below?: boolean;
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const columns = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [boundary, setBoundary] = useState<Element>();
   const { instance, model, effort } = choice;
   const listed = offeredModel(instance, model);
   const efforts = listed?.efforts ?? [];
@@ -150,9 +161,16 @@ export function AgentPicker({
   };
 
   return (
-    <DialogTrigger isOpen={open} onOpenChange={setOpen}>
+    <DialogTrigger
+      isOpen={open}
+      onOpenChange={(next) => {
+        if (next && below) setBoundary(trigger.current?.closest('[role="dialog"]') ?? undefined);
+        setOpen(next);
+      }}
+    >
       <Button
-        className={styles.chip}
+        ref={trigger}
+        className={className === undefined ? styles.chip : `${styles.chip} ${className}`}
         data-part="agent"
         aria-label={t("composer.agent", {
           agent: [named, effort && effortName(effort), limited].filter(Boolean).join(", "),
@@ -169,7 +187,13 @@ export function AgentPicker({
         )}
         <ChevronIcon />
       </Button>
-      <Popover ref={surfaceMotion} className={styles.menu} placement="top end" offset={8}>
+      <Popover
+        ref={surfaceMotion}
+        className={styles.menu}
+        placement={below ? "bottom start" : "top end"}
+        offset={8}
+        {...(boundary === undefined ? {} : { boundaryElement: boundary })}
+      >
         <Dialog aria-label={t("composer.agentMenu")} data-part="agent-menu">
           <div ref={columns} className={styles.columns} onKeyDown={across}>
             <Column heading={undefined}>
@@ -178,6 +202,7 @@ export function AgentPicker({
                 className={styles.list}
                 data-part="agent-accounts"
                 selectionMode="single"
+                escapeKeyBehavior="none"
                 selectedKeys={[instance.key]}
                 onSelectionChange={(keys) => {
                   pickAccount(single(keys));
@@ -208,6 +233,7 @@ export function AgentPicker({
                 className={styles.list}
                 data-part="agent-models"
                 selectionMode="single"
+                escapeKeyBehavior="none"
                 selectedKeys={[model ?? APP_DEFAULT]}
                 onSelectionChange={(keys) => {
                   pickModel(single(keys));
@@ -240,6 +266,7 @@ export function AgentPicker({
                 className={styles.list}
                 data-part="agent-efforts"
                 selectionMode="single"
+                escapeKeyBehavior="none"
                 selectedKeys={[effort ?? APP_DEFAULT]}
                 onSelectionChange={(keys) => {
                   pickEffort(single(keys));

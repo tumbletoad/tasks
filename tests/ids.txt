@@ -513,6 +513,7 @@ A4.3.11.9.run.crash
 A4.3.11.9.run.folder
 A4.3.11.9.run.queue
 A4.3.11.9.run.restored
+A4.3.11.9.run.routine-choice
 A4.3.11.9.run.routine-look
 A4.3.11.9.run.service
 A4.3.11.9.run.stop-unknown
@@ -818,6 +819,7 @@ A5.routines.store
 A5.routines.today
 A5.routines.web.agent-line
 A5.routines.web.card
+A5.routines.web.choice
 A5.routines.web.lists
 A5.routines.web.new
 A5.routines.web.places
@@ -1141,6 +1143,7 @@ S2.tree.routines
 S2.tree.routines.agent-reads
 S2.tree.routines.agent-rights
 S2.tree.routines.agent-runs
+S2.tree.routines.choice
 S2.tree.routines.run-start
 S2.tree.routines.service
 S2.tree.run-ends

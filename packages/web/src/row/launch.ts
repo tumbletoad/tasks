@@ -7,6 +7,7 @@ import {
   RUN_PERMISSIONS,
   type Instance,
   type LastUsed,
+  type RoutineChoice,
   type RunOption,
   type RunOptions,
   type RunModel,
@@ -367,6 +368,33 @@ export function chosenRun(
   const choice = runFor(list, task, space);
   return choice === undefined || permission === undefined ? choice : { ...choice, permission };
 }
+
+/**
+ * What a run of an agent's routine starts with, as its picker shows it: `instance` with the
+ * routine's choice, less a model the instance no longer lists, which its runs leave for the app's
+ * default (`goneModel`).
+ */
+export const routineRunChoice = (instance: Instance, choice: RoutineChoice = {}): RunChoice => ({
+  instance,
+  ...stillOffered(instance, choice),
+  permission: choice.permission ?? DEFAULT_RUN_PERMISSION,
+});
+
+/** The model a routine chose that `instance`'s known list no longer has; none while it has it. */
+export const goneModel = (instance: Instance, choice: RoutineChoice = {}): string | undefined =>
+  choice.model !== undefined &&
+  instance.models !== undefined &&
+  !instance.models.some((m) => m.id === choice.model)
+    ? choice.model
+    : undefined;
+
+/** A pick of the picker as a routine keeps it: what is the app's own and full access is left out. */
+export const keptChoice = ({ model, effort, options, permission }: RunChoice): RoutineChoice => ({
+  ...(model === undefined ? {} : { model }),
+  ...(effort === undefined ? {} : { effort }),
+  ...(options === undefined || Object.keys(options).length === 0 ? {} : { options }),
+  ...(permission === DEFAULT_RUN_PERMISSION ? {} : { permission }),
+});
 
 /** The narrower of two accesses. */
 const narrower = (a: RunPermission, b: RunPermission): RunPermission =>

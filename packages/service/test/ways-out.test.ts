@@ -147,7 +147,7 @@ describe("[A2.3.1.hub.ways-out] the page gets a space out of a state that is not
     SLOW,
     async () => {
       // A build whose upgrade fails midway, then one whose upgrade works.
-      let steps: "midway" | "1.4" = "midway";
+      let steps: "midway" | "1.5" = "midway";
       const w = await httpWorld(
         "ways-out-upgrade",
         {},
@@ -185,7 +185,7 @@ describe("[A2.3.1.hub.ways-out] the page gets a space out of a state that is not
       const cli = (await user.call("space/list", {}, CALL)) as { spaces: Row[] };
       expect(cli.spaces[0]?.message).toContain("--retry-migration");
 
-      steps = "1.4";
+      steps = "1.5";
       const upgraded = await page.call("again", {
         space: id,
         folder: failed.folder,

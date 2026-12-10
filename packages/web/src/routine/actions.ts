@@ -4,6 +4,7 @@
 // its toast offers Undo, which takes it back unless the routine changed since.
 import { useContext, useMemo } from "react";
 import type { RoutineRow } from "@ttasks/client/store";
+import type { RoutineChoice } from "@ttasks/contracts/runs";
 import { requestId } from "../api.ts";
 import { Session } from "../context.ts";
 import { useEdits } from "../edit/useEdits.ts";
@@ -20,6 +21,7 @@ export type RoutineChange =
   | { readonly title: string }
   | { readonly rule: string }
   | { readonly agent: string }
+  | { readonly agent: string; readonly choice: RoutineChoice }
   | { readonly words: string };
 
 const SAID: Readonly<Record<Action, MessageId>> = {
@@ -37,7 +39,7 @@ export interface RoutineCardActions {
   /** Stop repeating: it is a plain task again. */
   readonly toTask: (routine: RoutineRow) => void;
   readonly trash: (routine: RoutineRow) => void;
-  /** A new title, schedule, agent or words; true once it is saved. */
+  /** A new title, schedule, agent (with what its runs start with) or words; true once it is saved. */
   readonly change: (routine: RoutineRow, change: RoutineChange) => Promise<boolean>;
   /** An agent's routine runs now: for its open time once that has come, else an extra time. */
   readonly run: (routine: RoutineRow) => void;
@@ -168,7 +170,12 @@ export function useMakeRoutine(): (
   rule: string,
   timeZone: string,
   base?: string,
-  agent?: { readonly key: string; readonly words: string; readonly role?: "refresh" },
+  agent?: {
+    readonly key: string;
+    readonly words: string;
+    readonly choice?: RoutineChoice;
+    readonly role?: "refresh";
+  },
 ) => Promise<{ readonly ref?: string } | undefined> {
   const t = useT();
   const say = useToast();
@@ -184,6 +191,7 @@ export function useMakeRoutine(): (
             rule,
             tz: timeZone,
             ...(agent === undefined ? {} : { agent: agent.key, words: agent.words }),
+            ...(agent?.choice === undefined ? {} : { choice: agent.choice }),
             ...(agent?.role === undefined ? {} : { role: agent.role }),
             request_id: request,
             ...(seen === undefined ? {} : { base: seen }),

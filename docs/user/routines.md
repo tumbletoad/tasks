@@ -44,9 +44,13 @@ or **Paused**, and choosing the other pauses it or starts it again. **Finish rou
 
 ## A routine an agent does
 
-When an agent app is set up for background runs, a new routine asks **Who does it**. Choose an
-agent and write what it does each time, such as "Read my new mail and add a task for what needs
-me". At each time TTasks starts that agent on it in the background. **Run now** starts it at once.
+When an agent app is set up for background runs, a new routine asks **Who does it**. Choose **An
+agent** and write what it does each time, such as "Read my new mail and add a task for what needs
+me". The chip under the words chooses the agent, its model and reasoning, Fast and Ultracode, and
+what its runs may do, as the chip beside [Run](./background-runs.md) does: a small model for a
+routine that runs every day costs less of your plan. At each time TTasks starts that agent on it
+in the background, and **Run now** starts it at once, both with that choice. The routine's window
+has the same chip, and a change holds from the next run.
 
 **Refresh**, the circular arrows beside New task, is such a routine for your space's own agent, and
 needs Claude Code or Codex set up first. The first press makes it and the next one runs it. Its

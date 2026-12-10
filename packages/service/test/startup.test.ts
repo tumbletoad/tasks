@@ -148,9 +148,9 @@ describe("[A2.3.1.hub.startup] the start-up sequence for spaces", () => {
     const ok = await fixtureSpace(join(spaces, "ok"), machine);
     const bad = await fixtureSpace(join(spaces, "bad"), machine);
 
-    // A build one tree step on (a made-up 1.4): the open migrates the 1.3 space.
+    // A build one tree step on (a made-up 1.5): the open migrates the 1.4 space.
     const migrating = await start(home, [ok.folder], {
-      spaceOptions: { startWorker: () => workerWithSteps("1.4") },
+      spaceOptions: { startWorker: () => workerWithSteps("1.5") },
       maintenance: false,
     });
     expect(migrating.spaces()).toEqual([{ entry: 0, state: "open", id: ok.space.spaceId }]);
@@ -158,8 +158,8 @@ describe("[A2.3.1.hub.startup] the start-up sequence for spaces", () => {
       expect.objectContaining({
         entry: 0,
         space: ok.space.spaceId,
-        from: encodeRevision({ major: 1, minor: 3 }),
-        to: encodeRevision({ major: 1, minor: 4 }),
+        from: encodeRevision({ major: 1, minor: 4 }),
+        to: encodeRevision({ major: 1, minor: 5 }),
         steps: 1,
       }),
     ]);
@@ -168,7 +168,7 @@ describe("[A2.3.1.hub.startup] the start-up sequence for spaces", () => {
     expect(barrier.map((b) => [b.sidecar?.kind, b.state])).toEqual([["pre-migrate", "ok"]]);
     await migrating.stop();
 
-    // A build whose 1.4 fails midway, after it made its table: the space stays at its revision,
+    // A build whose 1.5 fails midway, after it made its table: the space stays at its revision,
     // not open, with the words and how it is tried again, which status shows and the log never
     // holds.
     const failing = await start(home, [bad.folder], {
@@ -177,7 +177,7 @@ describe("[A2.3.1.hub.startup] the start-up sequence for spaces", () => {
     });
     const [view] = failing.spaces();
     const backup = listBackups(backupsOf(home, bad.space.spaceId)).backups[0];
-    expect(backup?.sidecar).toMatchObject({ kind: "pre-migrate", user_version: 1003 });
+    expect(backup?.sidecar).toMatchObject({ kind: "pre-migrate", user_version: 1004 });
     expect(view).toEqual({
       entry: 0,
       state: "unavailable",
@@ -199,7 +199,7 @@ describe("[A2.3.1.hub.startup] the start-up sequence for spaces", () => {
       const writer = await worker.openSpaceWriter(bad.folder, {
         machine: { id: machine, name: "fixture-machine", os: "linux" },
       });
-      expect(writer.revision).toEqual({ major: 1, minor: 3 });
+      expect(writer.revision).toEqual({ major: 1, minor: 4 });
       await writer.close();
     } finally {
       await worker.close();
