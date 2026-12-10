@@ -28,6 +28,8 @@
   --k-calm-wake: 800ms; /* Get started waking once the last line is there */
   --k-calm-fade: cubic-bezier(0.37, 0, 0.63, 1);
   --k-gutter: 48px;
+  /* The main view's column at its widest, and a side panel tab's. */
+  --k-column: 1160px;
   --k-sidebar: 260px;
   --k-top: 48px;
   /* The top row's ends keep clear of the window's own controls, at either end or both, where the

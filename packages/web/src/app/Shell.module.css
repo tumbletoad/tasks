@@ -88,7 +88,7 @@
 }
 
 .column > * {
-  max-width: 1160px;
+  max-width: var(--k-column);
   margin-inline: auto;
 }
 
@@ -111,7 +111,7 @@
 /* The field and its buttons span the main view, edge to edge, so they move with it. Where the start
    group or the end group stands over that span, they give way to it. */
 .top > * {
-  --k-view: min(1160px, 100% - 2 * var(--k-gutter));
+  --k-view: min(var(--k-column), 100% - 2 * var(--k-gutter));
 
   flex: 1;
   min-width: 0;
