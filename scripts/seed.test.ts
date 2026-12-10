@@ -1,13 +1,18 @@
 // pnpm seed with a fixed seed gives the same sample twice: runs the script itself, twice, into
-// fresh folders, and compares the projects and tasks each holds, by reference and title.
+// fresh folders, and compares the projects and tasks each holds, by reference and title. Its spaces
+// are the computer's that runs it: opened in its service, the demo takes a change.
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, test } from "vitest";
+import { contractWorld } from "../packages/service/test/contract/suite.ts";
+import { classSession } from "../packages/service/test/ops-helpers.ts";
+import { opCall } from "../packages/service/src/ops/index.ts";
 import { DATABASE_FILE, openSpaceConnection } from "../packages/storage/src/index.ts";
 import { MAX_TASKS } from "../packages/sample/src/index.ts";
 import { checkedDriver } from "../packages/testkit/src/index.ts";
+import { testEnv } from "../packages/testkit/src/env.ts";
 import { repoRoot } from "./run.ts";
 
 const made: string[] = [];
@@ -21,9 +26,11 @@ afterAll(() => {
   for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-const seed = (args: string[]) =>
+/** The seed script, on a computer whose TTasks is at `home`: a new one unless given. */
+const seed = (args: string[], home = join(temp(), "home")) =>
   spawnSync(process.execPath, [join(repoRoot, "scripts", "seed.ts"), ...args], {
     cwd: repoRoot,
+    env: testEnv({ TTASKS_HOME: home }),
     encoding: "utf8",
     windowsHide: true,
   });
@@ -96,4 +103,34 @@ describe("[A7.3.3.seed.deterministic] pnpm seed", () => {
     expect(again.stderr).toContain("SPACE_EXISTS");
     expect(again.stderr).not.toContain(out);
   });
+
+  test("[A7.3.3.seed.yours] its demo opens in this computer's service and takes the first change", async () => {
+    const world = await contractWorld("seed-yours");
+    try {
+      const out = join(world.root, "seeded");
+      const made = seed(["--out", out, "--tasks", "1"], world.home);
+      expect(made.status, made.stderr).toBe(0);
+      expect(made.stdout).not.toContain("read-only");
+      const person = await classSession(world.home, world.path, "cli-interactive");
+      try {
+        await person.call("space/open", { path: join(out, "maren") });
+      } finally {
+        person.close();
+      }
+      const demo = world.service.ops.spaces().find((s) => s.name === "Maren");
+      expect(demo?.state).toBe("open");
+      const added = await opCall(
+        world.service.ops,
+        { class: "cli-interactive", env: {} },
+        {
+          op: "task.add",
+          input: { tasks: [{ title: "Water the plants" }], request_id: "fixture-seed-000001" },
+          space: demo?.id,
+        },
+      );
+      expect(added).toMatchObject({ tasks: [{ title: "Water the plants" }] });
+    } finally {
+      await world.close();
+    }
+  }, 120_000);
 });

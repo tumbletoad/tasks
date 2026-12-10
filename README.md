@@ -41,7 +41,7 @@ We make two spaces with invented work, and never put them in a release:
 - **The demo**: Maren's week as an independent developer, written by hand, with projects under projects, pages, agents' runs, a question waiting and two routines. The site's pictures are taken from it.
 - **The test sample**: Mira's work, generated from a seed at any size up to 2,000 tasks, with the awkward rows tests need.
 
-`pnpm seed --out <folder>` makes both, dated around today, in `<folder>/maren` and `<folder>/mira` (`--seed` and `--tasks` size the sample); `pnpm ttasks space open <folder>/maren` opens one. A test build's install script makes both with `--sample` (`-Sample` on Windows), and the window offers them under "Found on this computer".
+With the service running, `pnpm seed --out <folder>` makes both as this computer's, dated around today, in `<folder>/maren` and `<folder>/mira` (`--seed` and `--tasks` size the sample); `pnpm ttasks space open <folder>/maren` opens one. A test build's install script makes both with `--sample` (`-Sample` on Windows), and the window offers them under "Found on this computer".
 
 ## More to read
 
