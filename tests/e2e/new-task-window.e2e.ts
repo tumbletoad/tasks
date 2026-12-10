@@ -231,6 +231,34 @@ test.describe("[A7.3.12.new-task.e2e.draft] What a person typed or set in the ne
     await expect(win.locator('[data-part="new-title"]')).toHaveValue("");
   });
 
+  test("Discard's Undo brings the words back into the window open when it is pressed, also one closed and opened again since", async ({
+    page,
+    world,
+  }) => {
+    await home(page, world);
+    await page.locator('[data-part="top-new"]').click();
+    const win = newWindow(page);
+    const title = win.locator('[data-part="new-title"]');
+    const brief = win.locator('[data-part="new-brief"]');
+    await title.fill("Paint the gate");
+    await brief.fill("Green, as before");
+    await win.locator('[data-part="new-discard"]').click();
+    await expect(title).toHaveValue("");
+    await page.keyboard.press("Escape");
+    await expect(win).toHaveCount(0);
+    await page.locator('[data-part="top-new"]').click();
+    await expect(title).toHaveValue("");
+    // The Undo stays until closed: pressed now, the words are in this window and stay in it.
+    await page.locator('[data-part="toast-action"]').click();
+    await expect(title).toHaveValue("Paint the gate");
+    await expect(brief).toHaveValue("Green, as before");
+    await brief.press(LINE_END);
+    await page.keyboard.type(", two coats");
+    await page.reload();
+    await expect(title).toHaveValue("Paint the gate", { timeout: SLOW_MS });
+    await expect(brief).toHaveValue("Green, as before, two coats");
+  });
+
   test("a property set before any title is kept; shortcuts alone are carried; the star and schedule words too", async ({
     page,
     world,

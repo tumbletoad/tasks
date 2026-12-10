@@ -1,8 +1,17 @@
 // What is written in a window for a thing that does not exist yet (a new task, a new routine): kept
 // per space for the tab (kept.ts) as soon as it differs from what the window opens with, so closing
 // the window, Back and a reload lose nothing typed or chosen. Discard lets it go, and its toast's
-// Undo brings it back; making the thing lets go of what was sent, unless more was typed since.
-import { useEffect, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
+// Undo brings it back; making the thing lets go of what was sent, unless more was typed since. A
+// window that is open follows what is kept for it from outside its own typing: Undo after the window
+// was closed and opened again, the quick add's words handed over.
+import {
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
+} from "react";
 import { useToast } from "../app/frame.ts";
 import { tabKept, type Kept } from "../kept.ts";
 
@@ -28,7 +37,13 @@ export function readKept<T>(
     : undefined;
 }
 
-/** Keeps the draft, or lets it go when it holds nothing a person typed or chose. */
+/** The open windows' drafts by their names, each told when its kept value is set from outside. */
+const open = new Map<string, Set<() => void>>();
+
+/**
+ * Keeps the draft, or lets it go when it holds nothing a person typed or chose; a window open on it
+ * then shows it.
+ */
 export function keepKept(
   name: string,
   draft: object | undefined,
@@ -36,6 +51,7 @@ export function keepKept(
   kept: Kept = tabKept,
 ): void {
   store(name, draft, written(blank), kept);
+  for (const told of open.get(name) ?? []) told();
 }
 
 function store(name: string, draft: object | undefined, empty: string, kept: Kept): void {
@@ -76,6 +92,25 @@ export function useWindowDraft<T extends object>({
   useEffect(() => {
     store(name, draft, empty, tabKept);
   }, [name, draft, empty]);
+  const reading = useRef({ read, blank });
+  reading.current = { read, blank };
+  useEffect(() => {
+    const told = () => {
+      const kept = tabKept.read(name) ?? empty;
+      setDraft((before) =>
+        written(before) === kept
+          ? before
+          : (readKept(name, reading.current.read) ?? reading.current.blank),
+      );
+    };
+    const names = open.get(name) ?? new Set<() => void>();
+    names.add(told);
+    open.set(name, names);
+    return () => {
+      names.delete(told);
+      if (names.size === 0) open.delete(name);
+    };
+  }, [name, empty]);
   return {
     draft,
     setDraft,
@@ -92,9 +127,9 @@ export function useWindowDraft<T extends object>({
         said,
         {
           label: { id: "toast.undo" },
+          // Into the window open now, which may not be the one that discarded.
           run: () => {
             keepKept(name, before, blank);
-            setDraft(before);
           },
         },
         { plain: true },

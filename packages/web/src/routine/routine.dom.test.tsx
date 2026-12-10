@@ -799,7 +799,7 @@ describe("[A5.routines.web.new] the new routine's window reads its schedule as t
     expect(tabKept.read(draftName)).toBeDefined();
   });
 
-  test("what is typed outlives the window, Discard lets it go, and its Undo brings it back", () => {
+  test("what is typed outlives the window, Discard lets it go, and its Undo brings it back into the window open then", () => {
     frame(() => Promise.resolve(true), [], "first");
     set("new-routine-title", "Water the plants");
     set("new-routine-schedule", "every saturday");
@@ -807,18 +807,46 @@ describe("[A5.routines.web.new] the new routine's window reads its schedule as t
     frame(() => Promise.resolve(true), [], "again");
     expect(newField("title")?.value).toBe("Water the plants");
     expect(newField("schedule")?.value).toBe("every saturday");
-    act(() => {
-      container.querySelector<HTMLButtonElement>('[data-part="new-routine-discard"]')?.click();
-    });
+    const discard = () => {
+      act(() => {
+        container.querySelector<HTMLButtonElement>('[data-part="new-routine-discard"]')?.click();
+      });
+    };
+    const undo = () => {
+      act(() => {
+        toasts.at(-1)?.run?.();
+      });
+    };
+    // Undo with the window still open.
+    discard();
     expect(newField("title")?.value).toBe("");
     expect(tabKept.read(draftName)).toBeUndefined();
     expect(container.querySelector('[data-part="new-routine-discard"]')).toBeNull();
-    expect(toasts.map((said) => said.text)).toEqual(["The new routine's words were discarded."]);
-    act(() => {
-      toasts[0]?.run?.();
-    });
+    undo();
     expect(newField("title")?.value).toBe("Water the plants");
-    expect(tabKept.read(draftName)).toBeDefined();
+    expect(newField("schedule")?.value).toBe("every saturday");
+    // Undo after the window was closed and opened again: the open one shows the words, and keeps
+    // them as the person goes on typing.
+    discard();
+    frame(() => Promise.resolve(true), [], "third");
+    expect(newField("title")?.value).toBe("");
+    undo();
+    expect(newField("title")?.value).toBe("Water the plants");
+    expect(newField("schedule")?.value).toBe("every saturday");
+    set("new-routine-brief", "The ferns first");
+    expect(tabKept.json(draftName)).toMatchObject({
+      title: "Water the plants",
+      schedule: "every saturday",
+      brief: "The ferns first",
+    });
+    // Undo with no window open: the next one opens with the words.
+    discard();
+    act(() => {
+      root.render(<div />);
+    });
+    undo();
+    frame(() => Promise.resolve(true), [], "fourth");
+    expect(newField("title")?.value).toBe("Water the plants");
   });
 });
 
