@@ -1,5 +1,6 @@
 // Calendar days on this machine's clock, which the page and the service count days, weeks and
 // months by, and a step whose expectations depend on the day. Tests only.
+import { SOURCE_LOCALE } from "../../packages/web/src/i18n/locale.ts";
 
 /** A local calendar day: its first moment, its date and the names the page shows for it. */
 export interface Day {
@@ -18,7 +19,7 @@ export function day(days: number, from: number = Date.now()): Day {
   date.setHours(0, 0, 0, 0);
   date.setDate(date.getDate() + days);
   const pad = (n: number) => String(n).padStart(2, "0");
-  const name = (options: Intl.DateTimeFormatOptions) => date.toLocaleDateString("en", options);
+  const name = (options: Intl.DateTimeFormatOptions) => date.toLocaleDateString(SOURCE_LOCALE, options);
   return {
     start: date.getTime(),
     iso: `${String(date.getFullYear())}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`,

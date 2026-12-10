@@ -18,7 +18,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Unserved, type Api, type Run } from "../api.ts";
 import { Session } from "../context.ts";
 import { Tasks, type TasksProps } from "../task/Tasks.tsx";
-import { I18n } from "../i18n/intl.tsx";
+import { I18n, SOURCE_LOCALE } from "../i18n/intl.tsx";
 import { Live } from "../live.ts";
 import type {
   BatchMessage,
@@ -784,7 +784,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
       ),
     );
     await settle();
-    const time = new Intl.DateTimeFormat("en", { timeStyle: "short", timeZone: away }).format(NOW);
+    const time = new Intl.DateTimeFormat(SOURCE_LOCALE, { timeStyle: "short", timeZone: away }).format(NOW);
     // Named by its instance, as a real session records it.
     expect(
       document.querySelector(`li[data-task="${crash.ref}"] [data-tip]`)?.getAttribute("data-tip"),
