@@ -7,7 +7,8 @@
  * Below 720 px: the whole room, one scrolling column, the header stuck to the top and the foot to
  * the bottom. A window with a navigation column has it on the left, and on a phone shows either it
  * or the main column, with Back to the list in the header. A frame narrower than 720 px, whatever
- * holds it, has the narrow paddings. Tokens only.
+ * holds it, has the narrow paddings. A frame that sets --k-inset (the side panel) keeps that much
+ * more inside each side. Tokens only.
  */
 
 .overlay {
@@ -132,7 +133,7 @@
   align-items: center;
   gap: 8px;
   min-height: 52px;
-  padding: 8px 10px 8px 20px;
+  padding: 8px calc(10px + var(--k-inset, 0px)) 8px calc(20px + var(--k-inset, 0px));
   border-bottom: 1px solid var(--k-line);
 }
 
@@ -256,7 +257,7 @@
   grid-template-columns: 24px minmax(0, 1fr);
   column-gap: 12px;
   align-items: start;
-  padding: 20px 24px 4px 20px;
+  padding: 20px calc(24px + var(--k-inset, 0px)) 4px calc(20px + var(--k-inset, 0px));
 }
 
 .title > h2 {
@@ -293,14 +294,15 @@
   overscroll-behavior: contain;
   /* Room for the bar, shown or not: the text keeps its width and ends where the foot's does. */
   scrollbar-gutter: stable;
-  padding: 12px calc(24px - var(--k-bar)) 24px 56px;
+  padding: 12px calc(24px - var(--k-bar) + var(--k-inset, 0px)) 24px
+    calc(56px + var(--k-inset, 0px));
 }
 
 /* A container: what stands in the foot fits its own width, which the window's columns set. */
 .foot {
   grid-area: foot;
   container-type: inline-size;
-  padding: 12px 24px 14px 56px;
+  padding: 12px calc(24px + var(--k-inset, 0px)) 14px calc(56px + var(--k-inset, 0px));
   border-top: 1px solid var(--k-line);
 }
 
