@@ -221,6 +221,7 @@ export function useFileFacts(
       };
     },
     () => of.version,
+    () => of.version,
   );
   useEffect(() => {
     if (api !== undefined && key !== "") ask(api, of, key.split(","));

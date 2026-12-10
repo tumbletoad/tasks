@@ -397,6 +397,7 @@ export async function redeem(code: string): Promise<string | null> {
 export const READ_ENTRIES: ReadonlySet<string> = new Set([
   "activity.list",
   "file.get",
+  "file.list",
   "page.history",
   "page.read",
   "page.trashed",

@@ -45,7 +45,7 @@ const renumbered = (words: string, to: (slot: number) => string | undefined): st
   });
 
 /** What a save of the words sends, or why it waits. */
-export type PictureSave =
+type PictureSave =
   /** A picture the words name is still on its way: the save goes once it is there. */
   | { readonly state: "uploading" }
   /** A picture the words name is not uploaded: its line under the field says what to do. */
