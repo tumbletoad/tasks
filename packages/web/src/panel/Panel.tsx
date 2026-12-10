@@ -35,6 +35,7 @@ import shellCss from "../app/Shell.module.css";
 import { useKeyed } from "../app/StartGroup.tsx";
 import { useRouter, useRouterState } from "@tanstack/react-router";
 import { Button } from "react-aria-components";
+import { createPortal } from "react-dom";
 import { useProjectWindow } from "../app/project-link.tsx";
 import { SIDEBAR_LEAST } from "../app/SidebarEdge.tsx";
 import { usePageWidth } from "../app/viewport.ts";
@@ -302,7 +303,14 @@ function backOnEscape(event: KeyboardEvent<HTMLElement>, host: ReturnType<typeof
 }
 
 /** The panel as the shell lays it out: nothing while it is hidden. */
-export function SidePanel({ host }: { readonly host: ReturnType<typeof usePanelHost> }) {
+export function SidePanel({
+  host,
+  tabsAt,
+}: {
+  readonly host: ReturnType<typeof usePanelHost>;
+  /** Where its row of tabs goes in the page: in the title bar's order, after the field. */
+  readonly tabsAt: HTMLElement | null;
+}) {
   const t = useT();
   const { state, mode } = host;
   const body = useRef<HTMLDivElement>(null);
@@ -426,9 +434,14 @@ export function SidePanel({ host }: { readonly host: ReturnType<typeof usePanelH
           {...drag}
         />
       ) : null}
-      <div className={styles.head}>
-        <Tabs host={host} shownItem={shownItem} />
-      </div>
+      {tabsAt === null || hidden
+        ? null
+        : createPortal(
+            <div className={styles.head} data-panel={mode}>
+              <Tabs host={host} shownItem={shownItem} />
+            </div>,
+            tabsAt,
+          )}
       <div
         ref={body}
         className={styles.body}

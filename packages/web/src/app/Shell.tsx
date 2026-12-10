@@ -100,6 +100,7 @@ export function Shell({ space }: { readonly space: string }) {
   }, [setMenuHidden]);
   // Archived in the sidebar, open or folded: the side menu and the drawer show the same.
   const [shelf, setShelf] = useState(false);
+  const [tabsAt, setTabsAt] = useState<HTMLDivElement | null>(null);
   const [sheet, setSheet] = useState(false);
   // `g` waits for its second key: the side menu shows each view's letter, and the projects' `p`.
   const [going, setGoing] = useState(false);
@@ -441,6 +442,8 @@ export function Shell({ space }: { readonly space: string }) {
                       ended={ended}
                     />
                   </header>
+                  {/* The panel's tabs: drawn over the panel, reached by the keyboard after the field. */}
+                  <div ref={setTabsAt} />
                   <div className={styles.end} data-slot="top-end">
                     <PanelButtons host={panel} onToggle={togglePanel} />
                   </div>
@@ -482,7 +485,7 @@ export function Shell({ space }: { readonly space: string }) {
                     {content}
                   </main>
                 </div>
-                <SidePanel host={panel} />
+                <SidePanel host={panel} tabsAt={tabsAt} />
                 <ModalOverlay
                   ref={dimMotion}
                   className={styles.overlay}

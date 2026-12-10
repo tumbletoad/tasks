@@ -12,6 +12,8 @@
   flex-direction: column;
   align-self: start;
   height: 100vh;
+  /* Room for its row of the title bar, which stands over it. */
+  padding-block-start: var(--k-top);
   border-inline-start: 1px solid var(--k-line);
   background: var(--k-bg);
 }
@@ -42,17 +44,27 @@
 }
 
 /* The panel's row of the title bar, over one hairline: its tabs, then room that moves the window,
-   then the end group (Shell.module.css) and the system's controls. */
+   then the end group (Shell.module.css) and the system's controls. It stands over the panel's top
+   from the frame's place for it after the field, so the keyboard reaches the tabs from there. Over
+   the panel, under the end group; a press on its empty part reaches what stands under it. */
 .head {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  z-index: 4;
   display: flex;
-  flex: none;
+  width: var(--k-panel);
   height: var(--k-top);
-  padding-inline-end: calc(32px + var(--k-slot) + var(--k-room-end));
+  /* Past the panel's border. */
+  padding-inline: 1px calc(32px + var(--k-slot) + var(--k-room-end));
   border-bottom: 1px solid var(--k-line);
+  pointer-events: none;
 }
 
 /* In the view's place the start group may stand over the row's start too. */
-.panel[data-panel="cover"] .head {
+.head[data-panel="cover"] {
+  inset-inline-start: var(--k-shown);
+  width: auto;
   padding-inline-start: max(0px, var(--k-row-start) - 12px);
 }
 
@@ -66,6 +78,7 @@
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
+  pointer-events: auto;
   /* The window's controls take presses by the box a person sees: a tab scrolled out of sight would
      still take its place out of the room that moves the window (base.css). */
   -webkit-app-region: no-drag;

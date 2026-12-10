@@ -326,7 +326,7 @@ test.describe("[A5.3.3.e2e.top-row] the top row: the side menu's button and key,
       .locator('main li[data-task] [data-part="title"]')
       .first()
       .click({ modifiers: ["ControlOrMeta"] });
-    const tab = page.locator('aside [data-part="panel-tab"][data-shown]');
+    const tab = page.locator('[data-part="panel-tab"][data-shown]');
     for (const scale of SCALES) {
       const area = await least(scale);
       await expect(page.locator("aside[data-panel]")).toHaveAttribute("data-panel", "cover");
@@ -334,7 +334,7 @@ test.describe("[A5.3.3.e2e.top-row] the top row: the side menu's button and key,
       await expect(tab).toBeVisible();
       expect(
         await page
-          .locator('aside [data-part="panel-tabs"]')
+          .locator('[data-part="panel-tabs"]')
           .evaluate((row) => row.scrollWidth - row.clientWidth),
       ).toBeLessThanOrEqual(1);
       const shown = await tab.boundingBox();

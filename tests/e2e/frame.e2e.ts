@@ -11,7 +11,7 @@ import { SLOW_MS, type SpaceInfo, type World } from "./world.ts";
 type Tree = TreeSpace & SpaceInfo;
 
 const panel = (page: Page): Locator => page.locator("aside[data-panel]");
-const tabs = (page: Page): Locator => panel(page).locator('[data-part="panel-tab"]');
+const tabs = (page: Page): Locator => page.locator('[data-part="panel-tab"]');
 const toggle = (page: Page): Locator => page.locator('[data-part="panel-toggle"]');
 const menuButton = (page: Page): Locator => page.getByRole("button", { name: "Side menu" });
 const sideMenu = (page: Page): Locator =>
@@ -88,7 +88,7 @@ async function pressableAt(page: Page, x: number, y: number): Promise<boolean> {
 async function intoPanel(page: Page, refs: readonly string[]): Promise<void> {
   for (const ref of refs) {
     await title(page, ref).click({ modifiers: ["ControlOrMeta"] });
-    await expect(panel(page).locator(`[data-tab="${ref}"][data-shown]`)).toBeVisible({
+    await expect(tabs(page).and(page.locator(`[data-tab="${ref}"][data-shown]`))).toBeVisible({
       timeout: SLOW_MS,
     });
   }
@@ -123,7 +123,7 @@ async function worktop(
 }
 
 test.describe("[A7.frame.e2e] the main view centred, the field over it, the panel's tabs in the title bar", () => {
-  test("the main view stands centred in its room and the field spans it, with the panel open and closed and the side menu shown and hidden, at every width and after a drag of the panel's edge", async ({
+  test("the main view stands centred in its room and the field spans it, with the panel open (half the room where both halves fit) and closed and the side menu shown and hidden, at every width and after a drag of the panel's edge", async ({
     page,
     tree: world,
   }) => {
@@ -139,28 +139,17 @@ test.describe("[A7.frame.e2e] the main view centred, the field over it, the pane
           if ((await panel(page).count()) > 0 !== open) await toggle(page).click();
           await expect(panel(page)).toHaveCount(open ? 1 : 0);
           if (open) await expect(panel(page)).toHaveAttribute("data-panel", "beside");
+          // Where both halves fit, the panel takes half the room the side menu leaves.
+          if (open && width >= 1920) {
+            const { room } = await measure(page);
+            expect(Math.abs(width - room.right - (width - room.left) / 2)).toBeLessThanOrEqual(1);
+          }
           await expectCentred(page, `${String(width)}, menu ${menu}, panel ${String(open)}`);
         }
       }
     }
     await menuButton(page).click();
     await expect(sideMenu(page)).toBeVisible();
-
-    // The panel's edge dragged wider, then narrower: the view and the field follow at each step.
-    await page.setViewportSize({ width: 1920, height: 900 });
-    await toggle(page).click();
-    const edge = panel(page).locator('[role="separator"][data-side="start"]');
-    const box = await edge.boundingBox();
-    if (box === null) throw new Error("not drawn");
-    const y = box.y + box.height / 2;
-    await page.mouse.move(box.x + box.width / 2, y);
-    await page.mouse.down();
-    for (const dx of [-120, -240, 80]) {
-      await page.mouse.move(box.x + box.width / 2 + dx, y);
-      await expectCentred(page, `dragged ${String(dx)}`);
-    }
-    await page.mouse.up();
-    await expectCentred(page, "let go");
 
     await eachTheme(world, async (theme) => {
       for (const width of [3440, 1920, 1280]) {
@@ -179,6 +168,22 @@ test.describe("[A7.frame.e2e] the main view centred, the field over it, the pane
       await picture(page, `frame-${theme}-1280-menu-hidden.png`);
       await menuButton(page).click();
     });
+
+    // The panel's edge dragged wider, then narrower: the view and the field follow at each step.
+    await page.setViewportSize({ width: 1920, height: 900 });
+    await toggle(page).click();
+    const edge = panel(page).locator('[role="separator"][data-side="start"]');
+    const box = await edge.boundingBox();
+    if (box === null) throw new Error("not drawn");
+    const y = box.y + box.height / 2;
+    await page.mouse.move(box.x + box.width / 2, y);
+    await page.mouse.down();
+    for (const dx of [-120, -240, 80]) {
+      await page.mouse.move(box.x + box.width / 2 + dx, y);
+      await expectCentred(page, `dragged ${String(dx)}`);
+    }
+    await page.mouse.up();
+    await expectCentred(page, "let go");
   });
 
   test("the panel's tabs stand in the title bar, take a press there in the app's window, scroll when many, and leave room that moves the window and room for the system's controls", async ({
@@ -196,7 +201,7 @@ test.describe("[A7.frame.e2e] the main view centred, the field over it, the pane
     // Windows' caption buttons at the row's end, 138 px.
     await controlsAt(page, { x: 0, width: 1920 - 138 });
 
-    const strip = panel(page).locator('[data-part="panel-tabs"]');
+    const strip = page.locator('[data-part="panel-tabs"]');
     const head = await strip.boundingBox();
     const field = await page.locator("header input").first().boundingBox();
     const body = await panel(page).locator('[data-part="panel-body"]').boundingBox();
@@ -213,7 +218,7 @@ test.describe("[A7.frame.e2e] the main view centred, the field over it, the pane
     // The tabs, the end group, then the system's controls.
     expect(end.x + end.width).toBeLessThanOrEqual(1920 - 138 + 0.5);
     expect(head.x + head.width).toBeLessThanOrEqual(end.x);
-    const tab = panel(page).locator(`[data-tab="${first}"]`);
+    const tab = tabs(page).and(page.locator(`[data-tab="${first}"]`));
     const at = await tab.boundingBox();
     if (at === null) throw new Error("not drawn");
     expect(await pressableAt(page, at.x + 4, at.y + at.height / 2)).toBe(true);
@@ -254,6 +259,23 @@ test.describe("[A7.frame.e2e] the main view centred, the field over it, the pane
     });
   });
 
+  test("Tab from the field's last button reaches the panel's shown tab, and Shift+Tab comes back", async ({
+    page,
+    tree: world,
+  }) => {
+    const { refs } = await worktop(page, world, 1920, ["Glue the end grain"]);
+    await intoPanel(page, refs);
+    const last = page
+      .locator("header", { has: page.locator('[data-part="top-new"]') })
+      .getByRole("button")
+      .last();
+    await last.focus();
+    await page.keyboard.press("Tab");
+    await expect(tabs(page).and(page.locator("[data-shown]")).getByRole("tab")).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(last).toBeFocused();
+  });
+
   test("in a narrow window the panel takes the view's place with its tabs in the title bar, clear of the side menu's button; its search key gives the view back with the field", async ({
     page,
     tree: world,
@@ -273,7 +295,7 @@ test.describe("[A7.frame.e2e] the main view centred, the field over it, the pane
     if (shown === null) throw new Error("not drawn");
     expect(
       await page.evaluate(
-        ([x, y]) => document.elementFromPoint(x ?? 0, y ?? 0)?.closest("aside") !== null,
+        ([x, y]) => document.elementFromPoint(x ?? 0, y ?? 0)?.closest("header") === null,
         [shown.x + shown.width / 2, shown.y + shown.height / 2],
       ),
     ).toBe(true);

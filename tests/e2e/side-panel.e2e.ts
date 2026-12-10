@@ -34,9 +34,9 @@ function treeOf(world: World): Tree {
 }
 
 const panel = (page: Page): Locator => page.locator("aside[data-panel]");
-const tabs = (page: Page): Locator => panel(page).locator('[data-part="panel-tab"]');
+const tabs = (page: Page): Locator => page.locator('[data-part="panel-tab"]');
 const tab = (page: Page, ref: string): Locator =>
-  panel(page).locator(`[data-part="panel-tab"][data-tab="${ref}"]`);
+  page.locator(`[data-part="panel-tab"][data-tab="${ref}"]`);
 const shownTask = (page: Page, ref: string): Locator =>
   panel(page).locator(`[data-part="panel-task"][data-ref="${ref}"]`);
 const title = (page: Page, ref: string): Locator =>
@@ -210,14 +210,16 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
     await expect(window).toBeVisible({ timeout: SLOW_MS });
     for (const width of [1280, 1920]) {
       await page.setViewportSize({ width, height: 900 });
-      expect(await dimmed(page, page.locator('[data-part="top-new"]'))).toBe(true);
+      // The window takes its place for the new width first.
+      await expect.poll(() => dimmed(page, page.locator('[data-part="top-new"]'))).toBe(true);
       expect(await dimmed(page, page.locator("header input").first())).toBe(true);
       expect(await dimmed(page, toggle(page))).toBe(false);
       expect(await dimmed(page, page.locator('[data-part="panel-wide"]'))).toBe(false);
     }
+    // Where it shows above the window: the window's top may cross the button.
     const newTask = await page.locator('[data-part="top-new"]').boundingBox();
     if (newTask === null) throw new Error("not drawn");
-    await page.mouse.click(newTask.x + newTask.width / 2, newTask.y + newTask.height / 2);
+    await page.mouse.click(newTask.x + newTask.width / 2, newTask.y + 4);
     await expect(window).toHaveCount(0);
     await expect(page.locator('[data-part="new-title"]')).toHaveCount(0);
 
@@ -444,7 +446,7 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
     expect(await dimmed(page, add)).toBe(true);
     expect(await pressable(page, add)).toBe(true);
     expect(await pressable(page, page.locator("header input").first())).toBe(true);
-    await add.click({ force: true });
+    await add.click({ force: true, position: { x: 16, y: 4 } });
     await expect(window).toHaveCount(0);
     await expect(page.locator('[data-part="new-title"]')).toHaveCount(0);
     expect(await violations(page)).toEqual([]);
@@ -1765,7 +1767,7 @@ test.describe("[A7.3.12.panel.file] a task's file reads in the side panel", () =
       ["saw.log", "text"],
       ["saw.png", "picture"],
     ] as const) {
-      await panel(page).locator('[data-part="panel-tab"]', { hasText: name }).click();
+      await tabs(page).filter({ hasText: name }).click();
       await edge.blur();
       await pictures(page, world, `panel-file-${kind}`, [1440]);
     }
@@ -1780,9 +1782,7 @@ test.describe("[A7.3.12.panel.file] a task's file reads in the side panel", () =
     await expect(gone).toHaveText("sharpened.log is no longer in this space.", {
       timeout: SLOW_MS,
     });
-    await expect(
-      panel(page).locator('[data-part="panel-tab"]', { hasText: "sharpened.log" }),
-    ).toHaveCount(1);
+    await expect(tabs(page).filter({ hasText: "sharpened.log" })).toHaveCount(1);
     await expect(fileTab(page, "sharpened.log").locator('[data-part="file-save"]')).toHaveCount(0);
   });
 
@@ -1812,7 +1812,7 @@ test.describe("[A7.3.12.panel.file] a task's file reads in the side panel", () =
     const scroll = log.getByLabel("fitting.log");
     await expect(log.locator("pre")).toBeVisible({ timeout: SLOW_MS });
     await expect(chip).toBeFocused();
-    const fileTabOf = panel(page).locator('[data-part="panel-tab"]', { hasText: "fitting.log" });
+    const fileTabOf = tabs(page).filter({ hasText: "fitting.log" });
 
     // Its place, through another tab and back, and through a hide and back.
     await scroll.evaluate((element) => {
