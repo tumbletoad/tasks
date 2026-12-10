@@ -787,7 +787,6 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
       named: (values) => namedBy({ launches: () => launching.service?.host, runs }, values),
       rows: (app, home) => homeRows({ grants: grantsOf, platform }, app, home),
       runAllows: (instance, space, run) => runs.allows(instance, space, run),
-      machineDefault: () => homes.machineDefault(),
       live: (space, copy) => {
         const counts = new Map(launching.service?.host.liveSessions(space, copy) ?? []);
         for (const [task, count] of runs.liveSessions(space, copy)) {
@@ -1084,14 +1083,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
       t3: t3.route,
       runs,
       ...(accountHome === undefined ? {} : { home: accountHome }),
-      // The grant gate's rule for the session the click starts: its home's live row names its
-      // space (binding/decide.ts standing).
-      registeredElsewhere: (app, home, space) => {
-        if (home === undefined) return undefined;
-        const rows = homeRows({ grants: grantsOf, platform }, app, home);
-        const live = rows.kind === "rows" ? rows.rows.find((row) => row.live) : undefined;
-        return live === undefined || live.spaces.includes(space) ? undefined : live.spaces[0];
-      },
+      defaultSpace: () => homes.machineDefault(),
     });
     launching.service = launches;
     // The update from inside the app: the check for a newer release and Update (Settings).
@@ -1241,7 +1233,6 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
         },
         homes: hub.agentHomes,
         instances: hub.instances,
-        spaceName: (id) => made.spaces?.served().find((s) => s.id === id)?.name,
       });
       const pageFolders = pageFolderVerbs({ ops: hub.ops });
       const running = await startHttp({

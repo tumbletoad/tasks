@@ -11,7 +11,8 @@
 // space and on the task expected, every receipt under the expected writer scope and request ID,
 // nothing else.
 //
-// What this checks: one bridge process works in one space, also when the default moves; an open
+// What this checks: a launched agent works in its launch's space and no other, an agent of its own
+// in the default space; one bridge process works in one space, also when the default moves; an open
 // bridge is who it bound as, also after its agent ended; a request commits at most once per space,
 // writer scope and request ID; a launched agent whose bridge and shell both got its value commits
 // each request once while it lives, through either tool, a reconnect, a replaced MCP process and a
@@ -42,9 +43,9 @@ const PRESET = "6f1c2a4e-9b3d-4c7e-8a5f-0d2e4b6c8a1f";
 let temp: { root: string; cleanup: () => void };
 let s1: TreeHost;
 let s2: TreeHost;
-/** The tasks the agents work on, in the first space: A's, P's, and the desktop chats'. */
+/** The tasks in the first space: A's, one no agent is launched on, and the desktop chats'. */
 let tasks: { ref: string; id: string }[] = [];
-/** The task in the second space. */
+/** The task in the second space: P's. */
 let task2 = { ref: "", id: "" };
 
 const served = (f: TreeHost, name: string): ServedSpace => ({
@@ -85,9 +86,9 @@ afterAll(() => {
 });
 
 /**
- * The agents of one run. A and P are launched in the first space (A's tools and shell get its
- * ticket; P is Claude Code in allow-list mode, its tools get the preset and its shell the ticket);
- * D1 and D2 are two chats of one desktop app; H is a hand-made entry with no instance and no space,
+ * The agents of one run. A is launched in the first space and P in the second (A's tools and
+ * shell get its ticket; P is Claude Code in allow-list mode, its tools get the preset and its shell
+ * the ticket); D1 and D2 are two chats of one desktop app; H is a hand-made entry with no instance,
  * which names the task of the space its process works in.
  */
 const AGENTS = ["A", "P", "D1", "D2", "H"] as const;
@@ -222,11 +223,12 @@ async function run(initial: DefaultSpace, events: readonly Event[]): Promise<str
         : ref
       : (tasks.find((t) => t.ref === ref)?.id ?? ref);
 
-  // The two launched agents: claimed records as the click and the claim leave them, each on a
-  // home setup registered for the first space.
+  // The two launched agents: claimed records as the click and the claim leave them, A's in the
+  // first space and P's in the second, each on a home turned on once.
   interface Launch {
     readonly id: string;
     readonly ticket: string;
+    readonly space: string;
     readonly task: string;
     readonly preset: string | undefined;
     readonly instance: string;
@@ -240,11 +242,12 @@ async function run(initial: DefaultSpace, events: readonly Event[]): Promise<str
     const home = `/fixture/homes/${name}`;
     const app = name === "P" ? "claude-code" : "codex";
     const instance = `inst-${name.toLowerCase()}`;
-    const task = tasks[i]?.id ?? "";
+    const space = name === "A" ? s1.spaceId : s2.spaceId;
+    const task = (name === "A" ? tasks[0]?.id : task2.id) ?? "";
     const preset = name === "P" ? PRESET : undefined;
     records.put({
       format: 1,
-      space: s1.spaceId,
+      space,
       launch: id,
       reference: "L7KQ21",
       task,
@@ -264,7 +267,7 @@ async function run(initial: DefaultSpace, events: readonly Event[]): Promise<str
       grant_id: `gr_${(tag + name).padStart(26, "0")}`,
       kind: "agent_home",
       principal: "user",
-      spaces: [s1.spaceId],
+      spaces: [],
       scopes: [],
       token_hash: null,
       attrs: { app, home, instance, account: "" },
@@ -274,14 +277,14 @@ async function run(initial: DefaultSpace, events: readonly Event[]): Promise<str
       revoked_at: null,
     };
     rows.push(row);
-    launches.set(name, { id, ticket, task, preset, instance, row, live: true });
+    launches.set(name, { id, ticket, space, task, preset, instance, row, live: true });
   }
   const launchOf = (name: Launched): Launch => {
     const found = launches.get(name);
     if (found === undefined) throw new Error("no launch");
     return found;
   };
-  // The desktop app's home, registered for the first space.
+  // The desktop app's home, turned on.
   rows.push({
     ...(rows[0] as Grant),
     grant_id: `gr_${(tag + "D").padStart(26, "0")}`,
@@ -307,7 +310,6 @@ async function run(initial: DefaultSpace, events: readonly Event[]): Promise<str
         namedBy({ launches: () => shim, runs: { liveByTicket: () => undefined } }, values),
       rows: (app, home) => homeRows({ grants: () => grants, platform: "linux" }, app, home),
       runAllows: () => false,
-      machineDefault: () => gate.machineDefault(),
       live: () => new Map(),
     });
     host = {
@@ -340,10 +342,10 @@ async function run(initial: DefaultSpace, events: readonly Event[]): Promise<str
   const answers = new Map<string, Set<string>>();
 
   const entryOf = (name: AgentName): JsonObject => {
-    if (name === "A") return { space: s1.spaceId, instance: "inst-a", app: "codex" };
-    if (name === "P") return { space: s1.spaceId, instance: "inst-p", app: "claude-code" };
-    if (name === "H") return { space: null, instance: null, app: null };
-    return { space: s1.spaceId, instance: "inst-d", app: "claude-desktop" };
+    if (name === "A") return { instance: "inst-a", app: "codex" };
+    if (name === "P") return { instance: "inst-p", app: "claude-code" };
+    if (name === "H") return { instance: null, app: null };
+    return { instance: "inst-d", app: "claude-desktop" };
   };
   const bridgeEnv = (name: AgentName): Json => {
     if (name === "A") return { TTASKS_TICKET: launchOf("A").ticket };
@@ -369,18 +371,19 @@ async function run(initial: DefaultSpace, events: readonly Event[]): Promise<str
 
   /**
    * Who the bridge of `name` binds as now, and in which space, from the world: the launch's
-   * session while its agent runs and its process holds that space or nothing; otherwise its own,
-   * in what its process holds, else its entry's space, else the default.
+   * session in its launch's space while its agent runs and its process holds that space or
+   * nothing; otherwise its own, in what its process holds, else the default.
    */
   const bindsAs = (name: AgentName): { session: boolean; space: string | undefined } => {
     const holds = held.has(name);
     const kept = holds ? (held.get(name) ?? undefined) : undefined;
-    if (isLaunched(name) && launchOf(name).live && (!holds || kept === s1.spaceId)) {
-      return { session: true, space: s1.spaceId };
+    if (isLaunched(name)) {
+      const launch = launchOf(name);
+      if (launch.live && (!holds || kept === launch.space)) {
+        return { session: true, space: launch.space };
+      }
     }
     if (holds) return { session: false, space: kept };
-    const entry = entryOf(name)["space"];
-    if (typeof entry === "string") return { session: false, space: entry };
     return { session: false, space: machineDefault };
   };
 
@@ -403,9 +406,7 @@ async function run(initial: DefaultSpace, events: readonly Event[]): Promise<str
     }
     // Only where the held space decides: without it, the bind would give another space.
     const kept = held.get(name);
-    const entry = entryOf(name)["space"];
-    const without = typeof entry === "string" ? entry : machineDefault;
-    if (typeof kept === "string" && kept !== without && !expected.session) {
+    if (typeof kept === "string" && kept !== machineDefault && !expected.session) {
       reach("a held space bound again after the default moved");
     }
     const connection = { context: contextOf(name) };
@@ -449,7 +450,7 @@ async function run(initial: DefaultSpace, events: readonly Event[]): Promise<str
     let allowed: boolean;
     if (through === "shell" && isLaunched(name)) {
       session = launchOf(name).live;
-      space = s1.spaceId;
+      space = launchOf(name).space;
       scope = session ? sessionScope(name) : `agent:unknown:${MACHINE}`;
       allowed = !session || launchOf(name).row.revoked_at === null;
     } else {
@@ -457,15 +458,19 @@ async function run(initial: DefaultSpace, events: readonly Event[]): Promise<str
       session = open.session;
       space = open.space;
       if (space === undefined) return { kind: "refused", code: "space_unavailable" };
+      // A session works in its launch's space while its home is on; an agent of its own in the
+      // default space, while its home is on.
       if (isLaunched(name)) {
-        scope = session ? sessionScope(name) : `bridge:${launchOf(name).instance}:${MACHINE}`;
-        allowed = launchOf(name).row.revoked_at === null && space === s1.spaceId;
+        const launch = launchOf(name);
+        scope = session ? sessionScope(name) : `bridge:${launch.instance}:${MACHINE}`;
+        allowed =
+          launch.row.revoked_at === null && space === (session ? launch.space : machineDefault);
       } else if (name === "H") {
         scope = `bridge:manual:${MACHINE}`;
         allowed = space === machineDefault;
       } else {
         scope = `bridge:inst-d:${MACHINE}`;
-        allowed = space === s1.spaceId;
+        allowed = space === machineDefault;
       }
     }
     if (!allowed) return { kind: "refused", code: "forbidden" };
@@ -495,7 +500,7 @@ async function run(initial: DefaultSpace, events: readonly Event[]): Promise<str
         result = (await opCall(
           host,
           { class: "cli-agent", env: shellEnv(name as Launched) },
-          { op: "entry.add", input: request.input, space: s1.spaceId },
+          { op: "entry.add", input: request.input, space: launchOf(name as Launched).space },
         )) as Json;
       } else {
         result = (await opCall(host, bridgeCaller(contextOf(name), MACHINE, open.binding), {
@@ -503,7 +508,10 @@ async function run(initial: DefaultSpace, events: readonly Event[]): Promise<str
           input: request.input,
         })) as Json;
       }
-      const task = taskIn(open === undefined ? s1.spaceId : open.space, String(result["task"]));
+      const task = taskIn(
+        open === undefined ? launchOf(name as Launched).space : open.space,
+        String(result["task"]),
+      );
       actual =
         result["replayed"] === true
           ? { kind: "replayed", task }
@@ -561,6 +569,7 @@ async function run(initial: DefaultSpace, events: readonly Event[]): Promise<str
             space === s1.spaceId ? task2.id : space === s2.spaceId ? s1Task : undefined;
           task = ev.task === "other" ? outside : inSpace;
         } else {
+          // P's other task is in the first space: named from the second, it is not found there.
           const own = isLaunched(ev.agent) ? launchOf(ev.agent).task : tasks[2]?.id;
           const other = isLaunched(ev.agent) ? tasks[2]?.id : tasks[0]?.id;
           task = ev.task === "none" ? undefined : ev.task === "own" ? own : other;

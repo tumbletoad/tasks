@@ -1,8 +1,10 @@
-// The grant gate's answer from the grants table (ops/grant.ts): an agent home may
-// use a space when the live agent-home row of its instance names it. Setup keeps one live row per
-// home (hub/agent-homes.ts) and one home per instance: a row revoked by `ttasks setup agents
-// --remove`, or replaced by another answer, names nothing from that moment, so the next call of
-// every connection of the home sees it.
+// The grant gate's answer from the grants table (ops/grant.ts) for a bridge that is no session:
+// it works in the machine's default space (`service.default_space`, else the one space served),
+// and an instance only while it has one live agent-home row. Setup keeps one live row per home
+// (hub/agent-homes.ts) and one home per instance: a row revoked by `ttasks setup agents --remove`,
+// or replaced by another answer, gives nothing from that moment, so the next call of every
+// connection of the home sees it. A bridge still holding a default that moved since is refused
+// until its app restarts and takes the new one.
 //
 // The instance is all a connection shows of its home (the bind frame carries no home folder), so
 // two homes registered as one instance could not be told apart: revoking one would leave its
@@ -10,13 +12,9 @@
 // live row holds; an instance two live rows hold all the same (registered before that rule) is
 // refused here until setup is run again, rather than given the union of both.
 //
-// The hand-made entry, one without `--instance` (`agent:manual`), has no row: it acts in the
-// machine's default space only, the space the request path gives an unbound call of the person
-// (`service.default_space`, else the one space served). The configured default counts whether or
-// not it is served now, so a call on it hears `space_unavailable` (or `ambiguous`) from the request
-// path rather than a grant refusal. An entry that names an instance with no live row is refused:
-// setup never wrote such an entry and kept no row, or the row was revoked or lost, and `ttasks setup
-// agents` is what registers the home again.
+// The hand-made entry, one without `--instance` (`agent:manual`), has no row. The configured
+// default counts whether or not it is served now, so a call on it hears `space_unavailable` (or
+// `ambiguous`) from the request path rather than a grant refusal.
 import { isLive, type GrantStore } from "../local/index.ts";
 import { MANUAL_INSTANCE, type HomeGate } from "../ops/index.ts";
 
@@ -55,19 +53,14 @@ function liveRow(host: HomeGateHost, instance: string) {
   return rows.length === 1 ? rows[0] : undefined;
 }
 
-export function homeGate(host: HomeGateHost): HomeGate & { machineDefault(): string | undefined } {
+export function homeGate(host: HomeGateHost): HomeGate {
+  // The hand-made entry has no row: a row naming `manual` (setup refuses to make one) gives it
+  // nothing, and nothing else of it outlives a revoke.
+  const on = (instance: string) =>
+    instance === MANUAL_INSTANCE || liveRow(host, instance) !== undefined;
   return {
-    may(instance, space) {
-      // The hand-made entry has no row: a row naming `manual` (setup refuses to make one) gives
-      // it nothing, and nothing else of it outlives a revoke.
-      if (instance === MANUAL_INSTANCE) return machineDefault(host) === space;
-      return liveRow(host, instance)?.spaces.includes(space) === true;
-    },
-    spaceOf(instance) {
-      if (instance === MANUAL_INSTANCE) return machineDefault(host);
-      const spaces = liveRow(host, instance)?.spaces ?? [];
-      return spaces.length === 1 ? spaces[0] : undefined;
-    },
+    may: (instance, space) => on(instance) && machineDefault(host) === space,
+    spaceOf: (instance) => (on(instance) ? machineDefault(host) : undefined),
     machineDefault: () => machineDefault(host),
   };
 }

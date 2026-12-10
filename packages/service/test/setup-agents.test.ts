@@ -40,7 +40,6 @@ import { keptRows } from "./setup-rows.ts";
 import { installedTasks } from "./harness.ts";
 
 const SLOW = 180_000;
-const SPACE = "sp_3z8sm956jp8dajmtsar5kx026c";
 const windows = process.platform === "win32";
 const BOM = "\u{FEFF}";
 /** The service's rows, as these tests keep them. */
@@ -162,7 +161,7 @@ function claudeInstance(id: string, env: Record<string, string>): Instance {
 }
 
 function changeOf(input: SetupInput, view: HomeView): Change {
-  const change = planChange(input, view, SPACE);
+  const change = planChange(input, view);
   if (typeof change === "string") throw new Error(`no change: ${change}`);
   return change;
 }
@@ -209,8 +208,6 @@ describe("[A3.3.13.setup.exact] apply then remove gives back every file byte for
       const claude = byHome(views, "claude-code", ".claude");
       const argv = (instance: string, app: string) => [
         "mcp",
-        "--space",
-        SPACE,
         "--instance",
         instance,
         "--app",
@@ -243,7 +240,7 @@ describe("[A3.3.13.setup.exact] apply then remove gives back every file byte for
       expect(existsSync(join(setupDir(w.state), SETUP_FILE))).toBe(false);
 
       for (const view of views) {
-        const outcome = await applyHome(input, view, SPACE, ROWS);
+        const outcome = await applyHome(input, view, ROWS);
         expect(outcome, view.home.home).toMatchObject({ result: "applied", access: "on" });
       }
       const afterApply = await survey(input);
@@ -288,7 +285,7 @@ describe("[A3.3.13.setup.exact] apply then remove gives back every file byte for
 
       // Applying again changes nothing.
       for (const view of afterApply) {
-        expect((await applyHome(input, view, SPACE, ROWS)).result).toBe("unchanged");
+        expect((await applyHome(input, view, ROWS)).result).toBe("unchanged");
       }
 
       // Remove: every file as it was, byte for byte; the file setup created is gone again.
@@ -323,7 +320,7 @@ describe("[A3.3.13.setup.exact] apply then remove gives back every file byte for
       expect(view?.state).toBe("not_registered");
       if (view === undefined) return;
       expect(changeOf(input, view).diff[0]).toBe("+ mcpServers = {}");
-      expect((await applyHome(input, view, SPACE, ROWS)).result).toBe("applied");
+      expect((await applyHome(input, view, ROWS)).result).toBe("applied");
       expect(Object.keys(JSON.parse(readFileSync(file, "utf8")) as object)).toEqual(["mcpServers"]);
       expect(await removeHome(input, (await survey(input))[0] ?? view, ROWS)).toMatchObject({
         result: "removed",
@@ -331,7 +328,7 @@ describe("[A3.3.13.setup.exact] apply then remove gives back every file byte for
       expect(existsSync(file)).toBe(false);
 
       // Claude Code starts and writes its own keys: the file is its own from then on.
-      expect((await applyHome(input, (await survey(input))[0] ?? view, SPACE, ROWS)).result).toBe(
+      expect((await applyHome(input, (await survey(input))[0] ?? view, ROWS)).result).toBe(
         "applied",
       );
       const started = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
@@ -362,7 +359,7 @@ describe("[A3.3.13.setup.exact] apply then remove gives back every file byte for
         isDefault: false,
         file: join(folder, ".claude.json"),
       });
-      expect((await applyHome(input, view, SPACE, ROWS)).result).toBe("applied");
+      expect((await applyHome(input, view, ROWS)).result).toBe("applied");
       expect(JSON.parse(readFileSync(join(folder, ".claude.json"), "utf8"))).toMatchObject({
         mcpServers: { [MCP_SERVER_KEY]: { command: w.tasks } },
       });
@@ -382,7 +379,7 @@ describe("[A3.3.13.setup.exact] apply then remove gives back every file byte for
       writeFileSync(defaultFile, "{}");
       const plain = await inputOf(w);
       expect(
-        (await applyHome(plain, byHome(await survey(plain), "claude-code", ".claude"), SPACE, ROWS))
+        (await applyHome(plain, byHome(await survey(plain), "claude-code", ".claude"), ROWS))
           .result,
       ).toBe("applied");
 
@@ -405,10 +402,10 @@ describe("[A3.3.13.setup.exact] apply then remove gives back every file byte for
 
       // The plan's token covers everything the home's row names, the account included.
       const views = await survey(named);
-      const token = planToken(named, SPACE, planOf(named, views, SPACE));
+      const token = planToken(named, planOf(named, views));
       const relabelled = views.map((v) => ({ ...v, home: { ...v.home, account: "other" } }));
-      expect(planToken(named, SPACE, planOf(named, relabelled, SPACE))).not.toBe(token);
-      expect(planToken(named, SPACE, planOf(named, await survey(named), SPACE))).toBe(token);
+      expect(planToken(named, planOf(named, relabelled))).not.toBe(token);
+      expect(planToken(named, planOf(named, await survey(named)))).toBe(token);
     },
     SLOW,
   );
@@ -480,7 +477,7 @@ describe("[A3.3.13.setup.refuse] a home setup does not understand is refused unt
         const file = join(w.home, folder, name);
         const before = readFileSync(file);
         expect([folder, view.state, view.refusal]).toEqual([folder, "refused", reason]);
-        expect(await applyHome(input, view, SPACE, rows)).toMatchObject({ result: "left", reason });
+        expect(await applyHome(input, view, rows)).toMatchObject({ result: "left", reason });
         expect(readFileSync(file)).toEqual(before);
       }
       expect(rows.asked).toEqual([]);
@@ -491,7 +488,7 @@ describe("[A3.3.13.setup.refuse] a home setup does not understand is refused unt
       const fresh = await inputOf(w);
       expect(fresh.detection.commands).toEqual([]);
       const view = byHome(await survey(fresh), "codex", ".codex");
-      expect(await applyHome(fresh, view, SPACE, rows)).toMatchObject({ result: "applied" });
+      expect(await applyHome(fresh, view, rows)).toMatchObject({ result: "applied" });
       expect(readFileSync(join(w.home, ".codex", "config.toml"), "utf8")).toContain(
         `[mcp_servers.${MCP_SERVER_KEY}]`,
       );
@@ -511,7 +508,7 @@ describe("[A3.3.13.setup.refuse] a home setup does not understand is refused unt
       // Changed by hand after apply: status says so; remove takes the access away and leaves the
       // entry, which is the person's from then on.
       expect(
-        (await applyHome(input, byHome(await survey(input), "codex", ".codex"), SPACE, ROWS))
+        (await applyHome(input, byHome(await survey(input), "codex", ".codex"), ROWS))
           .result,
       ).toBe("applied");
       writeFileSync(
@@ -538,7 +535,7 @@ describe("[A3.3.13.setup.refuse] a home setup does not understand is refused unt
       // Removed by hand: the record goes, and nothing is written.
       writeFileSync(file, 'model = "m"\n');
       expect(
-        (await applyHome(input, byHome(await survey(input), "codex", ".codex"), SPACE, ROWS))
+        (await applyHome(input, byHome(await survey(input), "codex", ".codex"), ROWS))
           .result,
       ).toBe("applied");
       writeFileSync(file, 'model = "m"\n');
@@ -580,7 +577,7 @@ describe("[A3.3.13.setup.refuse] a home setup does not understand is refused unt
       for (const [app, folder, reason] of cases) {
         const view = byHome(views, app, folder);
         expect([folder, view.state, view.refusal]).toEqual([folder, "refused", reason]);
-        expect(await applyHome(input, view, SPACE, ROWS)).toMatchObject({ result: "left", reason });
+        expect(await applyHome(input, view, ROWS)).toMatchObject({ result: "left", reason });
       }
       expect(readFileSync(join(kept, "config.toml"), "utf8")).toBe('model = "m"\n');
       if (!windows) expect(existsSync(join(w.home, ".codex-open", "config.toml"))).toBe(false);

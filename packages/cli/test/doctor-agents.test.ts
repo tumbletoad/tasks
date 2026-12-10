@@ -32,7 +32,6 @@ import {
   row,
   run,
   service,
-  space,
   tasks,
   useDoctorWorld,
   user,
@@ -178,7 +177,7 @@ describe("[A3.3.14.doctor.agents] ttasks doctor's agent checks against fakes", (
       try {
         await granting.call(
           "setup/home_grant",
-          { app: "codex", home: join(user, ".codex-gone"), instance: "gone", account: "", space },
+          { app: "codex", home: join(user, ".codex-gone"), instance: "gone", account: "" },
           { timeoutMs: 30_000 },
         );
       } finally {
@@ -299,20 +298,11 @@ describe("[A3.3.14.doctor.agents] ttasks doctor's agent checks against fakes", (
       expect(printed.code, printed.stderr).toBe(0);
       const snippet = JSON.parse(printed.stdout) as { files: string[]; text: string };
       expect(snippet.files).toEqual([join(user, ".cursor", "mcp.json")]);
-      // A hand-made entry: no row is kept for it, so it names no instance. It names the machine's
-      // default space, here the only one, the one the grant gate lets such an entry use.
+      // A hand-made entry: no row is kept for it, so it names no instance.
       expect(JSON.parse(snippet.text)).toEqual({
-        mcpServers: {
-          [MCP_SERVER_KEY]: { command: tasks, args: ["mcp", "--space", space, "--app", "cursor"] },
-        },
+        mcpServers: { [MCP_SERVER_KEY]: { command: tasks, args: ["mcp", "--app", "cursor"] } },
       });
       expect(existsSync(join(user, ".cursor"))).toBe(false);
-      const named = await run(
-        ["setup", "agents", "print", "--app", "cursor", "--space", space],
-        agents(),
-        false,
-      );
-      expect(named.code).toBe(2);
       const desktop = await run(
         ["setup", "agents", "print", "--app", "claude-desktop"],
         agents(),
@@ -329,7 +319,7 @@ describe("[A3.3.14.doctor.agents] ttasks doctor's agent checks against fakes", (
       expect(claude.code, claude.stderr).toBe(0);
       expect(claude.stdout).toContain(`add this in ${join(user, ".claude-work", ".claude.json")}`);
       expect(claude.stdout).not.toContain("mcp add");
-      const entry = { command: tasks, args: ["mcp", "--space", space, "--app", "claude-code"] };
+      const entry = { command: tasks, args: ["mcp", "--app", "claude-code"] };
       expect(
         JSON.parse(
           claude.stdout.slice(claude.stdout.indexOf("{"), claude.stdout.lastIndexOf("}") + 1),

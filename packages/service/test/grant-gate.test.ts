@@ -6,9 +6,9 @@
 // Fixture text and temporary folders only.
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
+import { CLI_NAME } from "@ttasks/brand";
 import type { JsonObject } from "@ttasks/bridge/protocol";
-import { AppError, type ErrorBody } from "@ttasks/contracts";
+import type { ErrorBody } from "@ttasks/contracts";
 import { renderError } from "../src/mcp/index.ts";
 import { homeGate } from "../src/hub/home-gate.ts";
 import type { Grant } from "../src/local/index.ts";
@@ -63,10 +63,9 @@ async function asUser(method: string, params: Json): Promise<Json> {
   }
 }
 
-const grant = async (instance: string, space: string, account?: string): Promise<string> => {
+const grant = async (instance: string, account?: string): Promise<string> => {
   const id = await grantHome(w.home, w.path, {
     instance,
-    space,
     ...(account === undefined ? {} : { account }),
   });
   rows.set(instance, id);
@@ -83,6 +82,8 @@ beforeAll(async () => {
   });
   life = await w.other();
   await user("task.add", { tasks: [{ title: "Fixture life task" }], request_id: rid() }, life);
+  // Mira is the default: a test that moves it moves it back.
+  await asUser("space/use", { space: w.space });
 }, LONG);
 afterAll(async () => {
   await w.close();
@@ -91,31 +92,21 @@ afterAll(async () => {
 /** The grant refusal as a bridge's agent reads it. */
 const GRANT_TEXT = renderError(GRANT);
 
-/**
- * The grant refusal of a bridge that is no session, when its home may use another space now, with
- * what moves it there: a restart with that space named in its entry, or for a hand-made entry
- * that names no space a restart alone.
- */
-const elsewhere = (
-  name: string,
-  space: string,
-  entry: "names a space" | "hand-made naming none",
-): string =>
+/** The refusal of a bridge whose default space moved to `name` since its process bound. */
+const elsewhere = (name: string, space: string): string =>
   renderError({
-    ...GRANT,
-    hint:
-      entry === "names a space"
-        ? `It may use the space ${name} now: ask the user to check that the agent's ${PRODUCT_NAME} entry names it (--space ${space}), then to restart the agent app.`
-        : `It may use the space ${name} now: ask the user to restart the agent app to work there.`,
+    code: "forbidden",
+    message: "This agent works in the default space, which is now another one.",
+    hint: `It may use the space ${name} now: ask the user to restart the agent app to work there.`,
     data: { rule: "grant", space },
   });
 
-/** A bridge of no launch: the entry of a home, `extra` naming its instance and space. */
+/** A bridge of no launch: the entry of a home, `extra` naming its instance. */
 const connect = (extra: JsonObject): Promise<Agent<string>> => bridge(w, bridgeContext(extra));
 
 /** The bridge a launched agent's app starts: the entry of the launch's home, with its ticket. */
 const launched = (launch: WorldLaunch, extra: JsonObject = {}): Promise<Agent<string>> =>
-  bridge(w, { ...launchContext(w.space, launch), ...extra });
+  bridge(w, { ...launchContext(launch), ...extra });
 
 /** The refusal text of a bridge's call. */
 const refusedText = async (
@@ -190,108 +181,97 @@ async function evidenceOf(id: string): Promise<{ readonly bound_at?: number }> {
   return intent?.evidence ?? {};
 }
 
-describe("[A3.3.7.grant.space] a home granted one space reaches no other", () => {
+describe("[A3.3.7.grant.space] a bridge that is no session works in the default space and no other", () => {
   test(
-    "its own space works; the other, named by ID or by name, is forbidden with rule grant before its reader or writer is touched",
+    "the default works; a process that bound another space before the default moved is refused there before its reader or writer is touched, and told to restart",
     { timeout: LONG },
     async () => {
       // The service's own refusal is the registry's body.
       expect(grantRefused().toBody()).toEqual(GRANT);
-      await grant("home-life", life);
+      await grant("home-life");
 
-      const own = await connect({ instance: "home-life", space: life });
-      expect(await own.call("space.status")).toContain("Space: Life (L)");
+      const own = await connect({ instance: "home-life" });
+      expect(own.binding).toEqual({ space: w.space, state: "unbound" });
+      expect(await own.call("space.status")).toContain("Space: Mira (M)");
       expect(
         await own.call("entry.add", {
-          task: "L-1",
+          task: "M-1",
           kind: "progress",
-          text: "Fixture progress in the granted space.",
+          text: "Fixture progress in the default space.",
           request_id: rid(),
         }),
-      ).toMatch(/^logged \S+ on L-1 /);
-      expect((await logOf("L-1", life))[0]?.["author"]).toBe("agent:home-life");
+      ).toMatch(/^logged \S+ on M-1 /);
+      expect((await logOf("M-1"))[0]?.["author"]).toBe("agent:home-life");
       await own.close();
 
-      const before = JSON.stringify(await logOf("M-1"));
-      for (const [named, why] of [
-        [w.space, "by ID"],
-        ["Mira", "by name"],
-        ["mira", "by name, any case"],
-      ] as const) {
-        const other = await connect({ instance: "home-life", space: named });
-        const { host, touched } = trapped(w.space);
-        // receipt.get has no tool: no bridge can call it.
-        // Its entry's space is the one it works in: the refusal names the space its home may use.
-        for (const [op, input] of CALLS.filter(([op]) => op !== "receipt.get")) {
-          expect(await refusedText(other, op, withRequest(input), host), `${why}: ${op}`).toBe(
-            elsewhere("Life", life, "names a space"),
-          );
-        }
-        expect(touched, why).toEqual([]);
-        await other.close();
+      // A process that bound Life while it was the default, connecting again after the default
+      // moved to Mira: it keeps Life, and Life is refused.
+      const before = JSON.stringify(await logOf("L-1", life));
+      const older = await connect({ instance: "home-life", held_space: life });
+      expect(older.binding).toEqual({ space: life, state: "unbound" });
+      const { host, touched } = trapped(life);
+      // receipt.get has no tool: no bridge can call it.
+      for (const [op, input] of CALLS.filter(([op]) => op !== "receipt.get")) {
+        expect(await refusedText(older, op, withRequest(input), host), op).toBe(
+          elsewhere("Mira", w.space),
+        );
       }
-      // Nothing reached Mira.
-      expect(JSON.stringify(await logOf("M-1"))).toBe(before);
+      expect(touched).toEqual([]);
+      await older.close();
+      expect(JSON.stringify(await logOf("L-1", life))).toBe(before);
     },
   );
 
   test(
-    "a launch reference, a ticket or a task of the other space makes nothing a session and reads nothing there",
+    "a launch reference, a ticket or a task of another space makes nothing a session and reads nothing there",
     { timeout: LONG },
     async () => {
-      await grant("home-life", life);
-      await grant("home-mira", w.space);
+      await grant("home-life");
+      await grant("home-mira");
+      // Life is the default for this test: a connection that is no session works there.
+      await asUser("space/use", { space: life });
+      try {
+        // A launch reference of Mira, asked on a connection that works in Life: looked for in Life
+        // only.
+        const launch = await w.launch("M-2");
+        const own = await connect({ instance: "home-life" });
+        expect((await own.refusal("task.get", { launch: launch.reference })).code).toBe(
+          "launch_unknown",
+        );
+        expect((await evidenceOf(launch.id)).bound_at).toBeUndefined();
 
-      // A launch reference of Mira, asked on a connection of Life: looked for in Life only.
-      const launch = await w.launch("M-2");
-      const own = await connect({ instance: "home-life", space: life });
-      expect((await own.refusal("task.get", { launch: launch.reference })).code).toBe(
-        "launch_unknown",
-      );
-      // The same home's connection whose entry names Mira: refused before the launch is read.
-      const pinned = await connect({ instance: "home-life", space: w.space });
-      const { host, touched } = trapped(w.space);
-      expect(await refusedText(pinned, "task.get", { launch: launch.reference }, host)).toBe(
-        elsewhere("Life", life, "names a space"),
-      );
-      expect(touched).toEqual([]);
-      expect((await evidenceOf(launch.id)).bound_at).toBeUndefined();
+        // A ticket of Mira at the bind frame, presented by another home's entry: not the launch's
+        // app, so not its session.
+        const ticketed = await w.launch("M-3");
+        const loose = await connect({
+          instance: "home-life",
+          env: { TTASKS_TICKET: ticketed.ticket },
+        });
+        expect(loose.binding?.["state"]).toBe("unbound");
+        expect(
+          readLog(w.home).some((e) => e["ev"] === "binding.unbound" && e["reason"] === "app"),
+        ).toBe(true);
+        expect((await evidenceOf(ticketed.id)).bound_at).toBeUndefined();
 
-      // A ticket of Mira at the bind frame, presented by another home's entry with no space and
-      // with Mira's: neither is the launch's app, so neither is its session.
-      const ticketed = await w.launch("M-3");
-      const loose = await connect({
-        instance: "home-life",
-        env: { TTASKS_TICKET: ticketed.ticket },
-      });
-      expect(loose.binding?.["state"]).toBe("unbound");
-      const named = await connect({
-        instance: "home-life",
-        space: w.space,
-        env: { TTASKS_TICKET: ticketed.ticket },
-      });
-      expect(named.binding?.["state"]).toBe("unbound");
-      expect(
-        readLog(w.home).filter((e) => e["ev"] === "binding.unbound" && e["reason"] === "app")
-          .length,
-      ).toBeGreaterThanOrEqual(2);
-      expect((await evidenceOf(ticketed.id)).bound_at).toBeUndefined();
+        // A task of Mira by its ID, asked on Life's connection: not found there, nothing of it said.
+        const mira = await user("task.get", { task: "M-1", sections: ["history"] });
+        const id = String((mira["task"] as Json)["id"]);
+        const missing = await own.refusal("task.get", { task: id });
+        expect(missing.code).toBe("not_found");
+        expect(missing.text).not.toContain("Fixture task one");
+        expect((await own.refusal("task.get", { task: "M-1" })).code).toBe("not_found");
 
-      // A task of Mira by its ID, asked on Life's connection: not found there, nothing of it said.
-      const mira = await user("task.get", { task: "M-1", sections: ["history"] });
-      const id = String((mira["task"] as Json)["id"]);
-      const missing = await own.refusal("task.get", { task: id });
-      expect(missing.code).toBe("not_found");
-      expect(missing.text).not.toContain("Fixture task one");
-      expect((await own.refusal("task.get", { task: "M-1" })).code).toBe("not_found");
-
-      // Mira's own home reads the reference, and the launch's own bridge is its session.
-      const right = await connect({ instance: "home-mira", space: w.space });
-      const read = await right.call("task.get", { launch: launch.reference });
-      expect(read).toContain("Pass task M-2 on the calls that act on it");
-      const rightTicket = await launched(ticketed);
-      expect(rightTicket.binding?.["state"]).toBe("bound");
-      for (const agent of [own, pinned, loose, named, right, rightTicket]) await agent.close();
+        // The launch's own bridge is its session, in Mira whatever the default is.
+        const right = await launched(launch);
+        expect(right.binding).toMatchObject({ state: "bound", space: w.space });
+        const read = await right.call("task.get");
+        expect(read).toContain("M-2");
+        const rightTicket = await launched(ticketed);
+        expect(rightTicket.binding?.["state"]).toBe("bound");
+        for (const agent of [own, loose, right, rightTicket]) await agent.close();
+      } finally {
+        await asUser("space/use", { space: w.space });
+      }
     },
   );
 });
@@ -302,8 +282,8 @@ describe("[A3.3.7.grant.revoke] a revoked row stops the next call of every conne
     { timeout: LONG },
     async () => {
       const instance = "home-revoke";
-      const row = await grant(instance, w.space);
-      const unbound = await connect({ instance, space: w.space });
+      const row = await grant(instance);
+      const unbound = await connect({ instance });
       expect(await unbound.call("space.status")).toContain("Session: not bound");
       // A launched agent: its bridge, and its shell acting as its session. Its home's row is
       // revoked with the other.
@@ -312,7 +292,7 @@ describe("[A3.3.7.grant.revoke] a revoked row stops the next call of every conne
       expect(ticketed.binding?.["state"]).toBe("bound");
       const cli = await shell(w, { TTASKS_TICKET: launch.ticket });
       const wire = new RawMcp(
-        await openMcp(w.home, w.path, bridgeContext({ space: w.space, instance })),
+        await openMcp(w.home, w.path, bridgeContext({ instance })),
       );
       try {
         expect(await cli.call("space.status")).toMatchObject({ session: { state: "bound" } });
@@ -349,8 +329,8 @@ describe("[A3.3.7.grant.revoke] a revoked row stops the next call of every conne
         expect(await refusedText(later, "task.get")).toBe(GRANT_TEXT);
 
         // Registered again: the connections and the session go on as they were.
-        await grant(instance, w.space);
-        await grantHome(w.home, w.path, { instance: launch.instance, space: w.space });
+        await grant(instance);
+        await grantHome(w.home, w.path, { instance: launch.instance });
         expect(await later.call("task.get")).toContain("M-1");
         expect(await unbound.call("space.status")).toContain("Space: Mira (M)");
         expect(
@@ -444,9 +424,9 @@ describe("[A3.3.7.grant.scope] the unbound writer scope is the home's grant row"
     { timeout: LONG },
     async () => {
       const instance = "home-scope";
-      const first = await grant(instance, w.space);
-      const a = await connect({ instance, space: w.space });
-      const b = await connect({ instance, space: w.space });
+      const first = await grant(instance);
+      const a = await connect({ instance });
+      const b = await connect({ instance });
       const input = {
         task: "M-3",
         kind: "progress",
@@ -459,14 +439,14 @@ describe("[A3.3.7.grant.scope] the unbound writer scope is the home's grant row"
       expect(await b.call("entry.add", input)).toBe(replayed);
 
       // Another answer replaces the home's row (setup keeps one live row per home).
-      const second = await grant(instance, w.space, "fixture-account");
+      const second = await grant(instance, "fixture-account");
       expect(second).not.toBe(first);
       expect(await a.call("entry.add", input)).toBe(replayed);
 
       // Revoked and registered again: a new row, the same scope.
       await revokeHome(w.home, w.path, [second]);
       expect(await refusedText(a, "entry.add", input)).toBe(GRANT_TEXT);
-      await grant(instance, w.space);
+      await grant(instance);
       expect(await b.call("entry.add", input)).toBe(replayed);
 
       const log = JSON.stringify(await logOf("M-3"));
@@ -479,7 +459,7 @@ describe("[A3.3.7.grant.scope] the unbound writer scope is the home's grant row"
 
 describe("[A3.3.7.grant.unregistered] a home with no row, and an entry without --instance", () => {
   test(
-    "a home no row names is refused with the command that registers it; a hand-made entry acts in the machine's default space only; nothing of a folder, ticket, reference or task reaches a refusal or the log",
+    "a home no row names is refused with the command that registers it; a hand-made entry acts in the machine's default space; nothing of a folder, ticket, reference or task reaches a refusal or the log",
     { timeout: LONG },
     async () => {
       const launch = await w.launch("M-4");
@@ -492,20 +472,7 @@ describe("[A3.3.7.grant.unregistered] a home with no row, and an entry without -
       await stranger.close();
 
       // An entry without --instance is `agent:manual`, in the machine's default space.
-      // Two spaces and no default yet: neither is the machine's default.
-      const manual = await connect({ instance: null, space: w.space });
-      expect(await refusedText(manual, "space.status")).toBe(GRANT_TEXT);
-      // An entry naming no space, as setup printed it before: with no default to take, it is told
-      // to set one.
-      const printed = await connect({ instance: null });
-      expect(printed.binding).toEqual({ space: null, state: "unbound" });
-      const none = await printed.refusal("space.status");
-      expect([none.code, none.reason]).toEqual(["space_unavailable", "no_space"]);
-      expect(none.text).toContain(`set a default space (${CLI_NAME} space use`);
-      expect(none.text).toContain("then restart the agent app");
-      expect(none.text).not.toContain("entry");
-      await printed.close();
-      await asUser("space/use", { space: w.space });
+      const manual = await connect({ instance: null });
       expect(await manual.call("space.status")).toContain("Space: Mira (M)");
       expect(
         await manual.call("entry.add", {
@@ -517,27 +484,22 @@ describe("[A3.3.7.grant.unregistered] a home with no row, and an entry without -
       ).toMatch(/^logged /);
       expect((await logOf("M-4"))[0]?.["author"]).toBe("agent:manual");
       // An instance that is not an instance ID is a hand-made entry as well.
-      // In another space each is refused, naming the default it may use, for its entry to name.
-      const odd = await connect({ instance: "Not An Instance!", space: life });
-      expect(await refusedText(odd, "space.status")).toBe(
-        elsewhere("Mira", w.space, "names a space"),
-      );
-      const manualLife = await connect({ instance: null, space: life });
-      expect(await refusedText(manualLife, "space.status")).toBe(
-        elsewhere("Mira", w.space, "names a space"),
-      );
-      // Without --space too: the default space when it binds, which is what taking it out gives.
-      const plain = await connect({ instance: null });
-      expect(await plain.call("space.status")).toContain("Space: Mira (M)");
+      const odd = await connect({ instance: "Not An Instance!" });
+      expect(await odd.call("space.status")).toContain("Space: Mira (M)");
       // When the default moves, a restart is what moves it: the next process takes the new one.
       await asUser("space/use", { space: life });
-      expect(await refusedText(plain, "space.status")).toBe(
-        elsewhere("Life", life, "hand-made naming none"),
-      );
+      expect(await refusedText(manual, "space.status")).toBe(elsewhere("Life", life));
       const restarted = await connect({ instance: null });
       expect(await restarted.call("space.status")).toContain("Space: Life (L)");
+      // A process that was told it has no space keeps none rather than the default of now, and a
+      // restart settles it.
+      const older = await connect({ instance: null, held_space: null });
+      expect(older.binding).toEqual({ space: null, state: "unbound" });
+      const none = await older.refusal("space.status");
+      expect([none.code, none.reason]).toEqual(["space_unavailable", "no_space"]);
+      expect(none.text).toContain("restart the agent app: it then works in the default space");
       await asUser("space/use", { space: w.space });
-      for (const agent of [manual, odd, manualLife, plain, restarted]) await agent.close();
+      for (const agent of [manual, odd, restarted, older]) await agent.close();
 
       // Nothing a refused call or a bind carried is in the log or a crash file.
       const homes = join(w.home, "agent-homes");
@@ -557,7 +519,7 @@ describe("[A3.3.7.grant.revoke] a revoked row stops the next call of every conne
     "a session is its home's: another home's connection presenting its ticket is none, and the session's calls stop with its home's row and go on when it is registered again",
     { timeout: LONG },
     async () => {
-      await grant("home-session-y", w.space);
+      await grant("home-session-y");
       const launch = await w.launch("M-2");
       const x = launch.row ?? "";
       const own = await launched(launch);
@@ -575,7 +537,7 @@ describe("[A3.3.7.grant.revoke] a revoked row stops the next call of every conne
 
       await revokeHome(w.home, w.path, [x]);
       expect(await refusedText(own, "space.status")).toBe(GRANT_TEXT);
-      await grantHome(w.home, w.path, { instance: launch.instance, space: w.space });
+      await grantHome(w.home, w.path, { instance: launch.instance });
       expect(await own.call("space.status")).toContain("Session: bound to M-2");
       await own.close();
     },
@@ -587,10 +549,7 @@ describe("[A3.3.7.grant.unregistered] a home with no row, and an entry without -
     "manual is the hand-made entry's alone: setup refuses to register it, and a row of it gives no connection anything",
     { timeout: LONG },
     async () => {
-      const refused = await grantHome(w.home, w.path, {
-        instance: MANUAL_INSTANCE,
-        space: life,
-      }).then(
+      const refused = await grantHome(w.home, w.path, { instance: MANUAL_INSTANCE }).then(
         () => undefined,
         (e: unknown) => errorOf(e),
       );
@@ -656,7 +615,7 @@ describe("[A3.3.7.grant.unregistered] a home with no row, and an entry without -
     "one home per instance: setup refuses an instance another home's live row holds, and an instance two live rows hold is refused rather than given both",
     { timeout: LONG },
     async () => {
-      const first = await grant("home-one", life);
+      const first = await grant("home-one");
       const other = async (app: string, folder: string) => {
         const session = await classSession(w.home, w.path, "cli-interactive");
         try {
@@ -668,7 +627,6 @@ describe("[A3.3.7.grant.unregistered] a home with no row, and an entry without -
                 home: join(w.home, "agent-homes", folder),
                 instance: "home-one",
                 account: "",
-                space: life,
               },
               { timeoutMs: 60_000 },
             )
@@ -690,8 +648,8 @@ describe("[A3.3.7.grant.unregistered] a home with no row, and an entry without -
         });
       }
       // The home's own row is kept, and its connection works.
-      const agent = await connect({ instance: "home-one", space: life });
-      expect(await agent.call("space.status")).toContain("Space: Life (L)");
+      const agent = await connect({ instance: "home-one" });
+      expect(await agent.call("space.status")).toContain("Space: Mira (M)");
       await agent.close();
       // Freed by removing that home (whose entry `--remove` takes out), the instance may be
       // registered for another.
@@ -699,11 +657,11 @@ describe("[A3.3.7.grant.unregistered] a home with no row, and an entry without -
       expect(await other("codex", "another-codex-home")).toBeUndefined();
 
       // Two live rows of one instance (made before setup refused it): neither home's grant counts.
-      const rowOf = (n: number, space: string): Grant => ({
+      const rowOf = (n: number): Grant => ({
         grant_id: `gr_${String(n).repeat(26)}`,
         kind: "agent_home",
         principal: "user",
-        spaces: [space],
+        spaces: [],
         scopes: [],
         token_hash: null,
         attrs: { app: "codex", home: `fixture-home-${String(n)}`, instance: "shared", account: "" },
@@ -716,152 +674,51 @@ describe("[A3.3.7.grant.unregistered] a home with no row, and an entry without -
         homeGate({
           grants: () => ({ list: () => rows }),
           spaces: () => [],
-          defaultSpace: () => undefined,
+          defaultSpace: () => life,
         });
-      expect(gate([rowOf(1, life)]).may("shared", life)).toBe(true);
-      expect(gate([rowOf(1, life), rowOf(2, life)]).may("shared", life)).toBe(false);
-      expect(gate([rowOf(1, life), rowOf(2, w.space)]).may("shared", w.space)).toBe(false);
-      const revoked = { ...rowOf(2, w.space), revoked_at: new Date().toISOString() };
-      expect(gate([rowOf(1, life), revoked]).may("shared", life)).toBe(true);
+      expect(gate([rowOf(1)]).may("shared", life)).toBe(true);
+      expect(gate([rowOf(1), rowOf(2)]).may("shared", life)).toBe(false);
+      const revoked = { ...rowOf(2), revoked_at: new Date().toISOString() };
+      expect(gate([rowOf(1), revoked]).may("shared", life)).toBe(true);
     },
   );
 });
 
-describe("[A3.3.7.grant.space] a home granted one space reaches no other", () => {
+describe("[A3.3.7.grant.space] a bridge that is no session works in the default space and no other", () => {
   test(
-    "an entry without --space takes the machine's default at its bind and keeps it: refused there with the space its home may use, never moved by a later default; the next bridge process takes the default then",
+    "a bridge takes the machine's default at its bind and keeps it: refused there once the default moves, never moved by a call; the next bridge process takes the default then",
     { timeout: LONG },
     async () => {
-      await grant("home-life", life);
-      await asUser("space/use", { space: w.space });
-      const agent = await connect({ instance: "home-life" });
+      await grant("home-moves");
+      const agent = await connect({ instance: "home-moves" });
       expect(agent.binding).toEqual({ space: w.space, state: "unbound" });
-      expect(await refusedText(agent, "space.status")).toBe(
-        elsewhere("Life", life, "names a space"),
-      );
       await asUser("space/use", { space: life });
-      expect(await refusedText(agent, "space.status")).toBe(
-        elsewhere("Life", life, "names a space"),
-      );
-      // The same process again holds Mira; a new one takes Life.
-      const again = await connect({ instance: "home-life", held_space: w.space });
-      expect(again.binding).toEqual({ space: w.space, state: "unbound" });
-      // A process that was told it has no space keeps none rather than the default of now, and is
-      // told to restart.
-      const older = await connect({ instance: "home-life", held_space: null });
-      expect(older.binding).toEqual({ space: null, state: "unbound" });
-      const restart = await older.refusal("space.status");
-      expect([restart.code, restart.reason]).toEqual(["space_unavailable", "no_space"]);
-      expect(restart.text).toContain(`It may use the space Life: ask the user to name it`);
-      await older.close();
-      // A hand-made one with a default: the restart alone settles it.
-      const olderManual = await connect({ instance: null, held_space: null });
-      const manualRestart = await olderManual.refusal("space.status");
-      expect(manualRestart.reason).toBe("no_space");
-      expect(manualRestart.text).toContain(
-        "restart the agent app: it then works in the default space",
-      );
-      expect(manualRestart.text).not.toContain("space use");
-      await olderManual.close();
-      const fresh = await connect({ instance: "home-life" });
-      expect(fresh.binding).toEqual({ space: life, state: "unbound" });
-      expect(await fresh.call("space.status")).toContain("Space: Life (L)");
-      for (const each of [agent, again, fresh]) await each.close();
+      try {
+        expect(await refusedText(agent, "space.status")).toBe(elsewhere("Life", life));
+        // The same process again holds Mira; a new one takes Life.
+        const again = await connect({ instance: "home-moves", held_space: w.space });
+        expect(again.binding).toEqual({ space: w.space, state: "unbound" });
+        const fresh = await connect({ instance: "home-moves" });
+        expect(fresh.binding).toEqual({ space: life, state: "unbound" });
+        expect(await fresh.call("space.status")).toContain("Space: Life (L)");
+        for (const each of [again, fresh]) await each.close();
+      } finally {
+        await asUser("space/use", { space: w.space });
+        await agent.close();
+      }
     },
   );
 
   test(
-    "a bridge's space is settled at its bind: an entry naming no space that exists gets none, refused on every call with what settles it; a call never picks one, whatever the default is then",
+    "an entry with an instance whose home has no live row, never registered or revoked, gets the grant refusal at its first call, not a hint about the default",
     { timeout: LONG },
     async () => {
-      await grant("home-target", life);
-      const unknown = await connect({ instance: "home-target", space: "No Such Space" });
-      expect(unknown.binding).toEqual({ space: null, state: "unbound" });
-      const none = await unknown.refusal("space.status");
-      expect([none.code, none.reason]).toEqual(["space_unavailable", "no_space"]);
-      // A default alone does not settle it: the entry's space is tried first and alone. Its home
-      // is registered, so it is told the space to name.
-      expect(none.text).toContain(`entry names a space this machine has none of, or two of`);
-      expect(none.text).toContain(`It may use the space Life: ask the user to name it`);
-      expect(none.text).not.toContain("take the space out");
-      expect(
-        (await unknown.refusal("space.status", {}, { host: () => ({ defaultSpace: () => life }) }))
-          .reason,
-      ).toBe("no_space");
-      // Its home's space by name works.
-      const byName = await connect({ instance: "home-target", space: "life" });
-      expect(await byName.call("space.status")).toContain("Space: Life (L)");
-      // No --space: the default (Life) at the bind, whatever the default is at a call.
-      const plain = await connect({ instance: "home-target" });
-      expect(plain.binding).toEqual({ space: life, state: "unbound" });
-      expect(
-        await plain.call("space.status", {}, { host: () => ({ defaultSpace: () => undefined }) }),
-      ).toContain("Space: Life (L)");
-      // The person still hears what is wrong.
-      const person = await opCall(
-        { ...w.service.ops, defaultSpace: () => undefined },
-        { class: "cli-interactive", env: {} },
-        { op: "space.status", input: {} },
-      ).then(
-        () => undefined,
-        (e: unknown) => (e instanceof AppError ? e.toBody() : e),
-      );
-      expect(person).toMatchObject({ code: "invalid_input" });
-      for (const agent of [unknown, byName, plain]) await agent.close();
-    },
-  );
-
-  test(
-    "an entry edited by hand is told what works with the default left where it is: each to name the space it may use",
-    { timeout: LONG },
-    async () => {
-      await grant("home-edited", life);
-      await asUser("space/use", { space: w.space });
-      const advice = `It may use the space Life: ask the user to name it in the agent's ${PRODUCT_NAME} entry (--space ${life})`;
-      // Its space taken out: it binds the default, Mira, which it may not use.
-      const bare = await connect({ instance: "home-edited" });
-      expect(bare.binding).toEqual({ space: w.space, state: "unbound" });
-      expect(await refusedText(bare, "space.status")).toBe(
-        elsewhere("Life", life, "names a space"),
-      );
-      // Its space misspelled: no space, and the same advice.
-      const typo = await connect({ instance: "home-edited", space: "Lief" });
-      expect(typo.binding).toEqual({ space: null, state: "unbound" });
-      const none = await typo.refusal("space.status");
-      expect(none.reason).toBe("no_space");
-      expect(none.text).toContain(advice);
-      // Followed, with the default still Mira: the next process works in Life.
-      const fixed = await connect({ instance: "home-edited", space: life });
-      expect(await fixed.call("space.status")).toContain("Space: Life (L)");
-      // A hand-made entry's misspelled space: it is told the default, the space it may use.
-      const manualTypo = await connect({ instance: null, space: "Mira typo" });
-      expect((await manualTypo.refusal("space.status")).text).toContain(
-        `It may use the space Mira: ask the user to name it in the agent's ${PRODUCT_NAME} entry (--space ${w.space})`,
-      );
-      const manualFixed = await connect({ instance: null });
-      expect(await manualFixed.call("space.status")).toContain("Space: Mira (M)");
-      for (const each of [bare, typo, fixed, manualTypo, manualFixed]) await each.close();
-      await asUser("space/use", { space: life });
-    },
-  );
-
-  test(
-    "an entry with an instance whose home has no space it may use, never registered or revoked, gets the grant refusal at its first call, not a hint about the default",
-    { timeout: LONG },
-    async () => {
-      const row = await grant("home-gone", life);
+      const row = await grant("home-gone");
       expect(await revokeHome(w.home, w.path, [row])).toBe(1);
       for (const instance of ["never-registered-here", "home-gone"]) {
-        for (const space of ["No Such Space", undefined]) {
-          const agent = await connect({ instance, ...(space === undefined ? {} : { space }) });
-          // With nothing to settle on, the bind gives the default or none; either way the
-          // command that registers the home is what helps.
-          if (space !== undefined) expect(agent.binding).toEqual({ space: null, state: "unbound" });
-          expect(await refusedText(agent, "space.status"), `${instance} ${String(space)}`).toBe(
-            GRANT_TEXT,
-          );
-          await agent.close();
-        }
+        const agent = await connect({ instance });
+        expect(await refusedText(agent, "space.status"), instance).toBe(GRANT_TEXT);
+        await agent.close();
       }
     },
   );
@@ -872,15 +729,19 @@ describe("[A3.3.7.grant.revoke] a revoked row stops the next call of every conne
     "a write admitted before its row was revoked is checked again before its actor is registered and before the writer gets it: refused, nothing written",
     { timeout: LONG },
     async () => {
-      await grant("home-late", w.space);
-      const agent = await connect({ instance: "home-late", space: w.space });
+      await grant("home-late");
+      const agent = await connect({ instance: "home-late" });
       const before = JSON.stringify(await logOf("M-1"));
       // The gate answers yes until the row is gone: a revoke after the call was admitted (the
       // first question), or after its actor was registered too (the second).
       for (const yes of [1, 2]) {
         let asked = 0;
         const host: HostPatch = () => ({
-          homes: { may: () => (asked += 1) <= yes, spaceOf: () => undefined },
+          homes: {
+            may: () => (asked += 1) <= yes,
+            spaceOf: () => undefined,
+            machineDefault: () => undefined,
+          },
         });
         expect(
           await refusedText(
@@ -906,14 +767,14 @@ describe("[A3.3.7.grant.revoke] a revoked row stops the next call of every conne
 
 describe("[A3.3.7.binding.worlds] a world launch is what a click and setup leave, on the home a test names", () => {
   test(
-    "registered by default, also two at once; without an app, without a row, with its row revoked, or registered for another space when asked; and a bridge inside it that presents another instance",
+    "registered by default, also two at once; without an app, without a row, or with its row revoked when asked; and a bridge inside it that presents another instance",
     { timeout: LONG },
     async () => {
       const live = async () => {
         const session = await classSession(w.home, w.path, "cli-interactive");
         try {
           const answer = (await session.call("setup/homes", {}, { timeoutMs: 60_000 })) as {
-            homes: { instance: string; app: string; home: string; spaces: string[] }[];
+            homes: { instance: string; app: string; home: string }[];
           };
           return answer.homes;
         } finally {
@@ -938,15 +799,14 @@ describe("[A3.3.7.binding.worlds] a world launch is what a click and setup leave
       expect(registered).toMatchObject({ app: "codex", home });
       expect(recorded(registered)).toMatchObject({ app: "codex", home });
       expect(await rowsOf(registered)).toEqual([
-        expect.objectContaining({ app: "codex", home, spaces: [w.space] }),
+        expect.objectContaining({ app: "codex", home }),
       ]);
-      expect(launchContext(w.space, registered)).toMatchObject({
-        space: w.space,
+      expect(launchContext(registered)).toMatchObject({
         instance: registered.instance,
         app: "codex",
         env: { TTASKS_TICKET: registered.ticket },
       });
-      expect(launchContext(w.space, registered, { present: "other-instance" })).toMatchObject({
+      expect(launchContext(registered, { present: "other-instance" })).toMatchObject({
         instance: OTHER_INSTANCE,
         app: "codex",
         env: { TTASKS_TICKET: registered.ticket },
@@ -968,9 +828,6 @@ describe("[A3.3.7.binding.worlds] a world launch is what a click and setup leave
       expect(revoked.row).toMatch(/^gr_/);
       expect(await rowsOf(revoked)).toEqual([]);
 
-      const elsewhere = await w.launch("M-1", { home: "other-space" });
-      expect(recorded(elsewhere)).toMatchObject({ space: w.space, app: "codex" });
-      expect(await rowsOf(elsewhere)).toEqual([expect.objectContaining({ spaces: [life] })]);
     },
   );
 });

@@ -20,7 +20,6 @@ export let home: string;
 export let user: string;
 export let root: string;
 export let fakes: FakeAgents;
-export let space: string;
 export let tasks: string;
 export let desktopFolder: string;
 let desktopEnv: Record<string, string>;
@@ -62,10 +61,6 @@ export function useDoctorWorld(): void {
         { name: "Mira", path: join(root, "s", "mira"), ref_prefix: "M" },
         { timeoutMs: 120_000 },
       );
-      const listed = (await session.call("space/list", {}, { timeoutMs: 30_000 })) as {
-        spaces: { id: string }[];
-      };
-      space = listed.spaces[0]?.id ?? "";
     } finally {
       session.close();
     }

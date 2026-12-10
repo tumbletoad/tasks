@@ -824,29 +824,30 @@ function spaceOfCall(host: OpsHost, caller: Caller, named: string | undefined): 
   if (caller.class === "bridge") {
     // A bridge never picks a space on a call: its bind settled one for its life, or none.
     const held = binding?.space;
-    // Read only for a refusal: the one space its home's live row names, for a hand-made entry the
-    // machine's default.
+    // Read only for a refusal: the space it may use now, the machine's default.
     const entry = (): EntryFacts => ({
-      named: binding?.named === true,
       manual: caller.home === undefined || caller.home === MANUAL_INSTANCE,
       mayUse: host.homes?.spaceOf(caller.home ?? ""),
     });
     if (held === undefined) {
       const facts = entry();
-      // An instance whose home has no one live row (revoked, never registered, or two): the
-      // grant refusal's command registers the home and rewrites its entry in one step.
-      if (!facts.manual && facts.mayUse === undefined) throw grantRefused();
-      throw noSpace(host, facts);
+      const fallback = host.homes?.machineDefault();
+      // An instance whose home has no one live row (turned off, never registered, or two): the
+      // grant refusal's command turns it on again.
+      if (!facts.manual && facts.mayUse === undefined && fallback !== undefined) {
+        throw grantRefused();
+      }
+      throw noSpace(fallback !== undefined);
     }
     try {
       return heldSpace(host, caller, held, named);
     } catch (error) {
-      // Its home may use another space now: it says which, and what moves the agent there. The
-      // held space is kept, never replaced, while it is denied.
+      // The default moved since its bind: it says which, and that a restart moves the agent there.
+      // The held space is kept, never replaced, while it is denied.
       if (!(error instanceof AppError) || error.data["rule"] !== "grant") throw error;
       const facts = entry();
       if (facts.mayUse === undefined || facts.mayUse === held) throw error;
-      throw grantedElsewhere(host, facts.mayUse, facts);
+      throw grantedElsewhere(host, facts.mayUse);
     }
   }
   return pickByRule(host, caller, named);
@@ -934,12 +935,9 @@ function unserved(live: readonly ServedSpace[], wanted: string): AppError {
  * and the default does not help it: naming its space does.
  */
 interface EntryFacts {
-  readonly named: boolean;
   readonly manual: boolean;
   readonly mayUse: string | undefined;
 }
-
-const ENTRY = `the agent's ${PRODUCT_NAME} entry`;
 
 /** A space as a hint names it: by name when it is open, else by ID. */
 function spaceWords(host: OpsHost, space: string): string {
@@ -948,50 +946,28 @@ function spaceWords(host: OpsHost, space: string): string {
 }
 
 /**
- * A bridge whose bind found no space it can be sure of: refused on every call, saying what settles
- * it. Its entry named a space that is no one space here; or it named none, and its process
- * started with no default to take, or an older bridge reconnected without its space. An entry
- * that names a space, or a registered home's, is told the one space it may use; a hand-made entry
- * that names none, what the default needs. A registered home with no such space gets the grant
- * refusal instead (pickSpace).
+ * A bridge whose bind found no space: its process started while no space was the default and
+ * several were served, or an older bridge reconnected without its space. Refused on every call,
+ * saying what settles it.
  */
-function noSpace(host: OpsHost, entry: EntryFacts): AppError {
-  const unknown = entry.named
-    ? `The agent's ${PRODUCT_NAME} entry names a space this machine has none of, or two of (${CLI_NAME} space list). `
-    : "";
-  let fix: string;
-  if ((entry.named || !entry.manual) && entry.mayUse !== undefined) {
-    fix = `It may use ${spaceWords(host, entry.mayUse)}: ask the user to name it in ${ENTRY} (--space ${entry.mayUse}), then to restart the agent app.`;
-  } else if (entry.named) {
-    fix = `Ask the user to set a default space (${CLI_NAME} space use) and name it in ${ENTRY}, then to restart the agent app.`;
-  } else if (host.defaultSpace?.() !== undefined) {
-    fix = "Ask the user to restart the agent app: it then works in the default space.";
-  } else {
-    fix = `Ask the user to set a default space (${CLI_NAME} space use, after ${CLI_NAME} space create if there is none), then restart the agent app.`;
-  }
+function noSpace(hasDefault: boolean): AppError {
+  const fix = hasDefault
+    ? "Ask the user to restart the agent app: it then works in the default space."
+    : `Ask the user to make a space the default (Make default in ${PRODUCT_NAME}, or ${CLI_NAME} space use), then to restart the agent app.`;
   return new AppError({
     code: "space_unavailable",
     message: "This connection has no space it can work in.",
-    hint: `${unknown}${fix}`,
+    hint: fix,
     data: { reason: "no_space", retryable: false },
   });
 }
 
-/**
- * The grant refusal of a bridge whose home may use another space now, which it names, with what
- * moves it there: a restart with that space named in its entry, as setup and its print write it.
- * A hand-made entry that names no space takes the default at a restart.
- */
-function grantedElsewhere(host: OpsHost, space: string, entry: EntryFacts): AppError {
-  const there = spaceWords(host, space);
-  const hint =
-    entry.named || !entry.manual
-      ? `It may use ${there} now: ask the user to check that ${ENTRY} names it (--space ${space}), then to restart the agent app.`
-      : `It may use ${there} now: ask the user to restart the agent app to work there.`;
+/** The grant refusal of a bridge whose default space moved since it started: a restart moves it. */
+function grantedElsewhere(host: OpsHost, space: string): AppError {
   return new AppError({
     code: "forbidden",
-    message: "This agent is not registered for this space.",
-    hint,
+    message: "This agent works in the default space, which is now another one.",
+    hint: `It may use ${spaceWords(host, space)} now: ask the user to restart the agent app to work there.`,
     data: { rule: "grant", space },
   });
 }
@@ -6794,11 +6770,11 @@ async function unmarkedError(call: Call, error: LaunchFolderUnmarked): Promise<A
 
 export function launchError(error: unknown): unknown {
   if (error instanceof LaunchUnavailable) {
-    if (error.reason === "other_space") {
+    if (error.reason === "default_space") {
       return new AppError({
         code: "invalid_input",
-        message: `This agent app works in ${error.works === undefined ? "another space" : `the space ${error.works}`}, so it could not use ${PRODUCT_NAME} in this one. Nothing was started.`,
-        hint: `Register it for this space: in Settings under Agent apps, or with ${CLI_NAME} setup agents.`,
+        message: `This agent app works only in your default space${error.works === undefined ? "" : `, ${error.works}`}, so it could not find this task here. Nothing was started.`,
+        hint: "Open it in Claude Code, Codex or T3 Code, which work in every space.",
         data: {
           field: "instance",
           reason: error.reason,

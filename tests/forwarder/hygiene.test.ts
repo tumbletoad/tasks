@@ -101,7 +101,7 @@ describe("[A2.3.7.bridge.hygiene] what the forwarder writes, copies and leaves b
         const keys = Object.keys(bind.context);
         for (const key of keys) {
           expect([
-            "space",
+            "held_space",
             "instance",
             "app",
             "cwd",
@@ -189,7 +189,7 @@ describe("[A2.3.7.bridge.hygiene] what the forwarder writes, copies and leaves b
     { timeout: 180_000 },
     async () => {
       const where = home("hub");
-      const space = await hubSpace(where.root);
+      await hubSpace(where.root);
       const hub = procs.hub(where);
       await waitFor(
         () => {
@@ -214,9 +214,9 @@ describe("[A2.3.7.bridge.hygiene] what the forwarder writes, copies and leaves b
       // A forwarder of this build binds in mcp mode, and its stdout stays MCP frames only. Its
       // entry's agent home is registered for the space, as setup does.
       await spaceOpen(where.root);
-      await hubGrant(where.root, "test-agent", space.id);
+      await hubGrant(where.root, "test-agent");
       const current = procs.bridge(where, {
-        args: ["--space", space.id, "--instance", "test-agent", "--app", "test"],
+        args: ["--instance", "test-agent", "--app", "test"],
       });
       await current.initialize();
       expect(isOfflineText(await current.call("status"), "service_too_old")).toBe(false);

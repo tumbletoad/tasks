@@ -11,7 +11,6 @@ export const MAX_CWD = 4096;
 
 /** The parts of the context that do not change while the bridge runs. */
 export interface BaseContext {
-  readonly space: string | null;
   readonly instance: string | null;
   readonly app: string | null;
   readonly cwd: string | null;
@@ -48,7 +47,6 @@ export function baseContext(
   },
 ): BaseContext {
   return {
-    space: args.space,
     instance: args.instance,
     app: args.app,
     cwd: sendable(facts.cwd, MAX_CWD) ? facts.cwd : null,
@@ -68,7 +66,6 @@ export function bindContext(
   held?: string | null,
 ): JsonObject {
   return {
-    space: base.space,
     instance: base.instance,
     app: base.app,
     cwd: base.cwd,

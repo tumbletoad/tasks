@@ -55,10 +55,10 @@ export const sessionTask = (session: Session | undefined): string | undefined =>
 export type Binding =
   | { readonly kind: "session"; readonly session: Session }
   /**
-   * The bridge's own identity, in the one space its bind settled, or none for its life. `named`:
-   * its entry's `--space` named a space, which then decided alone. Its refusals say what helps.
+   * The bridge's own identity, in the one space its bind settled (the machine's default then), or
+   * none for its life. Its refusals say what helps.
    */
-  | { readonly kind: "none"; readonly space: string | undefined; readonly named: boolean };
+  | { readonly kind: "none"; readonly space: string | undefined };
 
 /** What a connection presented: a bridge its entry's words and its environment, a shell its environment. */
 export type Presented =
@@ -110,7 +110,7 @@ export interface SessionPort {
   /** Who a connection is, by the one rule, logged. A shell's call asks it at each call. */
   decide(presented: Presented): Decision;
   /** What a session may do now, read again at every check. */
-  standing(home: SessionHome): Standing;
+  standing(session: Session): Standing;
   /**
    * How many live sessions each task of `space` has, of those made in the copy `copy` that serves
    * it: running launches and running runs. A copy shows no other copy's sessions as live.

@@ -19,14 +19,14 @@ import { grantHome } from "./ops-helpers.ts";
 type Json = Record<string, unknown>;
 let w: ContractWorld & { root: string };
 /** A bridge of no launch, in the world's one space, as its bind settles it. */
-const inSpace = (): Binding => ({ kind: "none", space: w.space, named: false });
+const inSpace = (): Binding => ({ kind: "none", space: w.space });
 const LONG = 120_000;
 
 beforeAll(async () => {
   w = await contractWorld("tools");
   // The MCP entry that names an instance: its home registered for the space as setup does. The
   // entries without one are hand-made (agent:manual), in the machine's default space.
-  await grantHome(w.home, w.path, { instance: "codex-work", space: w.space });
+  await grantHome(w.home, w.path, { instance: "codex-work"});
 }, LONG);
 afterAll(async () => {
   await w.close();
@@ -277,7 +277,7 @@ describe("[A3.3.4.tools.five] status: here and the session", () => {
     expect((await call("space.status", {}))["session"]).toEqual({ state: "unbound" });
     const tool = toolCaller({
       ops: w.service.ops,
-      context: { space: null, instance: "codex-work", app: "codex", env: {} },
+      context: { instance: "codex-work", app: "codex", env: {} },
       conn: 1,
       binding: inSpace(),
     });

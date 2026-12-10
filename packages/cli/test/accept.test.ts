@@ -132,7 +132,7 @@ describe("[A2.3.10.cli.accept] the acceptance of the CLI", () => {
           "utf8",
         ),
       ) as { tools_list: { result: unknown } };
-      const args = ["mcp", "--space", "sp_test", "--instance", "test-agent", "--app", "test"];
+      const args = ["mcp", "--instance", "test-agent", "--app", "test"];
       const [file, ...argv] =
         install === undefined ? [process.execPath, BIN, ...args] : [install.launcher, ...args];
       const bridge = await mcpExchange(file, argv, cliEnv(home), [

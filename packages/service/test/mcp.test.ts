@@ -4,7 +4,6 @@
 // cache, and the contract suite and the grant gate's refusal over MCP for both eras.
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { PRODUCT_NAME } from "@ttasks/brand";
 import { offlineReply, parseOffline } from "@ttasks/bridge/mcp";
 import { LocalError, PROTOCOL } from "@ttasks/bridge/protocol";
 import { findEntry, AppError, readsOnly } from "@ttasks/contracts";
@@ -14,11 +13,10 @@ import {
   bridgePrincipal,
   clientOf,
   INSTRUCTIONS,
-  renderError,
   renderResult,
 } from "../src/mcp/index.ts";
 import { toolEntry } from "../src/mcp/tools.ts";
-import { grantRefused, opCall, type Binding } from "../src/ops/index.ts";
+import { opCall, type Binding } from "../src/ops/index.ts";
 import {
   ContractError,
   contractSuite,
@@ -80,7 +78,7 @@ describe("[A3.3.3.mcp.tool-list] one tool list on every connection, online and o
             TTASKS_SPACE: "sp_00000000000000000000000000",
           },
         }),
-        bridgeContext({ instance: "codex-work", app: "codex", space: w.space }),
+        bridgeContext({ instance: "codex-work", app: "codex" }),
         bridgeContext({ instance: null, app: null }),
       ];
       const legacy = new Set<string>();
@@ -116,7 +114,7 @@ describe("[A3.3.3.mcp.tool-list] one tool list on every connection, online and o
       legacy.add((await replayed.request("tools/list")).result ?? "");
       // Connections that read a task, in both eras. The list is asked for after the call,
       // so nothing of the call can reach it.
-      await grantHome(w.home, w.path, { instance: "test-agent", space: w.space });
+      await grantHome(w.home, w.path, { instance: "test-agent"});
       const user = await classSession(w.home, w.path, "cli-interactive");
       try {
         await user.call(
@@ -131,14 +129,14 @@ describe("[A3.3.3.mcp.tool-list] one tool list on every connection, online and o
         user.close();
       }
       const bind = { name: "get_task", arguments: { task: "M-1" } };
-      const bound = await raw(w, bridgeContext({ space: w.space }));
+      const bound = await raw(w, bridgeContext());
       await bound.initialize();
       const call = await bound.request("tools/call", bind);
       expect(textOf(JSON.parse(call.result ?? "{}"))).toContain(
         "Pass task M-1 on the calls that act on it",
       );
       legacy.add((await bound.request("tools/list")).result ?? "");
-      const boundModern = await raw(w, bridgeContext({ space: w.space }));
+      const boundModern = await raw(w, bridgeContext());
       const modernCall = await boundModern.request("tools/call", modern("2026-07-28", bind));
       expect(textOf(JSON.parse(modernCall.result ?? "{}"))).toContain(
         "Pass task M-1 on the calls that act on it",
@@ -299,7 +297,7 @@ describe("[A3.3.3.mcp.eras] the envelopes of both eras", () => {
 
 describe("[A3.3.3.mcp.calls] a tool call on the request path, as the connection's principal", () => {
   test(
-    "unbound: agent:<instance> in history, a machine-qualified writer scope, the entry's space and never TTASKS_SPACE",
+    "unbound: agent:<instance> in history, a machine-qualified writer scope, the default space and never TTASKS_SPACE",
     async () => {
       const w = await opened("ca");
       const user = await classSession(w.home, w.path, "cli-interactive");
@@ -312,7 +310,7 @@ describe("[A3.3.3.mcp.calls] a tool call on the request path, as the connection'
       });
       // The agent homes these entries name, registered for the one space as setup does.
       for (const instance of ["codex-work", "test-agent"]) {
-        await grantHome(w.home, w.path, { instance, space: w.space });
+        await grantHome(w.home, w.path, { instance});
       }
       // TTASKS_SPACE names a space the service does not serve: ignored, the one space is used.
       const context = bridgeContext({
@@ -367,23 +365,8 @@ describe("[A3.3.3.mcp.calls] a tool call on the request path, as the connection'
       })) as { sections: { log: { author: string }[] } };
       expect(after.sections.log[0]?.author).toBe("agent:manual");
 
-      // The entry's --space: a space the home is not registered for is refused, never another,
-      // and the refusal names the space it may use (the grant comes first; a granted space no
-      // longer served is space_unavailable, as binding.test.ts shows).
-      const d = await raw(w, bridgeContext({ space: "sp_00000000000000000000000000" }));
-      await d.initialize();
-      const elsewhere = JSON.parse(
-        (await d.request("tools/call", { name: "status", arguments: {} })).result ?? "{}",
-      ) as Json;
-      expect(elsewhere["isError"]).toBe(true);
-      expect(textOf(elsewhere)).toBe(
-        renderError({
-          ...grantRefused().toBody(),
-          hint: `It may use the space Mira now: ask the user to check that the agent's ${PRODUCT_NAME} entry names it (--space ${w.space}), then to restart the agent app.`,
-          data: { rule: "grant", space: w.space },
-        }),
-      );
-      const e = await raw(w, bridgeContext({ space: w.space }));
+      // A bridge that is no session works in the machine's default space.
+      const e = await raw(w, bridgeContext());
       await e.initialize();
       const here = JSON.parse(
         (await e.request("tools/call", { name: "status", arguments: {} })).result ?? "{}",
@@ -450,14 +433,14 @@ const ERROR_TEXT = /^error ([a-z_]+)(?: \([a-z_]+\))?: /;
 function noSession(answer: unknown): Binding {
   const space = (answer as { space?: unknown } | null)?.space;
   if ((answer as { state?: unknown } | null)?.state !== "unbound") throw new Error("a session");
-  return { kind: "none", space: typeof space === "string" ? space : undefined, named: false };
+  return { kind: "none", space: typeof space === "string" ? space : undefined };
 }
 
 function mcpContract(era: "legacy" | "modern"): () => Promise<ContractTransport> {
   return async () => {
     const w = await contractWorld(`k${era[0] ?? ""}`);
     // The agent's home, registered for the world's space as setup does.
-    await grantHome(w.home, w.path, { instance: "contract-agent", space: w.space });
+    await grantHome(w.home, w.path, { instance: "contract-agent"});
     const context = bridgeContext({ instance: "contract-agent" });
     const principal = bridgePrincipal(context, w.service.ops.machine.id);
     const who = clientOf(context);
@@ -547,7 +530,7 @@ function mcpContract(era: "legacy" | "modern"): () => Promise<ContractTransport>
 function mcpGrant(era: "legacy" | "modern"): () => Promise<GrantTransport> {
   return async () => {
     const w = await contractWorld(`g${era[0] ?? ""}`);
-    const context = bridgeContext({ space: w.space, instance: "ungranted-agent" });
+    const context = bridgeContext({ instance: "ungranted-agent" });
     const session = await openMcp(w.home, w.path, context);
     const client = new Client(
       { name: "grant", version: "1.0.0" },

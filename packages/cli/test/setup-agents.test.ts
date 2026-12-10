@@ -1,5 +1,5 @@
 // `ttasks setup agents` through the CLI and a real service: the
-// preview names the served space and writes nothing, only the user applies and removes, the
+// preview writes nothing, only the user applies and removes, the
 // service keeps one agent-home row per home in its grants table and revokes it with the entry, and
 // the homes come back key for key. A real service in this process, the CLI in this process, fake
 // `claude` and `codex` commands (testkit) on a scratch PATH, scratch homes in a temporary folder.
@@ -28,7 +28,6 @@ let root: string;
 let home: string;
 let user: string;
 let fakes: FakeAgents;
-let space: string;
 let cleanup: () => void;
 
 beforeAll(async () => {
@@ -52,10 +51,6 @@ beforeAll(async () => {
       { name: "Mira", path: join(temp.root, "s", "mira"), ref_prefix: "M" },
       { timeoutMs: 120_000 },
     );
-    const listed = (await session.call("space/list", {}, { timeoutMs: 30_000 })) as {
-      spaces: { id: string }[];
-    };
-    space = listed.spaces[0]?.id ?? "";
   } finally {
     session.close();
   }
@@ -97,12 +92,12 @@ const run = (argv: string[], tty = true, env: Record<string, string> = {}) =>
 
 /** The live agent-home rows, as any CLI may read them. */
 async function rows(): Promise<
-  { grant: string; app: string; home: string; instance: string; spaces: string[] }[]
+  { grant: string; app: string; home: string; instance: string }[]
 > {
   const session = await classSession(home, service.endpoint.path, "cli-script");
   try {
     const result = (await session.call("setup/homes", {}, { timeoutMs: 30_000 })) as {
-      homes: { grant: string; app: string; home: string; instance: string; spaces: string[] }[];
+      homes: { grant: string; app: string; home: string; instance: string }[];
     };
     return result.homes;
   } finally {
@@ -119,7 +114,6 @@ describe("[A3.3.13.setup.cli] ttasks setup agents through the CLI and the servic
       const preview = await run(["setup", "agents", "--json"], false);
       expect(preview.code, preview.stderr).toBe(0);
       const planned = JSON.parse(preview.stdout) as {
-        space: string;
         plan: string;
         apply: string[];
         homes: {
@@ -129,18 +123,8 @@ describe("[A3.3.13.setup.cli] ttasks setup agents through the CLI and the servic
           change: { entry: { command: string; args: string[] }; diff: string[] };
         }[];
       };
-      expect(planned.space).toBe(space);
-      // The preview's exact apply: its plan and the space it resolved, by ID.
-      expect(planned.apply).toEqual([
-        CLI_NAME,
-        "setup",
-        "agents",
-        "--apply",
-        "--plan",
-        planned.plan,
-        "--space",
-        space,
-      ]);
+      // The preview's exact apply: its plan.
+      expect(planned.apply).toEqual([CLI_NAME, "setup", "agents", "--apply", "--plan", planned.plan]);
       expect(planned.homes.map((h) => [h.app, h.state]).sort()).toEqual([
         ["claude-code", "not_registered"],
         ["codex", "not_registered"],
@@ -148,7 +132,7 @@ describe("[A3.3.13.setup.cli] ttasks setup agents through the CLI and the servic
       for (const h of planned.homes) {
         expect(h.sha256).toMatch(/^[0-9a-f]{64}$/u);
         expect(h.change.entry.command).toBe(join(home, "bin", windows ? "ttasks.exe" : "ttasks"));
-        expect(h.change.entry.args).toContain(space);
+        expect(h.change.entry.args).not.toContain("--space");
       }
       const text = await run(["setup", "agents"], false);
       expect(text.code).toBe(0);
@@ -196,9 +180,9 @@ describe("[A3.3.13.setup.cli] ttasks setup agents through the CLI and the servic
         (JSON.parse(applied.stdout) as { homes: { result: string }[] }).homes.map((h) => h.result),
       ).toEqual(["applied", "applied"]);
       const granted = await rows();
-      expect(granted.map((r) => [r.app, r.instance, r.spaces]).sort()).toEqual([
-        ["claude-code", "claude", [space]],
-        ["codex", "codex", [space]],
+      expect(granted.map((r) => [r.app, r.instance]).sort()).toEqual([
+        ["claude-code", "claude"],
+        ["codex", "codex"],
       ]);
       const status = await run(["setup", "agents", "--status", "--json"], false);
       const homes = (
@@ -309,7 +293,7 @@ describe("[A3.3.13.setup.cli] ttasks setup agents through the CLI and the servic
   );
 
   test(
-    "the service's rows: user-only, one live row per home, a served space only, bad input refused",
+    "the service's rows: user-only, one live row per home, bad input refused",
     async () => {
       const script = await classSession(home, service.endpoint.path, "cli-script");
       const person = await classSession(home, service.endpoint.path, "cli-interactive");
@@ -334,27 +318,26 @@ describe("[A3.3.13.setup.cli] ttasks setup agents through the CLI and the servic
           account: "x",
         };
         expect(
-          await failure(script.call("setup/home_grant", { ...row, space }, { timeoutMs: 30_000 })),
+          await failure(script.call("setup/home_grant", { ...row }, { timeoutMs: 30_000 })),
         ).toBe("forbidden");
-        const first = await grant({ ...row, space });
+        const first = await grant({ ...row });
         expect(first.created).toBe(true);
         // The same answer keeps the row; another one replaces it.
-        expect(await grant({ ...row, space })).toMatchObject({
+        expect(await grant({ ...row })).toMatchObject({
           created: false,
           grant: { grant: first.grant.grant },
         });
-        const second = await grant({ ...row, instance: "codex-y", space });
+        const second = await grant({ ...row, instance: "codex-y" });
         expect(second.created).toBe(true);
         expect((await rows()).map((r) => [r.grant, r.instance])).toEqual([
           [second.grant.grant, "codex-y"],
         ]);
         for (const bad of [
-          { ...row, app: "cursor", space },
-          { ...row, instance: "Not An ID", space },
-          { ...row, account: "x\ny", space },
-          { ...row, account: "x".repeat(65), space },
-          { ...row, account: 7, space },
-          { ...row, space: "sp_00000000000000000000000000" },
+          { ...row, app: "cursor" },
+          { ...row, instance: "Not An ID" },
+          { ...row, account: "x\ny" },
+          { ...row, account: "x".repeat(65) },
+          { ...row, account: 7 },
         ]) {
           expect(await failure(grant(bad))).not.toBe("none");
         }
@@ -372,7 +355,7 @@ describe("[A3.3.13.setup.cli] ttasks setup agents through the CLI and the servic
         ).toEqual({ revoked: 1 });
         expect(await rows()).toEqual([]);
         // An instance without an account label (machine.toml's `account` is optional) is a row too.
-        const unlabelled = await grant({ ...row, account: "", space });
+        const unlabelled = await grant({ ...row, account: "" });
         expect(unlabelled.created).toBe(true);
         expect(
           await person.call(
@@ -402,36 +385,29 @@ describe("[A3.3.13.setup.cli] ttasks setup agents through the CLI and the servic
   });
 
   test(
-    "--space names the space, and the printed apply keeps the preview's selection",
+    "with two spaces and no default it plans and applies all the same, and the printed apply keeps the preview's selection",
     async () => {
       const session = await classSession(home, service.endpoint.path, "cli-interactive");
-      let listed: { spaces: { id: string; name: string }[] };
       try {
         await session.call(
           "space/create",
           { name: "Ostra", path: join(root, "s", "ostra"), ref_prefix: "O" },
           { timeoutMs: 120_000 },
         );
-        listed = (await session.call("space/list", {}, { timeoutMs: 30_000 })) as typeof listed;
       } finally {
         session.close();
       }
-      const other = listed.spaces.find((s) => s.name === "Ostra")?.id ?? "";
-      expect(other).not.toBe(space);
       const before = read();
 
-      const argv = ["setup", "agents", "--instance", "codex", "--space", "Ostra"];
+      const argv = ["setup", "agents", "--instance", "codex"];
       const preview = await run([...argv, "--json"], false);
       expect(preview.code, preview.stderr).toBe(0);
       const planned = JSON.parse(preview.stdout) as {
-        space: string;
         plan: string;
         apply: string[];
-        homes: { app: string; change: { entry: { args: string[] } } }[];
+        homes: { app: string }[];
       };
-      expect(planned.space).toBe(other);
       expect(planned.homes.map((h) => h.app)).toEqual(["codex"]);
-      expect(planned.homes[0]?.change.entry.args).toContain(other);
       expect(planned.apply).toEqual([
         CLI_NAME,
         "setup",
@@ -441,18 +417,12 @@ describe("[A3.3.13.setup.cli] ttasks setup agents through the CLI and the servic
         planned.plan,
         "--instance",
         "codex",
-        "--space",
-        other,
       ]);
       expect((await run(argv, false)).stdout).toContain(`run: ${planned.apply.join(" ")}`);
-      // Two served spaces and no default: without --space nothing is planned.
-      expect((await run(["setup", "agents", "--json"], false)).code).not.toBe(0);
 
       const applied = await run([...planned.apply.slice(1), "--json"]);
       expect(applied.code, applied.stdout + applied.stderr).toBe(0);
-      expect((await rows()).map((r) => [r.app, r.instance, r.spaces])).toEqual([
-        ["codex", "codex", [other]],
-      ]);
+      expect((await rows()).map((r) => [r.app, r.instance])).toEqual([["codex", "codex"]]);
       const removed = await run(["setup", "agents", "--remove", "--json"]);
       expect(removed.code, removed.stdout).toBe(0);
       expect(await rows()).toEqual([]);
@@ -472,7 +442,7 @@ describe("[A3.3.13.setup.free-instance] setup proposes a free instance, and name
     try {
       const made = (await person.call(
         "setup/home_grant",
-        { app: "codex", home: of, instance, account: "", space },
+        { app: "codex", home: of, instance, account: "" },
         { timeoutMs: 30_000 },
       )) as { grant: { grant: string } };
       return async () => {
@@ -498,7 +468,7 @@ describe("[A3.3.13.setup.free-instance] setup proposes a free instance, and name
       const before = read();
       const revoke = await foreignRow("codex");
       try {
-        const preview = await run(["setup", "agents", "--space", space, "--json"], false);
+        const preview = await run(["setup", "agents", "--json"], false);
         expect(preview.code, preview.stderr).toBe(0);
         const planned = JSON.parse(preview.stdout) as {
           apply: string[];
@@ -514,7 +484,7 @@ describe("[A3.3.13.setup.free-instance] setup proposes a free instance, and name
         expect(codex?.change.entry.args).toEqual(expect.arrayContaining(["--instance", "codex-2"]));
         // --instance selects by the instance the preview shows.
         const selected = await run(
-          ["setup", "agents", "--space", space, "--instance", "codex-2", "--json"],
+          ["setup", "agents", "--instance", "codex-2", "--json"],
           false,
         );
         expect(
@@ -530,7 +500,7 @@ describe("[A3.3.13.setup.free-instance] setup proposes a free instance, and name
         ]);
         // Registered, the home keeps its instance: setup's record names it from now on.
         const again = JSON.parse(
-          (await run(["setup", "agents", "--space", space, "--json"], false)).stdout,
+          (await run(["setup", "agents", "--json"], false)).stdout,
         ) as { homes: { app: string; instance: string; state: string }[] };
         expect(again.homes.find((h) => h.app === "codex")).toMatchObject({
           instance: "codex-2",
@@ -555,7 +525,7 @@ describe("[A3.3.13.setup.free-instance] setup proposes a free instance, and name
       const revoke = await foreignRow("codex-7", join(user, ".codex"));
       try {
         const preview = await run(
-          ["setup", "agents", "--app", "codex", "--space", space, "--json"],
+          ["setup", "agents", "--app", "codex", "--json"],
           false,
         );
         expect(preview.code, preview.stderr).toBe(0);
@@ -593,7 +563,7 @@ describe("[A3.3.13.setup.free-instance] setup proposes a free instance, and name
       );
       const revoke = await foreignRow("codex-mine");
       try {
-        const argv = ["setup", "agents", "--app", "codex", "--space", space];
+        const argv = ["setup", "agents", "--app", "codex"];
         const preview = await run([...argv, "--json"], false);
         expect(preview.code, preview.stderr).toBe(0);
         const planned = JSON.parse(preview.stdout) as {
@@ -629,7 +599,7 @@ describe("[A3.3.13.setup.free-instance] setup proposes a free instance, and name
       writeFileSync(claudeFile, JSON.stringify(handMade, null, 2));
       try {
         const preview = await run(
-          ["setup", "agents", "--app", "claude-code", "--space", space],
+          ["setup", "agents", "--app", "claude-code"],
           false,
         );
         expect(preview.code, preview.stderr).toBe(0);
@@ -651,7 +621,7 @@ describe("[A3.3.13.setup.free-instance] setup proposes a free instance, and name
     "setup's own record unreadable: remove turns every home's access off by its row, says where the record is, and changes no file",
     async () => {
       const before = read();
-      const shown = await run(["setup", "agents", "--space", space, "--json"], false);
+      const shown = await run(["setup", "agents", "--json"], false);
       expect(shown.code, shown.stdout + shown.stderr).toBe(0);
       const planned = JSON.parse(shown.stdout) as {
         apply: string[];
@@ -711,7 +681,7 @@ describe("[A3.3.13.setup.home-files] ttasks setup agents with Claude Code's two 
           }[];
         }
         const preview = async () => {
-          const ran = await run([...claude, "--space", space, "--json"], false);
+          const ran = await run([...claude, "--json"], false);
           expect(ran.code, ran.stderr).toBe(0);
           return JSON.parse(ran.stdout) as Planned;
         };
@@ -763,7 +733,7 @@ describe("[A3.3.13.setup.home-files] A home is judged by its own records, and no
     async () => {
       const codexApply = (
         JSON.parse(
-          (await run(["setup", "agents", "--app", "codex", "--space", space, "--json"], false))
+          (await run(["setup", "agents", "--app", "codex", "--json"], false))
             .stdout,
         ) as { apply: string[] }
       ).apply;
@@ -836,7 +806,7 @@ describe("[A3.3.13.setup.home-files] ttasks setup agents cleans up by what it re
   }
   /** Turns Claude Code's default home on, each file that is there. */
   const claudeOn = async () => {
-    const planned = await run([...claude, "--space", space, "--json"], false);
+    const planned = await run([...claude, "--json"], false);
     const applied = await run((JSON.parse(planned.stdout) as { apply: string[] }).apply.slice(1));
     expect(applied.code, applied.stdout).toBe(0);
   };
@@ -883,7 +853,7 @@ describe("[A3.3.13.setup.home-files] ttasks setup agents cleans up by what it re
         writeFileSync(plain(), `${on},`);
         expect((await run([...claude, "--remove"])).code).toBe(10);
         const planned = await run(
-          ["setup", "agents", "--app", "codex", "--space", space, "--json"],
+          ["setup", "agents", "--app", "codex", "--json"],
           false,
         );
         const apply = (JSON.parse(planned.stdout) as { apply: string[] }).apply.slice(1);

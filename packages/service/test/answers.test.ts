@@ -50,7 +50,7 @@ async function refusal(op: string, input: Json, caller: Caller = AGENT): Promise
 }
 /** What an agent reads back from a tool. */
 async function tool(name: string, args: Json, ops: OpsHost = w.service.ops): Promise<string> {
-  const binding: Binding = { kind: "none", space: w.space, named: false };
+  const binding: Binding = { kind: "none", space: w.space };
   const result = await toolCaller({
     ops,
     context: { space: null },

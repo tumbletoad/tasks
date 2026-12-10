@@ -1037,7 +1037,7 @@ describe("[A3.3.6.mcp.skills] what a tree space's skills tell an agent is so", (
         });
         const ref = opened.names.get("t") ?? "";
         const launch = await w.launch(ref, { space: space.id });
-        const agent = await bridge(w, launchContext(space.id, launch));
+        const agent = await bridge(w, launchContext(launch));
         try {
           let sent = 0;
           const write = (op: string, input: Record<string, unknown>): Promise<string> => {

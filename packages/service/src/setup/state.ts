@@ -1,7 +1,6 @@
 // Setup's record of what it did in each agent home: `<state>/setup/agents.json`,
 // 0600 in a 0700 folder, replaced atomically. One record per settings file (Claude Code's default
-// folder has two): the app, the home and its file, the instance, account and space the entry
-// names, the entry TTasks writes there, what its write made beside it (the file, the servers'
+// folder has two): the app, the home and its file, the instance and account the entry names, the entry TTasks writes there, what its write made beside it (the file, the servers'
 // table, the bytes around the entry), and the agent-home grant. setupRecords reads it, saveRecord
 // and dropRecord put a record in its place.
 //
@@ -38,7 +37,6 @@ export interface HomeRecord {
   readonly is_default: boolean;
   readonly instance: string;
   readonly account: string;
-  readonly space: string;
   /**
    * `applying`: written before anything changes in the home. `applied`: the entry was found in
    * place, then the home got its access (`grant`). `removing`: setup decided to take it back (the
@@ -142,7 +140,6 @@ function isRecord(value: unknown): value is HomeRecord {
     typeof value["is_default"] === "boolean" &&
     text(value["instance"]) &&
     text(value["account"]) &&
-    text(value["space"]) &&
     (value["grant"] === null || text(value["grant"])) &&
     text(value["at"]) &&
     (value["state"] === "applying" ||

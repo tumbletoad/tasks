@@ -15,24 +15,26 @@
 //   ttasks setup agents --status     each home, registered or not, and its agent-home row (reads only)
 //   ttasks setup agents print --app <name>
 //                                   the entry and the file it belongs in, for an app setup does not
-//                                   manage or a managed file: a hand-made entry, which
-//                                   names the machine's default space, the one such an entry may
-//                                   use. Writes nothing
+//                                   manage or a managed file: a hand-made entry, which works in the
+//                                   machine's default space. Writes nothing
 //   ttasks setup agents print-block --for claude|agents
 //                                   the instruction block and the file it belongs in, for a managed
 //                                   file's source or an app setup does not write. Reads no
 //                                   home and writes nothing
 //   [--app claude-code,codex,claude-desktop,codex-app,t3] [--instance <id>] [--home <folder>]
-//   [--parts mcp,approve-tools,block] [--space <id or name>] [--json]
+//   [--parts mcp,approve-tools,block] [--json]
+//
+// Turning an app on covers every space: an agent Open starts works in its task's space, and any
+// other in the default space.
 //
 // `block` (setup/block.ts) is the optional instruction block in each Claude Code and Codex
 // home's instruction file: the preview shows its unified diff, apply writes exactly that, and
-// remove takes back only a block that is still exactly setup's. It names no space and needs no
-// service, so a plan of only that part asks the service nothing.
+// remove takes back only a block that is still exactly setup's. It needs no service, so a plan of
+// only that part asks the service nothing.
 //
 // The CLI changes the homes itself, in the person's session and environment, so the apps' commands
 // are the ones on the person's PATH (setup/agents.ts in @ttasks/service). The service keeps the
-// agent-home rows of the grants table (hub/agent-homes.ts) and says which spaces it serves. Apply
+// agent-home rows of the grants table (hub/agent-homes.ts). Apply
 // and remove run only for a person at a terminal: a script or an agent is refused before anything
 // is read or written, and the service checks the class again for every row.
 //
@@ -159,7 +161,6 @@ interface Parsed {
 /** A plan token: the preview's digest (planToken). */
 const PLAN = /^[0-9a-f]{16}$/u;
 
-/** `--space` is a global option (args.ts): `globals.space` carries it here. */
 function parse(input: readonly string[]): Parsed {
   let mode: Mode | undefined;
   let args = input;
@@ -285,7 +286,8 @@ const REASON: Readonly<Record<OutcomeReason, string>> = {
   access_unknown: `${PRODUCT_NAME}'s service did not say whether its access is on, so nothing that needs it was done: run this again while the service runs`,
   older: `its entry runs ${PRODUCT_NAME} where it was installed before, which is still there: apply writes it again with the command installed now`,
   no_program: "its entry names no program, so its tools do not start",
-  unbound: `its entry names another instance or space than the home's access, so its tools do not start: ${CLI_NAME} setup agents --remove takes it out`,
+  unbound: `its entry's arguments are not the home's access, so its tools do not start: ${CLI_NAME} setup agents --remove takes it out`,
+  outdated: `its entry was written by an older ${PRODUCT_NAME} and does not start: apply writes it again`,
   ambiguous: `there are several Claude Desktop configuration files: pass --home <folder> for the one the app uses`,
   edited: "the entry was changed after setup wrote it",
   interrupted: `an earlier setup did not finish there: the next ${CLI_NAME} setup agents --apply or --remove settles it first`,
@@ -300,7 +302,6 @@ const REASON: Readonly<Record<OutcomeReason, string>> = {
   changed_meanwhile: "its file changed while setup was working",
   unexpected_entry: "the entry is not there as setup wrote it",
   busy: "Claude Code kept its settings file locked while setup waited: try again in a moment",
-  other_space: `it names another space: run ${CLI_NAME} setup agents --remove first`,
   grant_failed: `${PRODUCT_NAME}'s service did not confirm that it gave it access`,
   instance_taken: `another agent home is registered as this instance: run ${CLI_NAME} setup agents again for a free one, or give this home an instance of its own in machine.toml`,
   record_unreadable: `${PRODUCT_NAME} cannot read its own record of the agent homes, so it changes no file there: ${CLI_NAME} setup agents --remove still turns access off`,
@@ -420,7 +421,7 @@ const viewJson = (view: HomeView) => ({
   state: view.state,
   ...(view.refusal === undefined ? {} : { reason: view.refusal }),
   sha256: view.sha256,
-  ...(view.record === undefined ? {} : { space: view.record.space, grant: view.record.grant }),
+  ...(view.record === undefined ? {} : { grant: view.record.grant }),
 });
 
 const outcomeJson = (outcome: Outcome) => ({
@@ -436,60 +437,11 @@ const outcomeJson = (outcome: Outcome) => ({
   ...(outcome.record === undefined ? {} : { record: outcome.record }),
 });
 
-interface SpaceRow {
-  readonly id?: string;
-  readonly name?: string;
-  readonly state?: string;
-}
-
-/**
- * The space each new entry names: `--space` (an ID or a name), else the
- * machine's default space (machine.toml's `[service] default_space`) when the service serves it,
- * else the one space the service serves.
- */
-async function pickSpace(
-  call: Call,
-  wanted: string | undefined,
-  machineDefault: string | undefined,
-): Promise<string> {
-  const listed = (await call("space/list", {})) as { spaces?: SpaceRow[] };
-  const served = (listed.spaces ?? []).filter(
-    (s): s is SpaceRow & { id: string } => typeof s.id === "string" && s.state !== "closed",
-  );
-  const byDefault = served.filter((s) => s.id === machineDefault);
-  const found =
-    wanted !== undefined
-      ? served.filter((s) => s.id === wanted || s.name?.toLowerCase() === wanted.toLowerCase())
-      : byDefault.length > 0
-        ? byDefault
-        : served;
-  // Copies of one space share its ID, which is what an entry names: one space.
-  const ids = [...new Set(found.map((s) => s.id))];
-  const [only, other] = ids;
-  if (only !== undefined && other === undefined) return only;
-  throw new AppError({
-    code: "invalid_input",
-    message:
-      wanted !== undefined
-        ? found.length === 0
-          ? "The service serves no space by that ID or name."
-          : "Several spaces have that name."
-        : served.length === 0
-          ? "The service serves no space yet."
-          : "The service serves several spaces: name the one the agents use.",
-    hint:
-      served.length === 0
-        ? `Create one first: ${CLI_NAME} space create`
-        : `Pass --space <id or name>. ${CLI_NAME} space list shows them.`,
-    data: { issues: [{ path: "space", message: "Name one served space" }] },
-  });
-}
-
 /** What setup reads and runs on this machine, for `ttasks setup agents` and `ttasks doctor`. */
 export async function setupInputOf(
   io: Io,
   options: { readonly agents?: AgentsSetupOptions },
-): Promise<{ input: SetupInput; defaultSpace: string | undefined; root: string }> {
+): Promise<{ input: SetupInput; root: string }> {
   const facts = hostFacts(io.env, io.platform);
   const layout = resolveLayout(facts);
   const env = options.agents?.env ?? io.env;
@@ -523,7 +475,6 @@ export async function setupInputOf(
       run: (argv, childEnv) =>
         runCommand(options.agents?.resolve?.(argv) ?? argv, childEnv, userHome),
     },
-    defaultSpace: machine.service.defaultSpace,
     root: layout.root,
   };
 }
@@ -559,14 +510,13 @@ export async function agentsCommand(
         `${CLI_NAME} setup agents --apply needs --plan: run ${CLI_NAME} setup agents first and use the command it prints`,
       );
     }
-    const { input, defaultSpace } = await setupInputOf(io, options);
+    const { input } = await setupInputOf(io, options);
     const selected: Selected = (view) =>
       (parsed.apps === undefined ||
         parsed.apps.includes(view.home.app) ||
         view.home.hosts.some((h) => parsed.apps?.includes(h))) &&
       (parsed.instance === undefined || view.home.instance === parsed.instance) &&
       (parsed.home === undefined || samePath(input.platform, view.home.home, parsed.home));
-    const spaceOf = () => pickSpace(call, globals.space, defaultSpace);
     const mcp = parsed.parts.includes("mcp");
     const block = parsed.parts.includes("block");
     // The service's rows matter only for the entries: a plan of only the block asks it nothing.
@@ -576,24 +526,11 @@ export async function agentsCommand(
       case "status":
         return await status(io, globals, await withRows(input, call), selected);
       case "preview":
-        return await preview(io, globals, await rowsOf(), selected, parsed, spaceOf);
+        return await preview(io, globals, await rowsOf(), selected, parsed);
       case "print-block":
         return printBlock(io, globals, input, parsed.for ?? "claude");
       case "print":
-        // A printed entry is a hand-made one, which may use the machine's default space only.
-        if (globals.space !== undefined) {
-          throw new UsageError(
-            "print takes no --space: an entry added by hand uses the machine's default space",
-          );
-        }
-        return printCommand(
-          io,
-          globals,
-          input,
-          parsed.apps?.[0] as PrintApp,
-          await printSpace(call, defaultSpace),
-          parsed.home,
-        );
+        return printCommand(io, globals, input, parsed.apps?.[0] as PrintApp, parsed.home);
       case "apply": {
         const access = rowAccess(rowCall(call));
         const { outcomes, notes, blocks } = await withSetupLock(input.stateDir, async () => {
@@ -601,16 +538,14 @@ export async function agentsCommand(
           // this apply was asked about, as a note for any other.
           const settled = mcp ? await settleHomes(await rowsOf(), access) : [];
           // The preview again, under the lock: apply goes on only when it is the plan the
-          // person saw (`--plan`), whatever changed in the homes, machine.toml or the spaces.
+          // person saw (`--plan`), whatever changed in the homes or machine.toml.
           const rowed = await rowsOf();
           const all = (await survey(rowed)).filter(selected);
           const views = mcp ? all.filter(turnsOn) : [];
-          const space = needsSpace(views) ? await spaceOf() : "";
-          const items = planOf(rowed, views, space);
+          const items = planOf(rowed, views);
           const planned = block ? await blockPlan(input, all, selected) : undefined;
           const token = planToken(
             rowed,
-            space,
             items,
             planned === undefined ? undefined : blockCanonical(planned),
           );
@@ -627,7 +562,7 @@ export async function agentsCommand(
           }
           const done: Outcome[] = settled.filter((o) => selected(o));
           for (const files of homeGroups(input.platform, items, (i) => i.view.home)) {
-            done.push(...(await applyFiles(rowed, files, space, access)));
+            done.push(...(await applyFiles(rowed, files, access)));
           }
           return {
             outcomes: done,
@@ -796,11 +731,10 @@ async function withRows(input: SetupInput, call: Call): Promise<SetupInput> {
   }
   const rows = (Array.isArray(listed) ? (listed as unknown[]) : []).flatMap((row) => {
     if (typeof row !== "object" || row === null) return [];
-    const { app, home, instance, grant, account, spaces } = row as Record<string, unknown>;
+    const { app, home, instance, grant, account } = row as Record<string, unknown>;
     if (typeof app !== "string" || typeof home !== "string" || typeof instance !== "string") {
       return [];
     }
-    const space: unknown = Array.isArray(spaces) ? (spaces as unknown[])[0] : undefined;
     return [
       {
         app,
@@ -808,21 +742,10 @@ async function withRows(input: SetupInput, call: Call): Promise<SetupInput> {
         instance,
         ...(typeof grant === "string" ? { grant } : {}),
         ...(typeof account === "string" ? { account } : {}),
-        ...(typeof space === "string" ? { space } : {}),
       },
     ];
   });
-  // The spaces the service serves: access for a closed one is not offered.
-  let served: string[] | undefined;
-  try {
-    const spaces = ((await call("space/list", {}))["spaces"] ?? []) as SpaceRow[];
-    served = spaces.flatMap((s) =>
-      typeof s.id === "string" && s.state !== "closed" ? [s.id] : [],
-    );
-  } catch {
-    served = undefined;
-  }
-  return { ...input, rows, ...(served === undefined ? {} : { served }) };
+  return { ...input, rows };
 }
 
 /** Whether `--app`, `--instance` and `--home` select a home. */
@@ -846,10 +769,6 @@ const rowCall =
     }
   };
 
-/** Whether apply registers a home set up nowhere yet, so it needs the space its entries name. */
-const needsSpace = (views: readonly HomeView[]): boolean =>
-  views.some((view) => view.state === "not_registered" && view.home.space === undefined);
-
 /** A home that can be turned on: not one listed only for its live row, which is turned off only. */
 const turnsOn = (view: HomeView): boolean => view.home.rowOnly !== true;
 
@@ -860,8 +779,8 @@ const latest = (views: readonly HomeView[]): string =>
 /** Whether apply has anything to do: a file it turns on, or a registered one whose row it renews. */
 const applies = (input: SetupInput, items: readonly PlanItem[]): boolean =>
   items.some(({ view, change }) => {
-    const answer = toolsOf(input, view, "", typeof change === "string" ? change : undefined);
-    return answer.on !== undefined || renews(input, view, "");
+    const answer = toolsOf(input, view, typeof change === "string" ? change : undefined);
+    return answer.on !== undefined || renews(input, view);
   });
 
 /**
@@ -916,7 +835,7 @@ async function status(
   // One snapshot of the rows for every home: its answer and its row say the same.
   const homes = homeGroups(input.platform, (await survey(input)).filter(selected), (v) => v.home);
   // The plan's refusals too: several Claude Desktop files are one the person picks (--home).
-  const items = planOf(input, homes.flat(), "");
+  const items = planOf(input, homes.flat());
   const refusal = (view: HomeView) => {
     const change = items.find((i) => i.view === view)?.change;
     return typeof change === "string" ? change : undefined;
@@ -925,7 +844,7 @@ async function status(
   const rowOf = (view: HomeView) =>
     rows?.find((r) => r.app === view.home.app && samePath(input.platform, r.home, view.home.home));
   const answers = homes.map((views) =>
-    views.map((view) => ({ view, answer: toolsOf(input, view, "", refusal(view)) })),
+    views.map((view) => ({ view, answer: toolsOf(input, view, refusal(view)) })),
   );
   // What each home's app reported: installed, its version and its login, by the home's first file.
   const ready = await homesReadiness(
@@ -964,8 +883,6 @@ async function status(
     const [first] = files;
     if (first === undefined) continue;
     const row = rowOf(first.view);
-    const record = files.find(({ view }) => view.record !== undefined)?.view.record;
-    const space = record === undefined ? "" : `, space ${record.space}`;
     const grant =
       rows === undefined
         ? ""
@@ -977,12 +894,12 @@ async function status(
     const said = ready[i];
     if (said !== undefined) io.stdout(`  ${readinessText(said)}\n`);
     if (files.length === 1) {
-      io.stdout(`  ${toolsLine(first.view, first.answer, live)}${space}${grant}\n`);
+      io.stdout(`  ${toolsLine(first.view, first.answer, live)}${grant}\n`);
       continue;
     }
     const home = homeAnswer(files.map(({ view, answer }) => ({ file: view.home.file, answer })));
     io.stdout(
-      `  tools ${home.status === "on" ? "on" : home.status === "unknown" ? "not known" : "off"}${space}${grant}\n`,
+      `  tools ${home.status === "on" ? "on" : home.status === "unknown" ? "not known" : "off"}${grant}\n`,
     );
     for (const { view, answer } of files) {
       io.stdout(`  ${view.home.file}: ${toolsLine(view, answer, live)}\n`);
@@ -1017,28 +934,19 @@ async function preview(
   input: SetupInput,
   selected: Selected,
   parsed: Parsed,
-  spaceOf: () => Promise<string>,
 ): Promise<number> {
   const all = (await survey(input)).filter(selected);
   const mcp = parsed.parts.includes("mcp");
   const views = mcp ? all.filter(turnsOn) : [];
-  const registers = needsSpace(views);
   const blocks = parsed.parts.includes("block") ? await blockPlan(input, all, selected) : undefined;
   const blockChanges = (blocks ?? []).filter((b) => typeof b.change === "object").length;
-  const anything = applies(input, planOf(input, views, "")) || blockChanges > 0;
-  // The space each new entry names comes from the service, which keeps the rows apply makes.
-  const space = registers ? await spaceOf() : "";
-  const items = planOf(input, views, space);
+  const items = planOf(input, views);
+  const anything = applies(input, items) || blockChanges > 0;
   const answerOf = (view: HomeView, change: PlanItem["change"]) =>
-    toolsOf(input, view, space, typeof change === "string" ? change : undefined);
-  const plan = planToken(
-    input,
-    space,
-    items,
-    blocks === undefined ? undefined : blockCanonical(blocks),
-  );
+    toolsOf(input, view, typeof change === "string" ? change : undefined);
+  const plan = planToken(input, items, blocks === undefined ? undefined : blockCanonical(blocks));
   const delegated = parsed.parts.includes("approve-tools") ? approvals(all, io.platform) : [];
-  // The exact apply of this preview: the same selection, parts and space, and the plan's token.
+  // The exact apply of this preview: the same selection and parts, and the plan's token.
   const parts = parsed.parts.filter((p) => p !== "approve-tools");
   const apply = [
     CLI_NAME,
@@ -1051,14 +959,11 @@ async function preview(
     ...(parsed.instance === undefined ? [] : ["--instance", parsed.instance]),
     ...(parsed.home === undefined ? [] : ["--home", parsed.home]),
     ...(parts.length === 1 && parts[0] === "mcp" ? [] : ["--parts", parts.join(",")]),
-    // The space by its ID, which the preview resolved: the same space, and safe in any shell.
-    ...(registers ? ["--space", space] : []),
   ];
   if (globals.json) {
     io.stdout(
       `${JSON.stringify({
         mode: "preview",
-        ...(registers ? { space } : {}),
         ...(anything ? { plan, apply } : {}),
         ...(blocks === undefined ? {} : { blocks: blocks.map(blockItemJson) }),
         // Every change says the access it leaves: each turn-on ends with the home's access on.
@@ -1165,7 +1070,7 @@ async function preview(
   // with the apply's words.
   const line =
     shellLine(io.platform, apply) ??
-    `this command again with --apply --plan ${plan}${registers ? ` --space ${space}` : ""} in place of --preview`;
+    `this command again with --apply --plan ${plan} in place of --preview`;
   io.stdout(
     !anything
       ? "Nothing was changed.\n"
@@ -1356,43 +1261,15 @@ function printBlock(io: Io, globals: Globals, input: SetupInput, kind: BlockFor)
   return 0;
 }
 
-/**
- * The space a printed entry names: the one the grant gate lets a hand-made entry use, the
- * configured default, else the one space the service serves.
- */
-async function printSpace(call: Call, machineDefault: string | undefined): Promise<string> {
-  if (machineDefault !== undefined) return machineDefault;
-  const listed = (await call("space/list", {})) as { spaces?: SpaceRow[] };
-  // Copies of one space share its ID, which is what an entry names: one space.
-  const ids = new Set(
-    (listed.spaces ?? []).flatMap((s) => (s.state !== "closed" && s.id ? [s.id] : [])),
-  );
-  const [only] = ids;
-  if (only !== undefined && ids.size === 1) return only;
-  throw new AppError({
-    code: "invalid_input",
-    message:
-      ids.size === 0
-        ? "The service serves no space yet."
-        : "The service serves several spaces and the machine has no default space.",
-    hint:
-      ids.size === 0
-        ? `Create one first: ${CLI_NAME} space create`
-        : `Set the default space the entry is for: ${CLI_NAME} space use <id or name>`,
-    data: { issues: [{ path: "space", message: "Set a default space" }] },
-  });
-}
-
 /** `print --app <name>`: the entry and where it goes. Reads no home and writes nothing. */
 function printCommand(
   io: Io,
   globals: Globals,
   input: SetupInput,
   app: PrintApp,
-  space: string,
   home: string | undefined,
 ): number {
-  const snippet = snippetFor(input, app, space, home);
+  const snippet = snippetFor(input, app, home);
   if (globals.json) {
     io.stdout(`${JSON.stringify(snippet)}\n`);
     return 0;

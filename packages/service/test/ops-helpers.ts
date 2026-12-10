@@ -54,10 +54,9 @@ export function errorOf(error: unknown): ErrorBody {
   return error.data as ErrorBody;
 }
 
-/** An agent home to register: its instance and the space its entry names. */
+/** An agent home to register: its instance. */
 export interface HomeRow {
   readonly instance: string;
-  readonly space: string;
   /** The account label; default none. Another label replaces the home's row. */
   readonly account?: string;
 }
@@ -73,9 +72,9 @@ export const agentHomeOf = (home: string, instance: string): { app: string; home
 });
 
 /**
- * Registers an agent home for a space as `ttasks setup agents --apply` does, through the user's
- * `setup/home_grant`: one live agent-home row of the instance naming the space, so its
- * MCP connections pass the grant gate. The home is the instance's (`agentHomeOf`), so granting the
+ * Registers an agent home as `ttasks setup agents --apply` does, through the user's
+ * `setup/home_grant`: one live agent-home row of the instance, so its MCP connections pass the
+ * grant gate. The home is the instance's (`agentHomeOf`), so granting the
  * instance again replaces its row. Returns the row's ID.
  */
 export async function grantHome(
@@ -94,7 +93,6 @@ export async function grantHome(
         home: agent.home,
         instance: row.instance,
         account: row.account ?? "",
-        space: row.space,
       },
       { timeoutMs: 60_000 },
     )) as { grant: { grant: string } };

@@ -863,9 +863,9 @@ describe("[A4.5.routes.service] Open and Copy through the service: golden argv, 
   );
 });
 
-describe("[A3.3.7.grant.space] Open says at the click when its agent's home is registered for another space", () => {
+describe("[A3.3.7.grant.space] Open says at the click when its agent app works only in the default space", () => {
   test(
-    "refused before anything is saved or started, naming the space it works in; a home of no row is not, and registered for the space it opens",
+    "an app opened by a link is refused outside the default space before anything is saved or started, naming the default; an app Open starts in a terminal works in every space",
     { timeout: 300_000 },
     async () => {
       const r = await rig("home-space");
@@ -877,25 +877,21 @@ describe("[A3.3.7.grant.space] Open says at the click when its agent's home is r
           { timeoutMs: 60_000 },
         )) as { space: { id: string } }
       ).space.id;
-      const register = (space: string) =>
-        r.user.call(
-          "setup/home_grant",
-          { app: "codex", home: r.codexHome, instance: "codex-home", account: "", space },
-          { timeoutMs: 60_000 },
-        );
+      const use = (space: string) => r.user.call("space/use", { space }, { timeoutMs: 60_000 });
+      await use(life);
       const spawns = opened.length;
-      await register(life);
       let refused;
       try {
-        await open(r, { task: task.ref, instance: "codex", text: "Fixture words." });
+        await open(r, { task: task.ref, instance: "claude-link", text: "Fixture words." });
       } catch (error) {
         refused = errorOf(error);
       }
       expect(refused).toMatchObject({
         code: "invalid_input",
-        message: `This agent app works in the space Life, so it could not use ${PRODUCT_NAME} in this one. Nothing was started.`,
-        hint: expect.stringContaining("Agent apps") as unknown,
-        data: { field: "instance", reason: "other_space", space: "Life" },
+        message:
+          "This agent app works only in your default space, Life, so it could not find this task here. Nothing was started.",
+        hint: expect.stringContaining("Claude Code, Codex or T3 Code") as unknown,
+        data: { field: "instance", reason: "default_space", space: "Life" },
       });
       // The refused click saved no words and started nothing.
       const digest = (await r.user.call(
@@ -905,17 +901,15 @@ describe("[A3.3.7.grant.space] Open says at the click when its agent's home is r
       )) as { task: { instructions: unknown[]; more: { instructions: number } } };
       expect(digest.task.instructions.length + digest.task.more.instructions).toBe(0);
       expect(opened.length).toBe(spawns);
-      // Claude Code's home never had a row: Open starts it, as before.
+      // Claude Code in a terminal works in the space of its task, whatever the default.
       expect((await open(r, { task: task.ref, instance: "claude" })).result.launch.route).toBe(
         "terminal",
       );
-      // Registered for this space, Codex opens.
-      await register(r.lab.spaceId);
-      const { result } = await open(r, { task: task.ref, instance: "codex" });
-      expect(result.launch.route).toBe("terminal");
-      for (const name of ["claude", "codex"]) {
-        expect((await reportAt(r.report(name))).argv.length, name).toBeGreaterThan(0);
-      }
+      expect((await reportAt(r.report("claude"))).argv.length).toBeGreaterThan(0);
+      // In the default space, the link opens.
+      await use(r.lab.spaceId);
+      const { result } = await open(r, { task: task.ref, instance: "claude-link" });
+      expect(result.launch.route).toBe("link");
     },
   );
 });

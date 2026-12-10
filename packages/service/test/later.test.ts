@@ -33,7 +33,7 @@ const PERSON: Caller = { class: "cli-interactive", env: {} };
 
 /** What an agent reads back from a tool, as a bridge of no launch in the world's space. */
 async function tool(name: string, args: Json): Promise<string> {
-  const binding: Binding = { kind: "none", space: w.space, named: false };
+  const binding: Binding = { kind: "none", space: w.space };
   const result = await toolCaller({
     ops: w.service.ops,
     context: { space: null },

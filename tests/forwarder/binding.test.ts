@@ -30,11 +30,9 @@ describe("[A3.3.7.binding.bridge-process] a launched agent's bridge is its sessi
       // registration is there again the moment the service listens after its restart.
       const lab = await ShimLab.create("bind-bridge", { http: true });
       labs.push(lab);
-      // The entry's agent home, registered for the space as setup does.
+      // The entry's agent home, registered as setup does.
       await grantHome(lab.home, lab.service?.endpoint.path ?? "", {
-        instance: "fixture-agent",
-        space: lab.spaceId,
-      });
+        instance: "fixture-agent" });
       const intent = await lab.launch(lab.plan());
       // The agent runs: its shim reported its start.
       await lab.waitIntent(intent.id, (i) => i.evidence.pid !== undefined, "the agent's start");
@@ -43,14 +41,7 @@ describe("[A3.3.7.binding.bridge-process] a launched agent's bridge is its sessi
 
       // As the agent app starts it: the entry setup wrote for the launch's home, and the agent's
       // environment with the ticket.
-      const command = forwarderCommand([
-        "--space",
-        lab.spaceId,
-        "--instance",
-        "fixture-agent",
-        "--app",
-        "codex",
-      ]);
+      const command = forwarderCommand(["--instance", "fixture-agent", "--app", "codex"]);
       const bridge = new Bridge(
         procs.spawn(
           command.file,

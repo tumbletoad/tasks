@@ -23,7 +23,6 @@ import { join } from "node:path";
 const CONTENT = parseOffline(readFileSync(SOURCE_LIB, "utf8")) as OfflineContent;
 
 const BASE: BaseContext = {
-  space: "sp_test",
   instance: "inst",
   app: "app",
   cwd: "/work",

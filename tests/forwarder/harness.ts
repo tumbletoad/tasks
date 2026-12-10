@@ -189,7 +189,7 @@ export function forwarderCommand(args: readonly string[]): { file: string; args:
   return { file: process.execPath, args: [NODE_BRIDGE, ...args] };
 }
 
-export const DEFAULT_ARGS = ["--space", "sp_test", "--instance", "test-agent", "--app", "test"];
+export const DEFAULT_ARGS = ["--instance", "test-agent", "--app", "test"];
 
 /** Starts, tracks and stops processes. Every process it started is stopped by `stopAll`. */
 export class Procs {

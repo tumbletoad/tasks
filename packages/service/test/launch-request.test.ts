@@ -164,8 +164,7 @@ async function rig(label: string): Promise<Rig> {
   const user = await classSession(lab.home, lab.running.endpoint.path, "cli-interactive");
   sessions.push(user);
   await grantHome(lab.home, lab.running.endpoint.path, {
-    instance: "app-agent",
-    space: lab.spaceId,
+    instance: "app-agent"
   });
   return { lab, user, report: (name) => reportOf(lab.root, name), release };
 }
@@ -262,7 +261,7 @@ async function mcpAgent(r: Rig, cwd: string) {
   const served = { service: r.lab.running, home: r.lab.home, path: r.lab.running.endpoint.path };
   const agent = await bridge(
     served,
-    bridgeContext({ space: r.lab.spaceId, instance: "app-agent", cwd }),
+    bridgeContext({ instance: "app-agent", cwd }),
   );
   return {
     getTask: (input: Record<string, unknown>) => agent.call("task.get", input),
@@ -736,7 +735,7 @@ describe("[A4.5.routes.request-task] the request is task data from the click: wh
       };
       const agent = await bridge(
         served,
-        bridgeContext({ space: r.lab.spaceId, instance: "app-agent", cwd: folder }),
+        bridgeContext({ instance: "app-agent", cwd: folder }),
       );
       // The person's request cannot be read once: the read fails after it found the launch.
       let failures = 1;

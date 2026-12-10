@@ -68,7 +68,7 @@ export const SLOTS: Record<"service" | "mcp", Command | undefined> = {
   mcp: (_io, _globals, args, options) => (options.mcp ?? runBridge)(args),
 };
 
-const MCP_USAGE = `${CLI_NAME} mcp takes only its own options, after mcp: ${CLI_NAME} mcp [--space <space-id>] [--instance <id>] [--app <name>]`;
+const MCP_USAGE = `${CLI_NAME} mcp takes only its own options, after mcp: ${CLI_NAME} mcp [--instance <id>] [--app <name>]`;
 
 function serviceLine(io: Io): string {
   try {

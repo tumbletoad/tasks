@@ -62,13 +62,17 @@ function effortWorld(space: TreeHost): EffortWorld {
   const host: OpsHost = space.host({
     now: () => Date.UTC(2026, 10, 23, 9, 0, 0),
     timeZone: () => "UTC",
-    homes: { may: (_, id) => id === space.spaceId, spaceOf: () => space.spaceId },
+    homes: {
+      may: (_, id) => id === space.spaceId,
+      spaceOf: () => space.spaceId,
+      machineDefault: () => space.spaceId,
+    },
   });
   const agent = toolCaller({
     ops: host,
-    context: { space: null, instance: "effort-agent", app: "test", env: {} },
+    context: { instance: "effort-agent", app: "test", env: {} },
     conn: 1,
-    binding: { kind: "none", space: space.spaceId, named: false },
+    binding: { kind: "none", space: space.spaceId },
   });
   let n = 0;
   const call = async (op: string, input: Json): Promise<Json> =>

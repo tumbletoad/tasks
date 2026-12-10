@@ -11,11 +11,12 @@
 //   none, and setup run after Open works.
 // - A shell sends its environment only: the value alone decides.
 // - A run's bridge presents the run's instance; no app is asked.
-// What a session may do is decided again at every call (`standing`), never who it is.
+// What a session may do is decided again at every call (`standing`), never who it is: its own
+// space, which the click or the run's start recorded, and nothing else.
 import { INSTANCE_ID, MANUAL_INSTANCE } from "@ttasks/launch";
 import type { Named, Live } from "../hub/named.ts";
 import type { HomeRows } from "../hub/home-rows.ts";
-import type { BoundBy, Decision, Presented, Session, SessionHome, Standing } from "../ops/index.ts";
+import type { BoundBy, Decision, Presented, Session, Standing } from "../ops/index.ts";
 import { anchorOf } from "../ops/binding.ts";
 
 /** What the rule reads, each a port so the bind, a shell call and the model test share it. */
@@ -26,8 +27,6 @@ export interface DecideSources {
   rows(app: string, home: string): HomeRows;
   /** Whether a run of `instance` may use `space` now: while it runs, its own space only. */
   runAllows(instance: string, space: string, run: string): boolean;
-  /** The space a hand-made entry may use: the machine's default, else the one space. */
-  machineDefault(): string | undefined;
 }
 
 const TICKET = "TTASKS_TICKET";
@@ -125,12 +124,13 @@ const heldElsewhere = (presented: Presented, session: Session): boolean =>
   presented.via === "bridge" && presented.held !== undefined && presented.held !== session.space;
 
 /**
- * What a session may do now. A terminal session may use a space its home's live row names, and a
- * bridge only while that row names the instance it bound with, so one connection never writes
- * under two actor names; a home that never had a row may use the machine's default as `manual`.
- * A run's session may use its space while the run runs, whatever rows its home has.
+ * What a session may do now: its own space only. A launch's session needs its home turned on: a
+ * terminal session the live row of its home, and a bridge the row that names the instance it bound
+ * with, so one connection never writes under two actor names. A home that never had a row (a
+ * hand-made entry) works as `manual`. A run's session may use its space while the run runs.
  */
-export function standing(sources: DecideSources, home: SessionHome): Standing {
+export function standing(sources: DecideSources, session: Session): Standing {
+  const home = session.home;
   if (home.of === "run") {
     return {
       kind: "read",
@@ -138,23 +138,16 @@ export function standing(sources: DecideSources, home: SessionHome): Standing {
       may: (space) => sources.runAllows(home.instance, space, home.run),
     };
   }
+  const own = (space: string) => space === session.space;
   const rows = rowsOf(sources, home);
   if (rows.kind === "failed") return { kind: "failed" };
   if (rows.rows.length === 0) {
     const instance = home.instance ?? MANUAL_INSTANCE;
-    return {
-      kind: "read",
-      instance,
-      may: (space) => instance === MANUAL_INSTANCE && space === sources.machineDefault(),
-    };
+    return { kind: "read", instance, may: (space) => instance === MANUAL_INSTANCE && own(space) };
   }
   const live = rows.rows.filter((row) => row.live);
   const bound = home.instance;
   const row = live.find((r) => bound === undefined || r.instance === bound);
   const instance = bound ?? row?.instance ?? rows.rows[0]?.instance ?? MANUAL_INSTANCE;
-  return {
-    kind: "read",
-    instance,
-    may: (space) => row?.spaces.includes(space) === true,
-  };
+  return { kind: "read", instance, may: (space) => row !== undefined && own(space) };
 }

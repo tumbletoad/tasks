@@ -52,11 +52,10 @@ beforeAll(async () => {
   await seed(shellWorld);
   await seed(toolWorld);
   await grantHome(toolWorld.home, toolWorld.path, {
-    instance: "test-agent",
-    space: toolWorld.space,
+    instance: "test-agent"
   });
   tools = new RawMcp(
-    await openMcp(toolWorld.home, toolWorld.path, bridgeContext({ space: toolWorld.space })),
+    await openMcp(toolWorld.home, toolWorld.path, bridgeContext()),
   );
   await tools.initialize();
 }, LONG);

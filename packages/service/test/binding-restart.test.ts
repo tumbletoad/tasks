@@ -26,14 +26,13 @@ async function launched(label: string) {
   const lab = await ShimLab.create(label, { http: true });
   labs.push(lab);
   await grantHome(lab.home, lab.running.endpoint.path, {
-    instance: "fixture-agent",
-    space: lab.spaceId,
+    instance: "fixture-agent"
   });
   const intent = await lab.launch(lab.plan());
   await lab.waitIntent(intent.id, (i) => i.evidence.pid !== undefined, "the agent's start");
   const ticket = lab.tickets.get(intent.id) ?? "";
   const served = () => ({ service: lab.running, home: lab.home, path: lab.running.endpoint.path });
-  const context = launchContext(lab.spaceId, { instance: "fixture-agent", app: "codex", ticket });
+  const context = launchContext({ instance: "fixture-agent", app: "codex", ticket });
   const file = join(lab.running.runtime.launch, intent.id, "launch.json");
   return { lab, intent, ticket, served, context, file };
 }

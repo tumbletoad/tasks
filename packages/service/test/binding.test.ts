@@ -37,7 +37,7 @@ beforeAll(async () => {
   // The agent homes of the connections of no launch, registered for Mira as setup does. Each world
   // launch registers its own.
   for (const instance of ["test-agent", "wire-agent"]) {
-    await grantHome(w.home, w.path, { instance, space: w.space });
+    await grantHome(w.home, w.path, { instance});
   }
 }, LONG);
 afterAll(async () => {
@@ -55,13 +55,13 @@ async function user(op: string, input: Json, space?: string): Promise<Json> {
   )) as Json;
 }
 
-/** A bridge of no launch: an entry for Mira of the `test-agent` home, with `extra` over it. */
+/** A bridge of no launch: an entry of the `test-agent` home, with `extra` over it. */
 const connect = (extra: JsonObject = {}): Promise<Agent<string>> =>
-  bridge(w, bridgeContext({ space: w.space, ...extra }));
+  bridge(w, bridgeContext(extra));
 
 /** The bridge a launched agent's app starts: the entry of the launch's home, with its ticket. */
 const launched = (launch: WorldLaunch, env: Json = {}, extra: JsonObject = {}) =>
-  bridge(w, { ...launchContext(w.space, launch, { env }), ...extra });
+  bridge(w, { ...launchContext(launch, { env }), ...extra });
 
 /** The session line of a connection's status: `Session: bound to M-1 …` or `Session: not bound …`. */
 const sessionLine = async (agent: Agent<string>): Promise<string> =>
@@ -240,7 +240,7 @@ describe("[A3.3.7.binding.ticket] a launched agent's bridge is its session by th
     async () => {
       const mark = readLog(w.home).length;
       const launch = await w.launch("M-3");
-      const other = await bridge(w, launchContext(w.space, launch, { present: "other-instance" }));
+      const other = await bridge(w, launchContext(launch, { present: "other-instance" }));
       expect(other.binding?.["state"]).toBe("unbound");
       await other.close();
       for (const extra of [
@@ -407,7 +407,7 @@ describe("[A3.3.7.binding.cli] an agent's shell is the session when a live value
       expect(await revokeHome(w.home, w.path, [row])).toBe(1);
       const refused = await sh.refusal("space.status");
       expect(refused.body).toMatchObject({ code: "forbidden", data: { rule: "grant" } });
-      await grantHome(w.home, w.path, { instance: launch.instance, space: w.space });
+      await grantHome(w.home, w.path, { instance: launch.instance});
       expect((await sh.call("space.status"))["session"]).toMatchObject({
         state: "bound",
         task: "M-3",
@@ -713,15 +713,25 @@ describe("[A3.3.7.binding.folder] a working folder, a hint or an argument never 
 
 describe("[A3.3.7.binding.space] one bridge process works in one space", () => {
   test(
-    "a session works in its launch's space whatever its entry or a call names; a space its bridge holds wins over a launch's, and is kept while denied or closed, never replaced",
+    "a session works in its launch's space whatever a call names; a space its bridge holds wins over a launch's, and is kept while denied or closed, never replaced",
     { timeout: LONG },
     async () => {
       const life = await w.other();
       await user("task.add", { tasks: [{ title: "Fixture life task" }], request_id: rid() }, life);
 
-      // An entry for Life presented by the agent of a launch in Mira: its session, in Mira.
+      const use = async (space: string): Promise<void> => {
+        const person = await classSession(w.home, w.path, "cli-interactive");
+        try {
+          await person.call("space/use", { space }, { timeoutMs: 60_000 });
+        } finally {
+          person.close();
+        }
+      };
+      await use(w.space);
+
+      // The agent of a launch in Mira: its session, in Mira, whatever a call of its shell names.
       const launch = await w.launch("M-2");
-      const agent = await launched(launch, {}, { space: life });
+      const agent = await launched(launch);
       expect(agent.binding).toEqual({ space: w.space, state: "bound" });
       expect(await agent.call("space.status")).toContain("Space: Mira (M)");
       await agent.close();
@@ -732,8 +742,8 @@ describe("[A3.3.7.binding.space] one bridge process works in one space", () => {
       });
       await sh.close();
 
-      // The same bridge process holds Life from an earlier bind: it stays there, no session. Its
-      // home may not use Life, and the refusal names the space it may use.
+      // The same bridge process holds Life from an earlier bind: it stays there, no session. Life
+      // is not the default, and the refusal names the space it may use.
       const held = await launched(launch, {}, { held_space: life });
       expect(held.binding).toEqual({ space: life, state: "unbound" });
       const denied = await held.refusal("space.status");
@@ -741,21 +751,26 @@ describe("[A3.3.7.binding.space] one bridge process works in one space", () => {
       expect(denied.text).toContain("It may use the space Mira now");
       await held.close();
 
-      // A connection that is no session, holding Life (its home registered for Life): once Life is
-      // closed, unavailable, never Mira.
-      await grantHome(w.home, w.path, { instance: "life-agent", space: life });
-      const pinned = await connect({ space: life, instance: "life-agent" });
-      expect(pinned.binding).toEqual({ space: life, state: "unbound" });
-      expect(await pinned.call("space.status")).toContain("Space: Life (L)");
-      const closer = await classSession(w.home, w.path, "cli-interactive");
+      // A connection that is no session, bound while Life was the default: once Life is closed,
+      // unavailable, never Mira.
+      await grantHome(w.home, w.path, { instance: "life-agent" });
+      await use(life);
+      const pinned = await connect({ instance: "life-agent" });
       try {
-        await closer.call("space/close", { space: life }, { timeoutMs: 60_000 });
+        expect(pinned.binding).toEqual({ space: life, state: "unbound" });
+        expect(await pinned.call("space.status")).toContain("Space: Life (L)");
+        const closer = await classSession(w.home, w.path, "cli-interactive");
+        try {
+          await closer.call("space/close", { space: life }, { timeoutMs: 60_000 });
+        } finally {
+          closer.close();
+        }
+        const unavailable = await pinned.refusal("space.status");
+        expect([unavailable.code, unavailable.reason]).toEqual(["space_unavailable", "not_served"]);
       } finally {
-        closer.close();
+        await use(w.space);
+        await pinned.close();
       }
-      const unavailable = await pinned.refusal("space.status");
-      expect([unavailable.code, unavailable.reason]).toEqual(["space_unavailable", "not_served"]);
-      await pinned.close();
     },
   );
 });

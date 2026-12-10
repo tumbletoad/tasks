@@ -1,10 +1,9 @@
 // The grant gate through real processes: the real hub (`ttasks serve` with its
 // UI listener, so the grants table is service.sqlite's) and real bridges started with the
-// arguments setup writes. An agent home registered for one space reaches it and is refused the
-// other, before and after the service restarts: the rows outlive the process and still decide, for
-// the bridges that reconnect and for new ones. Fixture text and temporary folders only.
+// arguments setup writes. A registered home works in the default space; a bridge keeps the space
+// it bound across a restart of the service, and a new bridge takes the default of then: the rows
+// outlive the process and still decide. Fixture text and temporary folders only.
 import { readFileSync } from "node:fs";
-import { PRODUCT_NAME } from "../../packages/brand/src/index.ts";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import { hubGrant, hubSpace, spaceOpen } from "../../packages/service/test/mcp-hub.ts";
@@ -29,13 +28,9 @@ afterEach(async () => {
   for (const home of homes.splice(0)) home.remove();
 });
 
-/**
- * The text form of the refusal for a bridge whose entry names a space its home may not use:
- * it names the space the home may use, and that the entry has to name it for a restart to move
- * the agent there.
- */
-const refused = (mira: string): string =>
-  `error forbidden: This agent is not registered for this space. It may use the space Mira now: ask the user to check that the agent's ${PRODUCT_NAME} entry names it (--space ${mira}), then to restart the agent app.`;
+/** The text form of the refusal for a bridge whose default space moved to Life since it bound. */
+const MOVED =
+  "error forbidden: This agent works in the default space, which is now another one. It may use the space Life now: ask the user to restart the agent app to work there.";
 
 async function startHub(home: Home): Promise<{ hub: Proc; path: string }> {
   const hub = procs.hub(home);
@@ -57,7 +52,7 @@ async function startHub(home: Home): Promise<{ hub: Proc; path: string }> {
   return { hub, path };
 }
 
-const args = (space: string) => ["--space", space, "--instance", "grant-agent", "--app", "test"];
+const ARGS = ["--instance", "grant-agent", "--app", "test"];
 
 /** The status call's text once the service answers it (a reconnecting bridge holds it a while). */
 async function status(bridge: Bridge, ready: (text: string) => boolean): Promise<string> {
@@ -75,7 +70,7 @@ const answered = (text: string) => !text.startsWith("error service_unavailable")
 
 describe("[A3.3.7.grant.space] the rows decide across a restart of the real service", () => {
   test(
-    "a home registered for Mira reaches Mira and is refused Life, before and after the service restarts, through the bridges that reconnect and through new ones",
+    "a registered home works in the default space; once the default moves, a bridge keeps the space it bound, refused, across a restart of the service, and a new bridge works in the new default",
     { timeout: 300_000 },
     async () => {
       const home = makeHome("grant");
@@ -92,30 +87,32 @@ describe("[A3.3.7.grant.space] the rows decide across a restart of the real serv
           { timeoutMs: 120_000 },
         )) as { space: { id: string } };
         life = created.space.id;
+        await user.call("space/use", { space: mira }, { timeoutMs: 60_000 });
       } finally {
         user.close();
       }
-      await hubGrant(home.root, "grant-agent", mira);
+      await hubGrant(home.root, "grant-agent");
 
-      const own = procs.bridge(home, { args: args(mira) });
-      const other = procs.bridge(home, { args: args(life) });
+      const own = procs.bridge(home, { args: ARGS });
       await own.initialize();
-      await other.initialize();
       expect(await status(own, answered)).toContain("Space: Mira (M)");
-      expect(await status(other, answered)).toBe(refused(mira));
+      const mover = await classSession(home.root, first.path, "cli-interactive");
+      try {
+        await mover.call("space/use", { space: life }, { timeoutMs: 60_000 });
+      } finally {
+        mover.close();
+      }
+      expect(await status(own, answered)).toBe(MOVED);
 
       // A graceful stop, then a new start of the same install: the rows are service.sqlite's.
       first.hub.child.stdin?.write("stop\n");
       await first.hub.exit;
       await startHub(home);
-      expect(await status(own, (text) => text.includes("Space: Mira (M)"))).toContain(
-        "Space: Mira (M)",
-      );
-      expect(await status(other, answered)).toBe(refused(mira));
-      const fresh = procs.bridge(home, { args: args(life) });
+      expect(await status(own, (text) => text === MOVED)).toBe(MOVED);
+      const fresh = procs.bridge(home, { args: ARGS });
       await fresh.initialize();
-      expect(await status(fresh, answered)).toBe(refused(mira));
-      for (const bridge of [own, other, fresh]) {
+      expect(await status(fresh, answered)).toContain("Space: Life (L)");
+      for (const bridge of [own, fresh]) {
         expect(bridge.stray).toEqual([]);
         bridge.end();
       }

@@ -257,16 +257,14 @@ function liveDoors(home: string, path: string): Door[] {
       otherwise: { default: "invalid_input space final" },
       ask: (space) => rpc("cli-agent", "op/call", status(space)),
     },
-    // A bridge settles its space at the bind, from its entry or the default. A name or a folder
-    // cannot be resolved while spaces open, so the bind fails to be tried again, which is the
-    // bridge's own retry.
+    // A bridge that is no session settles its space at the bind: the default.
     {
       name: "a bridge",
-      ways: WAYS,
-      ask: async (space) => {
+      ways: ["default"],
+      ask: async () => {
         let session;
         try {
-          session = await openMcp(home, path, bridgeContext({ instance: null, app: null, space }));
+          session = await openMcp(home, path, bridgeContext({ instance: null, app: null }));
         } catch (error) {
           if (error instanceof LocalError && error.retryable) return OPENING;
           throw error;
@@ -313,7 +311,7 @@ function sessionDoors(held: string, view: readonly ServedSpace[]): Door[] {
     machine: { id: machine },
     spaces: () => view,
     defaultSpace: () => held,
-    homes: { may: () => true, spaceOf: () => held },
+    homes: { may: () => true, spaceOf: () => held, machineDefault: () => held },
     sessions: {
       decide: () => ({ kind: "session", by: "ticket", session }),
       standing: () => ({ kind: "read", instance: "manual", may: () => true }),

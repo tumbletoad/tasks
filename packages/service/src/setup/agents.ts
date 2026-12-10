@@ -188,11 +188,6 @@ export interface AgentHome {
   readonly shadows?: readonly string[];
   /** Machine.toml lists the file, or another git repository tracks it. */
   readonly managed: boolean;
-  /**
-   * The space of the home's access: its live row's, else the one its `applied` records name. Every
-   * entry of the home names it, and a new one does too; undefined for a home set up nowhere yet.
-   */
-  readonly space?: string;
   /** A further settings file of the home (homeFiles): setup never creates it. */
   readonly further?: true;
   /** Listed only for its live row, which no record and no found home accounts for: Off only. */
@@ -243,7 +238,6 @@ export type OutcomeReason =
   | "not_registered"
   | "changed_meanwhile"
   | "unexpected_entry"
-  | "other_space"
   /** Claude Code kept its own lock on the file through every pause: another writer is busy. */
   | "busy"
   /** The service did not give the home its agent-home row, so its entry was taken out again. */
@@ -263,6 +257,7 @@ export type OutcomeReason =
   | "access_off"
   | "entry_left"
   | "older"
+  | "outdated"
   | "no_program"
   | "unbound"
   /** Setup's own record of the home could not be written, so its file was left as it was. */
@@ -309,8 +304,8 @@ export class GrantRefused extends Error {
  * written never leaves a home with access it should not have.
  */
 export interface Access {
-  /** Gives the home its row for `space`, or keeps the one it has: the row's ID. Throws when refused. */
-  grant(home: AgentHome, space: string): Promise<string>;
+  /** Gives the home its row, or keeps the one it has: the row's ID. Throws when refused. */
+  grant(home: AgentHome): Promise<string>;
   /** Takes back every live row of the home. Throws when that could not be done. */
   revoke(home: AgentHome): Promise<void>;
   /** The home's live row, or null when it has none. Throws when the service does not answer. */
@@ -344,14 +339,11 @@ export interface SetupInput {
     readonly app: string;
     readonly home: string;
     readonly instance: string;
-    /** The row's space and account, when the caller keeps them: a home's own (survey). */
-    readonly space?: string;
+    /** The row's account, when the caller keeps it: a home's own (survey). */
     readonly account?: string;
     /** The row's ID, when the caller keeps it (the command line's status shows it). */
     readonly grant?: string;
   }[];
-  /** The spaces the service serves, when the caller asked: access for another is not offered. */
-  readonly served?: readonly string[];
   /** machine.toml's `[setup.managed] paths`. Default: none. */
   readonly managedPaths?: readonly string[];
   /** git's command for the managed check, as an argv prefix. Default: `git` on `env`'s PATH. */
@@ -1008,8 +1000,9 @@ const recordOf = (records: readonly HomeRecord[], home: AgentHome, platform: Nod
  * home's first file is the one the machine proposes, unless that has no record and machine.toml
  * now names the home with another instance than a record of it: then that record's file stays its
  * first, so what setup changed there is what it checks and takes back. Each file's record is found
- * by its recorded path, and a recorded file that is gone is listed too, for its cleanup. A home's instance, account and space are its live row's, else its
- * `applied` records', else what the machine proposes now.
+ * by its recorded path, and a recorded file that is gone is listed too, for its cleanup. A home's
+ * instance and account are its live row's, else its `applied` records', else what the machine
+ * proposes now.
  */
 export async function survey(input: SetupInput): Promise<HomeView[]> {
   const read = setupRecords(input.stateDir);
@@ -1042,12 +1035,10 @@ export async function survey(input: SetupInput): Promise<HomeView[]> {
     const own = all.filter(ofHome(first));
     const row = (input.rows ?? []).find(ofHome(first));
     const applied = own.find((r) => r.state === "applied");
-    const space = row?.space ?? applied?.space;
     const home: AgentHome = {
       ...first,
       instance: row?.instance ?? applied?.instance ?? proposed.instance,
       account: row?.account ?? applied?.account ?? proposed.account,
-      ...(space === undefined ? {} : { space }),
       ...(own.some(owesRevoke) ? { owed: true as const } : {}),
     };
     const files = [home, ...homeFiles(input, home)];
@@ -1213,10 +1204,13 @@ export function entryInstance(entry: unknown): string | null | undefined {
   return entryArgs(entry)?.instance;
 }
 
-/** The `--space` and `--instance` an entry names (entryInstance), or undefined. */
+/**
+ * The `--instance` and `--app` an entry names (entryInstance), or undefined when the bridge would
+ * refuse its arguments.
+ */
 function entryArgs(
   entry: unknown,
-): { readonly space: string | null; readonly instance: string | null } | undefined {
+): { readonly instance: string | null; readonly app: string | null } | undefined {
   if (typeof entry !== "object" || entry === null || Array.isArray(entry)) return undefined;
   const args = (entry as { args?: unknown }).args;
   if (!Array.isArray(args) || args[0] !== "mcp" || !args.every((a) => typeof a === "string")) {
@@ -1307,8 +1301,8 @@ export function commandEnv(
 }
 
 /** The entry's argv: TTasks's command with the bridge's arguments. */
-function entryArgv(tasks: string, home: AgentHome, space: string): string[] {
-  return [tasks, "mcp", "--space", space, "--instance", home.instance, "--app", home.app];
+function entryArgv(tasks: string, home: AgentHome): string[] {
+  return [tasks, "mcp", "--instance", home.instance, "--app", home.app];
 }
 
 /** The lines a home's file gains, as the preview shows them: JSON's servers' table first when new. */
@@ -1334,14 +1328,13 @@ export function accessOf(input: SetupInput, home: AgentHome): "live" | "off" | "
 
 /**
  * The one answer for one settings file of a home (answer.ts), from its facts read now: the access
- * (`access`, else from `input.rows`), the program the entry in the file names, and `space`, the one
- * the person is in ("" for the home's own). `writable` is the plan's refusal of a new entry when the
- * caller has one (several Claude Desktop files).
+ * (`access`, else from `input.rows`) and the program and arguments the entry in the file names.
+ * `writable` is the plan's refusal of a new entry when the caller has one (several Claude Desktop
+ * files).
  */
 export function toolsOf(
   input: SetupInput,
   view: HomeView,
-  space: string,
   writable?: Refusal,
   access: "live" | "off" | "unknown" = accessOf(input, view.home),
 ): ToolsAnswer {
@@ -1351,20 +1344,15 @@ export function toolsOf(
   const own = view.state === "registered" || view.state === "interrupted";
   // What the entry names: the record's, for setup's own entry; else the entry's arguments.
   const bound = own && record !== undefined ? record : named;
-  const homeSpace = home.space ?? record?.space;
-  const planned = planChange(input, view, "");
+  const planned = planChange(input, view);
   return toolsAnswer({
     state: view.state,
     ...(view.refusal === undefined ? {} : { refusal: view.refusal }),
     entry: view.entry !== undefined,
     ...(program === undefined ? {} : { program }),
-    binds:
-      bound?.instance === home.instance && (home.space === undefined || bound.space === home.space),
+    binds: bound?.instance === home.instance,
+    starts: named !== undefined,
     access,
-    otherSpace:
-      homeSpace !== undefined &&
-      ((space !== "" && homeSpace !== space) ||
-        (input.served !== undefined && !input.served.includes(homeSpace))),
     writable: writable ?? (typeof planned === "string" ? planned : true),
     installed: isFile(input.tasks),
     handMade: view.refusal === "foreign_entry" && named?.instance === null,
@@ -1378,12 +1366,12 @@ export function toolsOf(
  * Whether an apply renews a file's home's row: the file is set up and its tools start, and the
  * service said its access is live. Without the service nothing is offered.
  */
-export function renews(input: SetupInput, view: HomeView, space: string): boolean {
+export function renews(input: SetupInput, view: HomeView): boolean {
   return (
     view.state === "registered" &&
     view.record !== undefined &&
     accessOf(input, view.home) === "live" &&
-    toolsOf(input, view, space).why === undefined
+    toolsOf(input, view).why === undefined
   );
 }
 
@@ -1419,13 +1407,13 @@ function isFile(path: string): boolean {
 }
 
 /**
- * What repairs a file whose entry is gone, runs a program that is gone, or runs an older install,
- * when the answer offers it: setup's entry written again with the present command, in the home's
- * space, in place of the one it replaces, which shows as taken out.
+ * What repairs a file whose entry is gone, runs a program that is gone or an older install, or
+ * has arguments the bridge no longer takes, when the answer offers it: setup's entry written again
+ * as it is now, in place of the one it replaces, which shows as taken out.
  */
-function repairOf(input: SetupInput, view: HomeView, space: string): Change | undefined {
-  if (toolsOf(input, view, space).on !== "repair") return undefined;
-  const change = planChange(input, view, view.record?.space ?? space);
+function repairOf(input: SetupInput, view: HomeView): Change | undefined {
+  if (toolsOf(input, view).on !== "repair") return undefined;
+  const change = planChange(input, view);
   if (typeof change === "string") return undefined;
   if (view.state === "missing") return change;
   const { app } = view.home;
@@ -1442,19 +1430,13 @@ function repairOf(input: SetupInput, view: HomeView, space: string): Change | un
 const madeByTheApp = (home: AgentHome): boolean =>
   home.app === "claude-desktop" || home.further === true;
 
-/**
- * What applying a file would write, or why it cannot: the entry for the home's own space, or for
- * `space` in a home set up nowhere yet. Reads nothing more.
- */
-export function planChange(input: SetupInput, view: HomeView, space: string): Change | Refusal {
+/** What applying a file would write, or why it cannot. Reads nothing more. */
+export function planChange(input: SetupInput, view: HomeView): Change | Refusal {
   const { home } = view;
   // A home known only by its live row has no file to write.
   if ((madeByTheApp(home) && view.sha256 === null) || home.rowOnly === true) return "not_set_up";
   if (!writable(input.platform, home.file, view.sha256 !== null)) return "read_only";
-  const entry = intendedEntry(
-    APPS[home.app].format,
-    entryArgv(input.tasks, home, home.space ?? space),
-  );
+  const entry = intendedEntry(APPS[home.app].format, entryArgv(input.tasks, home));
   return { entry, diff: diffOf(home.app, entry, view.parent) };
 }
 
@@ -1493,12 +1475,12 @@ function fileThere(path: string): boolean {
 }
 
 /**
- * The plan of a preview: each selected home's change, for the space new entries name. Claude
- * Desktop has one configuration file in use: when the selection holds several, none is changed
+ * The plan of a preview: each selected home's change. Claude Desktop has one configuration file
+ * in use: when the selection holds several, none is changed
  * until `--home` names one ("setup shows them and asks"). Every file there counts, one
  * setup refuses to read too: the app may be using it.
  */
-export function planOf(input: SetupInput, views: readonly HomeView[], space: string): PlanItem[] {
+export function planOf(input: SetupInput, views: readonly HomeView[]): PlanItem[] {
   const desktops = views.filter(
     (v) =>
       v.home.app === "claude-desktop" &&
@@ -1508,18 +1490,18 @@ export function planOf(input: SetupInput, views: readonly HomeView[], space: str
     view,
     change:
       view.state !== "not_registered"
-        ? repairOf(input, view, space)
+        ? repairOf(input, view)
         : view.home.app === "claude-desktop" && desktops.length > 1
           ? "ambiguous"
-          : planChange(input, view, space),
+          : planChange(input, view),
   }));
 }
 
 /**
  * The plan's token: a digest of what apply would do in the selected homes, which the
  * preview prints and `--apply --plan` checks again under the lock, so apply does exactly what the
- * preview showed or refuses. It covers the space, each settings file with its home, instance,
- * account, hosts, space and access (everything the home's row names, and whether apply gives it),
+ * preview showed or refuses. It covers each settings file with its home, instance, account, hosts
+ * and access (everything the home's row names, and whether apply gives it),
  * its state, what a write there is bound to (HomeView `digest`: its servers' table, which the app's
  * own saves elsewhere in the file leave as it is) and, for a change, the exact entry.
  * `blocks` is the instruction block's part of the plan (block.ts `blockCanonical`), when the plan
@@ -1527,7 +1509,6 @@ export function planOf(input: SetupInput, views: readonly HomeView[], space: str
  */
 export function planToken(
   input: SetupInput,
-  space: string,
   items: readonly PlanItem[],
   blocks?: unknown,
 ): string {
@@ -1539,16 +1520,14 @@ export function planToken(
     // The row apply makes names the account and the hosts too.
     view.home.account,
     view.home.hosts,
-    view.home.space ?? null,
     accessOf(input, view.home),
     view.state,
     view.refusal ?? null,
-    view.record?.space ?? null,
     view.digest,
     change === undefined ? null : typeof change === "string" ? change : [change.entry, change.diff],
   ]);
   return createHash("sha256")
-    .update(JSON.stringify(blocks === undefined ? [space, canonical] : [space, canonical, blocks]))
+    .update(JSON.stringify(blocks === undefined ? [canonical] : [canonical, blocks]))
     .digest("hex")
     .slice(0, 16);
 }
@@ -1772,7 +1751,6 @@ interface NotWritten {
 async function writeEntry(
   input: SetupInput,
   view: HomeView,
-  space: string,
   change: Change,
   gives: boolean,
 ): Promise<HomeRecord | NotWritten> {
@@ -1812,7 +1790,6 @@ async function writeEntry(
       is_default: home.isDefault,
       instance: home.instance,
       account: home.account,
-      space,
       state: "applying",
       gives_access: gives,
       entry: change.entry,
@@ -1867,13 +1844,12 @@ interface Step {
 async function putEntry(
   input: SetupInput,
   view: HomeView,
-  space: string,
   change: Change,
   access: Access,
   gives: boolean,
 ): Promise<Step> {
   const { home } = view;
-  const written = await writeEntry(input, view, space, change, gives);
+  const written = await writeEntry(input, view, change, gives);
   if (!("entry" in written)) {
     const { unwritten, ...outcome } = written;
     return {
@@ -1888,7 +1864,7 @@ async function putEntry(
   let { grant } = written;
   if (gives) {
     try {
-      grant = await access.grant(home, space);
+      grant = await access.grant(home);
     } catch (error) {
       // A row the service made before its answer was lost is taken back too.
       return undo(input, home, written, access, grantReason(error), true);
@@ -1905,7 +1881,6 @@ async function putEntry(
     is_default: written.is_default,
     instance: written.instance,
     account: written.account,
-    space: written.space,
     state: "applied",
     entry: written.entry,
     also: [],
@@ -2009,7 +1984,7 @@ async function grantBack(
   const { home } = view;
   let grant: string;
   try {
-    grant = await access.grant(home, home.space ?? record.space);
+    grant = await access.grant(home);
   } catch (error) {
     return { outcome: { home, result: "failed", reason: grantReason(error) }, access: "unknown" };
   }
@@ -2028,22 +2003,20 @@ async function grantBack(
 }
 
 /**
- * Turns a home's tools on as each file's answer (toolsOf) offers it from `space`, one file after
+ * Turns a home's tools on as each file's answer (toolsOf) offers it, one file after
  * another, whatever the one before did, and does nothing an answer does not offer. The home's
  * access is asked for first: off, the first file that turns the tools on asks for it (putEntry);
  * live, each file is added or repaired without touching it; unknown, nothing that needs it is
  * done. Nothing is given to the home (an add, a repair, its access back, the renewal) while a
  * record of it owes its revoke, read from the records each time (what was given would be taken back
  * with it), nor after a record of it could not be written in this apply. An apply that turns
- * nothing on renews the live row once, for the space the home's entries name, so it names the
- * home's account and hosts as they are now. Each file's result is judged by the access as it is
+ * nothing on renews the live row once, so it names the home's account and hosts as they are now. Each file's result is judged by the access as it is
  * when that file's turn comes. `items` are one home's files from planOf, the first first. Each
  * outcome says the home's access as the service says it after the last file.
  */
 export async function applyFiles(
   input: SetupInput,
   items: readonly PlanItem[],
-  space: string,
   access: Access,
 ): Promise<Outcome[]> {
   const home = items[0]?.view.home;
@@ -2064,7 +2037,7 @@ export async function applyFiles(
   };
   for (const { view, change } of items) {
     const refusal = typeof change === "string" ? change : undefined;
-    const answer = toolsOf(input, view, space, refusal, state);
+    const answer = toolsOf(input, view, refusal, state);
     const left = (reason?: OutcomeReason): Outcome => ({
       home: view.home,
       result: "left",
@@ -2078,15 +2051,15 @@ export async function applyFiles(
     } else if (answer.on === "add" || answer.on === "repair") {
       const planned =
         answer.on === "repair"
-          ? repairOf(input, view, space)
+          ? repairOf(input, view)
           : view.state !== "not_registered"
             ? undefined
             : typeof change === "object"
               ? change
-              : planChange(input, view, space);
+              : planChange(input, view);
       step =
         typeof planned === "object"
-          ? await putEntry(input, view, view.home.space ?? space, planned, access, state === "off")
+          ? await putEntry(input, view, planned, access, state === "off")
           : { outcome: left(planned) };
     } else if (answer.on === "grant" && view.record !== undefined) {
       step =
@@ -2106,9 +2079,8 @@ export async function applyFiles(
   }
   const first = renewed[0];
   if (first !== undefined && !turned && held() === undefined) {
-    const record = items[first]?.view.record;
     try {
-      await access.grant(home, home.space ?? record?.space ?? space);
+      await access.grant(home);
     } catch (error) {
       for (const at of renewed) {
         const outcome = outcomes[at];
@@ -2125,11 +2097,10 @@ export async function applyFiles(
 export async function applyHome(
   input: SetupInput,
   view: HomeView,
-  space: string,
   access: Access,
   planned?: Change | Refusal,
 ): Promise<Outcome> {
-  const [outcome] = await applyFiles(input, [{ view, change: planned }], space, access);
+  const [outcome] = await applyFiles(input, [{ view, change: planned }], access);
   return outcome ?? { home: view.home, result: "left", reason: "not_registered" };
 }
 

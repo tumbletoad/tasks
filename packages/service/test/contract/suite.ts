@@ -146,11 +146,9 @@ export interface WorldLaunch {
  * - `registered`: its app and home recorded, and a live row of its instance for the world's space;
  * - `no-app`: the click recorded its home but no app;
  * - `no-row`: its app and home recorded, and setup never registered the home;
- * - `revoked`: registered, then the row revoked as `ttasks setup agents --remove` does;
- * - `other-space`: registered for the world's second space (`other()`), while the launch is in the
- *   world's own.
+ * - `revoked`: registered, then the row revoked as `ttasks setup agents --remove` does.
  */
-type WorldHome = "registered" | "no-app" | "no-row" | "revoked" | "other-space";
+type WorldHome = "registered" | "no-app" | "no-row" | "revoked";
 
 /** How far a world launch goes, and on which home: claimed, started and registered by default. */
 interface LaunchAsks {
@@ -345,8 +343,7 @@ export async function contractWorld(
     let row: string | undefined;
     if (kind !== "no-app" && kind !== "no-row") {
       const setup = await person();
-      const where = kind === "other-space" ? await other() : at;
-      row = await grantHome(home, path, { instance, space: where }, setup);
+      row = await grantHome(home, path, { instance }, setup);
       if (kind === "revoked" && (await revokeHome(home, path, [row], setup)) !== 1) {
         throw new Error("the row was not revoked");
       }
@@ -1190,7 +1187,7 @@ export async function revokedSession(world: ContractWorld): Promise<{ readonly t
   )) as { tasks: { ref: string }[] };
   const task = added.tasks[0]?.ref ?? "M-1";
   const launch = await world.launch(task);
-  const agent = await bridge(world, launchContext(world.space, launch));
+  const agent = await bridge(world, launchContext(launch));
   if (agent.binding?.["state"] !== "bound") {
     throw new Error("the agent's bridge did not bind by its ticket");
   }

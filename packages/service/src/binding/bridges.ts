@@ -2,11 +2,9 @@
 // The space is settled here and nowhere else, so no call ever picks or pins one for a bridge:
 // - what its process holds from an earlier bind (the bind frame's `held_space`) wins: a space, or
 //   none, which it keeps for its life;
-// - else a session's space is its launch's or run's, whatever its entry names (the grant gate
-//   refuses it there until its home is registered for that space);
-// - else the entry's `--space`, else the machine's default, else the only space. The default and
-//   the only space are read by registered ID, so a bind while spaces are still opening settles
-//   them; an entry's space name that cannot be resolved yet fails the bind as retryable.
+// - else a session's space is its launch's or run's;
+// - else the machine's default, else the only space. Both are read by registered ID, so a bind
+//   while spaces are still opening settles them.
 // A bridge that still has no space has none until its process ends: every call is refused, and
 // says what settles it.
 //
@@ -24,7 +22,6 @@ export interface BridgesOptions {
   spaces(): readonly {
     readonly id: string | undefined;
     readonly registered?: string | undefined;
-    readonly name: string | undefined;
     readonly state: string;
   }[];
   /** machine.toml's `[service] default_space` as it is now. */
@@ -90,40 +87,20 @@ export class Bridges {
         ? { kind: "session", session: decision.session }
         : {
             kind: "none",
-            space: this.#spaceOf(context, held),
-            named: word(context["space"]) !== null,
+            space: held === undefined ? this.#settle() : (held ?? undefined),
           };
     this.#bound.set(connection, binding);
     const space = binding.kind === "session" ? binding.session.space : binding.space;
     return { space: space ?? null, state: binding.kind === "session" ? "bound" : "unbound" };
   }
 
-  /** The space of a connection that is none. */
-  #spaceOf(context: JsonObject, held: string | null | undefined): string | undefined {
-    if (held !== undefined) return held ?? undefined;
-    return this.#settle(word(context["space"]));
-  }
-
-  /** The space of a connection that is none and holds none: its entry's, the default, the only. */
-  #settle(named: string | null): string | undefined {
-    const spaces = this.#options.spaces().filter((s) => s.state !== "closed");
-    if (named !== null) {
-      if (isId(named, "sp")) return named;
-      const folded = named.toLowerCase();
-      // Copies of one space share its ID and name: they count as one space here.
-      const ids = new Set(
-        spaces.flatMap((s) =>
-          s.id !== undefined && s.name?.toLowerCase() === folded ? [s.id] : [],
-        ),
-      );
-      if (ids.size === 1) return [...ids][0];
-      if (ids.size === 0 && spaces.some((s) => s.state === "opening")) throw new BindNotYet();
-      return undefined;
-    }
+  /** The space of a connection that is none and holds none: the default, else the only space. */
+  #settle(): string | undefined {
     const configured = this.#options.defaultSpace();
     if (configured !== undefined) return configured;
     const ids = new Set<string>();
-    for (const space of spaces) {
+    for (const space of this.#options.spaces()) {
+      if (space.state === "closed") continue;
       const id = space.id ?? space.registered;
       if (id !== undefined) ids.add(id);
     }

@@ -15,7 +15,7 @@ export type RowCall = (
  */
 export function rowAccess(call: RowCall): Access {
   return {
-    async grant(home, space) {
+    async grant(home) {
       let granted: Record<string, unknown>;
       try {
         granted = await call("setup/home_grant", {
@@ -24,7 +24,6 @@ export function rowAccess(call: RowCall): Access {
           instance: home.instance,
           account: home.account,
           hosts: home.hosts,
-          space,
         });
       } catch (error) {
         const taken = error instanceof AppError && error.data["reason"] === "instance_taken";
