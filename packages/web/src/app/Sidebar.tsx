@@ -747,9 +747,7 @@ export function Sidebar({
             data-part="projects-header"
             data-within={(allFolded && shown !== undefined) || undefined}
           >
-            <h2 className={styles.heading}>
-              {t("nav.projects")}
-            </h2>
+            <h2 className={styles.heading}>{t("nav.projects")}</h2>
             {anyProject ? (
               <>
                 <button
