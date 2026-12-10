@@ -835,7 +835,12 @@ test.describe("[A5.routines.e2e.agent-activity] a routine's run in Activity", ()
     const TIDY = "Tidy the downloads";
     const tree = treeOf(world);
     await openRoutines(page, world, 0);
-    await makeRoutine(page, TIDY, "every day at 8", "Move what is older than a month to the archive.");
+    await makeRoutine(
+      page,
+      TIDY,
+      "every day at 8",
+      "Move what is older than a month to the archive.",
+    );
     await expect(item(page, TIDY)).toBeVisible({ timeout: SLOW_MS });
     const ref = (await item(page, TIDY).getAttribute("data-ref")) ?? "";
 

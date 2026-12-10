@@ -60,13 +60,7 @@ import { moverOf } from "./WindowPath.tsx";
 import editorCss from "./TextEditor.module.css";
 
 // The task window's own fields, rows and buttons: the two windows are one thing to the person.
-const task = classes(taskCss, [
-  "titleEdit",
-  "typed",
-  "marks",
-  "suggest",
-  "brief",
-]);
+const task = classes(taskCss, ["titleEdit", "typed", "marks", "suggest", "brief"]);
 const chip = classes(chipCss, ["facts"]);
 const editor = classes(editorCss, ["box", "row", "field", "pen"]);
 

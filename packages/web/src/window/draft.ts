@@ -16,9 +16,6 @@ const written = (draft: object): string =>
     ),
   );
 
-/** Nothing typed or chosen: the draft is the one the window opens with. */
-export const blankAs = (draft: object, blank: object): boolean => written(draft) === written(blank);
-
 /** The kept draft under `name`, read by its shape: what storage gives back is untrusted. */
 export function readKept<T>(
   name: string,

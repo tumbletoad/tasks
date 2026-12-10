@@ -159,7 +159,8 @@ export function useNewWindow(kind: NewKind): {
       shown: () => router.state.location.state.adding === kind,
       open: () => {
         const now = router.state.location;
-        if (now.state.adding !== kind) router.history.push(now.href, { ...now.state, adding: kind });
+        if (now.state.adding !== kind)
+          router.history.push(now.href, { ...now.state, adding: kind });
       },
       close: () => {
         if (router.state.location.state.adding === kind) router.history.back();
