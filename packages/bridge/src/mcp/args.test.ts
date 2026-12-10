@@ -5,27 +5,23 @@ import { parseArgs } from "./args.ts";
 import { MAX_CWD, MAX_ENV_VALUE, baseContext, bindContext, contextEnv } from "./context.ts";
 
 describe("[A2.3.7.bridge.hygiene] arguments and the bind context", () => {
-  test("the three flags, in either spelling, each optional", () => {
-    expect(parseArgs([])).toEqual({ space: null, instance: null, app: null });
-    expect(
-      parseArgs([
-        "--space",
-        "sp_7c0hq2m4w9d8k1r6t3v5x0b2nf",
-        "--instance=codex-work",
-        "--app",
-        "codex",
-      ]),
-    ).toEqual({ space: "sp_7c0hq2m4w9d8k1r6t3v5x0b2nf", instance: "codex-work", app: "codex" });
+  test("the two flags, in either spelling, each optional", () => {
+    expect(parseArgs([])).toEqual({ instance: null, app: null });
+    expect(parseArgs(["--instance=codex-work", "--app", "codex"])).toEqual({
+      instance: "codex-work",
+      app: "codex",
+    });
   });
 
   test("anything else is a usage problem", () => {
     for (const argv of [
       ["--bogus"],
       ["positional"],
-      ["--space"],
-      ["--space="],
-      ["--space", "--app"],
-      ["--space", "a", "--space", "b"],
+      ["--space", "sp_7c0hq2m4w9d8k1r6t3v5x0b2nf"],
+      ["--app"],
+      ["--app="],
+      ["--app", "--instance"],
+      ["--app", "a", "--app", "b"],
       ["--app", "../escape"],
       ["--instance", "has space"],
       ["--app", "x".repeat(129)],
@@ -69,11 +65,10 @@ describe("[A2.3.7.bridge.hygiene] arguments and the bind context", () => {
 
   test("the context holds the arguments, cwd, env and parent; mcp_init and the held space only when known", () => {
     const base = baseContext(
-      { space: "sp_a", instance: null, app: "codex" },
+      { instance: null, app: "codex" },
       { env: { TTASKS_TICKET: "T", SECRET: "S" }, cwd: "/work/repo", ppid: 4802 },
     );
     expect(bindContext(base, undefined)).toEqual({
-      space: "sp_a",
       instance: null,
       app: "codex",
       cwd: "/work/repo",
@@ -86,9 +81,7 @@ describe("[A2.3.7.bridge.hygiene] arguments and the bind context", () => {
     expect(bindContext(base, init)).not.toHaveProperty("held_space");
     // A working folder the bind frame cannot carry is sent as null.
     for (const cwd of [undefined, "", "x".repeat(MAX_CWD + 1), "C:\\a\udc00b"]) {
-      expect(
-        baseContext({ space: null, instance: null, app: null }, { env: {}, cwd, ppid: 1 }).cwd,
-      ).toBeNull();
+      expect(baseContext({ instance: null, app: null }, { env: {}, cwd, ppid: 1 }).cwd).toBeNull();
     }
   });
 });

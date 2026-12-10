@@ -234,21 +234,22 @@ async function runCorpus(size: number, pool: readonly string[], heavyCount: numb
       ref_prefix: "B",
     });
     space = created.space.id;
+    // A bridge that is no session works in the default space.
+    await session.call("space/use", { space }, { timeoutMs: 60_000 });
   } finally {
     session.close();
   }
   const call = async (op: string, input: Json, caller: Caller = USER): Promise<Json> =>
     (await opCall(w.service.ops, caller, { op, input, space })) as Json;
-  // The agent's home, registered for this run's space as setup does (its row for the last run's
-  // space is replaced: one live row per home).
-  await grantHome(w.home, w.path, { instance: "budget-agent", space });
-  const context = { space, instance: "budget-agent", app: "test", env: {} };
+  // The agent's home, registered as setup does.
+  await grantHome(w.home, w.path, { instance: "budget-agent" });
+  const context = { instance: "budget-agent", app: "test", env: {} };
   const principal = bridgePrincipal(context, w.service.ops.machine.id);
   const tool = toolCaller({
     ops: w.service.ops,
     context,
     conn: 1,
-    binding: { kind: "none", space, named: false },
+    binding: { kind: "none", space },
   });
   const texts: { tool: string; args: Json; text: string; isError: boolean }[] = [];
   const mcp = async (name: string, args: Json): Promise<string> => {
@@ -441,7 +442,7 @@ async function runCorpus(size: number, pool: readonly string[], heavyCount: numb
           env: {},
           principal,
           home: "budget-agent",
-          binding: { kind: "none", space, named: false },
+          binding: { kind: "none", space },
         },
         { op: "task.get", input: args, space },
       )) as Json;

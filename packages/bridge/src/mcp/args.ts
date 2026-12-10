@@ -1,19 +1,18 @@
-// `ttasks mcp --space <space-id> [--instance <id>] [--app <name>]`. Setup
-// writes these arguments. None of them is a secret, and each is optional: without `--space` the
-// service pins the machine default space at bind time.
+// `ttasks mcp [--instance <id>] [--app <name>]`. Setup writes these arguments. Neither is a
+// secret, and each is optional. A connection that is no launch's session works in the machine's
+// default space, which the service settles at bind time.
 
 export interface McpArgs {
-  readonly space: string | null;
   readonly instance: string | null;
   readonly app: string | null;
 }
 
-export const USAGE = "usage: mcp [--space <space-id>] [--instance <id>] [--app <name>]";
+export const USAGE = "usage: mcp [--instance <id>] [--app <name>]";
 
 /** An argument value: a short plain identifier, never a path or free text. */
 const VALUE = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/;
 
-const FLAGS = { "--space": "space", "--instance": "instance", "--app": "app" } as const;
+const FLAGS = { "--instance": "instance", "--app": "app" } as const;
 type Flag = keyof typeof FLAGS;
 const isFlag = (text: string): text is Flag => Object.hasOwn(FLAGS, text);
 
@@ -23,8 +22,7 @@ const isFlag = (text: string): text is Flag => Object.hasOwn(FLAGS, text);
  * the entry, so a wrong one should fail loudly rather than bind somewhere unexpected.
  */
 export function parseArgs(argv: readonly string[]): McpArgs | { readonly problem: string } {
-  const found: { space: string | null; instance: string | null; app: string | null } = {
-    space: null,
+  const found: { instance: string | null; app: string | null } = {
     instance: null,
     app: null,
   };

@@ -116,8 +116,8 @@ describe("[A3.3.13.setup.home-answer] A home's row from its files' answers: on w
     entry: true,
     program: "there",
     binds: true,
+    starts: true,
     access: "live",
-    otherSpace: false,
     writable: true,
     installed: true,
     handMade: false,
@@ -125,7 +125,7 @@ describe("[A3.3.13.setup.home-answer] A home's row from its files' answers: on w
     owed: false,
   };
 
-  test("a file's tools are on only when its entry will start: its program there, naming the home's instance and space", () => {
+  test("a file's tools are on only when its entry will start: its program there, arguments the bridge takes, naming the home's instance", () => {
     expect(toolsAnswer(base)).toEqual({ status: "on", off: true });
     expect(toolsAnswer({ ...base, binds: false })).toEqual(offLive("unbound"));
     // An entry with no command: no program to name.
@@ -133,8 +133,8 @@ describe("[A3.3.13.setup.home-answer] A home's row from its files' answers: on w
       state: "edited",
       entry: true,
       binds: true,
+      starts: true,
       access: "live",
-      otherSpace: false,
       writable: true,
       installed: true,
       handMade: false,
@@ -198,15 +198,16 @@ describe("[A3.3.13.setup.home-answer] A home's row from its files' answers: on w
     ).toEqual({ status: "off", why: "interrupted", off: true });
   });
 
-  test("a file with no entry in a home set up in another space is not offered from here", () => {
-    expect(
-      toolsAnswer({
-        ...base,
-        state: "not_registered",
-        entry: false,
-        owned: false,
-        otherSpace: true,
-      }),
-    ).toEqual(offLive("other_space"));
+  test("setup's own entry with arguments the bridge no longer takes shows off, and Apply writes it again", () => {
+    expect(toolsAnswer({ ...base, starts: false })).toEqual({
+      status: "off",
+      why: "outdated",
+      on: "repair",
+      off: true,
+    });
+    // Nothing to write it with: off, and why.
+    expect(toolsAnswer({ ...base, starts: false, installed: false })).toEqual(
+      offLive("not_installed"),
+    );
   });
 });

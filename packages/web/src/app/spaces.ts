@@ -1,7 +1,7 @@
 // The machine's spaces and its default space, through the service's
-// `/api/v1/space/list` and `/api/v1/space/default`. The default decides only what a new tab opens:
-// a tab that shows a space keeps it, whatever the default becomes. Every answer is checked by its
-// shape before the page uses it.
+// `/api/v1/space/list` and `/api/v1/space/default`. The default decides what a new tab opens and
+// where an agent works that no Open started: a tab that shows a space keeps it, whatever the default
+// becomes. Every answer is checked by its shape before the page uses it.
 import type { Api } from "../api.ts";
 import { SPACE_ID } from "../route.ts";
 

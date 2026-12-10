@@ -15,7 +15,8 @@ such as OneDrive or Dropbox copies. Why, and how TTasks treats such a folder, is
 
 The name at the top of the side menu switches between your spaces. Its menu has **New space**,
 **Open folder** for a space folder you already have, and **Make default** for the space a new
-window opens.
+window opens and an agent you start yourself works in. Your first own space is the default until
+you choose another.
 
 ## The readable files
 

@@ -23,8 +23,10 @@ describe("[A2.3.10.cli.space-use] ttasks space use: the machine's default space"
     const life = await user(["space", "create", "Life", "--path", join("s", "life"), "--json"]);
     expect(life.code, life.stdout + life.stderr).toBe(0);
     const lifeId = (parsed(life.stdout)["space"] as { id: string }).id;
-    // Two spaces and no default: a command must name one.
-    expect((await world.tasks(["status"])).code).toBe(2);
+    // The second space kept the first the default: an unbound command uses Mira.
+    const kept = await world.tasks(["status", "--json"]);
+    expect(kept.code, kept.stdout + kept.stderr).toBe(0);
+    expect(kept.stdout).not.toContain(lifeId);
 
     const used = await user(["space", "use", "life", "--json"]);
     expect(used.code, used.stdout + used.stderr).toBe(0);

@@ -39,7 +39,6 @@ import {
   type Proposal,
   type Readiness,
 } from "@ttasks/launch";
-import { isId } from "@ttasks/storage";
 import { loadMachineConfig, MACHINE_TOML } from "../config/machine-toml.ts";
 import type { ConnectionClass, Grant } from "../local/index.ts";
 import { isUserClass } from "../ops/index.ts";
@@ -94,8 +93,6 @@ export interface AgentAppsHost {
   base(): Promise<AgentBase>;
   readonly homes: AgentHomesHost;
   readonly instances: InstancesHost;
-  /** A served space's name, for a home whose tools work in another space. */
-  spaceName(id: string): string | undefined;
 }
 
 /**
@@ -103,7 +100,7 @@ export interface AgentAppsHost {
  * `by_hand` (machine.toml names it, written by hand), `no_command`, `needs_home`, `id_taken`; tools'
  * `not_installed` (TTasks's command is not where the entry would run it), `edited`, `missing`,
  * `interrupted`, `entry_left` (the access is off and its entry is still in its file),
- * `file_unreadable` (setup cannot read the file as it is now), `other_space`, `several` (one of
+ * `file_unreadable` (setup cannot read the file as it is now), `several` (one of
  * several Claude Desktop files: the person picks), or one of setup's other refusals.
  */
 type Why = string;
@@ -120,8 +117,6 @@ interface Part {
   readonly detail: readonly string[];
   /** A token of this switch as shown: apply goes on only with the same one. */
   readonly plan: string;
-  /** tools: the space the entry names, when it names one. */
-  readonly space?: { readonly id: string; readonly name: string | null };
   /**
    * tools that show off while their access may be live (the entry or the program it runs is gone):
    * turning them off all the same, what it takes out and its token.
@@ -173,8 +168,6 @@ interface AppRow {
 }
 
 export interface AppsView {
-  /** The space a new entry names: the tab's. */
-  readonly space: string;
   readonly rows: readonly AppRow[];
   /**
    * Setup's own record, shown with `~`, when it cannot be read: each home's access can be turned
@@ -263,24 +256,8 @@ interface Look {
   readonly owners: ReadonlyMap<string, string>;
 }
 
-/** The space every new entry names: a space this service serves. */
-function spaceOf(params: JsonObject, host: AgentAppsHost): string {
-  const space = params["space"];
-  if (
-    !isId(space, "sp") ||
-    !host.homes.spaces().some((s) => s.id === space && s.state !== "closed")
-  ) {
-    throw new AppError({
-      code: "invalid_input",
-      message: "Expected a space this service serves.",
-      data: { issues: [{ path: "space", message: "Not a served space" }] },
-    });
-  }
-  return space;
-}
-
 /** Everything the page shows, read now. Writes nothing. */
-async function look(host: AgentAppsHost, space: string): Promise<Look> {
+async function look(host: AgentAppsHost): Promise<Look> {
   const { platform } = host;
   const userHome = host.userHome ?? "";
   const shown = (path: string) => shownPath(platform, host.userHome, path);
@@ -297,7 +274,6 @@ async function look(host: AgentAppsHost, space: string): Promise<Look> {
       home: attr(grant, "home"),
       instance: attr(grant, "instance"),
       account: attr(grant, "account"),
-      ...(grant.spaces[0] === undefined ? {} : { space: grant.spaces[0] }),
     }));
   const input: SetupInput = {
     platform,
@@ -311,9 +287,6 @@ async function look(host: AgentAppsHost, space: string): Promise<Look> {
     managedPaths: machine.setup.managedPaths,
     ...(host.readinessMs === undefined ? {} : { readinessMs: host.readinessMs }),
     rows,
-    served: host.homes
-      .spaces()
-      .flatMap((s) => (s.id === undefined || s.state === "closed" ? [] : [s.id])),
     isFolder,
     run: (argv, childEnv) => runCommand(argv, childEnv, userHome),
   };
@@ -322,11 +295,11 @@ async function look(host: AgentAppsHost, space: string): Promise<Look> {
   // Claude Desktop with several settings files (a Windows app installed twice over the years): the
   // engine changes none of them on its own, and here the person picks one with its switch.
   // A change that did not finish shows what turning it on writes once it is finished.
-  const plan = planOf(input, views, space).map((item): Planned =>
+  const plan = planOf(input, views).map((item): Planned =>
     item.change === "ambiguous"
-      ? { view: item.view, change: planOf(input, [item.view], space)[0]?.change, several: true }
+      ? { view: item.view, change: planOf(input, [item.view])[0]?.change, several: true }
       : item.view.state === "interrupted"
-        ? { view: item.view, change: planChange(input, item.view, space) }
+        ? { view: item.view, change: planChange(input, item.view) }
         : item,
   );
   const written = readInstancesRecord(host.stateDir);
@@ -431,7 +404,7 @@ async function look(host: AgentAppsHost, space: string): Promise<Look> {
       also: home.hosts,
       ...(byName(view) ? { byName: true as const } : {}),
       ...(open === undefined ? {} : { open }),
-      tools: toolsPart(host, input, space, files, shown),
+      tools: toolsPart(input, files, shown),
       ...(instance === undefined ? {} : { instance }),
     });
   }
@@ -472,7 +445,6 @@ async function look(host: AgentAppsHost, space: string): Promise<Look> {
       ? setUpNames[owned(row)]
       : otherNames[notSetUp.findIndex((r) => r.key === row.key)]) ?? row.label;
   const view: AppsView = {
-    space,
     rows: out.map(({ open, ...named }): AppRow => {
       const row = { ...named, label: nameOf(named) };
       if (open !== "offer") return { ...row, ...(open === undefined ? {} : { open }) };
@@ -535,27 +507,20 @@ const UNREADABLE = new Set<string>([
  * carries that turning on as `more`. A home with one file reads as that file's answer.
  */
 function toolsPart(
-  host: AgentAppsHost,
   input: SetupInput,
-  space: string,
   files: readonly Planned[],
   shown: (path: string) => string,
 ): Part {
   const answers = files.map((item) => ({
     item,
-    answer: toolsOf(
-      input,
-      item.view,
-      space,
-      typeof item.change === "string" ? item.change : undefined,
-    ),
+    answer: toolsOf(input, item.view, typeof item.change === "string" ? item.change : undefined),
   }));
   const home = homeAnswer(
     answers.map(({ item, answer }) => ({ file: shown(item.view.home.file), answer })),
   );
   const [first] = answers;
   const one = answers.length === 1 ? first : undefined;
-  const plan = (word: string) => digest([word, planToken(input, space, files)]);
+  const plan = (word: string) => digest([word, planToken(input, files)]);
   const said = (why: string | undefined, several?: boolean) =>
     why !== undefined && UNREADABLE.has(why)
       ? "file_unreadable"
@@ -564,7 +529,6 @@ function toolsPart(
     one === undefined
       ? undefined
       : said(one.answer.why, one.item.several === true && one.answer.on === "add");
-  const recorded = first?.item.view.home.space ?? first?.item.view.record?.space;
   /** What each file shows as written or taken out, with its file named when the home has several. */
   const lines = (of: (item: Planned) => readonly string[]) =>
     answers.flatMap(({ item }) => {
@@ -577,9 +541,6 @@ function toolsPart(
     on: home.status === "on",
     ...(why === undefined ? {} : { why }),
     file: shown(first?.item.view.home.file ?? ""),
-    ...(recorded === undefined
-      ? {}
-      : { space: { id: recorded, name: host.spaceName(recorded) ?? null } }),
     ...(one === undefined
       ? {
           files: home.files.map((f) => ({
@@ -708,7 +669,6 @@ export async function personBase(
 }
 
 async function applyChanges(host: AgentAppsHost, params: JsonObject): Promise<unknown> {
-  const space = spaceOf(params, host);
   const changes = changesOf(params["changes"]);
   return withSetupLock(host.stateDir, async () => {
     const instances = instanceVerbs(host.instances);
@@ -721,7 +681,7 @@ async function applyChanges(host: AgentAppsHost, params: JsonObject): Promise<un
     const access = rowAccess(
       (method, input) => verb(method)(input, "ui") as Promise<Record<string, unknown>>,
     );
-    const first = await look(host, space);
+    const first = await look(host);
     // Each switch as it was shown, and only what it offered: on, on beside it, off, or off beside it.
     const fits = (look: Look) =>
       changes.every((c) => {
@@ -737,14 +697,13 @@ async function applyChanges(host: AgentAppsHost, params: JsonObject): Promise<un
     // do other than it showed is not applied, and neither is any other.
     const turnsOn = changes.filter((c) => c.part === "tools" && c.on);
     const settled = turnsOn.length > 0 && (await settleHomes(first.input, access)).length > 0;
-    const now = settled ? await look(host, space) : first;
-    /** What a switch writes: each file's entry, for the home's instance and space. */
+    const now = settled ? await look(host) : first;
+    /** What a switch writes: each file's entry, for the home's instance. */
     const writes = (seen: Look, c: AppsChange) =>
       JSON.stringify(
         (seen.items.get(c.key) ?? []).map(({ view, change }) => [
           view.home.file,
           view.home.instance,
-          view.home.space ?? null,
           typeof change === "object" ? change.entry : (change ?? null),
         ]),
       );
@@ -861,7 +820,7 @@ async function applyChanges(host: AgentAppsHost, params: JsonObject): Promise<un
     });
     // On is on once the home has its access and a file's tools start; a file left out is said.
     await each(true, async (files, c) => {
-      const out = await applyFiles(now.input, files, space, access);
+      const out = await applyFiles(now.input, files, access);
       const access_ = out[0]?.access;
       const short = leftOut(out, (o) => o.result === "left" || o.result === "failed");
       const named = files.length > 1 && short.length > 0 ? { files: short } : {};
@@ -896,7 +855,7 @@ async function applyChanges(host: AgentAppsHost, params: JsonObject): Promise<un
         ...named,
       };
     });
-    return { applied: true, outcomes, view: await readyView(await look(host, space)) };
+    return { applied: true, outcomes, view: await readyView(await look(host)) };
   });
 }
 
@@ -906,10 +865,10 @@ export function agentAppVerbs(host: AgentAppsHost): {
   readonly apply: Verb;
 } {
   return {
-    view: async (params, cls) => {
+    view: async (_params, cls) => {
       userOnly(cls);
       try {
-        return await readyView(await look(host, spaceOf(params, host)));
+        return await readyView(await look(host));
       } catch (error) {
         throw setupError(error);
       }

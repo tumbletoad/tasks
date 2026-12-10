@@ -42,7 +42,7 @@
 // that serves the space (ops/copies.ts).
 import { existsSync, readdirSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
-import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
+import { CLI_NAME, PRODUCT_NAME, SHIPPED_FOLDERS } from "@ttasks/brand";
 import { AppError } from "@ttasks/contracts";
 import { shellLine } from "@ttasks/launch";
 import {
@@ -117,6 +117,10 @@ export interface SpaceVerbsHost {
   readonly defaultSpace?: () => string | undefined;
   /** Unsets the default when it names this space, which `space/forget` took off the list. */
   readonly clearDefault?: (id: string) => Promise<void>;
+  /** Makes a space the default, as the person's first own space when a second one comes. */
+  readonly makeDefault?: (id: string) => Promise<unknown>;
+  /** The folder of TTasks's own spaces: the ones that come with the app are in it by name. */
+  readonly spacesFolder?: string;
   /** Where the verbs record what they did (machine.toml, space-records.ts). None: no record. */
   readonly records?: SpaceRecordsHost;
 }
@@ -463,6 +467,37 @@ export function spaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>>
 function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
   const { manager } = host;
 
+  /** The spaces a person sees and names: every entry but those they forgot. */
+  const listed = (): SpaceView[] => manager.list().filter((view) => view.forgotten !== true);
+
+  /** The person's own spaces that are not closed: not one that comes with the app. */
+  const shipped = new Set(
+    host.spacesFolder === undefined
+      ? []
+      : SHIPPED_FOLDERS.map((name) => resolve(host.spacesFolder ?? "", name)),
+  );
+  const own = (): string[] =>
+    listed().flatMap((view) => {
+      const id = view.id ?? view.registered;
+      if (id === undefined || view.state === "closed") return [];
+      return shipped.has(resolve(manager.folderOf(view.entry))) ? [] : [id];
+    });
+
+  /**
+   * With no default, the person's first own space becomes it once another space comes: the one
+   * that was there, or the only own one now (beside a space that comes with the app, which never
+   * becomes the default by itself). Several of their own and none chosen: Make default asks them.
+   */
+  const settleDefault = async (before: readonly string[]): Promise<void> => {
+    if (host.makeDefault === undefined || host.defaultSpace?.() !== undefined) return;
+    const after = own();
+    const first = before.length === 1 && after.includes(before[0] ?? "") ? before[0] : undefined;
+    const pick = first ?? (after.length === 1 ? after[0] : undefined);
+    if (pick === undefined || listed().length < 2) return;
+    // A default that could not be written leaves the choice to the person.
+    await host.makeDefault(pick).catch(() => undefined);
+  };
+
   /**
    * The verbs that add a space to the service (create, open, restore into a new folder) run one
    * at a time: a create picks its reference prefix from the registered spaces, so a second create
@@ -470,13 +505,16 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
    */
   let registering: Promise<unknown> = Promise.resolve();
   const oneAtATime = <T>(work: () => Promise<T>): Promise<T> => {
-    const run = registering.then(work, work);
+    const adding = async (): Promise<T> => {
+      const before = own();
+      const result = await work();
+      await settleDefault(before);
+      return result;
+    };
+    const run = registering.then(adding, adding);
     registering = run.catch(() => undefined);
     return run;
   };
-
-  /** The spaces a person sees and names: every entry but those they forgot. */
-  const listed = (): SpaceView[] => manager.list().filter((view) => view.forgotten !== true);
 
   const describe = (view: SpaceView) => {
     const folder = manager.folderOf(view.entry);

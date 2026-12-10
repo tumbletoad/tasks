@@ -41,6 +41,7 @@ import {
 import { AgentModels, ModelsEntry } from "./AgentModels.tsx";
 import { AppMark } from "./AppMark.tsx";
 import { classes } from "./css.ts";
+import { listSpaces } from "./spaces.ts";
 import { useAuth, useMachineApi } from "./session.tsx";
 import settingsCss from "./Settings.module.css";
 import css from "./Setup.module.css";
@@ -119,7 +120,6 @@ type Said =
   | { readonly kind: "stale" | "failed" | "unknown" | "busy" };
 
 export function AgentApps({
-  space,
   firstStart = false,
   propose = firstStart,
   onDone,
@@ -127,8 +127,6 @@ export function AgentApps({
   headingLevel = 2,
   titled = true,
 }: {
-  /** The space a new entry names. */
-  readonly space: string;
   /** The first start: the usual choice made, Skip, and `onDone` once it is applied or skipped. */
   readonly firstStart?: boolean;
   /** Every switch that can be on is proposed on: the first start's first visit. */
@@ -182,7 +180,7 @@ export function AgentApps({
 
   useEffect(() => {
     let current = true;
-    readApps(api, space).then(
+    readApps(api).then(
       (found) => {
         if (!current) return;
         setView(found);
@@ -195,7 +193,24 @@ export function AgentApps({
     return () => {
       current = false;
     };
-  }, [api, space, propose, signedOut]);
+  }, [api, propose, signedOut]);
+
+  /** The default space's name: a conversation started in an app itself works there. */
+  const [home, setHome] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    if (firstStart) return;
+    let current = true;
+    listSpaces(api).then(
+      (list) => {
+        const id = list.default ?? (list.spaces.length === 1 ? list.spaces[0]?.id : undefined);
+        if (current) setHome(list.spaces.find((s) => s.id === id)?.name);
+      },
+      () => undefined,
+    );
+    return () => {
+      current = false;
+    };
+  }, [api, firstStart]);
 
   const heading = titled ? (
     <Heading level={headingLevel} className={styles.title}>
@@ -245,7 +260,7 @@ export function AgentApps({
     if (busy || pending.length === 0) return;
     setBusy(true);
     setSaid(undefined);
-    applyApps(api, space, pending)
+    applyApps(api, pending)
       .then(
         (answer) => {
           if (!answer.applied) {
@@ -319,7 +334,7 @@ export function AgentApps({
           }
           // Part of it may have been written: the page shows how things stand now, or says that it
           // could not tell.
-          return readApps(api, space).then(
+          return readApps(api).then(
             (found) => {
               setView(found);
               setChoices((before) => carryChoices(found, before));
@@ -341,6 +356,11 @@ export function AgentApps({
     <section className={styles.apps} data-first={firstStart || undefined} aria-busy={busy}>
       {heading}
       {firstStart ? null : <p className={styles.lead}>{t("apps.lead")}</p>}
+      {home === undefined ? null : (
+        <p className={styles.note} data-part="default-space">
+          {t("apps.defaultSpace", { space: home })}
+        </p>
+      )}
       {view.record === undefined ? null : (
         <p className={styles.note} data-part="record">
           {t("apps.recordUnreadable", { file: view.record })}
@@ -678,7 +698,6 @@ function Switch({
             fix: found.change === "add" ? "yes" : "no",
             off: found.off === undefined ? "no" : "yes",
             file: found.file,
-            space: found.space?.name ?? t("apps.otherSpace"),
           })}
         </p>
       )}

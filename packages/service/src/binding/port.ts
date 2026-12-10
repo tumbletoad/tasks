@@ -29,7 +29,7 @@ export function sessionPort(options: SessionPortOptions): SessionPort {
       }
       return decision;
     },
-    standing: (home) => standing(options, home),
+    standing: (session) => standing(options, session),
     live: (space, copy) => options.live(space, copy),
   };
 }

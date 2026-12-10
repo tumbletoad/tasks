@@ -139,7 +139,6 @@ import {
   LaunchWriterGone,
   type Choice,
   type Continuable,
-  type RegisteredElsewhere,
   type OpenTaskRequest,
   type OpenTaskResult,
 } from "./open.ts";
@@ -319,8 +318,11 @@ export interface LaunchServiceOptions extends LaunchOptions {
   readonly instances?: readonly Instance[] | (() => readonly Instance[]);
   /** The markers in projects' and tasks' folders (marker.ts). None: a launch checks no marker. */
   readonly markers?: FolderMarkers;
-  /** Where a terminal click's agent home is registered, when not for its space. None: nowhere. */
-  readonly registeredElsewhere?: RegisteredElsewhere;
+  /**
+   * The space an agent app's own connection works in: the machine's default, else the only space.
+   * A link route's agent has only that one. None: no link route opens.
+   */
+  readonly defaultSpace?: () => string | undefined;
   /** The background runs a Continue opens again (runs/service.ts). None: no run continues. */
   readonly runs?: ContinueRuns;
   /** T3 Code's paired route. None: a T3 instance opens nothing. */
@@ -815,6 +817,18 @@ export class LaunchService {
     if (choice.route !== "clipboard" && task.folder.kind === "other_machine") {
       throw this.#unavailable("other_machine");
     }
+    // A link route hands its agent no ticket: the agent connects as the app itself, which works in
+    // the default space only. Elsewhere it could not find this launch, so nothing starts.
+    if (choice.route === "link") {
+      const fallback = this.#options.defaultSpace?.();
+      if (fallback !== space) {
+        this.#log("launch.unavailable", "default_space");
+        throw new LaunchUnavailable(
+          "default_space",
+          this.#options.spaces().find((s) => s.id === fallback)?.name,
+        );
+      }
+    }
     // Continue opens the run's own conversation in a terminal, or not at all: never a new one.
     if (continued !== undefined && choice.route !== "terminal") {
       throw this.#unavailable("no_terminal");
@@ -832,22 +846,6 @@ export class LaunchService {
         throw new LaunchFolderUnavailable(where.reason, set?.stored);
       }
       if (isUncPath(where.folder)) throw this.#unavailable("unc");
-    }
-    // An agent whose home is registered for another space could not use TTasks here: the person
-    // hears it now rather than at its first call, and before anything is asked or written.
-    if (choice.route === "terminal" && instance !== undefined) {
-      const agent = agentHomeOf(instance, this.#options.home, platform);
-      const elsewhere =
-        agent === undefined
-          ? undefined
-          : this.#options.registeredElsewhere?.(agent.app, agent.home, space);
-      if (elsewhere !== undefined) {
-        this.#log("launch.unavailable", "other_space");
-        throw new LaunchUnavailable(
-          "other_space",
-          this.#options.spaces().find((s) => s.id === elsewhere)?.name,
-        );
-      }
     }
     // The directory whose marker was checked: the dispatch opens nothing in another.
     const at =
@@ -1088,6 +1086,11 @@ export class LaunchService {
         title: shownName(task),
         instance,
         folder: where.identity,
+        where: {
+          space,
+          ...(hosted.copy === undefined ? {} : { copy: hosted.copy }),
+          task: task.id,
+        },
       });
       // A pairing that ended between the check above and now leaves the intent to expire.
       if (planned.kind === "ready") {

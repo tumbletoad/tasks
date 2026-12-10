@@ -36,14 +36,14 @@ export async function hubSpace(
 }
 
 /**
- * Registers an agent home for `space` with the running service of `home`, as `ttasks setup agents
- * --apply` does (ops-helpers.ts `grantHome`), so a bridge whose entry names `instance` passes the
+ * Registers an agent home with the running service of `home`, as `ttasks setup agents --apply`
+ * does (ops-helpers.ts `grantHome`), so a bridge whose entry names `instance` passes the
  * grant gate. A service run with its UI listener keeps the row in service.sqlite across restarts.
  */
-export async function hubGrant(home: string, instance: string, space: string): Promise<string> {
+export async function hubGrant(home: string, instance: string): Promise<string> {
   const path = readServiceJson(home)?.endpoint?.path;
   if (path === undefined) throw new Error("the service is not ready");
-  return grantHome(home, path, { instance, space });
+  return grantHome(home, path, { instance });
 }
 
 /** Waits until the services of `home` have opened its space `times` times in all. */

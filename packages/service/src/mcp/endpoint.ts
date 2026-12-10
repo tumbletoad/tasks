@@ -20,7 +20,7 @@ import {
   type OpCallParams,
   type OpsHost,
 } from "../ops/index.ts";
-import { bridgePrincipal, clientOf, instanceOf, spaceOf } from "./principal.ts";
+import { bridgePrincipal, clientOf, instanceOf } from "./principal.ts";
 import { renderError, renderResult, showsWhole } from "./render.ts";
 import { createServer, type ToolCall, type ToolResult } from "./server.ts";
 import { toolEntry, TOOLS } from "./tools.ts";
@@ -209,11 +209,7 @@ export function mcpEndpoint(options: McpEndpointOptions): (channel: McpChannel) 
     const log = options.log;
     const bridges = options.bridges;
     // The binding its bind frame decided: fixed from here until the connection ends.
-    const binding = bridges?.attach(channel.connection) ?? {
-      kind: "none",
-      space: spaceOf(context),
-      named: spaceOf(context) !== undefined,
-    };
+    const binding = bridges?.attach(channel.connection) ?? { kind: "none", space: undefined };
     const transport = new ChannelTransport(channel, {
       init: context["mcp_init"],
       ...(options.limits === undefined ? {} : { limits: options.limits }),

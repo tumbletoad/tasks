@@ -227,11 +227,10 @@ export const OTHER_INSTANCE = "other-agent";
 
 /**
  * What the bridge of a launched agent presents: the entry setup writes for the launch's home (its
- * space, instance and app) and the agent's environment, with the ticket. `present`
+ * instance and app) and the agent's environment, with the ticket. `present`
  * `other-instance`: a bridge inside the same agent whose entry names another instance.
  */
 export function launchContext(
-  space: string,
   launch: {
     readonly instance: string;
     readonly app: string | undefined;
@@ -240,7 +239,6 @@ export function launchContext(
   options: { readonly present?: "launch" | "other-instance"; readonly env?: Json } = {},
 ): JsonObject {
   return bridgeContext({
-    space,
     instance: options.present === "other-instance" ? OTHER_INSTANCE : launch.instance,
     app: launch.app ?? null,
     env: { TTASKS_TICKET: launch.ticket, ...options.env },

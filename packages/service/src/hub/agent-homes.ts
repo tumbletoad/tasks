@@ -8,7 +8,7 @@
 //
 // A row is a registration grant: the instance, the app, the home's path, the account label, the
 // other apps that read the home (the Codex app, T3, so attribution can say "via
-// T3") and the space the home's entry names (`--space`, `--instance`). It has no secret and no
+// T3"): the app turned on, in every space. It has no secret and no
 // expiry; setup asks for it once the home's entry is in place, and revokes it before it takes the
 // entry out. The CLI changes the home's file itself, in
 // the person's session with the person's environment (setup/agents.ts); the service keeps the row,
@@ -23,7 +23,6 @@
 import { AppError } from "@ttasks/contracts";
 import type { JsonObject } from "@ttasks/bridge/protocol";
 import { hasControl, INSTANCE_ID, MANUAL_INSTANCE } from "@ttasks/launch";
-import { isId } from "@ttasks/storage";
 import { isLive, type ConnectionClass, type Grant, type GrantStore } from "../local/index.ts";
 import { isUserClass } from "../ops/index.ts";
 import { HOSTS, samePath } from "../setup/agents.ts";
@@ -34,8 +33,6 @@ export interface AgentHomesHost {
   readonly log: Logger;
   /** The grants table: service.sqlite's when the UI listener runs, else this start's own. */
   grants(): GrantStore;
-  /** The spaces this service serves: a row names one of them. */
-  spaces(): readonly { readonly id: string | undefined; readonly state: string }[];
   readonly platform: NodeJS.Platform;
   /** The MCP calls this start saw, by instance (`setup/seen`). */
   readonly seen?: SeenCalls;
@@ -172,7 +169,6 @@ function rowOf(grant: Grant) {
     instance: attr(grant, "instance"),
     account: attr(grant, "account"),
     hosts: hostsOf(grant.attrs["hosts"]),
-    spaces: grant.spaces,
     created_at: grant.created_at,
   };
 }
@@ -236,16 +232,6 @@ export function agentHomeVerbs(host: AgentHomesHost): Readonly<Record<string, Ve
       if (typeof account !== "string" || account.length > 64 || hasControl(account)) {
         throw invalid("account", "Expected text");
       }
-      const space = params["space"];
-      if (!isId(space, "sp")) throw invalid("space", "Expected a space ID");
-      if (!host.spaces().some((s) => s.id === space && s.state !== "closed")) {
-        throw new AppError({
-          code: "space_unavailable",
-          message: "This service does not serve that space.",
-          hint: "Run ttasks space list.",
-          data: { reason: "not_served", retryable: false },
-        });
-      }
       // One live row per home: the same answer keeps it, another one replaces it.
       const ofHome = live().filter(
         (grant) => attr(grant, "app") === app && samePath(host.platform, attr(grant, "home"), home),
@@ -270,9 +256,7 @@ export function agentHomeVerbs(host: AgentHomesHost): Readonly<Record<string, Ve
         (grant) =>
           attr(grant, "instance") === instance &&
           attr(grant, "account") === account &&
-          hostsOf(grant.attrs["hosts"]).join() === hosts.join() &&
-          grant.spaces.length === 1 &&
-          grant.spaces[0] === space,
+          hostsOf(grant.attrs["hosts"]).join() === hosts.join(),
       );
       for (const grant of ofHome) if (grant !== kept) host.grants().revoke(grant.grant_id);
       if (kept !== undefined) {
@@ -282,7 +266,6 @@ export function agentHomeVerbs(host: AgentHomesHost): Readonly<Record<string, Ve
       const { grant } = host.grants().create({
         kind: "agent_home",
         principal: "user",
-        spaces: [space],
         attrs: { app, home, instance, account, hosts },
       });
       await flush();
@@ -294,7 +277,7 @@ export function agentHomeVerbs(host: AgentHomesHost): Readonly<Record<string, Ve
       userOnly(cls);
       let ids = params["grants"];
       if (ids === undefined) {
-        // A home's every live row, whatever its instance or space: turning a home off.
+        // A home's every live row, whatever its instance: turning a home off.
         const app = params["app"];
         if (!isAgentApp(app)) throw invalid("app", `Expected ${AGENT_APPS.join(", ")}`);
         const home = text(params, "home", 4096);

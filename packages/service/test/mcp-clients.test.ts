@@ -120,17 +120,16 @@ describe("[A3.3.3.mcp.clients] official clients of both eras through ttasks mcp"
       const temp = tempRoot("oc");
       cleanups.push(temp.cleanup);
       const home = join(temp.root, "h");
-      const space = await hubSpace(home);
+      await hubSpace(home);
       const service = services.start(home);
       const ready = await waitReady(home, service.pid);
       runtimeDirs.push(ready);
       await spaceOpen(home);
-      // The entry's agent home, registered for the space as setup does.
+      // The entry's agent home, registered as setup does.
       await grantHome(home, ready.endpoint?.path ?? "", {
         instance: "test-agent",
-        space: space.id,
       });
-      const args = ["--space", space.id, "--instance", "test-agent", "--app", "test"];
+      const args = ["--instance", "test-agent", "--app", "test"];
       const entries = {
         "ttasks mcp (the CLI's entry)": [CLI_BIN, "mcp", ...args],
         "the bridge's direct entry": [BRIDGE_MAIN, ...args],
@@ -184,21 +183,20 @@ describe("[A1.5.attachments.clients] a file attached through each kind of agent 
       const temp = tempRoot("of");
       cleanups.push(temp.cleanup);
       const home = join(temp.root, "h");
-      const space = await hubSpace(home);
+      await hubSpace(home);
       const service = services.start(home);
       const ready = await waitReady(home, service.pid);
       runtimeDirs.push(ready);
       await spaceOpen(home);
       await grantHome(home, ready.endpoint?.path ?? "", {
         instance: "test-agent",
-        space: space.id,
       });
       // Where the agent works: its files are named relative to it.
       const work = join(temp.root, "work");
       mkdirSync(work);
       writeFileSync(join(work, "shot.png"), "fixture picture");
       const env = testEnv({ TTASKS_HOME: home });
-      const args = ["--space", space.id, "--instance", "test-agent", "--app", "test"];
+      const args = ["--instance", "test-agent", "--app", "test"];
       const call = async (entry: string[], tool: string, input: Record<string, unknown>) => {
         const client = new ClientV2(
           { name: "ttasks-test", version: "2.0.0" },

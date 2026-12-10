@@ -238,7 +238,6 @@ export function FirstOpening({
               </p>
             )}
             <AgentApps
-              space={step.made.id}
               firstStart
               propose={step.back !== true}
               titled={false}

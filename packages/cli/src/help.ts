@@ -115,14 +115,14 @@ const VERSION_HELP = `Usage: ${CLI_NAME} version
 Prints this command's version and build. ${CLI_NAME} --version does the same.
 `;
 
-const MCP_HELP = `Usage: ${CLI_NAME} mcp [--space <space-id>] [--instance <id>] [--app <name>]
+const MCP_HELP = `Usage: ${CLI_NAME} mcp [--instance <id>] [--app <name>]
 
 Connects an agent app to the service over stdio: the MCP server entry that ${CLI_NAME} setup agents
-writes runs it. A person does not run it.
+writes runs it. A person does not run it. An agent that Open or a run started works in the space of
+its task; any other works in the default space.
 
-  --space <space-id>  The space the connection is pinned to; without it, the default space
-  --instance <id>     The agent instance the entry belongs to
-  --app <name>        The agent app
+  --instance <id>  The agent instance the entry belongs to
+  --app <name>     The agent app
 `;
 
 const RECOVER_HELP = `Usage: ${CLI_NAME} recover [<space>]

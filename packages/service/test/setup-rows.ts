@@ -6,7 +6,6 @@ interface KeptRow {
   readonly app: string;
   readonly home: string;
   readonly instance: string;
-  readonly space: string;
   readonly grant: string;
 }
 
@@ -29,21 +28,19 @@ export function keptRows(before?: (verb: "grant" | "revoke", home: AgentHome) =>
     live,
     asked: [],
     refuse: {},
-    grant(home, space) {
+    grant(home) {
       rows.asked.push({ verb: "grant", home: home.home });
       before?.("grant", home);
       if (rows.refuse.grant !== undefined)
         return Promise.reject(new GrantRefused(rows.refuse.grant));
-      const kept = live.find(
-        (row) => ofHome(home)(row) && row.instance === home.instance && row.space === space,
-      );
+      const kept = live.find((row) => ofHome(home)(row) && row.instance === home.instance);
       if (kept !== undefined) return Promise.resolve(kept.grant);
       for (let i = live.length - 1; i >= 0; i -= 1) {
         if (ofHome(home)(live[i] as KeptRow)) live.splice(i, 1);
       }
       made += 1;
       const grant = `gr_${String(made).padStart(26, "0")}`;
-      live.push({ app: home.app, home: home.home, instance: home.instance, space, grant });
+      live.push({ app: home.app, home: home.home, instance: home.instance, grant });
       return Promise.resolve(grant);
     },
     read(home) {

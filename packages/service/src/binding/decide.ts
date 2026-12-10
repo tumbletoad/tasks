@@ -1,9 +1,13 @@
 // Who an agent's connection is: a session of a launch or a run TTasks started, or none. One rule
 // for a bridge's bind and for every shell call, decided only from values TTasks issued for the
 // start (the ticket, Claude Code's preset session ID) and the home the click recorded, never from
-// what a connection says about itself: not its folder, `TTASKS_TASK`, `TTASKS_SPACE`, a native
-// thread ID or a tool argument. None is the connection's own identity, exactly as if it presented
-// nothing.
+// what a connection says about itself: not its folder, `TTASKS_TASK`, `TTASKS_SPACE`, an agent's
+// own thread ID or a tool argument. None is the connection's own identity, exactly as if it
+// presented nothing.
+//
+// A T3 Code thread carries no ticket: T3 gives its agents `T3CODE_THREAD_ID`, the thread the
+// click made. A bridge presenting it is the session of that thread's confirmed launch on this
+// machine (looked up before the rule runs, `Presented.thread`), with the instance it presents.
 //
 // - A bridge of a terminal launch must also present the app the click recorded and the instance
 //   its home expects: a live row's, any row's when all were revoked (every call is then refused),
@@ -11,11 +15,19 @@
 //   none, and setup run after Open works.
 // - A shell sends its environment only: the value alone decides.
 // - A run's bridge presents the run's instance; no app is asked.
-// What a session may do is decided again at every call (`standing`), never who it is.
+// What a session may do is decided again at every call (`standing`), never who it is: its own
+// space, which the click or the run's start recorded, and nothing else.
 import { INSTANCE_ID, MANUAL_INSTANCE } from "@ttasks/launch";
 import type { Named, Live } from "../hub/named.ts";
 import type { HomeRows } from "../hub/home-rows.ts";
-import type { BoundBy, Decision, Presented, Session, SessionHome, Standing } from "../ops/index.ts";
+import type {
+  BoundBy,
+  Decision,
+  Presented,
+  Session,
+  Standing,
+  ThreadLaunch,
+} from "../ops/index.ts";
 import { anchorOf } from "../ops/binding.ts";
 
 /** What the rule reads, each a port so the bind, a shell call and the model test share it. */
@@ -26,8 +38,8 @@ export interface DecideSources {
   rows(app: string, home: string): HomeRows;
   /** Whether a run of `instance` may use `space` now: while it runs, its own space only. */
   runAllows(instance: string, space: string, run: string): boolean;
-  /** The space a hand-made entry may use: the machine's default, else the one space. */
-  machineDefault(): string | undefined;
+  /** Whether `instance`'s home is turned on: one live row names it, or it is the hand-made entry. */
+  instanceOn(instance: string): boolean;
 }
 
 const TICKET = "TTASKS_TICKET";
@@ -80,14 +92,22 @@ const rowsOf = (sources: DecideSources, home: { app: string; home: string | unde
 export function decide(sources: DecideSources, presented: Presented): Decision {
   const ticket = presented.env[TICKET];
   const preset = presented.env[PRESET];
-  if (ticket === undefined && preset === undefined) return { kind: "none" };
+  // A T3 Code thread's bridge, when no ticket or preset names a launch or run of its own.
+  const thread = presented.via === "bridge" ? presented.thread : undefined;
+  if (ticket === undefined && preset === undefined) {
+    return thread === undefined ? { kind: "none" } : threadSession(presented, thread);
+  }
   const found = namedSession(
     sources.named({
       ...(ticket === undefined ? {} : { ticket }),
       ...(preset === undefined ? {} : { preset }),
     }),
   );
-  if (found === undefined) return { kind: "none", reason: "values" };
+  if (found === undefined) {
+    return thread === undefined
+      ? { kind: "none", reason: "values" }
+      : threadSession(presented, thread);
+  }
   const { session, by } = found;
   if (presented.via === "shell") return { kind: "session", session, by };
 
@@ -100,8 +120,11 @@ export function decide(sources: DecideSources, presented: Presented): Decision {
       ? { kind: "none", reason: "space" }
       : { kind: "session", session, by };
   }
-  if (presented.app !== session.home.app) return { kind: "none", reason: "app" };
-  const rows = rowsOf(sources, session.home);
+  const home = session.home;
+  // Values name a launch or a run, never a thread.
+  if (home.of !== "launch") return { kind: "none", reason: "values" };
+  if (presented.app !== home.app) return { kind: "none", reason: "app" };
+  const rows = rowsOf(sources, home);
   if (rows.kind === "failed") return { kind: "failed" };
   const live = rows.rows.filter((row) => row.live);
   const expected =
@@ -112,9 +135,25 @@ export function decide(sources: DecideSources, presented: Presented): Decision {
   if (heldElsewhere(presented, session)) return { kind: "none", reason: "space" };
   return {
     kind: "session",
-    session: { ...session, home: { ...session.home, instance } },
+    session: { ...session, home: { ...home, instance } },
     by,
   };
+}
+
+/** A T3 Code thread's bridge: the session of the thread's launch, as the instance it presents. */
+function threadSession(presented: Presented, thread: ThreadLaunch): Decision {
+  if (presented.via !== "bridge") return { kind: "none" };
+  const instance = presented.instance ?? MANUAL_INSTANCE;
+  if (!INSTANCE_ID.test(instance)) return { kind: "none", reason: "home" };
+  const session: Session = {
+    session: thread.session,
+    space: thread.space,
+    anchor: anchorOf(thread.task),
+    home: { of: "t3", launch: thread.launch, instance },
+    ...(thread.copy === undefined ? {} : { copy: thread.copy }),
+  };
+  if (heldElsewhere(presented, session)) return { kind: "none", reason: "space" };
+  return { kind: "session", session, by: "thread" };
 }
 
 /**
@@ -125,12 +164,14 @@ const heldElsewhere = (presented: Presented, session: Session): boolean =>
   presented.via === "bridge" && presented.held !== undefined && presented.held !== session.space;
 
 /**
- * What a session may do now. A terminal session may use a space its home's live row names, and a
- * bridge only while that row names the instance it bound with, so one connection never writes
- * under two actor names; a home that never had a row may use the machine's default as `manual`.
- * A run's session may use its space while the run runs, whatever rows its home has.
+ * What a session may do now: its own space only. A launch's session needs its home turned on: a
+ * terminal session the live row of its home, and a bridge the row that names the instance it bound
+ * with, so one connection never writes under two actor names. A home that never had a row (a
+ * hand-made entry) works as `manual`. A T3 Code thread's session needs the instance its bridge
+ * bound with turned on. A run's session may use its space while the run runs.
  */
-export function standing(sources: DecideSources, home: SessionHome): Standing {
+export function standing(sources: DecideSources, session: Session): Standing {
+  const home = session.home;
   if (home.of === "run") {
     return {
       kind: "read",
@@ -138,23 +179,23 @@ export function standing(sources: DecideSources, home: SessionHome): Standing {
       may: (space) => sources.runAllows(home.instance, space, home.run),
     };
   }
+  const own = (space: string) => space === session.space;
+  if (home.of === "t3") {
+    return {
+      kind: "read",
+      instance: home.instance,
+      may: (space) => own(space) && sources.instanceOn(home.instance),
+    };
+  }
   const rows = rowsOf(sources, home);
   if (rows.kind === "failed") return { kind: "failed" };
   if (rows.rows.length === 0) {
     const instance = home.instance ?? MANUAL_INSTANCE;
-    return {
-      kind: "read",
-      instance,
-      may: (space) => instance === MANUAL_INSTANCE && space === sources.machineDefault(),
-    };
+    return { kind: "read", instance, may: (space) => instance === MANUAL_INSTANCE && own(space) };
   }
   const live = rows.rows.filter((row) => row.live);
   const bound = home.instance;
   const row = live.find((r) => bound === undefined || r.instance === bound);
   const instance = bound ?? row?.instance ?? rows.rows[0]?.instance ?? MANUAL_INSTANCE;
-  return {
-    kind: "read",
-    instance,
-    may: (space) => row?.spaces.includes(space) === true,
-  };
+  return { kind: "read", instance, may: (space) => row !== undefined && own(space) };
 }

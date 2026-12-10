@@ -1,8 +1,8 @@
 // What a home's tools row says and offers, as one table: for Claude Code, Codex and Claude Desktop,
-// every combination of the entry (setup's own, changed by hand, gone), the program it names (there,
-// where TTasks was installed before, gone), the access (live, off) and the space (the one the
-// person is in, another), read through the page's answer and the command line's status JSON on
-// the same scratch state; then each action the page offers is carried out and is never refused.
+// every combination of the entry (setup's own, written by an older build, changed by hand, gone),
+// the program it names (there, where TTasks was installed before, gone) and the access (live,
+// off), read through the page's answer and the command line's status JSON on the same scratch
+// state; then each action the page offers is carried out and is never refused.
 // A real service in this process with the page's agent apps, the CLI in this process, fake agent
 // commands (testkit), scratch homes only.
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -34,14 +34,21 @@ interface Seen {
 
 interface Row {
   readonly entry:
-    "none" | "own" | "edited" | "gone" | "removing" | "no_program" | "unbound" | "unreadable";
+    | "none"
+    | "own"
+    | "outdated"
+    | "edited"
+    | "gone"
+    | "removing"
+    | "no_program"
+    | "unbound"
+    | "unreadable";
   /** `older`: the program the entry runs is there, and is not this install's. */
   readonly program: "there" | "older" | "moved" | "gone";
   readonly access: "live" | "off";
-  readonly space: "here" | "other";
   /** What the page and the command line say, for each of the three apps. */
   readonly seen: Seen;
-  /** The command line, where it differs: it has no space of its own, so another one is here. */
+  /** The command line, where it differs. */
   readonly cli?: Seen;
 }
 
@@ -57,14 +64,12 @@ const TABLE: readonly Row[] = [
     entry: "none",
     program: "there",
     access: "off",
-    space: "here",
     seen: s("off", undefined, true, false),
   },
   {
     entry: "own",
     program: "there",
     access: "live",
-    space: "here",
     seen: s("on", undefined, false, true),
   },
   // Setup's own entry stays offered to turn off while it is there, the access off too.
@@ -72,7 +77,6 @@ const TABLE: readonly Row[] = [
     entry: "own",
     program: "there",
     access: "off",
-    space: "here",
     seen: s("off", "access_off", true, true),
   },
   // An older install that is still there: the tools start, and a repair is offered beside them.
@@ -80,70 +84,60 @@ const TABLE: readonly Row[] = [
     entry: "own",
     program: "older",
     access: "live",
-    space: "here",
     seen: s("on", "older", true, true),
   },
   {
     entry: "own",
     program: "older",
     access: "off",
-    space: "here",
     seen: s("off", "access_off", true, true),
   },
   {
     entry: "own",
     program: "moved",
     access: "live",
-    space: "here",
     seen: s("off", "moved", true, true),
   },
   {
     entry: "own",
     program: "moved",
     access: "off",
-    space: "here",
     seen: s("off", "moved", true, true),
   },
   {
     entry: "own",
     program: "gone",
     access: "live",
-    space: "here",
     seen: s("off", "not_installed", false, true),
   },
   {
     entry: "own",
     program: "gone",
     access: "off",
-    space: "here",
     seen: s("off", "not_installed", false, true),
   },
   {
     entry: "edited",
     program: "there",
     access: "live",
-    space: "here",
     seen: s("on", "edited", false, true),
   },
   {
     entry: "edited",
     program: "there",
     access: "off",
-    space: "here",
     seen: s("off", "edited", false, false),
   },
   {
     entry: "edited",
     program: "gone",
     access: "live",
-    space: "here",
     seen: s("off", "edited_gone", false, true),
   },
   {
     entry: "edited",
     program: "gone",
     access: "off",
-    space: "here",
     seen: s("off", "edited_gone", false, false),
   },
   // An entry whose tools cannot start, or a file setup cannot read: never shown as on.
@@ -151,21 +145,18 @@ const TABLE: readonly Row[] = [
     entry: "no_program",
     program: "there",
     access: "live",
-    space: "here",
     seen: s("off", "no_program", false, true),
   },
   {
     entry: "unbound",
     program: "there",
     access: "live",
-    space: "here",
     seen: s("off", "unbound", false, true),
   },
   {
     entry: "unreadable",
     program: "there",
     access: "live",
-    space: "here",
     seen: s("off", "file_unreadable", false, true),
     cli: s("off", "invalid_file", false, true),
   },
@@ -173,69 +164,33 @@ const TABLE: readonly Row[] = [
     entry: "gone",
     program: "there",
     access: "live",
-    space: "here",
     seen: s("off", "missing", true, true),
   },
   {
     entry: "gone",
     program: "there",
     access: "off",
-    space: "here",
     seen: s("off", "missing", true, false),
   },
   {
     entry: "gone",
     program: "gone",
     access: "live",
-    space: "here",
     seen: s("off", "not_installed", false, true),
   },
   {
     entry: "gone",
     program: "gone",
     access: "off",
-    space: "here",
     seen: s("off", "not_installed", false, false),
   },
-  // Set up for another space: what works from here is turning it off.
+  // Written by an older build with arguments the bridge no longer takes: never shown as on, and
+  // written again by turning on.
   {
-    entry: "own",
+    entry: "outdated",
     program: "there",
     access: "live",
-    space: "other",
-    seen: s("on", "other_space", false, true),
-    cli: s("on", undefined, false, true),
-  },
-  {
-    entry: "own",
-    program: "there",
-    access: "off",
-    space: "other",
-    seen: s("off", "other_space", false, true),
-    cli: s("off", "access_off", true, true),
-  },
-  {
-    entry: "own",
-    program: "moved",
-    access: "live",
-    space: "other",
-    seen: s("off", "other_space", false, true),
-    cli: s("off", "moved", true, true),
-  },
-  {
-    entry: "gone",
-    program: "there",
-    access: "live",
-    space: "other",
-    seen: s("off", "other_space", false, true),
-    cli: s("off", "missing", true, true),
-  },
-  {
-    entry: "edited",
-    program: "there",
-    access: "live",
-    space: "other",
-    seen: s("on", "edited", false, true),
+    seen: s("off", "outdated", true, true),
   },
   // An undo left midway, before its revoke: its record may still take the access back, so Off
   // finishes it, and nothing is offered to turn on before.
@@ -243,14 +198,12 @@ const TABLE: readonly Row[] = [
     entry: "removing",
     program: "there",
     access: "live",
-    space: "here",
     seen: s("on", "interrupted", false, true),
   },
   {
     entry: "removing",
     program: "there",
     access: "off",
-    space: "here",
     seen: s("off", "interrupted", false, true),
   },
 ];
@@ -264,7 +217,6 @@ let desktop: string;
 let env: Record<string, string>;
 let token: string;
 let port: number;
-const spaces: Record<Row["space"], string> = { here: "", other: "" };
 
 const tasksName = windows ? "ttasks.exe" : "ttasks";
 const present = () => join(home, "bin", tasksName);
@@ -282,6 +234,8 @@ const HOME: Readonly<Record<App, () => string>> = {
   "claude-desktop": () => desktop,
 };
 const BASE_TOML = 'model = "m"\n';
+/** The space an entry of an older build names. */
+const OLD_SPACE = "sp_00000000000000000000000000";
 
 beforeAll(async () => {
   const temp = tempRoot("tt");
@@ -328,12 +282,7 @@ beforeAll(async () => {
     for (const session of sessions) session.close();
   }
   port = service.status().http?.port ?? 0;
-  for (const [key, name] of [
-    ["here", "Mira"],
-    ["other", "Oslo"],
-  ] as const) {
-    spaces[key] = (await call<{ id: string }>("/api/v1/space/create", { name })).id;
-  }
+  await call("/api/v1/space/create", { name: "Mira" });
 }, SLOW);
 
 afterAll(async () => {
@@ -371,9 +320,9 @@ interface Applied {
   }[];
 }
 
-/** The tools row of each app's home, as the page in `space` shows it. */
-async function page(space: string): Promise<Record<App, PageRow>> {
-  const view = await call<{ rows: PageRow[] }>("/api/v1/machine/apps", { space });
+/** The tools row of each app's home, as the page shows it. */
+async function page(): Promise<Record<App, PageRow>> {
+  const view = await call<{ rows: PageRow[] }>("/api/v1/machine/apps", {});
   const of = (app: App): PageRow => {
     const found = view.rows.find(
       (r) => r.app === app && r.home !== null && sameFolder(r.home, HOME[app]()),
@@ -465,7 +414,15 @@ async function reset(): Promise<void> {
 /** Changes TTasks's entry in an app's file by hand, in the file's own format. */
 function byHand(
   app: App,
-  change: "moved" | "edited" | "edited_gone" | "gone" | "no_program" | "unbound" | "unreadable",
+  change:
+    | "moved"
+    | "outdated"
+    | "edited"
+    | "edited_gone"
+    | "gone"
+    | "no_program"
+    | "unbound"
+    | "unreadable",
 ): void {
   const file = FILE[app]();
   const text = readFileSync(file, "utf8");
@@ -487,7 +444,9 @@ function byHand(
               ? text.replace(`command = ${valueText(present())}\n`, "")
               : change === "unbound"
                 ? text.replace(/("--instance",\s*)"[^"]+"/u, '$1"elsewhere"')
-                : BASE_TOML;
+                : change === "outdated"
+                  ? text.replace(/(args = \["mcp", )/u, `$1"--space", "${OLD_SPACE}", `)
+                  : BASE_TOML;
     expect(next, `${app} ${change}`).not.toBe(text);
     writeFileSync(file, next);
     return;
@@ -504,7 +463,8 @@ function byHand(
   else if (change === "unbound") {
     const args = entry["args"] as string[];
     args[args.indexOf("--instance") + 1] = "elsewhere";
-  } else Reflect.deleteProperty(doc.mcpServers, MCP_SERVER_KEY);
+  } else if (change === "outdated") (entry["args"] as string[]).splice(1, 0, "--space", OLD_SPACE);
+  else Reflect.deleteProperty(doc.mcpServers, MCP_SERVER_KEY);
   writeFileSync(file, JSON.stringify(doc, null, 2));
 }
 
@@ -512,10 +472,8 @@ function byHand(
 async function put(row: Row): Promise<void> {
   await reset();
   if (row.entry === "none") return;
-  const space = spaces[row.space];
-  const shown = await page(space);
+  const shown = await page();
   const applied = await call<Applied>("/api/v1/machine/apps_apply", {
-    space,
     changes: APPS.map((app) => ({
       key: shown[app].key,
       part: "tools",
@@ -531,14 +489,16 @@ async function put(row: Row): Promise<void> {
   for (const app of APPS) {
     if (row.entry === "edited") byHand(app, row.program === "there" ? "edited" : "edited_gone");
     else if (row.entry === "gone") byHand(app, "gone");
+    else if (row.entry === "outdated") byHand(app, "outdated");
     else if (row.entry === "no_program" || row.entry === "unbound" || row.entry === "unreadable") {
       byHand(app, row.entry);
     } else if (row.program === "moved" || row.program === "older") byHand(app, "moved");
   }
   const record = JSON.parse(readFileSync(recordFile(), "utf8")) as {
-    homes: { entry: { command: string }; state: string; gives_access?: boolean }[];
+    homes: { entry: { command: string; args: string[] }; state: string; gives_access?: boolean }[];
   };
   for (const h of record.homes) {
+    if (row.entry === "outdated") h.entry.args.splice(1, 0, "--space", OLD_SPACE);
     if (row.entry === "own" && (row.program === "moved" || row.program === "older")) {
       h.entry.command = old();
     }
@@ -556,15 +516,14 @@ async function put(row: Row): Promise<void> {
   }
 }
 
-const named = (row: Row) =>
-  `${row.entry} entry, program ${row.program}, access ${row.access}, ${row.space} space`;
+const named = (row: Row) => `${row.entry} entry, program ${row.program}, access ${row.access}`;
 
 describe("[A3.3.13.setup.tools-table] One answer for each home's tools: what the page and the command line say and offer, and that what is offered is done", () => {
   test.each(TABLE.map((row) => [named(row), row] as const))(
     "%s",
     async (_name, row) => {
       await put(row);
-      const shown = await page(spaces.here);
+      const shown = await page();
       const said = await cli();
       for (const app of APPS) {
         expect(seenOnPage(shown[app].tools), `page, ${app}`).toEqual(row.seen);
@@ -574,9 +533,8 @@ describe("[A3.3.13.setup.tools-table] One answer for each home's tools: what the
       for (const on of [true, false]) {
         if (on ? !row.seen.on : !row.seen.off) continue;
         await put(row);
-        const before = await page(spaces.here);
+        const before = await page();
         const applied = await call<Applied>("/api/v1/machine/apps_apply", {
-          space: spaces.here,
           changes: APPS.map((app) => {
             const tools = before[app].tools;
             const plan = on
@@ -594,7 +552,7 @@ describe("[A3.3.13.setup.tools-table] One answer for each home's tools: what the
           applied.outcomes.map((o) => o.result),
           `turned ${on ? "on" : "off"}`,
         ).toEqual(APPS.map(() => "done"));
-        const after = await page(spaces.here);
+        const after = await page();
         for (const app of APPS) {
           expect(seenOnPage(after[app].tools).status, `${app} turned ${on ? "on" : "off"}`).toBe(
             on ? "on" : "off",

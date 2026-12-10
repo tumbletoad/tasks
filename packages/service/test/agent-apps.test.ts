@@ -121,10 +121,10 @@ describe("[A7.3.12.m5-12.page-gate] Only the person changes this machine's agent
     // Nothing of the host is read before the refusal: an empty one would fail if it were.
     const verbs = agentAppVerbs({} as AgentAppsHost);
     for (const cls of ["cli-agent", "cli-script", "bridge", "shim"] as const) {
-      await expect(verbs.view({ space: "sp_x" }, cls)).rejects.toMatchObject({
+      await expect(verbs.view({}, cls)).rejects.toMatchObject({
         code: "forbidden",
       });
-      await expect(verbs.apply({ space: "sp_x", changes: [] }, cls)).rejects.toMatchObject({
+      await expect(verbs.apply({ changes: [] }, cls)).rejects.toMatchObject({
         code: "forbidden",
       });
     }
@@ -133,7 +133,6 @@ describe("[A7.3.12.m5-12.page-gate] Only the person changes this machine's agent
 
 describe("[A7.3.12.m5-12.page-apps] The page's agent apps: one click adds, the next takes out, and a stale view writes nothing", () => {
   let w: World;
-  let space: string;
   beforeAll(async () => {
     w = await world("apps");
     const made = await call<{ id: string }>(w, "/api/v1/space/create", {
@@ -141,7 +140,6 @@ describe("[A7.3.12.m5-12.page-apps] The page's agent apps: one click adds, the n
       folder: join(w.home, "mira"),
     });
     expect(made.status).toBe(200);
-    space = made.result.id;
   }, SLOW);
   afterAll(async () => {
     await w.close();
@@ -176,7 +174,7 @@ describe("[A7.3.12.m5-12.page-apps] The page's agent apps: one click adds, the n
   it(
     "shows each app's two switches with what they write, applies the ones turned over, and takes them out again",
     async () => {
-      const seen = (await call<AppsView>(w, "/api/v1/machine/apps", { space })).result;
+      const seen = (await call<AppsView>(w, "/api/v1/machine/apps", {})).result;
       const claude = row(seen, "claude-code");
       const codex = row(seen, "codex");
       expect(claude.home).toMatch(/^~[\\/]\.claude$/u);
@@ -192,7 +190,6 @@ describe("[A7.3.12.m5-12.page-apps] The page's agent apps: one click adds, the n
       expect(existsSync(join(w.user, ".claude.json"))).toBe(false);
 
       const applied = await call<Applied>(w, "/api/v1/machine/apps_apply", {
-        space,
         changes: [
           { key: claude.key, part: "open", on: true, plan: claude.open?.plan },
           { key: claude.key, part: "tools", on: true, plan: claude.tools?.plan },
@@ -209,23 +206,14 @@ describe("[A7.3.12.m5-12.page-apps] The page's agent apps: one click adds, the n
       expect(row(after, "codex").open).toMatchObject({ on: false, change: "add" });
       expect(row(after, "codex").tools).toMatchObject({ on: true, change: "remove" });
       expect(claudeEntry(w.user)?.args).toEqual(
-        expect.arrayContaining([
-          "mcp",
-          "--space",
-          space,
-          "--instance",
-          "claude",
-          "--app",
-          "claude-code",
-        ]),
+        expect.arrayContaining(["mcp", "--instance", "claude", "--app", "claude-code"]),
       );
       expect(readFileSync(join(configOf(w.home), "machine.toml"), "utf8")).toContain(
         'id = "claude"',
       );
 
-      const back = (await call<AppsView>(w, "/api/v1/machine/apps", { space })).result;
+      const back = (await call<AppsView>(w, "/api/v1/machine/apps", {})).result;
       const removed = await call<Applied>(w, "/api/v1/machine/apps_apply", {
-        space,
         changes: [
           { key: claude.key, part: "open", on: false, plan: row(back, "claude-code").open?.plan },
           { key: claude.key, part: "tools", on: false, plan: row(back, "claude-code").tools?.plan },
@@ -250,7 +238,7 @@ describe("[A7.3.12.m5-12.page-apps] The page's agent apps: one click adds, the n
     "a press goes through while a running app saves its own settings elsewhere in its file",
     async () => {
       const codexFile = join(w.user, ".codex", "config.toml");
-      const seen = (await call<AppsView>(w, "/api/v1/machine/apps", { space })).result;
+      const seen = (await call<AppsView>(w, "/api/v1/machine/apps", {})).result;
       const codex = row(seen, "codex");
       // A running Codex saves its own settings meanwhile, outside the servers' table.
       appendFileSync(
@@ -258,7 +246,6 @@ describe("[A7.3.12.m5-12.page-apps] The page's agent apps: one click adds, the n
         '\nmodel = "o4"\n\n[projects."/work/x"]\ntrust_level = "trusted"\n',
       );
       const applied = await call<Applied>(w, "/api/v1/machine/apps_apply", {
-        space,
         changes: [{ key: codex.key, part: "tools", on: true, plan: codex.tools?.plan }],
       });
       expect(applied.result.applied).toBe(true);
@@ -269,7 +256,6 @@ describe("[A7.3.12.m5-12.page-apps] The page's agent apps: one click adds, the n
       const shown = row(applied.result.view, "codex");
       appendFileSync(codexFile, '\n[projects."/work/y"]\ntrust_level = "trusted"\n');
       const off = await call<Applied>(w, "/api/v1/machine/apps_apply", {
-        space,
         changes: [{ key: shown.key, part: "tools", on: false, plan: shown.tools?.plan }],
       });
       expect(off.result.applied).toBe(true);
@@ -284,7 +270,7 @@ describe("[A7.3.12.m5-12.page-apps] The page's agent apps: one click adds, the n
   it(
     "a home whose servers' table changed between the view and the click is not written, and the new view comes back",
     async () => {
-      const seen = (await call<AppsView>(w, "/api/v1/machine/apps", { space })).result;
+      const seen = (await call<AppsView>(w, "/api/v1/machine/apps", {})).result;
       const claude = row(seen, "claude-code");
       const codex = row(seen, "codex");
       // Codex's servers' table changes meanwhile: the person adds a server.
@@ -293,7 +279,6 @@ describe("[A7.3.12.m5-12.page-apps] The page's agent apps: one click adds, the n
         '\n[mcp_servers.other]\ncommand = "other"\n',
       );
       const stale = await call<Applied>(w, "/api/v1/machine/apps_apply", {
-        space,
         changes: [
           { key: claude.key, part: "tools", on: true, plan: claude.tools?.plan },
           { key: codex.key, part: "tools", on: true, plan: codex.tools?.plan },
@@ -306,7 +291,6 @@ describe("[A7.3.12.m5-12.page-apps] The page's agent apps: one click adds, the n
       const fresh = stale.result.view;
       expect(row(fresh, "codex").tools?.plan).not.toBe(codex.tools?.plan);
       const again = await call<Applied>(w, "/api/v1/machine/apps_apply", {
-        space,
         changes: [
           { key: codex.key, part: "tools", on: true, plan: row(fresh, "codex").tools?.plan },
         ],
@@ -324,13 +308,12 @@ describe("[A7.3.12.m5-12.page-apps] The page's agent apps: one click adds, the n
     async () => {
       const file = join(w.user, ".claude.json");
       const tools = async () =>
-        row((await call<AppsView>(w, "/api/v1/machine/apps", { space })).result, "claude-code");
+        row((await call<AppsView>(w, "/api/v1/machine/apps", {})).result, "claude-code");
       const turn = async (on: boolean) => {
         const found = await tools();
         const plan =
           on || found.tools?.change === "remove" ? found.tools?.plan : found.tools?.off?.plan;
         return call<Applied>(w, "/api/v1/machine/apps_apply", {
-          space,
           changes: [{ key: found.key, part: "tools", on, plan }],
         });
       };
@@ -384,12 +367,11 @@ describe("[A7.3.12.m5-12.page-apps] The page's agent apps: one click adds, the n
     async () => {
       const record = join(stateOf(w.home), "setup", "agents.json");
       const claudeFile = join(w.user, ".claude.json");
-      const look = async () => (await call<AppsView>(w, "/api/v1/machine/apps", { space })).result;
+      const look = async () => (await call<AppsView>(w, "/api/v1/machine/apps", {})).result;
       const first = await look();
       const before = row(first, "claude-code");
       if (!before.tools?.on) {
         await call<Applied>(w, "/api/v1/machine/apps_apply", {
-          space,
           changes: [{ key: before.key, part: "tools", on: true, plan: before.tools?.plan }],
         });
       }
@@ -409,7 +391,6 @@ describe("[A7.3.12.m5-12.page-apps] The page's agent apps: one click adds, the n
           off: {},
         });
         const off = await call<Applied>(w, "/api/v1/machine/apps_apply", {
-          space,
           changes: [{ key: claude.key, part: "tools", on: false, plan: claude.tools?.off?.plan }],
         });
         expect(off.result.outcomes).toMatchObject([{ result: "done" }]);
@@ -432,11 +413,10 @@ describe("[A7.3.12.m5-12.page-apps] The page's agent apps: one click adds, the n
     "turning off is bound to the entry as shown: an edit of it since gives the new view and takes nothing out",
     async () => {
       const codexFile = join(w.user, ".codex", "config.toml");
-      const look = async () => (await call<AppsView>(w, "/api/v1/machine/apps", { space })).result;
+      const look = async () => (await call<AppsView>(w, "/api/v1/machine/apps", {})).result;
       const first = row(await look(), "codex");
       if (first.tools?.on !== true) {
         await call<Applied>(w, "/api/v1/machine/apps_apply", {
-          space,
           changes: [{ key: first.key, part: "tools", on: true, plan: first.tools?.plan }],
         });
       }
@@ -447,7 +427,6 @@ describe("[A7.3.12.m5-12.page-apps] The page's agent apps: one click adds, the n
       expect(edited).not.toBe(written);
       writeFileSync(codexFile, edited);
       const stale = await call<Applied>(w, "/api/v1/machine/apps_apply", {
-        space,
         changes: [{ key: shown.key, part: "tools", on: false, plan: shown.tools?.plan }],
       });
       expect(stale.result.applied).toBe(false);
@@ -458,7 +437,6 @@ describe("[A7.3.12.m5-12.page-apps] The page's agent apps: one click adds, the n
       writeFileSync(codexFile, written);
       const fresh = row(await look(), "codex");
       const off = await call<Applied>(w, "/api/v1/machine/apps_apply", {
-        space,
         changes: [{ key: fresh.key, part: "tools", on: false, plan: fresh.tools?.plan }],
       });
       expect(off.result.outcomes).toMatchObject([{ result: "done" }]);
@@ -471,13 +449,12 @@ describe("[A7.3.12.m5-12.page-apps] The page's agent apps: one click adds, the n
     "a setup that ended midway is shown as settling leaves it: Off settles it, and the next Apply writes exactly what it showed",
     async () => {
       const recordPath = join(stateOf(w.home), "setup", "agents.json");
-      const look = async () => (await call<AppsView>(w, "/api/v1/machine/apps", { space })).result;
+      const look = async () => (await call<AppsView>(w, "/api/v1/machine/apps", {})).result;
       // Nothing of setup's in this home first: its Off, on the switch or beside it.
       const claude = row(await look(), "claude-code");
       const off = claude.tools?.change === "remove" ? claude.tools.plan : claude.tools?.off?.plan;
       if (off !== undefined) {
         await call<Applied>(w, "/api/v1/machine/apps_apply", {
-          space,
           changes: [{ key: claude.key, part: "tools", on: false, plan: off }],
         });
       }
@@ -488,8 +465,6 @@ describe("[A7.3.12.m5-12.page-apps] The page's agent apps: one click adds, the n
       const argv = [
         join(w.home, "bin", process.platform === "win32" ? `${CLI_NAME}.exe` : CLI_NAME),
         "mcp",
-        "--space",
-        space,
         "--instance",
         "claude-before",
         "--app",
@@ -508,7 +483,6 @@ describe("[A7.3.12.m5-12.page-apps] The page's agent apps: one click adds, the n
               is_default: true,
               instance: "claude-before",
               account: "",
-              space,
               state: "applying",
               gives_access: true,
               entry: { command: argv[0], args: argv.slice(1) },
@@ -527,7 +501,6 @@ describe("[A7.3.12.m5-12.page-apps] The page's agent apps: one click adds, the n
       expect(pending.tools).toMatchObject({ on: false, change: null, why: "interrupted" });
       expect(pending.tools?.off).toBeDefined();
       const settled = await call<Applied>(w, "/api/v1/machine/apps_apply", {
-        space,
         changes: [{ key: pending.key, part: "tools", on: false, plan: pending.tools?.off?.plan }],
       });
       expect(settled.result.outcomes).toMatchObject([{ result: "done" }]);
@@ -535,7 +508,6 @@ describe("[A7.3.12.m5-12.page-apps] The page's agent apps: one click adds, the n
       expect(shown.tools).toMatchObject({ on: false, change: "add" });
       expect(shown.tools?.detail.join("\n")).not.toContain("claude-before");
       const applied = await call<Applied>(w, "/api/v1/machine/apps_apply", {
-        space,
         changes: [{ key: shown.key, part: "tools", on: true, plan: shown.tools?.plan }],
       });
       expect(applied.result.applied).toBe(true);
@@ -550,17 +522,13 @@ describe("[A7.3.12.m5-12.page-apps] The page's agent apps: one click adds, the n
   );
 
   it(
-    "refuses a space this service does not serve, and a switch named twice",
+    "refuses a switch named twice",
     async () => {
-      expect(
-        (await call(w, "/api/v1/machine/apps", { space: "sp_00000000000000000000000000" })).status,
-      ).toBe(400);
-      const seen = (await call<AppsView>(w, "/api/v1/machine/apps", { space })).result;
+      const seen = (await call<AppsView>(w, "/api/v1/machine/apps", {})).result;
       const claude = row(seen, "claude-code");
       const twice = { key: claude.key, part: "open", on: true, plan: claude.open?.plan };
       expect(
-        (await call<Applied>(w, "/api/v1/machine/apps_apply", { space, changes: [twice, twice] }))
-          .status,
+        (await call<Applied>(w, "/api/v1/machine/apps_apply", { changes: [twice, twice] })).status,
       ).toBe(400);
     },
     SLOW,
@@ -570,11 +538,10 @@ describe("[A7.3.12.m5-12.page-apps] The page's agent apps: one click adds, the n
 describe("[A7.3.12.m5-12.page-status] The tools switch is on only while the tools start, and the first start proposes only what a person would choose", () => {
   let w: World;
   let space: string;
-  const look = async () => (await call<AppsView>(w, "/api/v1/machine/apps", { space })).result;
+  const look = async () => (await call<AppsView>(w, "/api/v1/machine/apps", {})).result;
   const turn = async (app: string, on: boolean) => {
     const found = row(await look(), app);
     return call<Applied>(w, "/api/v1/machine/apps_apply", {
-      space,
       changes: [{ key: found.key, part: "tools", on, plan: found.tools?.plan }],
     });
   };
@@ -670,7 +637,6 @@ describe("[A7.3.12.m5-12.page-status] The tools switch is on only while the tool
         expect(long?.label.length).toBeLessThanOrEqual(40);
         expect(codex.label).toBe("Codex");
         const applied = await call<Applied>(w, "/api/v1/machine/apps_apply", {
-          space,
           changes: [
             { key: long?.key, part: "open", on: true, plan: long?.open?.plan },
             { key: codex.key, part: "open", on: true, plan: codex.open?.plan },
@@ -693,7 +659,6 @@ describe("[A7.3.12.m5-12.page-status] The tools switch is on only while the tool
         const back = await look();
         const off = [back.rows.find((r) => r.home?.endsWith(suffix)), row(back, "codex")];
         await call<Applied>(w, "/api/v1/machine/apps_apply", {
-          space,
           changes: off.map((r) => ({ key: r?.key, part: "open", on: false, plan: r?.open?.plan })),
         });
       } finally {
@@ -724,7 +689,6 @@ describe("[A7.3.12.m5-12.page-status] The tools switch is on only while the tool
           w,
           "/api/v1/machine/apps_apply",
           {
-            space,
             changes: [claude, codex].map((r) => ({
               key: r.key,
               part: "open",
@@ -744,7 +708,6 @@ describe("[A7.3.12.m5-12.page-status] The tools switch is on only while the tool
       }
       const back = row(await look(), "claude-code");
       await call(w, "/api/v1/machine/apps_apply", {
-        space,
         changes: [{ key: back.key, part: "open", on: false, plan: back.open?.plan }],
       });
     },
@@ -783,9 +746,7 @@ describe("[A7.3.12.m5-12.page-status] A home the person's environment selects is
       try {
         mkdirSync(join(w.user, ".codex-active"));
         mkdirSync(join(w.user, ".codex-backup"));
-        const space = (await call<{ id: string }>(w, "/api/v1/space/create", { name: "Mira" }))
-          .result.id;
-        const seen = (await call<AppsView>(w, "/api/v1/machine/apps", { space })).result;
+        const seen = (await call<AppsView>(w, "/api/v1/machine/apps", {})).result;
         const of = (end: string) =>
           seen.rows.find((r) => r.app === "codex" && r.home?.endsWith(end));
         expect(of("active")).not.toHaveProperty("byName");
@@ -820,14 +781,10 @@ describe("[A7.3.12.m5-12.page-desktop] Several Claude Desktop files: the person 
         const has = (file: string) =>
           (JSON.parse(readFileSync(file, "utf8")) as { mcpServers?: Record<string, unknown> })
             .mcpServers?.["ttasks"] !== undefined;
-        const made = await call<{ id: string }>(w, "/api/v1/space/create", {
-          name: "Mira",
-          folder: join(w.home, "mira"),
-        });
-        const space = made.result.id;
+        await call(w, "/api/v1/space/create", { name: "Mira", folder: join(w.home, "mira") });
         const desktops = (view: AppsView) => view.rows.filter((r) => r.app === "claude-desktop");
 
-        const seen = (await call<AppsView>(w, "/api/v1/machine/apps", { space })).result;
+        const seen = (await call<AppsView>(w, "/api/v1/machine/apps", {})).result;
         expect(desktops(seen).map((r) => r.tools)).toEqual([
           expect.objectContaining({ on: false, change: "add", why: "several" }),
           expect.objectContaining({ on: false, change: "add", why: "several" }),
@@ -835,7 +792,6 @@ describe("[A7.3.12.m5-12.page-desktop] Several Claude Desktop files: the person 
         const [first, second] = desktops(seen);
         if (first === undefined || second === undefined) throw new Error("two Desktop rows");
         const one = await call<Applied>(w, "/api/v1/machine/apps_apply", {
-          space,
           changes: [{ key: first.key, part: "tools", on: true, plan: first.tools?.plan }],
         });
         expect(one.result.outcomes.map((o) => o.result)).toEqual(["done"]);
@@ -844,7 +800,6 @@ describe("[A7.3.12.m5-12.page-desktop] Several Claude Desktop files: the person 
         // Moved to the other file: out of the first and into the second in one apply.
         const [on, off] = desktops(one.result.view);
         const moved = await call<Applied>(w, "/api/v1/machine/apps_apply", {
-          space,
           changes: [
             { key: on?.key, part: "tools", on: false, plan: on?.tools?.plan },
             { key: off?.key, part: "tools", on: true, plan: off?.tools?.plan },
@@ -870,14 +825,8 @@ describe("[A7.3.12.m5-12.page-env] The agent apps are looked for in the person's
 
 describe("[A7.3.12.m5-12.page-files] A home with two settings files is one row: it names each file that needs something, adds the entry to one beside an On switch, and says the file a turning on left out", () => {
   let w: World;
-  let space: string;
   beforeAll(async () => {
     w = await world("files");
-    const made = await call<{ id: string }>(w, "/api/v1/space/create", {
-      name: "Mira",
-      folder: join(w.home, "mira"),
-    });
-    space = made.result.id;
   }, SLOW);
   afterAll(async () => {
     await w.close();
@@ -891,10 +840,9 @@ describe("[A7.3.12.m5-12.page-files] A home with two settings files is one row: 
       writeFileSync(plain, "{}\n");
       writeFileSync(inner, '{"theme": "dark",}\n');
       const look = async () =>
-        row((await call<AppsView>(w, "/api/v1/machine/apps", { space })).result, "claude-code");
+        row((await call<AppsView>(w, "/api/v1/machine/apps", {})).result, "claude-code");
       const apply = async (on: boolean, plan: string | undefined, key: string) =>
         call<Applied & { outcomes: { files?: unknown[] }[] }>(w, "/api/v1/machine/apps_apply", {
-          space,
           changes: [{ key, part: "tools", on, plan }],
         });
       const shownPlain = join("~", ".claude.json");
@@ -958,14 +906,8 @@ describe("[A7.3.12.m5-12.page-files] A home with two settings files is one row: 
 
 describe("[A7.3.12.m5-12.page-ready] Each Claude Code and Codex row says whether its app is installed and signed in, and what to do next", () => {
   let w: World;
-  let space: string;
   beforeAll(async () => {
     w = await world("ready");
-    const made = await call<{ id: string }>(w, "/api/v1/space/create", {
-      name: "Mira",
-      folder: join(w.home, "mira"),
-    });
-    space = made.result.id;
   }, SLOW);
   afterAll(async () => {
     await w.close();
@@ -975,7 +917,7 @@ describe("[A7.3.12.m5-12.page-ready] Each Claude Code and Codex row says whether
     "a login found with its version, or no confirmed login with the login line; the status command's output never reaches the page",
     async () => {
       writeFileSync(join(w.user, ".claude", FAKE_SIGNED_IN), "");
-      const reply = await post(w.port, "/api/v1/machine/apps", { space }, { token: w.token });
+      const reply = await post(w.port, "/api/v1/machine/apps", {}, { token: w.token });
       expect(reply.body).not.toContain("FAKE-ACCOUNT-SECRET");
       const view = (JSON.parse(reply.body) as { result: AppsView }).result;
       expect(row(view, "claude-code").ready).toEqual({ state: "login_found", version: "2.1.332" });

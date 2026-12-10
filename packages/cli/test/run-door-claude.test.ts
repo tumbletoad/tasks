@@ -177,9 +177,7 @@ describe("[A4.3.11.run.door-claude] ttasks run with a Claude Code instance: the 
       // One server, TTasks's own, for this run's instance, with the run's ticket.
       expect(Object.keys(tools.mcpServers)).toEqual(["ttasks"]);
       const entry = tools.mcpServers["ttasks"];
-      expect(entry?.args).toEqual(
-        expect.arrayContaining(["mcp", "--space", spaceId, "--instance", "claude", "--app"]),
-      );
+      expect(entry?.args).toEqual(expect.arrayContaining(["mcp", "--instance", "claude", "--app"]));
       const ticket = entry?.env["TTASKS_TICKET"] ?? "";
       expect(ticket.length).toBeGreaterThan(10);
       if (!windows) expect(statSync(toolsPath).mode & 0o777).toBe(0o600);

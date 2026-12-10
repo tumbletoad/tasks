@@ -90,7 +90,7 @@ describe("[A2.3.10.5.copies.session] an agent's session writes only into the cop
     async () => {
       const { w, person, folder } = await world("session-copy");
       const launch = await w.launch("M-1");
-      const agent = await bridge(w, launchContext(w.space, launch));
+      const agent = await bridge(w, launchContext(launch));
       const terminal = await shell(w, { TTASKS_TICKET: launch.ticket });
       try {
         // Closed and opened again from the same folder, unchanged: the same copy.

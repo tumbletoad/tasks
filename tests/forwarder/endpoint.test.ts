@@ -41,15 +41,15 @@ const modern = (params: Json = {}): Json => ({
 
 /**
  * A home with a space in its machine.toml; the hub started on it and ready, and the bridges' agent
- * home registered for the space, as setup does.
+ * home registered, as setup does.
  */
-async function served(label: string): Promise<{ home: Home; space: string; hub: Proc }> {
+async function served(label: string): Promise<{ home: Home; hub: Proc }> {
   const home = makeHome(label);
   homes.push(home);
-  const space = await hubSpace(home.root);
+  await hubSpace(home.root);
   const hub = await startHub(home);
-  await hubGrant(home.root, "test-agent", space.id);
-  return { home, space: space.id, hub };
+  await hubGrant(home.root, "test-agent");
+  return { home, hub };
 }
 
 async function startHub(home: Home, times = 1): Promise<Proc> {
@@ -76,7 +76,6 @@ async function stopHub(hub: Proc): Promise<void> {
   await hub.exit;
 }
 
-const args = (space: string) => ["--space", space, "--instance", "test-agent", "--app", "test"];
 const resultJson = (reply: Json): string => JSON.stringify(reply["result"]);
 
 async function lists(
@@ -96,7 +95,7 @@ describe("[A3.3.3.mcp.tool-list] through the forwarder: the live list is the off
     "online and offline, in both eras, byte for byte; the opening answers are the offline file's",
     { timeout: 240_000 },
     async () => {
-      const { home, space, hub } = await served("list");
+      const { home, hub } = await served("list");
       const offline = libOffline() as {
         initialize: { result: Json };
         discover: { result: Json };
@@ -104,8 +103,8 @@ describe("[A3.3.3.mcp.tool-list] through the forwarder: the live list is the off
         modern_result_fields: Json;
       };
       const online = {
-        legacy: await lists(procs.bridge(home, { args: args(space) }), "legacy"),
-        modern: await lists(procs.bridge(home, { args: args(space) }), "modern"),
+        legacy: await lists(procs.bridge(home), "legacy"),
+        modern: await lists(procs.bridge(home), "modern"),
       };
       expect(online.legacy.list).toBe(JSON.stringify(offline.tools_list.result));
       expect(online.modern.list).toBe(JSON.stringify(offline.tools_list.modern_result));
@@ -116,7 +115,7 @@ describe("[A3.3.3.mcp.tool-list] through the forwarder: the live list is the off
       expect(online.modern.open["result"]).toEqual(offline.discover.result);
 
       // A tool call online is the service's answer, with the modern fields in 2026-07-28.
-      const caller = procs.bridge(home, { args: args(space) });
+      const caller = procs.bridge(home);
       await caller.request("server/discover", modern());
       const call = await caller.request("tools/call", modern({ name: "status", arguments: {} }));
       expect(textOf(call)).toContain("Space: Mira (M)");
@@ -124,8 +123,8 @@ describe("[A3.3.3.mcp.tool-list] through the forwarder: the live list is the off
 
       await stopHub(hub);
       const down = {
-        legacy: await lists(procs.bridge(home, { args: args(space) }), "legacy"),
-        modern: await lists(procs.bridge(home, { args: args(space) }), "modern"),
+        legacy: await lists(procs.bridge(home), "legacy"),
+        modern: await lists(procs.bridge(home), "modern"),
       };
       expect(down.legacy.list).toBe(online.legacy.list);
       expect(down.modern.list).toBe(online.modern.list);
@@ -140,14 +139,14 @@ describe("[A3.3.3.mcp.tool-list] through the forwarder: the live list is the off
     async () => {
       const home = makeHome("late");
       homes.push(home);
-      const space = (await hubSpace(home.root)).id;
-      const bridge = procs.bridge(home, { args: args(space) });
+      await hubSpace(home.root);
+      const bridge = procs.bridge(home);
       await bridge.initialize("2025-06-18");
       const offlineList = resultJson(await bridge.request("tools/list"));
       expect(isOfflineText(await bridge.call("status"), "service_down")).toBe(true);
 
       await startHub(home);
-      await hubGrant(home.root, "test-agent", space);
+      await hubGrant(home.root, "test-agent");
       let reply: Json = {};
       const deadline = Date.now() + 60_000;
       while (Date.now() < deadline) {
@@ -169,14 +168,14 @@ describe("[A3.3.3.mcp.eras] a forwarder newer than the service", () => {
     "tools answer service_unavailable with service_too_old, in both eras",
     { timeout: 240_000 },
     async () => {
-      const { home, space } = await served("newer");
-      const legacy = procs.bridge(home, { args: args(space), newer: true });
+      const { home } = await served("newer");
+      const legacy = procs.bridge(home, { newer: true });
       await legacy.initialize();
       expect(isOfflineText(await legacy.call("status"), "service_too_old")).toBe(true);
       expect(textOf(await legacy.call("status"))).toMatch(
         /^error service_unavailable \(service_too_old\): /,
       );
-      const current = procs.bridge(home, { args: args(space), newer: true });
+      const current = procs.bridge(home, { newer: true });
       await current.request("server/discover", modern());
       const call = await current.request("tools/call", modern({ name: "status", arguments: {} }));
       expect(isOfflineText(call, "service_too_old")).toBe(true);

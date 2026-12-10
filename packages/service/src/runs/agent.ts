@@ -414,7 +414,7 @@ export async function buildRun(
   const evidence = { ...(home === undefined ? {} : { home }), folder_id: folder.identity };
   const tools = (app: string) => ({
     command: command[0] ?? "",
-    args: [...command.slice(1), "mcp", "--space", space, "--instance", instance.id, "--app", app],
+    args: [...command.slice(1), "mcp", "--instance", instance.id, "--app", app],
     env: { [ADDED.ticket]: ticket },
   });
   if (run.adapter === "claude-print") {

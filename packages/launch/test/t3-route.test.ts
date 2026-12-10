@@ -113,6 +113,7 @@ async function launch(
     projectId: prepared.projectId,
     strategy: prepared.strategy,
     title: "M-14 Fixture task",
+    where: { space: "sp_00000000000000000000000001", task: "nd_00000000000000000000000001" },
     instance: INSTANCE,
     folder: resolution.identity,
   });
@@ -141,7 +142,7 @@ afterEach(async () => {
 
 describe("[A4.5.t3.fake-server] the T3 primary route against a fake T3 server", () => {
   test(
-    "an idle thread at the exact root: the grant on the intent, no message, the folder check, the draft",
+    "an idle thread at the exact root: the grant on the intent, no message, the folder check, the thread's space kept on this machine, the draft",
     async () => {
       const lumen = fake.addProject(folder("lumen"), "lumen");
       const m = machine();
@@ -165,6 +166,13 @@ describe("[A4.5.t3.fake-server] the T3 primary route against a fake T3 server", 
       const confirmed = await m.report(intent.id, await route.confirm(dispatched as LaunchIntent));
       expect(confirmed?.state).toBe("confirmed");
       expect(confirmed?.evidence).toMatchObject({ folder_checked: true, thread });
+      // This machine knows where the thread was opened, also while that space is closed.
+      expect(route.threadOf(thread)).toMatchObject({
+        launch: intent.id,
+        space: "sp_00000000000000000000000001",
+        task: "nd_00000000000000000000000001",
+      });
+      expect(route.threadOf("fixture-thread-of-its-own")).toBeUndefined();
       const link = await route.openThread(confirmed as LaunchIntent, BRIEF);
       expect(link).toEqual({ opened: true, prompt: true });
       const url = new URL(opened[0] ?? "");
@@ -332,6 +340,7 @@ describe("[A4.5.t3.fake-server] the T3 primary route against a fake T3 server", 
       const planned = route.plan(intent.id, {
         ...prepared,
         title: "M-14 Fixture task",
+        where: { space: "sp_00000000000000000000000001", task: "nd_00000000000000000000000001" },
         instance: INSTANCE,
         folder: resolution.identity,
       });
@@ -383,6 +392,7 @@ describe("[A4.5.t3.fake-server] the T3 primary route against a fake T3 server", 
       const planned = route.plan(intent.id, {
         ...prepared,
         title: "M-14 Fixture task",
+        where: { space: "sp_00000000000000000000000001", task: "nd_00000000000000000000000001" },
         instance: INSTANCE,
         folder: resolution.identity,
       });
@@ -484,6 +494,7 @@ describe("[A4.5.t3.fake-server] the T3 primary route against a fake T3 server", 
       const planned = route.plan(intent.id, {
         ...prepared,
         title: "M-14 Fixture task",
+        where: { space: "sp_00000000000000000000000001", task: "nd_00000000000000000000000001" },
         instance: INSTANCE,
         folder: resolution.identity,
       });

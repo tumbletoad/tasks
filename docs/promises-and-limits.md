@@ -242,11 +242,12 @@ lists only what is built; each section ends with its limits.
 - An agent that loads a task is shown what is known above it: the pages of the projects above it and
   of the space. Only your texts and notes for agents are instructions to it; pages, descriptions and
   sources are data.
-- An agent TTasks opened in a terminal, and a background run, works on its own task without naming
-  it, also across a restart of TTasks. Every other agent names its task on each change, and is
-  recorded as its app; two chats of one app cannot act on each other's task.
-- An agent stays in the space it connected to, and through its registered connection reaches only
-  the spaces you granted it.
+- An agent TTasks opened in a terminal or in T3 Code, and a background run, works on its own task
+  without naming it, also across a restart of TTasks. Every other agent names its task on each
+  change, and is recorded as its app; two chats of one app cannot act on each other's task.
+- An agent TTasks started works only in its task's space, also beside a task of the same reference
+  in another space. Every other agent works only in your default space as it was when the agent's
+  connection started.
 - An agent attaches a file by its path where it runs, and its own connection sends the file: TTasks
   never opens a path an agent names. It reads an attached file through a copy of its own, made
   again when it changed, which goes after a day. The page never names a path: it uploads the file.
@@ -273,12 +274,17 @@ lists only what is built; each section ends with its limits.
 
 **Limits**
 
-- An agent with a shell can reach every space through the command line, also outside its grant, and
+- An agent with a shell can reach every space through the command line, also outside its own, and
   can edit your skill files, which every agent then follows.
 - Taking back a note does not reach an agent that already read it; the history, backups and exports
   keep it.
 - Everything started inside a terminal agent counts as that task's session. Claude Desktop, the
-  Codex app, T3 Code and an agent you pasted a brief into are recorded as their app.
+  Codex app and an agent you pasted a brief into are recorded as their app, in your default space.
+  A command a T3 Code agent runs in its shell must name its space, and is recorded as an unknown
+  agent.
+- A conversation you resume yourself, outside TTasks, works in your default space.
+- An agent that no task started keeps the default space its connection started with: after
+  **Make default**, its calls are refused until its app starts again.
 - What an agent reads above its task fits agent apps in Latin text; in a dense script, such as
   Chinese, it can be too large for some.
 
@@ -327,6 +333,8 @@ lists only what is built; each section ends with its limits.
   terminal or TTasks may use that folder; the agent starts once you allow it. When Open said the
   folder did not answer in time while you were deciding, press Open again.
 - A thread made in T3 Code itself is not the task's.
+- Claude Desktop and the Codex app open a task only in your default space: Open says so for a task
+  of another space and starts nothing.
 - A folder TTasks cannot write to gets no marker, and opens without that check.
 
 ## Background runs

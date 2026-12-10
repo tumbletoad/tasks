@@ -3,8 +3,11 @@
 // it closes; a shell is decided at each call (binding/decide.ts). Nothing on the request path
 // changes one, so one connection never writes under two names.
 
-/** What lets a session use a space, checked on every call: its launch's home, or its run. */
-export type SessionHome =
+/**
+ * What lets a session use a space, checked on every call: its launch's home, the instance its T3
+ * Code thread's bridge bound with, or its run.
+ */
+type SessionHome =
   | {
       readonly of: "launch";
       /** The launch (`la_` ID) the session was opened by: a Continue names the run it goes on with. */
@@ -15,7 +18,24 @@ export type SessionHome =
       /** A bridge's: the instance it bound with, its actor's for its life. A shell has none. */
       readonly instance?: string;
     }
+  | {
+      readonly of: "t3";
+      /** The confirmed T3 Code launch that made the thread. */
+      readonly launch: string;
+      /** The instance its bridge bound with, its actor's for its life. */
+      readonly instance: string;
+    }
   | { readonly of: "run"; readonly run: string; readonly instance: string };
+
+/** The confirmed T3 Code launch of a thread on this machine: what its session is made of. */
+export interface ThreadLaunch {
+  readonly launch: string;
+  readonly space: string;
+  /** The node it was opened on: a task, a project or the space. */
+  readonly task: string;
+  readonly session: string;
+  readonly copy?: string;
+}
 
 /** A session: named after the launch or run whose value the connection presented. */
 export interface Session {
@@ -55,10 +75,10 @@ export const sessionTask = (session: Session | undefined): string | undefined =>
 export type Binding =
   | { readonly kind: "session"; readonly session: Session }
   /**
-   * The bridge's own identity, in the one space its bind settled, or none for its life. `named`:
-   * its entry's `--space` named a space, which then decided alone. Its refusals say what helps.
+   * The bridge's own identity, in the one space its bind settled (the machine's default then), or
+   * none for its life. Its refusals say what helps.
    */
-  | { readonly kind: "none"; readonly space: string | undefined; readonly named: boolean };
+  | { readonly kind: "none"; readonly space: string | undefined };
 
 /** What a connection presented: a bridge its entry's words and its environment, a shell its environment. */
 export type Presented =
@@ -74,6 +94,8 @@ export type Presented =
        * launch's, or null for none, which it keeps for its life. Undefined: no bind answered yet.
        */
       readonly held: string | null | undefined;
+      /** The confirmed T3 Code launch of the thread its `T3CODE_THREAD_ID` names, found at its bind. */
+      readonly thread?: ThreadLaunch;
     }
   | { readonly via: "shell"; readonly env: Readonly<Record<string, string>> };
 
@@ -85,7 +107,7 @@ export const UNBOUND_REASONS = ["values", "home", "app", "space"] as const;
 export type UnboundReason = (typeof UNBOUND_REASONS)[number];
 
 /** Which value named the session. */
-export const BOUND_BY = ["ticket", "preset"] as const;
+export const BOUND_BY = ["ticket", "preset", "thread"] as const;
 export type BoundBy = (typeof BOUND_BY)[number];
 
 /**
@@ -110,7 +132,7 @@ export interface SessionPort {
   /** Who a connection is, by the one rule, logged. A shell's call asks it at each call. */
   decide(presented: Presented): Decision;
   /** What a session may do now, read again at every check. */
-  standing(home: SessionHome): Standing;
+  standing(session: Session): Standing;
   /**
    * How many live sessions each task of `space` has, of those made in the copy `copy` that serves
    * it: running launches and running runs. A copy shows no other copy's sessions as live.

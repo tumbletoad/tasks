@@ -24,9 +24,11 @@ import { I18n } from "./i18n/intl.tsx";
 import { pagePath, readFragment } from "./route.ts";
 import { servedBuild } from "./served.ts";
 import { browserStore, keepToken, memoryStore, readToken } from "./stored.ts";
+import { keepBarRoom } from "./theme/bar.ts";
 
 const store = desktop === undefined ? browserStore() : memoryStore();
 focusOnPress();
+keepBarRoom();
 
 const fragment = readFragment(location.hash);
 setWindowNotice(fragment.window);
