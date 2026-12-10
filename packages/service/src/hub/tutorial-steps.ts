@@ -51,7 +51,7 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
         brief: "Press n and write a task: words in its title set its date and priority.",
         description: [
           "Press `n`, or **New task** at the top of the page, and type `Buy tomato seeds tomorrow p2`.",
-          "Notice how the window marks *tomorrow* and *p2* as you type: they set the due date and the priority, and the title keeps only *Buy tomato seeds*. Press Enter to add it. A message at the foot of the page says where it went: to the Inbox, where new tasks wait to be sorted.",
+          "Notice how the window marks *tomorrow* and *p2* as you type: they set the due date and the priority, and the title keeps only *Buy tomato seeds*. The chip at the top of the window says where the task goes: the Inbox, where new tasks wait to be sorted. Press Enter to add it, and Esc to close its window.",
           `${docLink("Add a task", "add-tasks", "shortcuts")} lists every word the title reads.`,
         ].join("\n\n"),
       },
@@ -60,17 +60,17 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
         brief: "The field at the top takes a task in one line, without a window.",
         description: [
           "Click the magnifier at the start of the field at the top of the page: the search becomes the quick add. Type `Call the dentist friday` and press Enter. The field stays ready for the next one, and Esc turns it back into a search.",
-          "Notice the chip under the field: it reads *friday* back before you press Enter. The quick add is for a thought that comes up while you are busy with something else: write it down, and sort it out later.",
+          "Notice the chip under the field: it reads the date back before you press Enter. The quick add is for a thought that comes up while you are busy with something else: write it down, and sort it out later.",
           docLink("The quick add", "add-tasks", "the-quick-add"),
         ].join("\n\n"),
       },
       {
         title: "Work in a task's window",
-        brief: "Give this task a brief, a subtask and a note, and find each under Updates.",
+        brief: "Give this task a date, a subtask and a note, and find each under Updates.",
         description: [
           "You are reading this in the task's window. Try what it holds:",
           [
-            "1. Click **Add a brief** under the title and write one line, such as `Trying the window`. A brief says what a task is, so you and an agent can tell at a glance whether to read on.",
+            "1. Click **No date** under the title and choose **Tomorrow**. Each fact of a task is one click away there: its status, priority, effort and date.",
             "2. Press **Subtask** and add `A smaller step`. A subtask is checked off by itself.",
             "3. Type `My first note` in **Add a note or ask an agent** at the foot of the window and press Enter. Agents that work on a task read your notes.",
           ].join("\n"),
@@ -84,7 +84,7 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
           "Go to the **Inbox** in the side menu. The two tasks you added wait there as New.",
           [
             "1. Press **Move to Open** on *Buy tomato seeds*: it is sorted, and moves to Open.",
-            "2. Click *Call the dentist* once, so its row is marked, and press Delete: it moves to the Trash.",
+            "2. Right-click *Call the dentist* and choose **Move to Trash**.",
             "3. Open the **Trash**, under **More** in the side menu, and press **Restore**: the task is back.",
           ].join("\n"),
           docLink("Today and the other views", "views", "where-a-task-belongs"),
@@ -100,7 +100,7 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
         title: "Star a task for Today",
         brief: "Today shows the work you chose, the coming week and what agents changed.",
         description: [
-          "Right-click *Buy tomato seeds* in a list and choose **Star**. Then go to **Today**, at the top of the side menu.",
+          "Click the star at the end of the row of *Buy tomato seeds*. Then go to **Today**, at the top of the side menu.",
           "Notice the task under **Focus**, with what is late or due today. TTasks opens on Today: the work you chose to focus on, not the whole list.",
           docLink("Today", "views", "today"),
         ].join("\n\n"),
@@ -136,8 +136,8 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
         title: "Make a project",
         brief: "A project groups the work of one goal, and can sit inside another.",
         description: [
-          "Point at **Projects** in the side menu and press its **+**. Name the project `Garden` and press **Add project**.",
-          "Then open *Buy tomato seeds*. Click its reference at the end of the path at the top of its window, such as T-2, and choose Garden: the task moves into the project.",
+          "Press **New project** under **Projects** in the side menu. Name the project `Garden` and press **Add project**.",
+          "Then open *Buy tomato seeds*. Click its reference, the T- and a number at the top of its window, and choose Garden: the task moves into the project.",
           docLink("Projects", "projects"),
         ].join("\n\n"),
       },
@@ -145,7 +145,7 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
         title: "Write a page",
         brief: "A page keeps what was learned, where the next task finds it.",
         description: [
-          "Click Garden in the side menu and choose its **Library** tab. Press **New page**, call it `When to sow`, and write a line, such as `Tomatoes go out after the last frost.` The page is saved when you leave the field, and **Preview** shows how it reads.",
+          "Click Garden in the side menu and choose its **Library** tab. Press **New page**, type `When to sow` as its title and press Enter. Write a line in the page, such as `Tomatoes go out after the last frost.` The page is saved when you leave the field, and **Preview** shows how it reads.",
           "Notice that an agent on any task in Garden is handed this page's title, and reads the page when it matters for its work.",
           docLink("The Library", "library"),
         ].join("\n\n"),
@@ -178,8 +178,8 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
         title: "Let an agent work in the background",
         brief: "Run hands this task to an agent that works alone and finishes it.",
         description: [
-          `These steps need Claude Code or Codex, turned on when ${PRODUCT_NAME} first opened or in **Settings**, **Agent apps**, of your own space. Without one, read what each step does: the page *How agents work with ${PRODUCT_NAME}*, in the **Library** of this space, explains it.`,
-          `**What you do:** click the chip beside **Run** at the foot of this window and choose **Read only**: the agent then changes no file on this computer, and still works in ${PRODUCT_NAME} through its tools. Leave the field empty and press **Run**.`,
+          `These steps need Claude Code or Codex, turned on in **Settings**, **Agent apps**, of your own space. Without one, the page *How agents work with ${PRODUCT_NAME}*, in the **Library** of this space, explains what they do.`,
+          `**What you do:** at the foot of this window, click the chip that names your agent app, press **Full access** and choose **Read only**: the agent then changes no file on this computer, and still works in ${PRODUCT_NAME} through its tools. Leave the field empty and press **Run**, the round button at the end.`,
           "**What you notice:** the agent works while you do something else. Close this window and look at **Agents** in the side menu. When it is done, its answer is under **Updates** here, the page *Picnic checklist* is in the **Library** of this project, and this step has left the list: the agent finished it with its outcome, and **Completed** holds it.",
           forTheAgent(
             'write a page titled "Picnic checklist" on the project Let agents work, not on this task, with what four people need for a picnic. Then finish this task with a one-line outcome that names the page.',
@@ -203,7 +203,7 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
         title: "Open this task in your agent app",
         brief: "Open starts your agent app on this task, and you work with the agent in it.",
         description: [
-          "**What you do:** press **Open** at the top of this window: it names your agent app. The app starts with a short prompt that names this task: send it.",
+          "**What you do:** press **Open in**, with your agent app's name, at the top of this window. The app starts with a short prompt that names this task: send it.",
           `**What you notice:** the agent reads this task through ${PRODUCT_NAME}. As it works, its subtasks appear under **Subtasks** here, and **Updates** shows its session and the progress it logged. When it is done, check off this step yourself.`,
           "Open works in the space your agent app is turned on for. When Open answers that the app works in your own space, check off this step and try Open there, on a task of your own.",
           forTheAgent(
