@@ -229,7 +229,11 @@ export function SpaceSwitcher({
                           {served ? (
                             <Link
                               to="/s/$space/$view"
-                              params={{ space: item.id, view: LANDING }}
+                              params={{
+                                space: item.id,
+                                // The tutorial's steps stand in Open, where Start lands too.
+                                view: item.name === TUTORIAL_SPACE ? "open" : LANDING,
+                              }}
                               className={styles.pick}
                               {...(current ? { "aria-current": "page" as const } : {})}
                               onClick={close}

@@ -50,7 +50,7 @@ export function SpaceForm({
   found,
 }: {
   readonly mode: SpaceFormMode;
-  readonly onMade: (space: MadeSpace) => void;
+  readonly onMade: (space: MadeSpace, opened?: string) => void;
   /** Absent: the first opening, which heads the form itself. */
   readonly dialog?: InDialog;
   /** The spaces found, which Open folder offers: its place asks, and shows the form once known. */
@@ -117,7 +117,7 @@ function NewSpace({
   onMade,
   dialog,
 }: {
-  readonly onMade: (space: MadeSpace) => void;
+  readonly onMade: (space: MadeSpace, opened?: string) => void;
   readonly dialog: InDialog | undefined;
 }) {
   const t = useT();
@@ -185,10 +185,15 @@ function NewSpace({
     setBusy(true);
     api
       .openSpace(there)
-      .then(onMade, (failed: unknown) => {
-        setTaken(undefined);
-        setError(failure(failed, t("start.openFailed")));
-      })
+      .then(
+        (made) => {
+          onMade(made, there);
+        },
+        (failed: unknown) => {
+          setTaken(undefined);
+          setError(failure(failed, t("start.openFailed")));
+        },
+      )
       .finally(() => {
         setBusy(false);
       });
@@ -315,7 +320,7 @@ function OpenFolder({
   dialog,
   found,
 }: {
-  readonly onMade: (space: MadeSpace) => void;
+  readonly onMade: (space: MadeSpace, opened?: string) => void;
   readonly dialog: InDialog | undefined;
   readonly found: Found | undefined;
 }) {
@@ -333,9 +338,14 @@ function OpenFolder({
     setError(undefined);
     api
       .openSpace(folder.trim())
-      .then(onMade, (failed: unknown) => {
-        setError(failure(failed, t("start.openFailed")));
-      })
+      .then(
+        (made) => {
+          onMade(made, folder.trim());
+        },
+        (failed: unknown) => {
+          setError(failure(failed, t("start.openFailed")));
+        },
+      )
       .finally(() => {
         setBusy(false);
       });

@@ -25,7 +25,7 @@
 // It loads the service's install code, and with it storage, only for this command.
 import { existsSync, readdirSync, rmdirSync } from "node:fs";
 import { join } from "node:path";
-import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
+import { CLI_NAME, PRODUCT_NAME, SAMPLE_FOLDER } from "@ttasks/brand";
 import { terminalStyle, type TerminalStyle } from "@ttasks/brand/terminal";
 import { makeDir } from "@ttasks/files";
 import { shellLine } from "@ttasks/launch";
@@ -74,7 +74,7 @@ async function makeSample(
   io: Pick<Io, "platform" | "env">,
   version: string,
 ): Promise<SampleMade> {
-  const folder = join(layout.spaces, "sample");
+  const folder = join(layout.spaces, SAMPLE_FOLDER);
   if (existsSync(folder)) return { folder, made: false };
   try {
     const { newSpaceFolderProblem } = await import("@ttasks/service/new-space");

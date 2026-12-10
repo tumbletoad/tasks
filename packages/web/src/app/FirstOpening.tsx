@@ -78,7 +78,11 @@ type Step =
   | { readonly kind: "look"; readonly made: MadeSpace; readonly own: Own }
   | { readonly kind: "tutorial"; readonly made: MadeSpace };
 
-/** Whether the space of the opening is new, or one the person had: the tutorial is advised to the first. */
+/**
+ * Whether the person had a space of their own before this opening: the tutorial is advised to a
+ * person who had none ("new"), and offered in a line to one who had. The spaces that come with the
+ * app are none of theirs, also when this opening opens one of them.
+ */
 type Own = "new" | "had";
 
 /** Where Back and Escape lead: before the space exists, and from the look to the apps. */
@@ -126,6 +130,15 @@ export function FirstOpening({
         : { spaces: all.spaces.filter((space) => space.folder !== offered) },
     [all, offered],
   );
+  /** Whether this computer held a space of the person's own before this opening. */
+  const before = all?.spaces.some((space) => space.shipped !== true) === true;
+  /** What the space just made, or opened from `opened`, makes of the person. */
+  const ownOf = (opened: string | undefined): Own =>
+    before ||
+    (opened !== undefined &&
+      all?.spaces.some((space) => space.folder === opened && space.shipped === true) !== true)
+      ? "had"
+      : "new";
   /** A found space is opening from the welcome. */
   const [opening, setOpening] = useState(false);
   const [step, setStep] = useState<Step>({ kind: "welcome" });
@@ -188,8 +201,8 @@ export function FirstOpening({
                 busy={opening}
                 onBusy={setOpening}
                 className={styles.found}
-                onMade={(made) => {
-                  go({ kind: "apps", made, own: "had" });
+                onMade={(made, opened) => {
+                  go({ kind: "apps", made, own: ownOf(opened) });
                 }}
               />
             }
@@ -209,8 +222,8 @@ export function FirstOpening({
             <SpaceForm
               mode={step.kind === "name" ? "new" : "open"}
               found={all}
-              onMade={(made) => {
-                go({ kind: "apps", made, own: step.kind === "name" ? "new" : "had" });
+              onMade={(made, opened) => {
+                go({ kind: "apps", made, own: ownOf(opened) });
               }}
             />
           </>

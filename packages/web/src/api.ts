@@ -259,6 +259,8 @@ interface FoundSpace {
   readonly name: string;
   /** As the person reads it: the home as `~`. */
   readonly folder: string;
+  /** A space that comes with the app, such as the tutorial: none of the person's own. */
+  readonly shipped?: true;
 }
 
 export interface FoundSpaces {
@@ -719,8 +721,10 @@ export class Api {
     const spaces = Array.isArray(reply.spaces) ? (reply.spaces as unknown[]) : [];
     return {
       spaces: spaces.flatMap((value) => {
-        const { name, folder } = (value ?? {}) as Record<string, unknown>;
-        return typeof name === "string" && typeof folder === "string" ? [{ name, folder }] : [];
+        const { name, folder, shipped } = (value ?? {}) as Record<string, unknown>;
+        return typeof name === "string" && typeof folder === "string"
+          ? [{ name, folder, ...(shipped === true ? { shipped } : {}) }]
+          : [];
       }),
     };
   }

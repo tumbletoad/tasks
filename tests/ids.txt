@@ -1221,3 +1221,4 @@ S5.store.above-title
 S7.tutorial.e2e
 S7.tutorial.links
 S7.tutorial.make
+S7.tutorial.shipped
