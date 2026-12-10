@@ -113,15 +113,21 @@ export function shortDate(date: string, clock: Clock, t: Translate): string {
     : t("row.fullDateYear", values);
 }
 
-/** The due fact: its date (and time), with the row's relative words as the tooltip. */
+/**
+ * The due fact: its date (and time), with the row's relative words as the tooltip. A finished task
+ * is never late or soon: its date stands quietly.
+ */
 function dueOf(
   task: TaskRow,
   clock: Clock,
   t: Translate,
-): { text: string; tip: string; tone: string | undefined } | undefined {
-  const model = renderRow({ task, instances: [] }, contextFor("open", "flat", clock, []));
-  const tone = model.due?.tone;
-  const relative = model.due === undefined ? "" : sayMsg(t, model.due.text);
+): { text: string; tip: string | undefined; tone: string | undefined } | undefined {
+  const model =
+    task.lifecycle === "active"
+      ? renderRow({ task, instances: [] }, contextFor("open", "flat", clock, []))
+      : undefined;
+  const tone = model?.due?.tone;
+  const relative = model?.due === undefined ? undefined : sayMsg(t, model.due.text);
   if (task.due_at !== undefined) {
     const date = shortDate(localDate(task.due_at, clock.timeZone), clock, t);
     const time = formatInstant(task.due_at, clock, {
