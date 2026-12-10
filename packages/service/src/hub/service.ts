@@ -138,7 +138,7 @@ import { retireWhenIdle } from "../version/retire.ts";
 import { journalPresent } from "../version/journal.ts";
 import { currentVersion } from "../version/switch.ts";
 import { t3Files, t3FileNames, t3HomeOf, t3Host, T3_STATE_DIR } from "./t3.ts";
-import { homeGate } from "./home-gate.ts";
+import { homeGate, homeOn } from "./home-gate.ts";
 import { homeRows } from "./home-rows.ts";
 import { namedBy } from "./named.ts";
 import { SeenCalls } from "./agent-homes.ts";
@@ -774,8 +774,8 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
         ...config.spaces.filter((space) => space.enabled && !has.has(space.id)).map(openingEntry),
       ];
     };
-    // The grant gate: an agent home's calls reach only the spaces its live agent-home rows name,
-    // read from the grants table at each call.
+    // The grant gate: an agent home works while one live agent-home row names its instance, read
+    // from the grants table at each call.
     const homes = homeGate({
       grants: grantsOf,
       spaces: knownSpaces,
@@ -787,6 +787,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
       named: (values) => namedBy({ launches: () => launching.service?.host, runs }, values),
       rows: (app, home) => homeRows({ grants: grantsOf, platform }, app, home),
       runAllows: (instance, space, run) => runs.allows(instance, space, run),
+      instanceOn: (instance) => homeOn({ grants: grantsOf }, instance),
       live: (space, copy) => {
         const counts = new Map(launching.service?.host.liveSessions(space, copy) ?? []);
         for (const [task, count] of runs.liveSessions(space, copy)) {
@@ -803,6 +804,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
       sessions,
       spaces: knownSpaces,
       defaultSpace: () => defaults.get(),
+      thread: async (thread) => launching.service?.threadLaunch(thread),
     });
     // What `~` means in a folder here, and TTasks's own data, where no folder is bound.
     let personHome: string | undefined;

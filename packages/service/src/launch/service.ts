@@ -81,6 +81,7 @@ import {
   TerminalLauncher,
   terminalEnvironment,
   UserEnvironment,
+  sessionOf,
   type Brief,
   type BriefComposer,
   type BriefFolder,
@@ -118,7 +119,13 @@ import type { Logger } from "../hub/log.ts";
 import type { OpeningSpace } from "../hub/spaces.ts";
 import type { ConnectionInfo, RpcContext, RpcHandlers } from "../local/index.ts";
 import type { SpaceWriterHandle } from "@ttasks/storage";
-import { readT3Threads, type ServedSpace, type T3ThreadRow } from "../ops/index.ts";
+import {
+  readT3Launch,
+  readT3Threads,
+  type ServedSpace,
+  type T3ThreadRow,
+  type ThreadLaunch,
+} from "../ops/index.ts";
 import { copyOf } from "../ops/copies.ts";
 import { bounded, openPath } from "../ops/folders.ts";
 import type { FolderMarkers } from "../ops/marker.ts";
@@ -1232,6 +1239,39 @@ export class LaunchService {
       }),
     );
     return found.flat();
+  }
+
+  /**
+   * The confirmed launch of the T3 Code thread `thread` on this machine, in the copy that serves
+   * each open space: what a bridge in that thread's agent is the session of. `not_yet` while a
+   * space is still opening, so the bind is tried again; none when no space has it, or two do.
+   */
+  async threadLaunch(thread: string): Promise<ThreadLaunch | "not_yet" | undefined> {
+    const served = this.#options.spaces();
+    const open = served.filter(isOpen);
+    const spaces = [...new Set(open.map((s) => s.id ?? ""))].flatMap(
+      (id) => copyOf(open, id) ?? [],
+    );
+    const found = await Promise.all(
+      spaces.map(async (space): Promise<ThreadLaunch | undefined> => {
+        if (space.reader === undefined || space.restored !== undefined) return undefined;
+        const row = await readT3Launch(space.reader, {
+          machine: this.#options.machine,
+          thread,
+        }).catch(() => undefined);
+        if (row === undefined) return undefined;
+        return {
+          launch: row.launch,
+          space: space.id ?? "",
+          task: row.node,
+          session: sessionOf({ id: row.launch, session: row.session }),
+          ...(space.copy === undefined ? {} : { copy: space.copy }),
+        };
+      }),
+    );
+    const hits = found.filter((hit) => hit !== undefined);
+    if (hits.length > 0) return hits.length === 1 ? hits[0] : undefined;
+    return served.some((s) => s.state === "opening") ? "not_yet" : undefined;
   }
 
   #keepUnsent(launch: string, brief: string): void {

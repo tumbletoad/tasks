@@ -44,7 +44,7 @@ function machineDefault(host: HomeGateHost): string | undefined {
 }
 
 /** The one live row of `instance`: none, or two that a home registered before setup refused it. */
-function liveRow(host: HomeGateHost, instance: string) {
+function liveRow(host: Pick<HomeGateHost, "grants">, instance: string) {
   const now = new Date();
   const rows = host
     .grants()
@@ -53,11 +53,16 @@ function liveRow(host: HomeGateHost, instance: string) {
   return rows.length === 1 ? rows[0] : undefined;
 }
 
+/**
+ * Whether `instance`'s home is turned on: one live row names it. The hand-made entry has no row
+ * and is always on: a row naming `manual` (setup refuses to make one) gives it nothing, and
+ * nothing else of it outlives a revoke.
+ */
+export const homeOn = (host: Pick<HomeGateHost, "grants">, instance: string): boolean =>
+  instance === MANUAL_INSTANCE || liveRow(host, instance) !== undefined;
+
 export function homeGate(host: HomeGateHost): HomeGate {
-  // The hand-made entry has no row: a row naming `manual` (setup refuses to make one) gives it
-  // nothing, and nothing else of it outlives a revoke.
-  const on = (instance: string) =>
-    instance === MANUAL_INSTANCE || liveRow(host, instance) !== undefined;
+  const on = (instance: string) => homeOn(host, instance);
   return {
     may: (instance, space) => on(instance) && machineDefault(host) === space,
     spaceOf: (instance) => (on(instance) ? machineDefault(host) : undefined),

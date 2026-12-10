@@ -558,6 +558,7 @@ A4.3.4.1.t3.client
 A4.3.4.1.t3.e2e
 A4.3.4.1.t3.open
 A4.3.4.1.t3.pairing
+A4.3.4.1.t3.session
 A4.3.4.1.t3.setup
 A4.3.4.1.t3.thread
 A4.3.9.http.launch-tile

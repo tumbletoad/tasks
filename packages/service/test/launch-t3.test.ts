@@ -9,7 +9,8 @@ import type { RpcSession } from "@ttasks/bridge/protocol";
 import type { SpawnRequest, SpawnedProcess } from "@ttasks/launch";
 import { FakeT3 } from "@ttasks/testkit/fake-t3";
 import { instanceToml, tempRoot } from "./harness.ts";
-import { classSession, errorOf } from "./ops-helpers.ts";
+import { bridgeContext, openMcp, RawMcp, textOf } from "./mcp-helpers.ts";
+import { classSession, errorOf, grantHome } from "./ops-helpers.ts";
 import { ShimLab } from "./shim-harness.ts";
 
 const WINDOWS = process.platform === "win32";
@@ -291,6 +292,63 @@ describe("[A4.3.4.1.t3.open] Open in T3 Code through the service, against a fake
       const after = await open(r, { task: task.ref });
       expect(after.launch.id).toBe(made.launch.id);
       expect(r.fake.callsOf("t3_thread_launch")).toHaveLength(2);
+    },
+  );
+});
+
+describe("[A4.3.4.1.t3.session] A T3 Code thread's agent works in the space of the task it was opened on", () => {
+  test(
+    "a bridge that carries the thread's ID is that launch's session in its space, not the default; one whose thread no launch made works in the default",
+    { timeout: 300_000 },
+    async () => {
+      const r = await rig();
+      await pair(r);
+      const task = await addTask(r, "Fixture T3 task", "lumen");
+      r.fake.addProject(join(r.lab.work, "lumen"), "lumen");
+      const opened = await open(r, { task: task.ref });
+      expect(opened.launch.state).toBe("confirmed");
+      const [thread] = threadsOf(r, opened.launch.id);
+      if (thread === undefined) throw new Error("no thread");
+      // Another space is the default: the task's own space is not.
+      const life = (
+        (await r.user.call(
+          "space/create",
+          { name: "Life", path: join(r.lab.root, "spaces", "life"), ref_prefix: "L" },
+          { timeoutMs: 60_000 },
+        )) as { space: { id: string } }
+      ).space.id;
+      await r.user.call("space/use", { space: life }, { timeoutMs: 60_000 });
+      // The provider's home, turned on as setup does: T3 starts its agent with it.
+      const path = r.lab.running.endpoint.path;
+      await grantHome(r.lab.home, path, { instance: "t3-agent" });
+      const connect = async (threadId: string) => {
+        const session = await openMcp(
+          r.lab.home,
+          path,
+          bridgeContext({ instance: "t3-agent", app: "codex", env: { T3CODE_THREAD_ID: threadId } }),
+        );
+        const mcp = new RawMcp(session);
+        await mcp.initialize();
+        const status = async () =>
+          textOf(
+            (await mcp.request("tools/call", { name: "status", arguments: {} })).message["result"],
+          );
+        return { binding: session.bound.binding, status, close: () => session.close() };
+      };
+      const agent = await connect(thread.id);
+      try {
+        expect(agent.binding).toEqual({ space: r.lab.spaceId, state: "bound" });
+        expect(await agent.status()).toContain(`Session: bound to ${task.ref}`);
+      } finally {
+        agent.close();
+      }
+      const stranger = await connect("fixture-thread-no-launch-made");
+      try {
+        expect(stranger.binding).toEqual({ space: life, state: "unbound" });
+        expect(await stranger.status()).toContain("Space: Life (L)");
+      } finally {
+        stranger.close();
+      }
     },
   );
 });
