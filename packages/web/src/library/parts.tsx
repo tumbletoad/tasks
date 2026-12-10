@@ -79,6 +79,7 @@ export function Penned({
   onDone,
   opening = false,
   view,
+  under,
 }: {
   readonly owner: string;
   readonly part: TextPart;
@@ -104,6 +105,8 @@ export function Penned({
   /** The box opens as the text comes in sight: a page the person just made, to write in. */
   readonly opening?: boolean;
   readonly view: (text: string, pen: ReactNode) => ReactNode;
+  /** What stands under the text: given the words while they are drawn, none while the box is open. */
+  readonly under?: (drawn: string | undefined) => ReactNode;
 }) {
   const { live } = useContext(Session);
   const space = live.spaceId ?? "";
@@ -145,6 +148,7 @@ export function Penned({
           }}
           opener={opens}
         />
+        {under?.(undefined)}
         {notSaved}
       </>
     );
@@ -164,6 +168,7 @@ export function Penned({
           />
         ),
       )}
+      {under?.(shown)}
       {notSaved}
     </>
   );

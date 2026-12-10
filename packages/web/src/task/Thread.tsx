@@ -826,7 +826,15 @@ function EntryLine({
             {item.text}
           </p>
         )}
-        <FileStrip files={item.files} text={item.markdown ? text : undefined} />
+        <FileStrip
+          files={item.files}
+          // The text names its files only while it is drawn: the editor in its place shows each.
+          text={
+            item.markdown && item.run === undefined && !(editing && edit !== undefined)
+              ? text
+              : undefined
+          }
+        />
         {edit === undefined || words === undefined ? null : (
           <KeptWords space={edit.space} owner={edit.task} part={words.ref} open={editing} />
         )}

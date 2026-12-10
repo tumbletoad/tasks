@@ -145,6 +145,12 @@ test.describe("[A1.5.attachments.view.e2e] A note's files show in a task's updat
     await expect(first).not.toContainText("attachment:");
     await drawn(first);
     await expect(preview.locator("img")).toHaveAttribute("alt", "sketch.png");
+    // While its words are corrected, the picture stands under the box; Escape puts it back.
+    await first.getByRole("button", { name: "Edit your note" }).click();
+    await expect(first.locator('[data-part="files"] figure')).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(first.locator('[data-part="files"]')).toHaveCount(0);
+    await expect(preview).toBeVisible();
 
     // A click shows it large; Save saves it under its name; Escape closes it, focus goes back.
     await preview.click();
