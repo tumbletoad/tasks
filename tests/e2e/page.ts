@@ -2,7 +2,6 @@
 // CSP violations, and the screens tests' pictures and axe scans. Tests only.
 import { readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
-import { homedir } from "node:os";
 import {
   expect,
   test,
@@ -13,6 +12,7 @@ import {
   type Response,
   type Route,
 } from "@playwright/test";
+import { realHome } from "../../packages/testkit/src/real-home.ts";
 import { clockPaused } from "./fixture.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
@@ -359,7 +359,7 @@ export async function eachTheme<T extends Theme | "system" = Theme>(
 
 /** The home folder as text on the page names it, with either slash. */
 const HOME = new RegExp(
-  homedir()
+  realHome()
     .split(/[\\/]/)
     .filter((part) => part !== "")
     .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))

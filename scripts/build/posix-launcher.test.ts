@@ -16,6 +16,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { testEnv } from "../../packages/testkit/src/env.ts";
 import { POSIX_LAUNCHER } from "./launchers.ts";
 
 const posix = process.platform !== "win32";
@@ -60,7 +61,7 @@ interface Seen {
   env: Record<string, string>;
 }
 
-const BASE = { PATH: process.env["PATH"] ?? "/usr/bin:/bin", HOME: process.env["HOME"] ?? "/" };
+const BASE = { PATH: process.env["PATH"] ?? "/usr/bin:/bin", HOME: testEnv()["HOME"] ?? "/" };
 
 function launch(launcher: string, args: readonly string[], env: Record<string, string> = {}) {
   const result = spawnSync(launcher, ["argv", ...args], {

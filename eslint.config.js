@@ -134,6 +134,25 @@ const noHandEnv = [
     message: ENV_MESSAGE,
   },
 ];
+const HOME_MESSAGE =
+  "A test names the scratch home: testEnv() for a process it starts, realHome() from the test kit to check output never names the person's.";
+const noHomeRead = [
+  { selector: "CallExpression[callee.name='homedir']", message: HOME_MESSAGE },
+  { selector: "CallExpression[callee.property.name='homedir']", message: HOME_MESSAGE },
+  {
+    selector: "MemberExpression[object.callee.name='userInfo'][property.name='homedir']",
+    message: HOME_MESSAGE,
+  },
+  {
+    selector:
+      "VariableDeclarator[init.callee.name='userInfo'] > ObjectPattern > Property[key.name='homedir']",
+    message: HOME_MESSAGE,
+  },
+  ...["name", "value"].map((key) => ({
+    selector: `MemberExpression[object.object.name='process'][object.property.name='env'][property.${key}=/^(HOME|USERPROFILE)$/]`,
+    message: HOME_MESSAGE,
+  })),
+];
 const umaskImports = ["process", "node:process"].map((name) => ({
   name,
   importNames: ["umask"],
@@ -335,6 +354,23 @@ export default defineConfig([
         ...noUmask,
         ...noReport,
         ...noConsoleless,
+        ...noHomeRead,
+      ],
+    },
+  },
+  {
+    // The places of the test kit that read the person's home: realHome, to check that output never
+    // names it, and the fake agent, which reports the home it was given.
+    files: ["packages/testkit/src/real-home.ts", "packages/testkit/src/fakes/agent.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...noShell,
+        ...noTmpdir,
+        ...noAppData,
+        ...noUmask,
+        ...noReport,
+        ...noConsoleless,
       ],
     },
   },
@@ -361,8 +397,24 @@ export default defineConfig([
         ...noConsoleless,
         ...noHandEnv,
         ...noControlChord,
+        ...noHomeRead,
       ],
       "no-restricted-imports": "off",
+    },
+  },
+  {
+    // The tests that install into a home on purpose: the installer's fixture on Windows, which keeps
+    // its test installs under the profile (scripts/install/test/kit.ts says why), and the macOS
+    // install smoke, which runs only on a CI runner whose account is thrown away with it.
+    files: ["scripts/install/test/kit.ts", "tests/desktop/smoke-mac-install.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...noShell,
+        ...noConsoleless,
+        ...noHandEnv,
+        ...noControlChord,
+      ],
     },
   },
   {

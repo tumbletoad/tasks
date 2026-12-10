@@ -36,6 +36,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { gzipSync } from "node:zlib";
 import { ENV_PREFIX, PRODUCT_ID, PRODUCT_NAME } from "../../../packages/brand/src/index.ts";
 import { testEnv } from "../../../packages/testkit/src/env.ts";
+import { reclaimLeftovers } from "../../../tests/leftovers.ts";
 import {
   assertReleaseBinary,
   buildRunHelper,
@@ -513,14 +514,56 @@ export function grantUsers(path: string, rights: string): void {
 
 /**
  * Where test installs go on Windows: `%USERPROFILE%\.ttasks-test`, made when needed and removed
- * when its last test folder goes. The install script refuses a root below a folder that another
- * account may rename, and the OS temporary folder can be one: on Windows,
- * Codex's sandbox accounts may change `%TEMP%` and everything in `%LOCALAPPDATA%`. The profile
- * folder itself lets no other account rename what is in it. Linux uses the OS temporary folder,
- * which is sticky.
+ * when its last test folder goes: the one place a test writes under the person's home, and the only
+ * one an installer test may (noHomeLeft). The install script refuses a root below a folder that
+ * another account may rename, and the OS temporary folder can be one: on Windows, Codex's sandbox
+ * accounts may change `%TEMP%` and everything in `%LOCALAPPDATA%`. The profile folder itself lets
+ * no other account rename what is in it. Linux uses the OS temporary folder, which is sticky.
  */
-const testInstallsBase = (): string =>
-  windows ? join(homedir(), `.${PRODUCT_ID}-test`) : tmpdir();
+const testInstallsName = `.${PRODUCT_ID}-test`;
+const testInstallsBase = (): string => (windows ? join(homedir(), testInstallsName) : tmpdir());
+
+/**
+ * What carries the product's name where an install for the account would put it under the profile:
+ * its top level, `.local`, the AppData folders and the Start menu. Empty off Windows, where test
+ * installs stay in the temporary folder.
+ */
+function profileTraces(): string[] {
+  if (!windows) return [];
+  const profile = homedir();
+  const places = [
+    profile,
+    join(profile, ".local", "share"),
+    join(profile, ".local", "bin"),
+    join(profile, "AppData", "Local"),
+    join(profile, "AppData", "Roaming"),
+    join(profile, "AppData", "Roaming", "Microsoft", "Windows", "Start Menu", "Programs"),
+  ];
+  const named = (name: string) =>
+    name.toLowerCase().replace(/^\./u, "").startsWith(PRODUCT_ID) && name !== testInstallsName;
+  return places.flatMap((place) => {
+    try {
+      return readdirSync(place)
+        .filter(named)
+        .map((name) => join(place, name));
+    } catch {
+      return [];
+    }
+  });
+}
+
+/**
+ * Fails when an installer test left a trace under the profile that was not there when its folder
+ * was made: everything it installs belongs in its folder.
+ */
+function noHomeLeft(before: readonly string[]): void {
+  const left = profileTraces().filter((path) => !before.includes(path));
+  if (left.length > 0) {
+    throw new Error(
+      `an installer test wrote under the profile, outside its folder: ${left.join(", ")}`,
+    );
+  }
+}
 
 /**
  * A new temporary folder of this test's own for test installs, below testInstallsBase(): real
@@ -529,11 +572,13 @@ const testInstallsBase = (): string =>
  */
 export function installsFolder(label: string): { root: string; remove: () => void } {
   const base = testInstallsBase();
+  const traces = profileTraces();
+  reclaimLeftovers(base, "ki-");
   let made: string | undefined;
   for (let attempt = 1; made === undefined; attempt += 1) {
     mkdirSync(base, { recursive: true });
     try {
-      made = mkdtempSync(join(base, `ki-${label}-`));
+      made = mkdtempSync(join(base, `ki-${String(process.pid)}-${label}-`));
     } catch (error) {
       // Another test removed the empty base folder in between: make it again.
       if ((error as NodeJS.ErrnoException).code !== "ENOENT" || attempt >= 5) throw error;
@@ -552,6 +597,7 @@ export function installsFolder(label: string): { root: string; remove: () => voi
           // Another test's folder is still in it, or it is gone already.
         }
       }
+      noHomeLeft(traces);
     },
   };
 }

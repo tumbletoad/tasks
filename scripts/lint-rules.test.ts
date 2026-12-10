@@ -42,7 +42,7 @@ describe("[A7.3.3.lint.custom-rules] the custom lint rules", () => {
       expect(await messages(code, SOURCE), code).toEqual([
         expect.stringMatching(/^no-restricted-syntax: Do not use AppData/),
       ]);
-      expect(await messages(code, TEST), code).toEqual([]);
+      expect(await messages(code, TEST), code).not.toContainEqual(expect.stringMatching(/AppData/));
     }
     expect(
       await messages(`${imports}export const p = process.env["USERPROFILE"];\n`, SOURCE),
@@ -60,6 +60,31 @@ describe("[A7.3.3.lint.custom-rules] the custom lint rules", () => {
         expect.stringMatching(/^no-restricted-syntax: Build a child's environment with testEnv/),
       ]);
     }
+  });
+
+  test("a test reads the person's home only through realHome", async () => {
+    const refused = [
+      'import { homedir } from "node:os";\nexport const h = homedir();\n',
+      'import os from "node:os";\nexport const h = os.homedir();\n',
+      'import { userInfo } from "node:os";\nexport const h = userInfo().homedir;\n',
+      'import { userInfo } from "node:os";\nexport const { homedir: h } = userInfo();\n',
+      'import process from "node:process";\nexport const h = process.env.HOME;\n',
+      'import process from "node:process";\nexport const h = process.env["USERPROFILE"];\n',
+    ];
+    for (const code of refused) {
+      for (const path of [TEST, "packages/testkit/src/probe.js", "tests/e2e/probe.js"]) {
+        expect(await messages(code, path), `${path}: ${code}`).toEqual([
+          expect.stringMatching(/^no-restricted-syntax: A test names the scratch home/),
+        ]);
+      }
+      expect(await messages(code, "packages/testkit/src/real-home.ts"), code).toEqual([]);
+    }
+    expect(
+      await messages(
+        'import process from "node:process";\nexport const h = process.env["HOMEDRIVE"];\n',
+        TEST,
+      ),
+    ).toEqual([]);
   });
 
   test("shell: true is refused everywhere", async () => {

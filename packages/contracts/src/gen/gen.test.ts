@@ -1,9 +1,9 @@
 // The generated files: fresh, and byte-stable on every OS. `pnpm verify`
 // also compares the generated folder with a fresh render, with the brand's names.
 import { readdir, readFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { realHome } from "../../../testkit/src/real-home.ts";
 import { registry } from "../registry.ts";
 import { renderArtefacts } from "./artefacts.ts";
 import { contractsGenerator } from "./index.ts";
@@ -48,7 +48,7 @@ describe("[A3.5.registry.generated] the generated files are fresh and byte-stabl
   });
 
   test("every file is LF only, ends with one newline and holds no machine path", () => {
-    const machinePaths = [repoRoot, repoRoot.replaceAll("\\", "/"), homedir()].filter(
+    const machinePaths = [repoRoot, repoRoot.replaceAll("\\", "/"), realHome()].filter(
       (p) => p.length > 4,
     );
     for (const [file, content] of renderArtefacts(registry)) {
