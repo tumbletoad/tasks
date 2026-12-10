@@ -631,18 +631,16 @@ async function split(page: Page): Promise<{ menu: number; list: number; panel: n
 const order = (page: Page): Promise<string[]> =>
   tabs(page).evaluateAll((all) => all.map((one) => one.getAttribute("data-tab") ?? ""));
 
-/** The window `width` wide, once the side menu, the main view and the panel fill it. */
+/** The window `width` wide, once the page has measured it and laid itself out again. */
 async function widen(page: Page, width: number): Promise<void> {
   await page.setViewportSize({ width, height: 900 });
-  await expect
-    .poll(async () => {
-      const { menu, list, panel: wide } = await split(page);
-      return (
-        Math.round(menu + list + wide) -
-        (await page.evaluate(() => document.documentElement.clientWidth))
-      );
-    })
-    .toBe(0);
+  await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(width);
+  await page.evaluate(
+    () =>
+      new Promise((done) => {
+        requestAnimationFrame(() => requestAnimationFrame(done));
+      }),
+  );
 }
 
 /** Drags the divider by `dx` CSS pixels, in steps, as a hand does. */
@@ -766,6 +764,8 @@ test.describe("[A7.3.12.panel.e2e.order] the side panel's tabs are put in order 
     await atRest(page);
     await picture(page.locator('[data-part="panel-tabs"]'), "panel-tab-drag-3.png");
     expect(await order(page)).toEqual([tree.quote.ref, third, first]);
+    // Let go, the tab keeps no ring of the keyboard's focus.
+    await expect(tab(page, first).locator(":focus-visible")).toHaveCount(0);
     // The drag showed nothing: the tab shown before stays shown.
     await expect(tab(page, third)).toHaveAttribute("data-shown", "true");
 

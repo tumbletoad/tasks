@@ -525,6 +525,12 @@ function useTabDrag(
       },
       "x",
     );
+    // Moved in the page, the tab gets its focus back as if by a key: a ring a mouse never shows.
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && event.currentTarget.contains(active)) {
+      active.blur();
+      active.focus({ preventScroll: true, focusVisible: false });
+    }
   };
   const handlers = (ref: string) => ({
     onPointerDown: (event: PointerEvent<HTMLElement>) => {
