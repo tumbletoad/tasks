@@ -119,7 +119,7 @@ test.describe("[A5.place.picker.down.e2e] The first Down after typing stays on t
 });
 
 test.describe("[A5.capture.suggest.enter.e2e] Enter in the top field takes the marked project first", () => {
-  test("a #word that begins a project: Enter takes the marked suggestion, the next Enter adds the task there; a #word that names one adds at once; beside a project already chosen nothing is marked and Tab takes the first suggestion; the arrows move the mark and Escape closes the list", async ({
+  test("a #word that begins a project: Enter takes the marked suggestion, the next Enter adds the task there; a #word that names one adds at once; Escape closes the list before the quick add", async ({
     page,
     world,
   }) => {
@@ -144,23 +144,10 @@ test.describe("[A5.capture.suggest.enter.e2e] Enter in the top field takes the m
     await field.press("Enter");
     await expect(field).toHaveValue("");
 
-    // A second #word beside a project already chosen marks nothing: Enter would not make it the
-    // project. Tab still takes the first suggestion.
-    await field.fill(`Water the pots (${tag}) #garden #lum`);
-    await expect(page.locator('#top-capture [role="option"]').first()).toHaveText("#lumen");
-    await expect(marked).toHaveCount(0);
-    await field.press("Tab");
-    await expect(field).toHaveValue(`Water the pots (${tag}) #garden #lumen `);
-
-    // The arrows move the mark round the list; Escape closes the list before the quick add.
+    // Escape closes the list before it leaves the quick add.
     const options = page.locator('#top-capture [role="option"]');
     await field.fill(`Feed the hens (${tag}) #`);
     await expect(options.first()).toHaveAttribute("data-marked", "true");
-    await field.press("ArrowDown");
-    await expect(options.nth(1)).toHaveAttribute("data-marked", "true");
-    await field.press("ArrowUp");
-    await field.press("ArrowUp");
-    await expect(options.last()).toHaveAttribute("data-marked", "true");
     await field.press("Escape");
     await expect(options).toHaveCount(0);
     await expect(field).toHaveValue(`Feed the hens (${tag}) #`);

@@ -2,6 +2,7 @@
 // typed: in the quick add and in the new task's window. The marked one is what Enter takes, the
 // arrows move the mark, Tab takes the marked one or else the first, and Escape closes the list until
 // the word changes. Taking one puts its `#name` in place of the typed word, as typing it would.
+// Only the first `#word` that names a project sets it, so a later one is offered nothing.
 import {
   groupSuggestions,
   groupTyped,
@@ -64,10 +65,9 @@ export function useGroupSuggestions({
   const t = useT();
   const [caret, setCaret] = useState(0);
   const placing = useRef<number | undefined>(undefined);
-  /** The mark the arrows moved, for the word it was moved in. */
-  const [moved, setMoved] = useState<{ readonly word: string; readonly at: number }>();
-  /** The word whose list Escape closed. */
-  const [closed, setClosed] = useState<string>();
+  /** Where the arrows moved the mark, and whether Escape closed the list: both for one word. */
+  const [moved, setMoved] = useState<number>();
+  const [closed, setClosed] = useState(false);
 
   useLayoutEffect(() => {
     const at = placing.current;
@@ -79,17 +79,27 @@ export function useGroupSuggestions({
 
   const typed = on ? groupTyped(text, caret) : undefined;
   const word = typed === undefined ? undefined : `${String(typed.start)}:${typed.typed}`;
+  const [shownFor, setShownFor] = useState(word);
+  if (shownFor !== word) {
+    setShownFor(word);
+    setMoved(undefined);
+    setClosed(false);
+  }
+  // The first `#word` that names a project sets it: a later one stays text, so it offers nothing.
+  const named = chips.find((chip) => chip.kind === "area" && chip.start !== undefined)?.start;
   const offered =
-    typed === undefined || word === closed ? [] : groupSuggestions(typed.typed, areas, projects, 5);
-  // Enter marks nothing by itself when taking a suggestion would not make it the task's project: the
-  // `#word` already names one as it stands, or another `#word` chose one first.
-  const chosen = chips.some((chip) => chip.kind === "area" && chip.fromView !== true);
+    typed === undefined || closed || (named !== undefined && named < typed.start)
+      ? []
+      : groupSuggestions(typed.typed, areas, projects, 5);
+  // A `#word` that already names a project as it stands marks nothing: Enter adds the task.
   const at =
-    moved !== undefined && moved.word === word && offered.length > 0
-      ? Math.min(moved.at, offered.length - 1)
-      : chosen || offered.length === 0
-        ? undefined
-        : 0;
+    offered.length === 0
+      ? undefined
+      : moved !== undefined
+        ? Math.min(moved, offered.length - 1)
+        : named === undefined
+          ? 0
+          : undefined;
 
   const take = (insert: string) => {
     if (typed === undefined) return;
@@ -100,7 +110,7 @@ export function useGroupSuggestions({
   };
 
   const key = (event: KeyboardEvent<HTMLInputElement>): boolean => {
-    if (word === undefined || offered.length === 0) return false;
+    if (offered.length === 0) return false;
     const press = event.nativeEvent;
     const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
     const plain = !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
@@ -108,9 +118,9 @@ export function useGroupSuggestions({
     if (step !== 0 && plain && !press.isComposing) {
       const n = offered.length;
       const next = at === undefined ? (step === 1 ? 0 : n - 1) : (at + step + n) % n;
-      setMoved({ word, at: next });
+      setMoved(next);
     } else if (is(press, "close")) {
-      setClosed(word);
+      setClosed(true);
     } else if (is(press, "suggestion")) {
       taken = offered[at ?? 0]?.insert;
     } else if (is(press, "add") && at !== undefined && !press.repeat) {

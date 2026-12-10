@@ -484,7 +484,7 @@ test.describe("[A7.3.12.new-task.e2e.shortcuts] The new task's title reads the q
 });
 
 test.describe("[A7.3.12.new-task.e2e.suggest] The new task's title suggests projects after #, as the quick add does", () => {
-  test("two letters and Enter take the marked project and the next Enter adds; the arrows move the mark and Tab takes it; Escape closes the list before the window; a project chosen by hand offers none", async ({
+  test("two letters and Enter take the marked project and the next Enter adds; Escape closes the list for that word only; the arrows move the mark and Tab takes it; a later #word and a project chosen by hand offer none", async ({
     page,
     world,
   }) => {
@@ -520,23 +520,29 @@ test.describe("[A7.3.12.new-task.e2e.suggest] The new task's title suggests proj
     await made.locator('[data-part="window-close"]').click();
     await expect(made).toHaveCount(0);
 
+    // Escape closes the list before the window, for that word only: the next letter, or one
+    // taken back, offers it again with the first marked.
     await page.locator('[data-part="top-new"]').click();
     await title.pressSequentially("Tie up the beans #");
     await expect(options.first()).toHaveAttribute("data-marked", "true");
     await title.press("ArrowDown");
     await expect(options.nth(1)).toHaveAttribute("data-marked", "true");
+    await title.press("Escape");
+    await expect(list).toHaveCount(0);
+    await expect(win).toBeVisible();
+    await title.pressSequentially("h");
+    await expect(options.first()).toHaveAttribute("data-marked", "true");
+    await title.press("Backspace");
+    await expect(options.first()).toHaveAttribute("data-marked", "true");
+
+    // The arrows move the mark and Tab takes it; a later `#word` stays text, so it offers nothing.
+    await title.press("ArrowDown");
     const second = (await options.nth(1).textContent()) ?? "";
     await title.press("Tab");
     await expect(title).toHaveValue(`Tie up the beans ${second} `);
     await expect(title).toBeFocused();
-
-    // Beside a project already chosen nothing is marked, and Escape closes the list first.
     await title.pressSequentially("#l");
-    await expect(options.first()).toBeVisible();
-    await expect(marked).toHaveCount(0);
-    await title.press("Escape");
     await expect(list).toHaveCount(0);
-    await expect(win).toBeVisible();
     await win.locator('[data-part="new-discard"]').click();
 
     // A project chosen by hand keeps `#words` as text: none is offered.
