@@ -5,6 +5,7 @@
 import { useState, type Dispatch, type SetStateAction } from "react";
 import { useT } from "../i18n/intl.tsx";
 import { browserKept, type Kept } from "../kept.ts";
+import { LIST_LEAST } from "../panel/state.ts";
 import { classes } from "./css.ts";
 import { Separator, useEdgeDrag } from "./Edge.tsx";
 import css from "./Shell.module.css";
@@ -15,8 +16,6 @@ const styles = classes(css, ["edge"]);
 export const SIDEBAR_LEAST = 208;
 const SIDEBAR_USUAL = 260;
 const SIDEBAR_MOST = 440;
-/** The room the list keeps beside the menu, its gutters included. */
-const LIST_LEAST = 640;
 /** An arrow key's step. */
 const STEP = 16;
 

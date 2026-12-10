@@ -4,7 +4,7 @@
 // the panel stands beside the list only while the list keeps its own room, the side menu giving way
 // first.
 import { afterEach, expect, test } from "vitest";
-import { SIDEBAR_LEAST } from "../app/SidebarEdge.tsx";
+import { SIDEBAR_LEAST, sidebarWidth } from "../app/SidebarEdge.tsx";
 import { browserKept } from "../kept.ts";
 import { paneOf } from "../list/reach.ts";
 import { panelLayout } from "./Panel.tsx";
@@ -80,17 +80,23 @@ test("[A7.3.12.panel.web.layout] the panel stands beside the list while the list
   expect(panelLayout({ open: false, wide: false }, 1920, 260, undefined).mode).toBe("hidden");
 });
 
-test("[A7.3.12.panel.web.half] with no share kept the panel and the list each take half of what the side menu leaves, to the pixel, and a kept share keeps its proportion at any width", () => {
+test("[A7.3.12.panel.web.half] with no share kept the panel and the list each take half of what the side menu leaves once it gave way, to the pixel, and a kept share keeps its proportion at any width", () => {
   const open = { open: true, wide: false };
-  for (const page of [1280, 1441, 1920, 2560, 3440]) {
+  for (const page of [1280, 1441, 1500, 1536, 1920, 2560, 3440]) {
     for (const menu of [0, 260, 333]) {
       const { width, half } = panelLayout(open, page, menu, undefined);
-      const list = page - menu - width;
-      if (list < LIST_LEAST) continue;
+      // Where half is out of bounds the list keeps its least instead.
+      if (half === undefined) continue;
+      const shown = menu === 0 ? 0 : sidebarWidth([menu, () => undefined], page, width).width;
+      const list = page - shown - width;
+      expect(list).toBeGreaterThanOrEqual(LIST_LEAST);
       expect(Math.abs(list - width)).toBeLessThanOrEqual(1);
       expect(half).toBe(width);
     }
   }
+  // From 1,488 px (the menu's least and two lists' least) there is room for half.
+  expect(panelLayout(open, 1488, 260, undefined).half).toBe(640);
+  expect(panelLayout(open, 1480, 260, undefined).half).toBeUndefined();
   const share = 0.4;
   for (const page of [1920, 2560, 3440]) {
     const { width } = panelLayout(open, page, 260, share);

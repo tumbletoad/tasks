@@ -71,8 +71,11 @@ Press `g`, then:
 | Enter | In a search, go to the results; in the quick add, add the task or take the project marked in the suggestions |
 | Ctrl+Enter | Write the new task in its window, with what the quick add holds |
 | ↓ | Go to the search's results |
-| Tab | Take the suggestion |
-| Esc | Back to search from the quick add |
+| ↑ and ↓ | Mark another project in the suggestions |
+| Tab | Take the marked project in the suggestions, or the first |
+| Esc | Close the suggestions; back to search from the quick add |
+
+The new task's title takes Enter, the arrows, Tab and Esc the same way while it shows suggestions.
 
 ## In a task's note or request
 

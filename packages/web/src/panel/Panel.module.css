@@ -279,7 +279,11 @@
   visibility: hidden;
 }
 
+/* Wider than the main view's column, a tab reads in a column as wide in the middle, its scroll bar
+   at the panel's end (the frame's paddings, Window.module.css). */
 .frame {
+  --k-inset: max(0px, (100cqi - var(--k-column)) / 2);
+
   border-radius: 0;
   animation: arrive var(--k-quick) var(--k-quick-ease);
 }
@@ -287,7 +291,7 @@
 /* A file reads in the panel's gutter: Markdown as a page's words, text as it is, a picture at the
    panel's width at most. */
 .file {
-  padding: 16px 20px 48px;
+  padding: 16px calc(20px + var(--k-inset)) 48px;
 }
 
 .plain {
@@ -324,12 +328,12 @@
 /* A page's words start where a window's heading does. */
 .scroll > article {
   max-width: none;
-  padding: 20px 24px 48px 56px;
+  padding: 20px calc(24px + var(--k-inset)) 48px calc(56px + var(--k-inset));
 }
 
 /* A view under the tabs: the panel's gutter, as a task's, clear of the tabs' line. */
 .view {
-  padding: 12px 16px 48px;
+  padding: 12px calc(16px + var(--k-inset)) 48px;
 }
 
 /* The focus a view takes as its tab is shown: Tab goes on to its first row. */

@@ -977,7 +977,7 @@
   "keys.menu": "Open the task's menu",
   "keys.add": "Take the marked project, add the task, or go to the search's results",
   "keys.results": "Go to the search's results",
-  "keys.suggestion": "Take the suggestion",
+  "keys.suggestion": "Take the marked project, or the first",
   "keys.note": "Save what you typed as a note",
   "keys.openFirst": "Open the task with the agent the Open button names",
   "keys.runFirst": "Run what you typed with the agent on the chip",

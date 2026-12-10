@@ -85,7 +85,7 @@ test.describe("[S2.tree.web.organize] a tree space organised from the page, with
     await menu(page).getByRole("link", { name: "Today" }).click();
     const field = await quickAdd(page);
     await field.fill("Label the jars #lar");
-    await expect(page.getByRole("group", { name: "Projects" })).toHaveText("#larder");
+    await expect(page.getByRole("listbox", { name: "Projects" })).toHaveText("#larder");
     await page.keyboard.press("Tab");
     await expect(field).toHaveValue("Label the jars #larder ");
     await page.keyboard.press("Enter");
@@ -402,7 +402,7 @@ test.describe("[S2.tree.web.organize] a tree space organised from the page, with
 
     const field = await quickAdd(page);
     await field.fill("Oil the hinges #ho");
-    await expect(page.getByRole("group", { name: "Projects" })).toBeVisible();
+    await expect(page.getByRole("listbox", { name: "Projects" })).toBeVisible();
     expect(await areaWords()).toEqual([]);
     await field.fill("");
 
