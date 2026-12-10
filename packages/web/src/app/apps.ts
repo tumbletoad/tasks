@@ -16,8 +16,6 @@ export interface Part {
   /** Exactly what changes in `file`: the lines written or taken out. */
   readonly detail: readonly string[];
   readonly plan: string;
-  /** tools: the space its entry names. */
-  readonly space: { readonly id: string; readonly name: string | null } | undefined;
   /**
    * tools that show off while their access may be live, or setup's entry is still there: turning
    * them off all the same; `access`, whether that takes the access away too.
@@ -72,7 +70,6 @@ export type Ready =
     };
 
 export interface AppsView {
-  readonly space: string;
   readonly rows: readonly AppRow[];
   /** Setup's own record when it cannot be read: only turning the tools off works then. */
   readonly record: string | undefined;
@@ -145,12 +142,8 @@ const fileNeeds = (value: unknown): FileNeed[] =>
 
 function partOf(value: unknown): Part | undefined {
   if (!isRecord(value)) return undefined;
-  const { on, change, why, file, detail, plan, space, off, more, files } = value;
+  const { on, change, why, file, detail, plan, off, more, files } = value;
   if (typeof on !== "boolean" || typeof plan !== "string") return undefined;
-  const named =
-    isRecord(space) && typeof space["id"] === "string"
-      ? { id: space["id"], name: text(space["name"], 200) ?? null }
-      : undefined;
   return {
     on,
     change: change === "add" || change === "remove" ? change : null,
@@ -158,7 +151,6 @@ function partOf(value: unknown): Part | undefined {
     file: text(file) ?? "",
     detail: lines(detail),
     plan,
-    space: named,
     off: offAction(off),
     more: action(more),
     files: fileNeeds(files),
@@ -189,7 +181,7 @@ function readyOf(value: unknown): Ready | undefined {
 
 /** The service's view, or an error when it has another shape. */
 export function viewOf(value: unknown): AppsView {
-  if (!isRecord(value) || typeof value["space"] !== "string" || !Array.isArray(value["rows"])) {
+  if (!isRecord(value) || !Array.isArray(value["rows"])) {
     throw new Error("Not a view of the agent apps");
   }
   const rows = value["rows"].flatMap((row): AppRow[] => {
@@ -215,7 +207,7 @@ export function viewOf(value: unknown): AppsView {
       },
     ];
   });
-  return { space: value["space"], rows, record: text(value["record"]) };
+  return { rows, record: text(value["record"]) };
 }
 
 export function appliedOf(value: unknown): Applied {
@@ -441,18 +433,13 @@ export function pendingOf(view: AppsView, choices: Choices): Pending[] {
   return pending;
 }
 
-export async function readApps(api: Api, space: string): Promise<AppsView> {
-  return viewOf(await api.agentApps(space));
+export async function readApps(api: Api): Promise<AppsView> {
+  return viewOf(await api.agentApps());
 }
 
-export async function applyApps(
-  api: Api,
-  space: string,
-  pending: readonly Pending[],
-): Promise<Applied> {
+export async function applyApps(api: Api, pending: readonly Pending[]): Promise<Applied> {
   return appliedOf(
     await api.applyAgentApps(
-      space,
       pending.map((p) => ({ key: p.row.key, part: p.part, on: p.on, plan: p.plan })),
     ),
   );

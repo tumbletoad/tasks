@@ -752,14 +752,14 @@ export class Api {
     };
   }
 
-  /** This machine's agent apps, for `space`: what a new entry names. */
-  async agentApps(space: string): Promise<unknown> {
-    return this.#result("/api/v1/machine/apps", { space });
+  /** This machine's agent apps. */
+  async agentApps(): Promise<unknown> {
+    return this.#result("/api/v1/machine/apps", {});
   }
 
   /** The switches the person turned over, each with the token its view showed. */
-  async applyAgentApps(space: string, changes: readonly unknown[]): Promise<unknown> {
-    return this.#result("/api/v1/machine/apps_apply", { space, changes });
+  async applyAgentApps(changes: readonly unknown[]): Promise<unknown> {
+    return this.#result("/api/v1/machine/apps_apply", { changes });
   }
 
   /** Settings > Phones (`phones`, `phone_pair`, `phone_rights`, `phone_remove`). */

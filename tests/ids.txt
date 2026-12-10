@@ -440,6 +440,7 @@ A3.3.7.binding.ticket
 A3.3.7.binding.ui-tabs
 A3.3.7.binding.wire
 A3.3.7.binding.worlds
+A3.3.7.e2e.open-any-space
 A3.3.7.grant.faces
 A3.3.7.grant.precedence
 A3.3.7.grant.revoke
@@ -1063,7 +1064,6 @@ M6.page.busy-read
 M6.page.e2e.earlier-asks
 M6.page.e2e.needs
 M6.page.e2e.needs-nodes
-M6.page.e2e.open-other-space
 M6.page.e2e.refused
 M6.page.e2e.run
 M6.page.e2e.run-access

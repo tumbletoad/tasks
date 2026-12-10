@@ -30,7 +30,6 @@ const part = (on: boolean, change: "add" | "remove" | null, plan = "0123456789ab
 });
 
 const VIEW: AppsView = viewOf({
-  space: "sp_one",
   rows: [
     {
       key: "claude",
@@ -154,7 +153,6 @@ describe("[A7.3.12.m5-12.web-apps] The agent apps' switches in the page", () => 
       tools,
     });
     const view = viewOf({
-      space: "sp_one",
       rows: [
         desktop("a", { ...part(false, "add"), why: "several" }),
         desktop("b", { ...part(false, "add"), why: "several" }),
@@ -210,10 +208,10 @@ describe("[A7.3.12.m5-12.web-apps] The agent apps' switches in the page", () => 
   test("an answer of another shape is refused, and an applied one is read with its outcomes", () => {
     expect(() => viewOf({ rows: "no" })).toThrow();
     // Setup's own record that cannot be read is named once, for the whole page.
-    expect(viewOf({ space: "sp_one", rows: [], record: "~/state/setup/agents.json" }).record).toBe(
+    expect(viewOf({ rows: [], record: "~/state/setup/agents.json" }).record).toBe(
       "~/state/setup/agents.json",
     );
-    expect(viewOf({ space: "sp_one", rows: [] }).record).toBeUndefined();
+    expect(viewOf({ rows: [] }).record).toBeUndefined();
     const applied = appliedOf({
       applied: true,
       view: VIEW,
@@ -228,7 +226,6 @@ describe("[A7.3.12.m5-12.web-apps] The agent apps' switches in the page", () => 
 
   test("a home with two settings files: each file's need is read, the entry is written beside an On switch, and a file a turning on left out is said", () => {
     const view = viewOf({
-      space: "sp_one",
       rows: [
         {
           key: "claude",
