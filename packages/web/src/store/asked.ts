@@ -1,7 +1,7 @@
 // What the space holds of the things texts name by a key (a file's ID, a reference such as M-14),
-// asked of the service once for the tab. An answer is kept; a question that failed is asked again
-// when a text naming the key is drawn again. The questions of the texts drawn together go in one
-// call, so a thread of notes asks once.
+// asked of the service. An answer is kept for the tab; a question that failed is asked again when
+// a text naming the key is drawn again. The questions of the texts drawn together go in one call,
+// so a thread of notes asks once.
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import type { Api } from "../api.ts";
 
@@ -28,11 +28,14 @@ const empty = <T>(): Facts<T> => ({
 
 /**
  * A hook that gives, for the keys a text names, what the space holds by each: undefined while it is
- * asked, null for a key that names nothing. `question` answers for at most `perCall` keys.
+ * asked, null for a key that names nothing. `question` answers for at most `perCall` keys. With
+ * `changes`, what a key names can change (a routine becomes a task, a task is renamed): a text drawn
+ * anew shows the kept answer at once and asks again.
  */
 export function asked<T>(
   question: (api: Api, keys: readonly string[]) => Promise<ReadonlyMap<string, T>>,
   perCall: number,
+  changes = false,
 ): (api: Api | undefined, keys: readonly string[]) => ReadonlyMap<string, T | null> {
   const tabs = new WeakMap<Api, Facts<T>>();
   /** Where there is no service to ask: a text drawn outside a space's session. */
@@ -71,7 +74,7 @@ export function asked<T>(
   const ask = (api: Api, of: Facts<T>, keys: readonly string[]): void => {
     const sending = of.queued.size > 0;
     for (const key of keys) {
-      if (of.known.has(key) || of.asked.has(key)) continue;
+      if (of.asked.has(key) || (of.known.has(key) && !changes)) continue;
       of.asked.add(key);
       of.queued.add(key);
     }

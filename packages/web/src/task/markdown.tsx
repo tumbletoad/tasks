@@ -13,7 +13,7 @@
 // `http:`, `mailto:`, `safeHref`), in a new tab with no opener and no referrer; any other link is
 // its text. A link to the space on screen opens in the page instead, as the page's own links do.
 import { Link, useRouter } from "@tanstack/react-router";
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useSyncExternalStore, type ReactNode } from "react";
 import { fileReferences, replaceReferences } from "@ttasks/contracts/file-references";
 import { REFS_PER_CALL } from "@ttasks/contracts/limits";
 import { Session, type SessionValue } from "../context.ts";
@@ -41,7 +41,7 @@ const styles = classes(css, ["reference"]);
 export const LINK_REL = ["noopener", "noreferrer"].join(" ");
 
 /** A reference such as M-14 on its own, not part of a longer word. */
-const REFERENCE = /(?<![\w-])[A-Z]{1,6}-[1-9][0-9]{0,9}(?![\w-])/gu;
+const REFERENCE = /(?<![\w-])[A-Z]{1,6}-[1-9][0-9]{0,9}(?![\w-])/u;
 
 /** Inline tokens are looked for in this order at each place; the earliest match wins. */
 const INLINE = new RegExp(
@@ -124,12 +124,30 @@ type Held = {
   readonly title: string;
 };
 
-/** What the references the texts name are, as the space holds them: asked once for the tab. */
+/**
+ * What the references the texts name are, as the space holds them. What one names can change (a
+ * routine stops repeating, a task is renamed), so a text drawn anew asks again.
+ */
 const useHeld = asked<Held>(
   async (api, refs) =>
     new Map((await api.client.ref.list({ refs: [...refs] })).refs.map((held) => [held.ref, held])),
   REFS_PER_CALL,
+  true,
 );
+
+const NO_CHANGES = () => () => undefined;
+
+/**
+ * The references of the space on screen that `text` names, loosely: which of them link is the
+ * renderer's to decide, so code or emphasis around one costs at most a question.
+ */
+function useOwnRefs(text: string): string[] {
+  const live = (useContext(Session) as SessionValue | undefined)?.live;
+  const prefixNow = () => live?.getState().space?.ref_prefix;
+  const prefix = useSyncExternalStore(live?.subscribe ?? NO_CHANGES, prefixNow, prefixNow);
+  if (prefix === undefined) return [];
+  return [...new Set(text.match(new RegExp(`(?<![A-Z])${prefix}-[1-9][0-9]{0,9}`, "gu")))];
+}
 
 /** A reference the space holds: a link to its task, page or routine, as its address would be. */
 function RefLink({ held }: { readonly held: Held }) {
@@ -469,7 +487,7 @@ export function Markdown({
     .map((reference) => reference.target)
     .filter((target) => target.startsWith("at_") && !own.some((file) => file.id === target));
   const facts = useFileFacts(api, other);
-  const refs = useHeld(api, [...new Set(text.match(REFERENCE))]);
+  const refs = useHeld(api, useOwnRefs(text));
   const { text: marked, placed } = placeFiles(text, (target, label): Place | undefined => {
     if (!target.startsWith("at_")) {
       const picture = drafts.get(Number(target));

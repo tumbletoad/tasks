@@ -3,7 +3,8 @@
 // A bare reference in a text, such as M-14, rendered by React into happy-dom with a fake service
 // and a router: it links when the space holds what it names, with the title as the tip, and a
 // click opens it in place; another system's key, a number the space never gave out, code, a
-// link's own label and part of a longer word stay text. The texts drawn together ask once.
+// link's own label and part of a longer word stay text. Only the space's own references are asked
+// about, the texts drawn together in one question, and again when a text is drawn anew.
 import {
   createMemoryHistory,
   createRootRoute,
@@ -22,10 +23,16 @@ import { Markdown } from "./markdown.tsx";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const SPACE = "sp_7c0hq2m4w9d8k1r6t3v5x0b2nf";
-const HELD = [
+interface Held {
+  readonly ref: string;
+  readonly kind: "task" | "page" | "routine";
+  readonly title: string;
+}
+
+const HELD: readonly Held[] = [
   { ref: "M-14", kind: "task", title: "Fix appointment time zones" },
   { ref: "M-9", kind: "page", title: "Glue times" },
-] as const;
+];
 
 let root: Root | undefined;
 let host: HTMLElement | undefined;
@@ -37,24 +44,29 @@ afterEach(() => {
   host?.remove();
 });
 
-/** The service: what the space holds of each reference, and every question it was asked. */
+/** The service: what the space holds, which a test may change, and every question it was asked. */
 function fakeApi() {
   const asked: string[][] = [];
+  const space = { held: HELD };
   const api = {
     client: {
       ref: {
         list: ({ refs }: { refs: string[] }) => {
           asked.push(refs);
-          return Promise.resolve({ refs: HELD.filter((held) => refs.includes(held.ref)) });
+          return Promise.resolve({ refs: space.held.filter((held) => refs.includes(held.ref)) });
         },
       },
     },
   };
-  return { api: api as unknown as Api, asked };
+  return { api: api as unknown as Api, asked, space };
 }
 
 async function draw(node: ReactNode, api: Api): Promise<{ shown: HTMLElement; router: AnyRouter }> {
-  const state = { nodes: new Map() };
+  act(() => {
+    root?.unmount();
+  });
+  host?.remove();
+  const state = { nodes: new Map(), space: { ref_prefix: "M" } };
   const live = { spaceId: SPACE, subscribe: () => () => undefined, getState: () => state };
   const router = createRouter({
     routeTree: createRootRoute({
@@ -88,7 +100,7 @@ describe("[A5.3.26.web.refs] a reference the space holds is a link to it", () =>
       <>
         <Markdown
           text={
-            "Same cause as M-14, see M-9 and PROJ-14; M-999 was never made.\n\n" +
+            "Same cause as M-14, see M-9 and PROJ-14, GPT-4 or ISO-8601; M-999 was never made.\n\n" +
             "Not `M-14`, not [the M-14 fix](https://example.com/M-14), not fooM-14 or M-14-2."
           }
         />
@@ -124,9 +136,50 @@ describe("[A5.3.26.web.refs] a reference the space holds is a link to it", () =>
       },
     ]);
     expect(shown.querySelector("code")?.textContent).toBe("M-14");
-    expect(shown.textContent).toContain("PROJ-14; M-999 was never made.");
-    // Both texts' references went in one question, each once.
-    expect(asked).toEqual([["M-14", "M-9", "PROJ-14", "M-999"]]);
+    expect(shown.textContent).toContain("PROJ-14, GPT-4 or ISO-8601; M-999 was never made.");
+    // Only the space's own references, both texts' in one question, each once.
+    expect(asked).toEqual([["M-14", "M-9", "M-999"]]);
+  });
+
+  test("a reference in emphasis links; a text with none of the space's references asks nothing", async () => {
+    const { api, asked } = fakeApi();
+    const { shown } = await draw(
+      <>
+        <Markdown text="See _M-14_ and **M-9**." />
+        <Markdown text="Ask PROJ-14, GPT-4 or ISO-8601." />
+      </>,
+      api,
+    );
+    expect(shown.querySelector("em a")?.getAttribute("href")).toBe(`/s/${SPACE}/task/M-14`);
+    expect(shown.querySelector("strong a")?.getAttribute("href")).toBe(`/s/${SPACE}/page/M-9`);
+    expect(asked).toEqual([["M-14", "M-9"]]);
+  });
+
+  test("a text drawn anew asks again: a routine that stopped repeating opens as its task, a renamed task shows its new title", async () => {
+    const { api, space } = fakeApi();
+    space.held = [
+      { ref: "M-21", kind: "routine", title: "Water the plants" },
+      { ref: "M-14", kind: "task", title: "Fix appointment time zones" },
+    ];
+    const note = <Markdown text="Same as M-21, see M-14." />;
+    const first = await draw(note, api);
+    expect(first.shown.querySelector('a[data-ref="M-21"]')?.getAttribute("href")).toContain(
+      "routine=M-21",
+    );
+    space.held = [
+      { ref: "M-21", kind: "task", title: "Water the plants" },
+      { ref: "M-14", kind: "task", title: "Fix the time zones of appointments" },
+    ];
+    const { shown, router } = await draw(note, api);
+    const [routine, renamed] = [...shown.querySelectorAll("a")];
+    expect(renamed?.dataset["tip"]).toBe("Fix the time zones of appointments");
+    await act(async () => {
+      routine?.dispatchEvent(
+        new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }),
+      );
+      await Promise.resolve();
+    });
+    expect(router.state.location.pathname).toBe(`/s/${SPACE}/task/M-21`);
   });
 
   test("a click on a reference opens its task in place", async () => {
