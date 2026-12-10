@@ -19,6 +19,7 @@ import {
   openTask,
   pathOf,
   picture,
+  pictures,
   promptField,
   showsSpace,
   signIn,
@@ -448,6 +449,164 @@ test.describe("[A7.3.12.m5-06.e2e.keyboard] The task's window by keyboard alone"
     }
     await expect(title).not.toBeFocused();
     await expect(page.locator("[data-list] [data-part='title']:focus")).toHaveCount(1);
+  });
+});
+
+/** A project of its own with these tasks: its address and the tasks' references, as added. */
+async function projectOf(
+  world: World,
+  name: string,
+  titles: readonly string[],
+): Promise<{ address: string; refs: string[] }> {
+  await world.op(world.mira.id, "group.manage", { action: "create", path: name });
+  const added = (await world.op(world.mira.id, "task.add", {
+    tasks: titles.map((title) => ({ title, under: name })),
+  })) as Added;
+  const { projects } = (await world.op(world.mira.id, "group.manage", { action: "list" })) as {
+    projects: { id: string; path: string }[];
+  };
+  const id = projects.find((p) => p.path === name)?.id;
+  if (id === undefined) throw new Error(`no project ${name}`);
+  return { address: `/s/${world.mira.id}/project/${id}`, refs: added.tasks.map((t) => t.ref) };
+}
+
+test.describe("[A7.3.12.m5-06.e2e.walk] The window walks the list beneath it", () => {
+  test("the arrows and j and k follow the list's order, an end goes no further, a checked-off task keeps the place, j in a field is a letter, words typed stay, Back closes the window after a walk, and a task the list does not show has no arrows", async ({
+    page,
+    world,
+  }) => {
+    const tag = test.info().project.name;
+    const elsewhere = await addTask(world, {
+      title: `Measure the hallway (${tag})`,
+      under: "home",
+    });
+    const { address } = await projectOf(world, `Walk ${tag}`, [
+      `Pack the books (${tag})`,
+      `Label the boxes (${tag})`,
+      `Cancel the internet (${tag})`,
+      `Forward the mail (${tag})`,
+    ]);
+    const rows = page.locator("main li[data-task]");
+    await signIn(page, world, address);
+    await showsSpace(page, world.mira.name);
+    await expect(rows).toHaveCount(4, { timeout: SLOW_MS });
+    // The list as it shows is the order the window walks.
+    const order = await rows.evaluateAll((all) => all.map((row) => row.getAttribute("data-task")));
+    const [first = "", second = "", third = "", last = ""] = order.map((ref) => ref ?? "");
+    const previous = (ref: string) =>
+      taskWindow(page, ref).locator('[data-part="window-previous"]');
+    const next = (ref: string) => taskWindow(page, ref).locator('[data-part="window-next"]');
+    const at = async (ref: string) => {
+      await expect(taskWindow(page, ref)).toBeVisible({ timeout: SLOW_MS });
+      await expect(page).toHaveURL(`${world.origin}${address}?task=${ref}`);
+    };
+
+    // The first task: no way up, a way down.
+    await page.locator(`main li[data-task="${first}"] [data-part="title"]`).click();
+    await at(first);
+    await expect(previous(first)).toBeDisabled();
+    await expect(next(first)).toBeEnabled();
+    await expect(next(first)).toHaveAttribute("data-tip", "Next task · j");
+    const entries = await page.evaluate(() => window.history.length);
+
+    // The arrow, then j, then k: down and up the list.
+    await next(first).click();
+    await at(second);
+    await page.keyboard.press("j");
+    await at(third);
+    await page.keyboard.press("k");
+    await at(second);
+
+    // In a field j and k are letters; what is typed stays with its task through a walk.
+    const field = promptField(taskWindow(page, second));
+    await field.click();
+    await page.keyboard.type("jk");
+    await expectWords(field, "jk");
+    await at(second);
+    await next(second).click();
+    await at(third);
+    await page.keyboard.press("k");
+    await at(second);
+    await expectWords(promptField(taskWindow(page, second)), "jk");
+
+    // A task checked off in its window leaves the list; the place holds: down is the row that
+    // followed it, and up passes over it once it has gone.
+    await page.keyboard.press("j");
+    await at(third);
+    await taskWindow(page, third).locator('[data-part="check"]').click();
+    await expect(rows).toHaveCount(3, { timeout: SLOW_MS });
+    await page.keyboard.press("j");
+    await at(last);
+    await expect(next(last)).toBeDisabled();
+    await page.keyboard.press("j");
+    await at(last);
+    await page.keyboard.press("k");
+    await at(second);
+    await page.keyboard.press("j");
+    await at(last);
+
+    // The walk took no place in the history: Back closes the window, and focus is on the row the
+    // walk ended on.
+    expect(await page.evaluate(() => window.history.length)).toBe(entries);
+    await page.goBack();
+    await expect(taskWindow(page, last)).toBeHidden();
+    await expect(page).toHaveURL(`${world.origin}${address}`);
+    await expect(page.locator(`main li[data-task="${last}"] [data-part="title"]`)).toBeFocused();
+
+    // A task the list beneath does not show (another project's, its address kept from before):
+    // no arrows, and j stays where it is.
+    await page.goto(`${world.origin}${address}?task=${elsewhere}`);
+    await at(elsewhere);
+    await expect(taskWindow(page, elsewhere).locator('[data-part="window-walk"]')).toHaveCount(0);
+    await page.keyboard.press("j");
+    await at(elsewhere);
+  });
+
+  test("screens: the arrows at the first task, the last and a task the list does not show, in Sumi and Washi at 1,440 px and 390 px", async ({
+    browser,
+    world,
+  }) => {
+    test.skip(!pictures(), "pictures are Chromium's");
+    const tag = "screens";
+    const elsewhere = await addTask(world, {
+      title: `Measure the hallway (${tag})`,
+      under: "home",
+    });
+    const { address } = await projectOf(world, `Moving day`, [
+      `Pack the books (${tag})`,
+      `Label the boxes (${tag})`,
+      `Forward the mail (${tag})`,
+    ]);
+    await eachTheme(world, async (theme) => {
+      const context = await browser.newContext({
+        viewport: { width: 1440, height: 900 },
+        reducedMotion: "reduce",
+      });
+      try {
+        const page = await context.newPage();
+        await signIn(page, world, address);
+        await showsSpace(page, world.mira.name);
+        const rows = page.locator("main li[data-task]");
+        await expect(rows).toHaveCount(3, { timeout: SLOW_MS });
+        const order = await rows.evaluateAll((all) => all.map((row) => row.dataset["task"] ?? ""));
+        const shot = async (ref: string, name: string) => {
+          await page.goto(`${world.origin}${address}?task=${ref}`);
+          const dialog = taskWindow(page, ref);
+          await expect(dialog).toBeVisible({ timeout: SLOW_MS });
+          await threadDrawn(dialog);
+          for (const width of [1440, 390]) {
+            await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
+            await picture(page, `walk-${name}-${theme}-${String(width)}.png`);
+          }
+          await page.setViewportSize({ width: 1440, height: 900 });
+        };
+        await shot(order[0] ?? "", "first");
+        await shot(order[2] ?? "", "last");
+        await shot(elsewhere, "unlisted");
+      } finally {
+        await context.close();
+      }
+    });
   });
 });
 

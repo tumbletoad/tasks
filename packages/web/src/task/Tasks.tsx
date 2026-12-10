@@ -121,11 +121,22 @@ export function useTaskRead(read: (task: TaskRow) => void): void {
   useEffect(() => onRead(read), [onRead, read]);
 }
 
+/** A row for focus to come back to, and the rows of its list in order. */
+interface Around {
+  readonly key: string | undefined;
+  readonly keys: readonly string[];
+  /**
+   * The window walked to it: the overlay gives focus back to the row the window opened from, which
+   * is not this one.
+   */
+  readonly walked?: true;
+}
+
 /**
  * The row a window opens from and the rows of its list in order, for focus to come back to: the
  * main view's, also when a list in the side panel holds the same task.
  */
-function rowsAround(key: string | undefined): { key: string | undefined; keys: readonly string[] } {
+function rowsAround(key: string | undefined): Around {
   const own =
     key === undefined
       ? null
@@ -142,7 +153,7 @@ function rowsAround(key: string | undefined): { key: string | undefined; keys: r
  * A walk through the list in the window may end on a row out of sight: it comes into view, clear of
  * the top bar.
  */
-function focusNear({ key, keys }: { key: string | undefined; keys: readonly string[] }): void {
+function focusNear({ key, keys }: Around): void {
   const at = key === undefined ? -1 : keys.indexOf(key);
   if (at < 0) return;
   for (let step = 0; step < keys.length; step += 1) {
@@ -385,9 +396,7 @@ function TaskWindowHost({ task: wantedRef, onExpand = nowhere, page, children }:
   }, [wantedRef, state, showingRow, api, live, say, t, showTask]);
 
   /** Where focus goes back to when the window closes: the row it was opened from, or its neighbours. */
-  const opener = useRef<{ key: string | undefined; keys: readonly string[] } | undefined>(
-    undefined,
-  );
+  const opener = useRef<Around | undefined>(undefined);
   /** The task whose window opened with its title's editor (F2 on its row), by reference. */
   const [renaming, setRenaming] = useState<string | undefined>(undefined);
   /**
@@ -404,9 +413,7 @@ function TaskWindowHost({ task: wantedRef, onExpand = nowhere, page, children }:
   // A row on its way out after a check-off leaves first: a focused row holds its place, so focus
   // put in the list sooner would keep a row where it no longer belongs, to move under the next click.
   const shownBefore = useRef<string | undefined>(undefined);
-  const returning = useRef<{ key: string | undefined; keys: readonly string[] } | undefined>(
-    undefined,
-  );
+  const returning = useRef<Around | undefined>(undefined);
   useEffect(() => {
     if (showing !== undefined) {
       shownBefore.current = showing;
@@ -427,9 +434,9 @@ function TaskWindowHost({ task: wantedRef, onExpand = nowhere, page, children }:
     const frame = requestAnimationFrame(() => {
       returning.current = undefined;
       const active = document.activeElement;
-      if (active !== null && active !== document.body && active.closest("[data-list]") !== null) {
-        return;
-      }
+      const inList =
+        active !== null && active !== document.body && active.closest("[data-list]") !== null;
+      if (inList && from.walked !== true) return;
       focusNear(from);
     });
     return () => {
@@ -495,7 +502,7 @@ function TaskWindowHost({ task: wantedRef, onExpand = nowhere, page, children }:
       if (row === undefined) return;
       setRenaming(undefined);
       // Close gives focus to the row the walk ended on.
-      opener.current = { key: row.id, keys: rows.map((r) => r.id) };
+      opener.current = { key: row.id, keys: rows.map((r) => r.id), walked: true };
       chosen(row.ref);
       showTask(row);
       changed.current(row, "walk");
