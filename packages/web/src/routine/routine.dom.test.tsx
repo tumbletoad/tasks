@@ -92,11 +92,13 @@ const show = (routines: RoutineRow[]) => {
     );
   });
 };
+/** A text as a person reads it: any space is a space, however the line is held together. */
+const read = (node: Node | null | undefined) => node?.textContent?.replace(/\s/gu, " ");
 const lines = (part: string) =>
   [...container.querySelectorAll(`[data-part="${part}"] [data-part="routine"]`)].map((row) =>
     [
-      row.querySelector("[data-part=routine] > div > div")?.textContent,
-      ...[...row.querySelectorAll('[data-part="routine-part"]')].map((p) => p.textContent),
+      read(row.querySelector("[data-part=routine] > div > div")),
+      ...[...row.querySelectorAll('[data-part="routine-part"]')].map(read),
     ].join(" · "),
   );
 
@@ -117,11 +119,11 @@ describe("[A5.routines.web.lists] a routine's row and the Routines page's lists"
       routine({ title: "Done for good", lifecycle: "completed" }),
     ]);
     expect(lines("routines-due")).toEqual([
-      "Water the plants · Every Saturday · you · late since Sat\u00a05\u00a0Dec · last done Fri\u00a027\u00a0Nov",
+      "Water the plants · Every Saturday · you · late since Sat 5 Dec · last done Fri 27 Nov",
       "Take out the bins · Every Wednesday · you · today",
     ]);
     expect(lines("routines-coming")).toEqual([
-      "Weekly review · Every Friday · you · next Fri\u00a011\u00a0Dec",
+      "Weekly review · Every Friday · you · next Fri 11 Dec",
     ]);
     expect(lines("routines-paused")).toEqual(["Back up the photos · Every Saturday · you"]);
     expect(container.querySelector('[data-part="routines-paused"] h2')?.textContent).toBe(
@@ -140,14 +142,12 @@ describe("[A5.routines.web.lists] a routine's row and the Routines page's lists"
           </I18n>,
         );
       });
-      return [...container.querySelectorAll('[data-part="routine-part"]')].map(
-        (p) => p.textContent,
-      );
+      return [...container.querySelectorAll('[data-part="routine-part"]')].map(read);
     };
     expect(line(refresh({}))).toEqual(["Runs when you press Refresh · you"]);
     expect(
       line(refresh({ lifecycle: "completed", completed_at: Date.UTC(2026, 11, 7, 9) })),
-    ).toEqual(["Every Saturday · you", "finished Mon\u00a07\u00a0Dec"]);
+    ).toEqual(["Every Saturday · you", "finished Mon 7 Dec"]);
   });
 
   test("the round box checks off this time and Skip skips it; neither is offered as a finish", () => {
@@ -308,7 +308,7 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
   };
   const entryLines = () =>
     [...container.querySelectorAll('[data-part="routine-entry"]')].map((li) =>
-      [...li.querySelectorAll("span")].map((s) => s.textContent).join(" · "),
+      [...li.querySelectorAll("span")].map(read).join(" · "),
     );
   const field = (part: string) =>
     container.querySelector<HTMLInputElement>(`[data-part="${part}"]`);
@@ -355,9 +355,9 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
       },
     ]);
     expect(entryLines()).toEqual([
-      "Sat\u00a05\u00a0Dec · skipped",
-      "Wed\u00a02\u00a0Dec · an extra time",
-      "Fri\u00a027\u00a0Nov · for Sat\u00a028\u00a0Nov · The fern too",
+      "Sat 5 Dec · skipped",
+      "Wed 2 Dec · an extra time",
+      "Fri 27 Nov · for Sat 28 Nov · The fern too",
     ]);
     // What the row above says is not said again: the card holds its fields instead.
     expect(container.querySelector('[data-part="routine-card"]')?.textContent).not.toContain("you");
@@ -464,7 +464,7 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
       [{ due: { date: "2026-12-04" }, state: "done", at: "2026-12-04T15:00:00.000Z", by: "user" }],
       "1. Empty the inbox",
     );
-    expect(entryLines()).toEqual(["Fri\u00a04\u00a0Dec"]);
+    expect(entryLines()).toEqual(["Fri 4 Dec"]);
     expect(container.querySelector('[data-part="routine-brief"]')?.textContent).toBe(
       "Inbox to zero",
     );

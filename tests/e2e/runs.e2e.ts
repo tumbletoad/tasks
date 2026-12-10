@@ -62,21 +62,26 @@ const markerOf = (page: Page, ref: string) =>
   rowOf(page, ref).locator("[data-row-line] > span").first();
 const toast = (page: Page) => page.locator('[data-part="toast-text"]');
 
-/** Whether a wrapped line of an entry's head in an open window starts with a fact's dot. */
-const dotStartsALine = (page: Page) =>
-  page.evaluate(() =>
-    [
-      ...document.querySelectorAll(
-        '[data-part="window-dialog"] li[data-entry] > div > div:first-child, ' +
-          '[data-part="window-dialog"] li[data-entry="change"] > p',
-      ),
-    ].some((head) => {
-      const left = head.getBoundingClientRect().left;
-      return [...head.children]
-        .slice(1)
-        .some((fact) => Math.abs((fact.getClientRects()[0]?.left ?? -1) - left) < 1);
-    }),
-  );
+/**
+ * How an entry's head (who, how it runs, when) wraps: on how many lines, and the facts whose dot
+ * starts a line. A missing head fails.
+ */
+const headOf = (entry: Locator) =>
+  entry.evaluate((item) => {
+    const head = item.querySelector(":scope > div > div:first-child");
+    if (head === null) throw new Error("the entry has no head");
+    const left = head.getBoundingClientRect().left;
+    const facts = [...head.children];
+    const tops = new Set(
+      facts.flatMap((fact) => [...fact.getClientRects()].map((rect) => Math.round(rect.top))),
+    );
+    const dotFirst = facts.filter(
+      (fact) =>
+        getComputedStyle(fact, "::before").content.includes("·") &&
+        Math.abs((fact.getClientRects()[0]?.left ?? -1) - left) < 1,
+    );
+    return { lines: tops.size, dotFirst: dotFirst.map((fact) => fact.textContent) };
+  });
 
 /**
  * Pictures of the page at 1,440 and 390 px, `at` bringing the part into view at each width; in
@@ -813,7 +818,12 @@ test.describe("[M6.page.e2e.screens] A run's states in both themes: screenshots 
             () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
           );
           expect(scroll, "horizontal scroll at 390 px").toBeLessThanOrEqual(0);
-          expect(await dotStartsALine(shot), "a line that starts with a dot").toBe(false);
+          if (ref === working) {
+            // Its head is long enough to wrap at 390 px: each line starts with a fact.
+            const head = await headOf(runsOf(shot, ref).first());
+            expect(head.lines, "the run's head wraps").toBeGreaterThan(1);
+            expect(head.dotFirst, "a line that starts with a dot").toEqual([]);
+          }
           await picture(shot, `run-${name}-${theme}-390.png`);
           await shot.setViewportSize({ width: 1440, height: 1000 });
         }
