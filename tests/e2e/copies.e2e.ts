@@ -106,7 +106,8 @@ test.describe("[A2.3.10.5.copies.e2e] a person looks inside a backup on the page
     await expect(gone).toContainText(`${name} was closed since this page loaded it.`, {
       timeout: SLOW_MS,
     });
-    await expect(gone).toContainText("To open it again, use Open folder in the space list");
+    await expect(gone.getByRole("button", { name: "Open again" })).toBeVisible();
+    await expect(gone.getByRole("button", { name: /as it is now$/u })).toHaveCount(0);
     await pictures(page, "copy-closed");
 
     // Then opens the copy: the tab goes to it, and it says it is a restored copy before anything.

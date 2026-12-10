@@ -1,13 +1,15 @@
 // What a tab says above its views about the copy of its space it shows, before the person acts: a
 // restored copy, with its folder, the backup it came from and the ways out; a space another
 // computer used last, with Use it on this computer; why a space takes no change, in the service's
-// words; and a copy closed or replaced since the tab loaded it, with the way to load what the
-// space is now. A tab that loaded nothing of its space shows the page between spaces (Between.tsx).
+// words; and a copy closed or replaced since the tab loaded it, with Open again for a closed one and
+// else the way to load what the space is now. The rows stay under it, so what was typed stays. A tab that loaded nothing of its space shows the page between spaces (Between.tsx).
 import { useContext } from "react";
 import { Session } from "../context.ts";
 import { useT } from "../i18n/intl.tsx";
 import type { LiveState } from "../store/store.ts";
+import { OpenAgain } from "./closed.tsx";
 import { classes } from "./css.ts";
+import { openedFor } from "./opened.ts";
 import css from "./SpaceBar.module.css";
 import { UseHere } from "./UseHere.tsx";
 
@@ -32,17 +34,29 @@ export function SpaceBar({ state }: { readonly state: LiveState }) {
   if (state.gone !== undefined) {
     return (
       <div className={styles.bar} role="status" data-part="gone" dir="auto">
-        <p className={styles.line} data-machine="">
+        {/* The words name a folder, but not of a closed space. */}
+        <p className={styles.line} data-machine={state.gone.why === "closed" ? undefined : ""}>
           {t("space.gone", { why: state.gone.why, name, folder: state.gone.folder ?? folder })}
         </p>
-        <button
-          type="button"
-          onClick={() => {
-            location.reload();
-          }}
-        >
-          {t("space.goneLoad", { name })}
-        </button>
+        {state.gone.why === "closed" && head.folder !== undefined ? (
+          <OpenAgain
+            closed={{ id: head.id, name, folder: head.folder }}
+            onOpened={(made) => {
+              // Open again here: the tab loads the space where it was.
+              openedFor(made.id, made.copy);
+              location.reload();
+            }}
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              location.reload();
+            }}
+          >
+            {t("space.goneLoad", { name })}
+          </button>
+        )}
       </div>
     );
   }
