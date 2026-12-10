@@ -27,6 +27,7 @@ import { readBatch, readSnapshot } from "../src/http/feed.ts";
 import { opCall, type Caller, type OpsHost } from "../src/ops/index.ts";
 import { Normaliser, Transcript } from "../../testkit/src/transcript.ts";
 import { contractWorld, type ContractWorld } from "./contract/suite.ts";
+import { THIS_BUILD_TEXT } from "../../storage/test/stand-in-steps.ts";
 import { classSession } from "./ops-helpers.ts";
 
 const FIXTURE = join(import.meta.dirname, "fixtures", "older-tree");
@@ -98,6 +99,13 @@ describe("[S2.older-tree.receipts] a tree space made by an earlier build answers
       true,
     );
     const named = new Normaliser({ root: w.root });
+    // This build's open migrates the space: every later sequence number, and the feed, hold one
+    // commit per schema step after the fixture's.
+    transcript.add(
+      { schema: THIS_BUILD_TEXT },
+      "a schema step was added since it was recorded. Record it again with " +
+        "TTASKS_RECORD=1 pnpm exec vitest run packages/service/test/older-tree.test.ts",
+    );
     const served = w.service.ops.spaces().find((s) => s.id === fixture.space);
     expect(served?.state).toBe("open");
     const writer = served?.writer;

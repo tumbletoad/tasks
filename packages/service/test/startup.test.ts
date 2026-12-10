@@ -18,7 +18,6 @@ import { join } from "node:path";
 import {
   backupSpace,
   createSpace,
-  encodeRevision,
   listBackups,
   newId,
   restoreBackup,
@@ -30,6 +29,7 @@ import { markOlder } from "@ttasks/storage/older-format";
 import { checkedDriver } from "@ttasks/testkit";
 import { backupsBeside } from "../../storage/test/backup-helpers.ts";
 import { afterEach, describe, expect, test } from "vitest";
+import { NEXT_VERSION, THIS_BUILD, THIS_BUILD_VERSION } from "../../storage/test/stand-in-steps.ts";
 import { workerWithSteps } from "../../storage/test/worker-helpers.ts";
 import { startService, type RunningService, type StartOptions } from "../src/hub/service.ts";
 import { readSpaceSettings } from "../src/hub/space-settings.ts";
@@ -148,9 +148,9 @@ describe("[A2.3.1.hub.startup] the start-up sequence for spaces", () => {
     const ok = await fixtureSpace(join(spaces, "ok"), machine);
     const bad = await fixtureSpace(join(spaces, "bad"), machine);
 
-    // A build one tree step on (a made-up 1.5): the open migrates the 1.4 space.
+    // A build one step on (a made-up next step): the open migrates the space this build made.
     const migrating = await start(home, [ok.folder], {
-      spaceOptions: { startWorker: () => workerWithSteps("1.5") },
+      spaceOptions: { startWorker: () => workerWithSteps("next") },
       maintenance: false,
     });
     expect(migrating.spaces()).toEqual([{ entry: 0, state: "open", id: ok.space.spaceId }]);
@@ -158,8 +158,8 @@ describe("[A2.3.1.hub.startup] the start-up sequence for spaces", () => {
       expect.objectContaining({
         entry: 0,
         space: ok.space.spaceId,
-        from: encodeRevision({ major: 1, minor: 4 }),
-        to: encodeRevision({ major: 1, minor: 5 }),
+        from: THIS_BUILD_VERSION,
+        to: NEXT_VERSION,
         steps: 1,
       }),
     ]);
@@ -168,16 +168,19 @@ describe("[A2.3.1.hub.startup] the start-up sequence for spaces", () => {
     expect(barrier.map((b) => [b.sidecar?.kind, b.state])).toEqual([["pre-migrate", "ok"]]);
     await migrating.stop();
 
-    // A build whose 1.5 fails midway, after it made its table: the space stays at its revision,
-    // not open, with the words and how it is tried again, which status shows and the log never
-    // holds.
+    // A build whose next step fails midway, after it made its table: the space stays at its
+    // revision, not open, with the words and how it is tried again, which status shows and the log
+    // never holds.
     const failing = await start(home, [bad.folder], {
       spaceOptions: { startWorker: () => workerWithSteps("midway") },
       maintenance: false,
     });
     const [view] = failing.spaces();
     const backup = listBackups(backupsOf(home, bad.space.spaceId)).backups[0];
-    expect(backup?.sidecar).toMatchObject({ kind: "pre-migrate", user_version: 1004 });
+    expect(backup?.sidecar).toMatchObject({
+      kind: "pre-migrate",
+      user_version: THIS_BUILD_VERSION,
+    });
     expect(view).toEqual({
       entry: 0,
       state: "unavailable",
@@ -199,7 +202,7 @@ describe("[A2.3.1.hub.startup] the start-up sequence for spaces", () => {
       const writer = await worker.openSpaceWriter(bad.folder, {
         machine: { id: machine, name: "fixture-machine", os: "linux" },
       });
-      expect(writer.revision).toEqual({ major: 1, minor: 4 });
+      expect(writer.revision).toEqual(THIS_BUILD);
       await writer.close();
     } finally {
       await worker.close();
