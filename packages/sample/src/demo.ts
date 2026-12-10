@@ -386,8 +386,23 @@ class Week {
 
   /** The routine's time at `days` 07:00: the service claims it, its agent works and marks it. */
   sweep(routine: string, days: number, minutes: number, work: (as: Credential) => string): void {
+    this.routineRun(routine, "claude", days, "07:01", minutes, work);
+  }
+
+  /**
+   * A time of an agent's routine: the service claims it a minute after it is due, and the agent
+   * says what it did as the time's entry.
+   */
+  routineRun(
+    routine: string,
+    agent: RunWords["agent"],
+    days: number,
+    time: string,
+    minutes: number,
+    work: (as: Credential) => string,
+  ): void {
     const b = this.#b;
-    this.at(days, "07:01");
+    this.at(days, time);
     const claim = this.#send(
       { ...b.human, scope_id: "routines:maren", origin: "system" },
       {
@@ -395,9 +410,9 @@ class Week {
         input: {
           routine: this.id(routine),
           run: {
-            adapter: ADAPTER.claude,
+            adapter: ADAPTER[agent],
             folder: null,
-            brief_hash: "9c03e5b7".repeat(8),
+            brief_hash: (agent === "claude" ? "9c03e5b7" : "5a1d0e62").repeat(8),
             permission: "read-only",
             limits: LIMITS,
           },
@@ -412,7 +427,7 @@ class Week {
     let said = "";
     this.#through(id, {
       task: routine,
-      agent: "claude",
+      agent,
       request: "",
       effort: "",
       at: b.now,
@@ -514,8 +529,23 @@ class Week {
 
     this.page(
       me,
-      "voice",
+      "week",
       "space",
+      "How my week runs",
+      "When I do what, and how work reaches me",
+      [
+        "Monday to Thursday are for Wrenfield Books, Friday for the studio and home.",
+        "",
+        "- Mail is read once, in the morning: what needs me becomes a task.",
+        "- Calls only after lunch.",
+        "- Anything for a customer or for Ada waits until I send it myself.",
+        "",
+      ].join("\n"),
+    );
+    this.page(
+      me,
+      "voice",
+      "wrenfield",
       "Writing for customers",
       "How anything a customer reads should sound",
       [
@@ -761,12 +791,87 @@ class Week {
       command: "routine.done",
       input: { routine: review, note: "Inbox empty. Next: the payment move and the talk." },
     });
+    this.at(-14, "16:45");
+    this.#send(me, {
+      commands: [
+        {
+          command: "routine.set",
+          input: {
+            id: this.#routine("backup"),
+            under: this.id("home"),
+            title: "Back up the laptop",
+            brief: "To the drive in the drawer, and check that last week's opens",
+            rule: "FREQ=WEEKLY;BYDAY=FR",
+            tz: zone,
+            start: this.#cal.date(-14),
+          },
+        },
+        {
+          command: "routine.set",
+          input: {
+            id: this.#routine("links"),
+            under: this.id("shop"),
+            title: "Check the shop's links",
+            brief: "Codex follows every link on the shop and lists the ones that fail",
+            rule: "FREQ=WEEKLY;BYDAY=MO;BYHOUR=6;BYMINUTE=0",
+            tz: zone,
+            start: this.#cal.date(-14),
+            instance: "codex",
+            choice: { permission: "read-only" },
+            instruction:
+              "Follow every link on the shop's pages, and list the ones that fail with the page " +
+              "they are on. Change nothing.",
+          },
+        },
+      ],
+    });
+    for (let day = -13; day <= -8; day += 1) {
+      this.#chores(day, "morning");
+      this.#chores(day, "evening");
+    }
 
     this.#week(me, review, zone);
   }
 
+  /** A routine's ID, remembered by its key. */
+  #routine(key: string): string {
+    const id = this.#b.id("t");
+    this.#remember(key, id, "tasks");
+    return id;
+  }
+
+  /**
+   * The routines of a day besides the mail: Codex checks the shop's links on a Monday morning, and
+   * Maren backs up her laptop on a Friday evening.
+   */
+  #chores(day: number, part: "morning" | "evening"): void {
+    const weekday = this.#cal.weekday(day);
+    if (part === "morning" && weekday === "MO") {
+      const lastMonday = day > -7;
+      this.routineRun("links", "codex", day, "06:01", 6, () =>
+        lastMonday
+          ? "Two book pages link to a publisher's old site: A Year of Small Rivers and Harbour " +
+            "Light. Every other link answers."
+          : "All 418 links answer.",
+      );
+    }
+    if (part === "evening" && weekday === "FR") {
+      this.at(day, "21:00");
+      this.#send(this.#b.human, {
+        command: "routine.done",
+        input: {
+          routine: this.id("backup"),
+          ...(day > -7
+            ? { note: "The drive is nearly full: delete the oldest copies next time." }
+            : {}),
+        },
+      });
+    }
+  }
+
   #week(me: Credential, review: string, zone: string): void {
     const b = this.#b;
+    this.#chores(-7, "morning");
     // A week ago: the review, and the morning mail sweep Maren gives to Claude.
     this.at(-7, "16:40");
     this.#send(me, {
@@ -796,6 +901,7 @@ class Week {
       },
     });
     this.#remember("sweep", sweep, "tasks");
+    this.#chores(-7, "evening");
 
     const weekdays = [-6, -5, -4, -3, -2, -1].filter(
       (d) => !["SA", "SU"].includes(this.#cal.weekday(d)),
@@ -808,12 +914,14 @@ class Week {
       "Nothing needed you: one newsletter, and the meetup's reminder, which is in your calendar.",
     ];
     for (const day of [-6, -5, -4, -3, -2, -1]) {
+      this.#chores(day, "morning");
       if (weekdays.includes(day)) {
         if (day === mailOf) this.#giftMail(day);
         else if (day === last) this.#lastMail(day);
         else this.sweep("sweep", day, 3, () => quiet[Math.abs(day) % quiet.length] ?? "");
       }
       this.#day(day, me);
+      this.#chores(day, "evening");
     }
   }
 
@@ -1258,7 +1366,7 @@ class Week {
             this.note(
               as,
               "preorders",
-              "The till's export gives a preorder an `on_hand` of -1 since its update, and the sync reads anything under 1 as sold out. 14 titles have one today.",
+              "The till's export gives a preorder an `on_hand` of -1 since its update, and the sync reads anything under 1 as sold out. 14 titles are preorders today.",
               { kind: "evidence" },
             );
             minute(8);
@@ -1271,13 +1379,18 @@ class Week {
             });
           },
           question:
-            "The till gives a preorder a stock of -1, and 14 titles have one today. Should the " +
-            "shop show them as available to order, with the date they are expected, or hide " +
-            "them until the books arrive? I would show them, as Tom asked.",
+            "14 titles are preorders in the till, and the shop shows each as sold out. Should " +
+            "it show them as available to order, with the date they are expected, or hide them " +
+            "until the books arrive? I would show them, as Tom asked.",
         });
         this.at(day, "18:30");
-        // A demo never starts the person's agent: its routine rests after its last time.
-        this.#send(me, { command: "routine.pause", input: { routine: this.id("sweep") } });
+        // A demo never starts the person's agents: their routines rest after their last time.
+        this.#send(me, {
+          commands: ["sweep", "links"].map((routine) => ({
+            command: "routine.pause",
+            input: { routine: this.id(routine) },
+          })),
+        });
         break;
       }
     }
