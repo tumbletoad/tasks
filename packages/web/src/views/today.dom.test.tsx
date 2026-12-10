@@ -784,7 +784,10 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
       ),
     );
     await settle();
-    const time = new Intl.DateTimeFormat(SOURCE_LOCALE, { timeStyle: "short", timeZone: away }).format(NOW);
+    const time = new Intl.DateTimeFormat(SOURCE_LOCALE, {
+      timeStyle: "short",
+      timeZone: away,
+    }).format(NOW);
     // Named by its instance, as a real session records it.
     expect(
       document.querySelector(`li[data-task="${crash.ref}"] [data-tip]`)?.getAttribute("data-tip"),

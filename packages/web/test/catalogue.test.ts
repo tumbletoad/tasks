@@ -299,7 +299,11 @@ describe("[A5.3.23.web.catalogue] the page's message catalogue", () => {
     const day = Date.UTC(2026, 11, 11, 12);
     const format = (options: Intl.DateTimeFormatOptions) =>
       intl.formatDate(day, { ...options, timeZone: "UTC" });
-    const parts = { weekday: format({ weekday: "short" }), day: 11, month: format({ month: "short" }) };
+    const parts = {
+      weekday: format({ weekday: "short" }),
+      day: 11,
+      month: format({ month: "short" }),
+    };
     expect(format({ weekday: "short", day: "numeric", month: "short" })).toBe(
       intl.formatMessage({ id: "row.fullDate" }, parts),
     );
