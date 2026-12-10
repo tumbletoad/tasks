@@ -931,6 +931,42 @@ a + .muted,
   color: var(--k-muted);
 }
 
+/* A title whose shortcuts are read as it is typed: the words read are marked on a copy of the text
+   that lies behind the field, in the same box, and the field lets it through. */
+.typed {
+  display: grid;
+}
+
+.typed > * {
+  grid-area: 1 / 1;
+}
+
+.typed > input {
+  background: transparent;
+}
+
+.marks {
+  overflow: hidden;
+  margin: -3px 0 -3px -6px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  white-space: pre;
+  color: transparent;
+  pointer-events: none;
+}
+
+.typed:focus-within > .marks {
+  background: var(--k-sunken);
+}
+
+.marks > mark {
+  border-radius: 3px;
+  background: var(--k-accent-soft);
+  color: transparent;
+  text-decoration: underline 1.5px var(--k-accent);
+  text-underline-offset: 3px;
+}
+
 /* Someone else changed the title while it is being edited. */
 .remote {
   margin-top: 4px;

@@ -23,6 +23,9 @@ const newWindow = (page: Page): Locator =>
 /** The top field once it has given its words away: empty, and searching again. */
 const search = (page: Page): Locator => page.getByRole("textbox", { name: "Search" });
 
+/** The words the title's shortcuts were read from, as marked in it. */
+const marks = (win: Locator): Locator => win.locator('[data-part="new-read"] mark');
+
 /** The Home project's screen, from the side menu. */
 async function home(page: Page, world: World): Promise<void> {
   await signIn(page, world, `/s/${world.mira.id}/today`);
@@ -47,6 +50,10 @@ async function read(world: World, ref: string) {
         effort: string;
         status: string;
         lifecycle: string;
+        due?: string;
+        under?: string;
+        waiting_on?: string;
+        focus?: boolean;
       };
     }
   ).task;
@@ -109,7 +116,7 @@ test.describe("[A7.3.12.new-task.e2e.add] A new task written in its window", () 
     await fresh.close();
   });
 
-  test("Ctrl+Enter in the top field carries its words: the shortcuts are set properties, the rest the title, and the field is empty", async ({
+  test("Ctrl+Enter in the top field carries its words, read in the window as the quick add read them, and the field is empty", async ({
     page,
     world,
   }) => {
@@ -117,26 +124,31 @@ test.describe("[A7.3.12.new-task.e2e.add] A new task written in its window", () 
     await signIn(page, world, `/s/${world.mira.id}/inbox`);
     await showsSpace(page, world.mira.name);
     const field = await quickAdd(page);
-    await field.fill(`Call the plumber (${tag}) p2 #home`);
+    const words = `Call the plumber (${tag}) p2 #home tomorrow`;
+    await field.fill(words);
+    // A date kept as text in the quick add stays text in the window.
+    await page.getByRole("button", { name: "Keep tomorrow as text" }).click();
     await field.press("ControlOrMeta+Enter");
     const win = newWindow(page);
-    await expect(win.locator('[data-part="new-title"]')).toHaveValue(`Call the plumber (${tag})`);
+    await expect(win.locator('[data-part="new-title"]')).toHaveValue(words);
+    await expect(marks(win)).toHaveText(["p2", "#home"]);
     await expect(chip(win, "priority")).toHaveText("P2");
+    await expect(chip(win, "due")).toHaveText("No date");
     await expect(win.locator('[data-part="window-path"]')).toHaveText("Home");
     await expect(search(page)).toHaveValue("");
     // The words keep across Close, Back and a reload.
     await win.locator('[data-part="window-close"]').click();
     await expect(win).toHaveCount(0);
     await page.locator('[data-part="top-new"]').click();
-    await expect(win.locator('[data-part="new-title"]')).toHaveValue(`Call the plumber (${tag})`);
+    await expect(win.locator('[data-part="new-title"]')).toHaveValue(words);
     await page.goBack();
     await expect(win).toHaveCount(0);
     await page.goForward();
-    await expect(win.locator('[data-part="new-title"]')).toHaveValue(`Call the plumber (${tag})`);
+    await expect(win.locator('[data-part="new-title"]')).toHaveValue(words);
     await page.reload();
-    await expect(win.locator('[data-part="new-title"]')).toHaveValue(`Call the plumber (${tag})`, {
-      timeout: SLOW_MS,
-    });
+    await expect(win.locator('[data-part="new-title"]')).toHaveValue(words, { timeout: SLOW_MS });
+    await expect(marks(win)).toHaveText(["p2", "#home"]);
+    await expect(chip(win, "due")).toHaveText("No date");
     // A click on the dimmed view while the title holds the keys keeps the window.
     await win.locator('[data-part="new-title"]').click();
     await page.mouse.click(80, 700);
@@ -214,7 +226,7 @@ test.describe("[A7.3.12.new-task.e2e.draft] What a person typed or set in the ne
     await expect(win.locator('[data-part="new-title"]')).toHaveValue("");
   });
 
-  test("a property set before any title is kept; what the top field understood is carried with no title left; the star and schedule words too", async ({
+  test("a property set before any title is kept; shortcuts alone are carried; the star and schedule words too", async ({
     page,
     world,
   }) => {
@@ -243,20 +255,23 @@ test.describe("[A7.3.12.new-task.e2e.draft] What a person typed or set in the ne
     await field.fill("p1 tomorrow");
     await field.press("ControlOrMeta+Enter");
     await expect(chip(win, "priority")).toHaveText("P1");
+    await expect(win.locator('[data-part="new-add"]')).toBeDisabled();
     await expect(win.locator('[data-part="due"]')).not.toHaveAccessibleName(/No date/u);
     await expect(search(page)).toHaveValue("");
     await win.locator('[data-part="new-discard"]').click();
     await page.keyboard.press("Escape");
     await expect(win).toHaveCount(0);
 
-    // The star is carried, and schedule words stay in the title as typed.
+    // The star is carried, and schedule words stay words: the window makes one task.
     await quickAdd(page);
     await field.fill("Water the ferns every Saturday *");
     await field.press("ControlOrMeta+Enter");
     await expect(win.locator('[data-part="new-title"]')).toHaveValue(
-      "Water the ferns every Saturday",
+      "Water the ferns every Saturday *",
     );
+    await expect(marks(win)).toHaveText(["*"]);
     await expect(win.locator('[data-part="new-star"]')).toHaveAttribute("aria-pressed", "true");
+    await expect(chip(win, "due")).toHaveText("No date");
   });
 
   test("Ctrl+Enter held down in the top field opens the window and adds nothing", async ({
@@ -283,8 +298,103 @@ test.describe("[A7.3.12.new-task.e2e.draft] What a person typed or set in the ne
   });
 });
 
+test.describe("[A7.3.12.new-task.e2e.shortcuts] The new task's title reads the quick add's shortcuts as they are typed", () => {
+  test("each kind sets its field and is marked; the task added holds them all with the title they leave; a reload keeps the draft", async ({
+    page,
+    world,
+  }) => {
+    const tag = test.info().project.name;
+    await signIn(page, world, `/s/${world.mira.id}/inbox`);
+    await showsSpace(page, world.mira.name);
+    await page.locator('[data-part="top-new"]').click();
+    const win = newWindow(page);
+    const title = win.locator('[data-part="new-title"]');
+    await expect(win.locator('[data-part="window-path"]')).toHaveText("Inbox");
+    await title.pressSequentially(`Order netting (${tag}) 3 dec 2027 p1 `);
+    await expect(chip(win, "priority")).toHaveText("P1");
+    await expect(chip(win, "due")).toHaveText("Fri 3 Dec 2027");
+    await title.pressSequentially("effort:m #home/garden @Ana *");
+    const words = ["3 dec 2027", "p1", "effort:m", "#home/garden", "@Ana", "*"];
+    await expect(marks(win)).toHaveText(words);
+    await expect(chip(win, "effort")).toHaveText("M");
+    await expect(win.locator('[data-part="window-path"]')).toHaveText("Home › Garden");
+    await expect(chip(win, "status")).toHaveText("Waiting");
+    await expect(win.locator('[data-part="new-waiting"]')).toHaveValue("Ana");
+    await expect(win.locator('[data-part="new-star"]')).toHaveAttribute("aria-pressed", "true");
+    await expect(title).toHaveAccessibleDescription(`Title: Order netting (${tag})`);
+
+    await page.reload();
+    await expect(title).toHaveValue(
+      `Order netting (${tag}) 3 dec 2027 p1 effort:m #home/garden @Ana *`,
+      {
+        timeout: SLOW_MS,
+      },
+    );
+    await expect(marks(win)).toHaveText(words);
+    await expect(chip(win, "priority")).toHaveText("P1");
+
+    await title.press("Enter");
+    await expect(page).toHaveURL(/\?task=/u, { timeout: SLOW_MS });
+    const ref = refIn(page);
+    await expect(taskWindow(page, ref).locator('[data-part="window-title"]')).toHaveText(
+      `Order netting (${tag})`,
+    );
+    expect(await read(world, ref)).toMatchObject({
+      title: `Order netting (${tag})`,
+      due: "2027-12-03",
+      priority: 1,
+      effort: "M",
+      under: "Home/Garden",
+      status: "waiting",
+      waiting_on: "Ana",
+      focus: true,
+    });
+  });
+
+  test("a field set by hand is the person's: the words of its kind stay text, typed before or after; a schedule stays words", async ({
+    page,
+    world,
+  }) => {
+    const tag = test.info().project.name;
+    await home(page, world);
+    await page.locator('[data-part="top-new"]').click();
+    const win = newWindow(page);
+    const title = win.locator('[data-part="new-title"]');
+    await title.fill(`Watch Friday Night Lights (${tag}) p1`);
+    await expect(marks(win)).toHaveText(["Friday", "p1"]);
+    await expect(chip(win, "due")).not.toHaveText("No date");
+
+    // Choosing a value by hand turns the words that had set it into text.
+    await choose(win, "priority", "P2");
+    await expect(marks(win)).toHaveText(["Friday"]);
+    // "No date" is how a date's words are kept as text.
+    await chip(win, "due").click();
+    await page.getByRole("button", { name: "None", exact: true }).click();
+    await expect(chip(win, "due")).toHaveText("No date");
+    await expect(marks(win)).toHaveCount(0);
+
+    // Words typed later do not overwrite a field set by hand; a schedule is never read.
+    await title.press("End");
+    await title.pressSequentially(" p3 tomorrow every monday #garden");
+    await expect(marks(win)).toHaveText(["#garden"]);
+    await expect(chip(win, "priority")).toHaveText("P2");
+    await expect(chip(win, "due")).toHaveText("No date");
+    await expect(win.locator('[data-part="window-path"]')).toHaveText("Home › Garden");
+
+    await title.press("Enter");
+    await expect(page).toHaveURL(/\?task=/u, { timeout: SLOW_MS });
+    const kept = `Watch Friday Night Lights (${tag}) p1 p3 tomorrow every monday`;
+    expect(await read(world, refIn(page))).toMatchObject({
+      title: kept,
+      priority: 2,
+      under: "Home/Garden",
+    });
+    expect((await read(world, refIn(page))).due).toBeUndefined();
+  });
+});
+
 test.describe("[A7.3.12.new-task.e2e.screens] The new task's window in both themes", () => {
-  test("empty and written, at 1,440 and 390 px: axe clean, nothing sideways", async ({
+  test("empty and written with shortcuts, at 1,440 and 390 px: axe clean, nothing sideways", async ({
     page,
     world,
   }) => {
@@ -297,10 +407,11 @@ test.describe("[A7.3.12.new-task.e2e.screens] The new task's window in both them
         const win = newWindow(page);
         await expect(win.locator('[data-part="new-title"]')).toBeFocused();
         await picture(page, `new-task-${theme}-${String(width)}.png`);
-        await win.locator('[data-part="new-title"]').fill("Plan the garden beds");
         await win.locator('[data-part="new-brief"]').fill("Beans by the fence");
         await win.locator('[data-part="new-description"]').fill("Measure the beds first.");
-        await choose(win, "priority", "P2");
+        // Last, so the title has the keys, its shortcuts read and marked.
+        await win.locator('[data-part="new-title"]').fill("Plan the garden beds fri p2 #garden");
+        await expect(marks(win)).toHaveText(["fri", "p2", "#garden"]);
         expect(await axeFound(page)).toEqual([]);
         const sideways = await page.evaluate(
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
