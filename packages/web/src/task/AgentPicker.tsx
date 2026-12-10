@@ -1,7 +1,7 @@
 // The agent chip of the prompt bar: the agent Run works with, and one menu to choose it. The menu
-// has three columns, the agents by app, the chosen agent's models and that model's reasoning
-// levels, and under them a row of what else a run of it can switch: the app's faster service and
-// ultracode where the model offers them, and the run's access. A pick changes the choice and Run
+// has three columns, the agents by app, the chosen agent's models but those hidden in Settings,
+// and that model's reasoning levels, and under them a row of what else a run of it can switch: the
+// app's faster service and ultracode where the model offers them, and the run's access. A pick changes the choice and Run
 // runs it. It closes the menu once nothing to its right is left to choose.
 //
 // Up and Down move in a column and a typed letter goes to the row it starts, Left and Right move
@@ -24,6 +24,7 @@ import {
 } from "react-aria-components";
 import { DEFAULT_RUN_PERMISSION, RUN_PERMISSIONS, type Instance } from "@ttasks/contracts/runs";
 import { AppMark } from "../app/AppMark.tsx";
+import { useMachine } from "../app/machine.ts";
 import { CheckIcon, ChevronIcon } from "../app/Icons.tsx";
 import { classes } from "../app/css.ts";
 import { useT } from "../i18n/intl.tsx";
@@ -35,6 +36,7 @@ import {
   modelName,
   offeredModel,
   picked,
+  shownModels,
   wordsFor,
   type RunChoice,
 } from "../row/launch.ts";
@@ -92,6 +94,7 @@ export function AgentPicker({
   readonly below?: boolean;
 }) {
   const t = useT();
+  const { hiddenModels } = useMachine();
   const [open, setOpen] = useState(false);
   const columns = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -147,7 +150,7 @@ export function AgentPicker({
   const pickAccount = (key: string | undefined) => {
     const next = key === undefined ? instance : list.find((one) => one.key === key);
     if (next === undefined) return;
-    const done = (next.models ?? []).length === 0;
+    const done = shownModels(next, hiddenModels, undefined).length === 0;
     choose(next.key === instance.key ? undefined : picked(choice, next), done);
   };
   const pickModel = (key: string | undefined) => {
@@ -247,7 +250,7 @@ export function AgentPicker({
                   <span className={styles.name}>{t("composer.appDefault")}</span>
                   <Check />
                 </ListBoxItem>
-                {(instance.models ?? []).map((one) => (
+                {shownModels(instance, hiddenModels, model).map((one) => (
                   <ListBoxItem
                     key={one.id}
                     id={one.id}

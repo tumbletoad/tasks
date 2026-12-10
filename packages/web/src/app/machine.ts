@@ -1,5 +1,5 @@
-// This machine's settings of the page, as every component reads them: the theme and whether
-// single-letter keys work; and the person's home, so a folder shown with `~` is copied whole. The service keeps them (machine.toml) and the feed brings each change,
+// This machine's settings of the page, as every component reads them: the theme, whether
+// single-letter keys work and the models the agent picker leaves out; and the person's home, so a folder shown with `~` is copied whole. The service keeps them (machine.toml) and the feed brings each change,
 // so every tab and every browser on this machine follows. A change applies here at once and goes
 // to the service; when the service refuses it, the page goes back to what the service holds.
 import {
@@ -25,6 +25,8 @@ import { Turns } from "./turns.ts";
 interface MachineSettings {
   readonly theme: ThemeChoice;
   readonly singleKeys: boolean;
+  /** `agents.hidden_models`: each an instance's key and a model's ID (hiddenModel). */
+  readonly hiddenModels: readonly string[];
 }
 
 export interface MachineControl extends MachineSettings {
@@ -33,19 +35,21 @@ export interface MachineControl extends MachineSettings {
   /** Resolves once the service kept it; rejects when it did not, and the page shows the old one. */
   setTheme(choice: ThemeChoice): Promise<void>;
   setSingleKeys(on: boolean): Promise<void>;
+  setHiddenModels(list: readonly string[]): Promise<void>;
   /** The feed's `machine` message. */
   receive(preferences: readonly MachinePreference[], home?: string): void;
   /** The calls that name no space: Open's terminal. None on a page without a sign-in. */
   readonly api: Api | undefined;
 }
 
-const DEFAULTS: MachineSettings = { theme: DEFAULT_THEME, singleKeys: true };
+const DEFAULTS: MachineSettings = { theme: DEFAULT_THEME, singleKeys: true, hiddenModels: [] };
 
 export const MachineContext = createContext<MachineControl>({
   ...DEFAULTS,
   home: undefined,
   setTheme: () => Promise.resolve(),
   setSingleKeys: () => Promise.resolve(),
+  setHiddenModels: () => Promise.resolve(),
   receive: () => undefined,
   api: undefined,
 });
@@ -58,7 +62,13 @@ export function fullPath(shown: string, home: string | undefined): string {
   return home + shown.slice(1);
 }
 
-type Key = "ui.theme" | "ui.single_keys";
+/** Each setting's key in machine.toml's `[preferences]`. */
+const KEYS = {
+  theme: "ui.theme",
+  singleKeys: "ui.single_keys",
+  hiddenModels: "agents.hidden_models",
+} as const satisfies Record<keyof MachineSettings, string>;
+type Key = (typeof KEYS)[keyof MachineSettings];
 type Kept = Awaited<ReturnType<Api["setMachinePreference"]>>;
 
 /** What a `machine` message says, each value checked by its shape. */
@@ -66,11 +76,18 @@ function settingsOf(
   preferences: readonly MachinePreference[],
   before: MachineSettings,
 ): MachineSettings {
-  const theme = preferences.find((p) => p.key === "ui.theme");
-  const keys = preferences.find((p) => p.key === "ui.single_keys");
+  const value = (field: keyof MachineSettings): unknown =>
+    preferences.find((p) => p.key === KEYS[field])?.value;
+  const theme = value("theme");
+  const keys = value("singleKeys");
+  const hidden = value("hiddenModels");
   return {
-    theme: isThemeChoice(theme?.value) ? theme.value : before.theme,
-    singleKeys: typeof keys?.value === "boolean" ? keys.value : before.singleKeys,
+    theme: isThemeChoice(theme) ? theme : before.theme,
+    singleKeys: typeof keys === "boolean" ? keys : before.singleKeys,
+    hiddenModels:
+      Array.isArray(hidden) && hidden.every((item) => typeof item === "string")
+        ? hidden
+        : before.hiddenModels,
   };
 }
 
@@ -97,16 +114,18 @@ export function useMachineControl(api: Api | undefined): MachineControl {
   const settle = useCallback(() => {
     const now = held.current;
     if (now === undefined) return;
+    const waiting = (field: keyof MachineSettings) => (pending.current.get(KEYS[field]) ?? 0) > 0;
     setShown((before) => ({
-      theme: (pending.current.get("ui.theme") ?? 0) > 0 ? before.theme : now.theme,
-      singleKeys:
-        (pending.current.get("ui.single_keys") ?? 0) > 0 ? before.singleKeys : now.singleKeys,
+      theme: waiting("theme") ? before.theme : now.theme,
+      singleKeys: waiting("singleKeys") ? before.singleKeys : now.singleKeys,
+      hiddenModels: waiting("hiddenModels") ? before.hiddenModels : now.hiddenModels,
     }));
   }, []);
 
   const write = useCallback(
-    async <F extends keyof MachineSettings>(key: Key, field: F, value: MachineSettings[F]) => {
+    async <F extends keyof MachineSettings>(field: F, value: MachineSettings[F]) => {
       if (api === undefined) throw new Error("No sign-in");
+      const key: Key = KEYS[field];
       const before = shownRef.current[field];
       pending.current.set(key, (pending.current.get(key) ?? 0) + 1);
       setShown((s) => ({ ...s, [field]: value }));
@@ -121,10 +140,7 @@ export function useMachineControl(api: Api | undefined): MachineControl {
         // The answer is the service's word too: the feed's message for it may come after it, or,
         // with the feed down, only at the next connection.
         const now = held.current;
-        if (kept !== undefined && now !== undefined) {
-          const { theme, singleKeys } = settingsOf([kept], now);
-          held.current = { theme, singleKeys };
-        }
+        if (kept !== undefined && now !== undefined) held.current = settingsOf([kept], now);
       } catch (error) {
         // Refused before the service ever said what it holds: back to what was shown, unless a
         // newer choice is on its way.
@@ -140,9 +156,10 @@ export function useMachineControl(api: Api | undefined): MachineControl {
     [api, settle],
   );
 
-  const setTheme = useCallback((theme: ThemeChoice) => write("ui.theme", "theme", theme), [write]);
-  const setSingleKeys = useCallback(
-    (on: boolean) => write("ui.single_keys", "singleKeys", on),
+  const setTheme = useCallback((theme: ThemeChoice) => write("theme", theme), [write]);
+  const setSingleKeys = useCallback((on: boolean) => write("singleKeys", on), [write]);
+  const setHiddenModels = useCallback(
+    (list: readonly string[]) => write("hiddenModels", list),
     [write],
   );
 
@@ -156,7 +173,7 @@ export function useMachineControl(api: Api | undefined): MachineControl {
   );
 
   return useMemo(
-    () => ({ ...shown, home, setTheme, setSingleKeys, receive, api }),
-    [shown, home, setTheme, setSingleKeys, receive, api],
+    () => ({ ...shown, home, setTheme, setSingleKeys, setHiddenModels, receive, api }),
+    [shown, home, setTheme, setSingleKeys, setHiddenModels, receive, api],
   );
 }

@@ -1059,6 +1059,7 @@ M6.page.e2e.run-finished
 M6.page.e2e.run-node
 M6.page.e2e.screens
 M6.page.e2e.stop
+M6.page.hidden-models
 M6.page.last-agents
 M6.page.open-choice
 M6.page.open-folder-question

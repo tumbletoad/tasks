@@ -13,6 +13,7 @@ import {
   type RunModel,
   type RunPermission,
 } from "@ttasks/contracts/runs";
+import { hiddenModel } from "@ttasks/contracts/preferences";
 import type { MessageId } from "../i18n/intl.tsx";
 import type { TaskRow } from "@ttasks/client/store";
 
@@ -318,6 +319,20 @@ export const offeredModel = (
   model: string | undefined,
 ): RunModel | undefined =>
   model === undefined ? undefined : instance.models?.find((m) => m.id === model);
+
+/**
+ * The models of `instance` the picker lists: all but those hidden in Settings (`hidden`, the
+ * machine's `agents.hidden_models`), and `chosen` whatever it is, so a choice made before it was
+ * hidden still shows and runs.
+ */
+export const shownModels = (
+  instance: Instance,
+  hidden: readonly string[],
+  chosen: string | undefined,
+): readonly RunModel[] =>
+  (instance.models ?? []).filter(
+    (m) => m.id === chosen || !hidden.includes(hiddenModel(instance.key, m.id)),
+  );
 
 /** The account part of an instance's name ("work" of "Codex · work"); none when it is the app's only one. */
 export const accountOf = ({ app, label }: Instance): string | undefined =>
