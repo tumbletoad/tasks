@@ -221,7 +221,6 @@ export function NewRoutineFrame({
   const mover = moverOf(t("fact.control", { label: t("fact.project"), value: where }), where);
   const previewId = `${id}-read`;
   const wordsId = `${id}-words`;
-  const scheduleLabel = t("routine.schedule");
   const placeholder = t("routine.newSchedulePlaceholder");
   return (
     <WindowFrame
@@ -291,19 +290,15 @@ export function NewRoutineFrame({
           </div>
           <div className={chip.facts} inert={saving}>
             <Chips>
+              {/* No hover label: it would stand over the words read back while they are typed. */}
               <span className={chipClass.field}>
                 <LoopIcon />
                 <input
                   ref={schedule}
                   data-part="new-routine-schedule"
-                  aria-label={scheduleLabel}
+                  aria-label={t("routine.schedule")}
                   aria-describedby={previewId}
                   aria-invalid={draft.schedule !== "" && rule === undefined}
-                  data-tip={
-                    draft.schedule.trim() === ""
-                      ? scheduleLabel
-                      : t("fact.tip", { label: scheduleLabel, value: draft.schedule })
-                  }
                   placeholder={placeholder}
                   size={Math.max(placeholder.length, draft.schedule.length)}
                   value={draft.schedule}

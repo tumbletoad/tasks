@@ -580,6 +580,21 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
           await picture(page, name("card-steps"), { fullPage: true });
           expect(await sideways(page)).toBe(0);
           expect(await axeFound(page, ['[data-part="window-dialog"]'])).toEqual([]);
+          // The new routine's window, empty and then written: a person's.
+          await closeWindow(page);
+          const made = await newRoutine(page);
+          await picture(page, name("new"));
+          await made.locator('[data-part="new-routine-title"]').fill("Water the ferns");
+          await made.locator('[data-part="new-routine-schedule"]').fill("every saturday at 9");
+          await expect(made.locator('[data-part="new-routine-preview"]')).toHaveText(
+            "Every Saturday at 09:00",
+          );
+          await picture(page, name("new-written"));
+          expect(await sideways(page)).toBe(0);
+          expect(await axeFound(page, ['[data-part="window-dialog"]'])).toEqual([]);
+          await made.locator('[data-part="new-routine-discard"]').click();
+          await page.keyboard.press("Escape");
+          await expect(made).toHaveCount(0);
           await page.goto(`${world.origin}/s/${tree.id}/today`);
           await expect(main(page).locator('[data-part="today-routines"]')).toContainText(TITLE, {
             timeout: SLOW_MS,
@@ -692,8 +707,8 @@ test.describe("[A5.routines.e2e.agent] a routine an agent does, made on the page
     // An agent's routine takes its words before it is made: Add goes to them.
     await expect(add).toHaveAttribute("aria-disabled", "true");
     await field("Schedule").press("Enter");
-    const words = field("What the agent does each time");
-    await expect(words).toBeFocused();
+    const asked = field("What the agent does each time");
+    await expect(asked).toBeFocused();
     await page.keyboard.type("Read the new mail and add a task for what needs me.");
     // The chip beside who does it is the prompt bar's: its agent, and the model its runs start with.
     await expect(chip(made, "agent")).toHaveText(CODEX_INSTANCE.label);
@@ -703,7 +718,7 @@ test.describe("[A5.routines.e2e.agent] a routine an agent does, made on the page
       .getByRole("option", { name: "Plain" })
       .click({ timeout: SLOW_MS });
     await expect(chip(made, "agent")).toHaveText("test · Plain");
-    await words.press("ControlOrMeta+Enter");
+    await asked.press("ControlOrMeta+Enter");
     await expect(routineWindow(page).locator('[data-part="routine-title"]')).toHaveValue(MAIL, {
       timeout: SLOW_MS,
     });
