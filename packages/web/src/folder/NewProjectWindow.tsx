@@ -53,11 +53,14 @@ function arrival(live: Live, project: string): Promise<boolean> {
 export function NewProjectWindow({
   space,
   parent,
+  before,
   onClose,
 }: {
   readonly space: string;
   /** The project it goes in unless the person chooses another; none: the top level. */
   readonly parent: string | undefined;
+  /** In `parent`, the project it goes just above; none: it goes last. */
+  readonly before?: string | undefined;
   readonly onClose: () => void;
 }) {
   const t = useT();
@@ -103,6 +106,8 @@ export function NewProjectWindow({
       .addProject({
         name: sent,
         ...(place === undefined ? {} : { area: place }),
+        // Put elsewhere, it goes last there.
+        ...(before === undefined || place !== parent ? {} : { before }),
         ...(folder === undefined ? {} : { folder }),
       })
       .then(

@@ -56,7 +56,9 @@ describe("[S2.tree.projects] projects at any depth on the tree's own commands", 
         )
         .all({ parent })
         .map((row) => row["title"]);
-    const space = String(fx.conn.prepare("SELECT id FROM nodes WHERE kind = 'space'").get()?.["id"]);
+    const space = String(
+      fx.conn.prepare("SELECT id FROM nodes WHERE kind = 'space'").get()?.["id"],
+    );
     const home = project("Home");
     const writing = project("Writing");
     project("Garden", undefined, { before: home });
@@ -66,6 +68,21 @@ describe("[S2.tree.projects] projects at any depth on the tree's own commands", 
     project("Hall", home, { before: kitchen });
     project("Attic", home);
     expect(order(home)).toEqual(["Hall", "Kitchen", "Attic"]);
+    // Undo archives the new project and Redo brings it back in its place.
+    const live = (parent: string) =>
+      fx.conn
+        .prepare(
+          "SELECT title FROM nodes WHERE parent_id = $parent AND kind = 'project' " +
+            "AND archived_at IS NULL ORDER BY position, id",
+        )
+        .all({ parent })
+        .map((row) => row["title"]);
+    expect(fx.send("undo", {}).status).toBe("applied");
+    expect(live(home)).toEqual(["Hall", "Kitchen"]);
+    expect(fx.send("undo", {}).status).toBe("applied");
+    expect(live(home)).toEqual(["Kitchen"]);
+    expect(fx.send("redo", {}).status).toBe("applied");
+    expect(live(home)).toEqual(["Hall", "Kitchen"]);
     expect(fx.send("project.create", { title: "Shed", before: kitchen }).error).toMatchObject({
       code: "VALIDATION_FAILED",
       field: "before",

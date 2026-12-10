@@ -372,8 +372,8 @@ lists only what is built; each section ends with its limits.
 
 ## The Agent Monitor
 
-- Opening the Agents page starts the Agent Monitor (TTAM), which ends ten minutes after the page
-  last asked. It reads the agent apps' own session files on this computer, and opens their sign-in
+- Opening the Agents page or Plan usage starts the Agent Monitor (TTAM), which ends ten minutes
+  after the page last asked. It reads the agent apps' own session files on this computer, and opens their sign-in
   files only to tell accounts apart, keeping no secret from them.
 - To show how much of a plan is left, it asks the app's usage service at most once a minute, or
   starts the app briefly; that may renew the app's sign-in, but starts no model turn.

@@ -174,6 +174,14 @@ export const SettingsIcon = () => (
   </Icon>
 );
 
+/** A dial with its needle well up: how much of a plan is used. */
+export const UsageIcon = () => (
+  <Icon>
+    <path d="M6.3 18.7a8 8 0 1 1 11.4 0" />
+    <path d="m12 13 3.5-3.5" />
+  </Icon>
+);
+
 export const ChevronIcon = () => (
   <Icon>
     <path d="m7 10 5 5 5-5" />

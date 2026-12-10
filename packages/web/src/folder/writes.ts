@@ -81,6 +81,8 @@ export interface FolderWrites {
     readonly folder?: string;
     readonly name: string;
     readonly area?: string;
+    /** The project in its place that it goes just above; none: it goes last. */
+    readonly before?: string;
   }): Promise<Written>;
 }
 
@@ -115,7 +117,7 @@ export function folderWrites(
     setProject: (project, folder, base, told) =>
       manage({ action: "set", project, folder }, base, told),
     clearProject: (project, base) => manage({ action: "clear", project }, base),
-    addProject: ({ folder, name, area }) => {
+    addProject: ({ folder, name, area, before }) => {
       // The area and the name together name the project; a slash would cut them apart.
       const own = name.trim().replaceAll("/", " ");
       const path = area === undefined ? own : `${area.replaceAll("/", " ")}/${own}`;
@@ -125,6 +127,7 @@ export function folderWrites(
             client.group.manage({
               action: "create",
               path,
+              ...(before === undefined ? {} : { before }),
               ...(folder === undefined ? {} : { folder }),
               request_id: request,
             }),

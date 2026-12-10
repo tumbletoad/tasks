@@ -1,7 +1,7 @@
 # Today and the other views
 
 The side menu lists the views of your space, always in the same order, and your projects below
-them. Each open task shows in exactly one of Inbox, Open, Waiting, Review and Backlog; the number
+them under **Projects**. Each open task shows in exactly one of Inbox, Open, Waiting, Review and Backlog; the number
 beside each is how many it holds.
 
 The button at the top left, or Ctrl+B, hides the side menu and shows it again; TTasks keeps it
