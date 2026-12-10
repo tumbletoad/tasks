@@ -469,7 +469,6 @@ test.describe("[A7.3.12.e2e.more] More opens and closes in place, is kept, and s
         await expect(drawer.locator('[data-part="more"]')).toHaveAttribute("aria-expanded", "true");
         await picture(page, `more-drawer-${theme}-390.png`);
         await page.keyboard.press("Escape");
-        await picture(page, `list-new-${theme}-390.png`, { fullPage: true });
       } finally {
         await context.close();
       }
