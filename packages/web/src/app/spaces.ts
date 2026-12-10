@@ -34,7 +34,7 @@ export interface SpaceItem {
 }
 
 /** A space closed on this computer: Open again opens its folder. */
-export interface ClosedItem {
+interface ClosedItem {
   readonly id: string;
   readonly name: string;
   /** As the person reads it (the home as `~`). */

@@ -1,7 +1,7 @@
 // A space the person just closed, and the one press that opens it again: Open folder on its
 // folder, whatever folder it is in. Closed in place, a toast says it; closed from its own tab, the
 // tab carries it to where it lands (`/`), which says it the same way: a toast in the space it lands
-// on, or a line with the button where the person chooses one, the welcome included.
+// on, or the lead of the page between spaces or of the welcome, with the button.
 import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "react-aria-components";
@@ -117,23 +117,6 @@ export function ClosedArrival() {
     sayClosed(arrived);
   }, [arrived, sayClosed]);
   return null;
-}
-
-/** Where the person chooses a space: the space the tab closed on its way here, and Open again. */
-export function ClosedNote({
-  closed,
-  className,
-}: {
-  readonly closed: ClosedSpace;
-  readonly className: string;
-}) {
-  const t = useT();
-  return (
-    <div className={className} data-part="closed-space" role="status">
-      <p dir="auto">{closedLine(t("space.closed", { name: closed.name }), closed)}</p>
-      <OpenAgain closed={closed} />
-    </div>
-  );
 }
 
 /** Open again, and why it did not work. Shown, the closed space has been said. */
