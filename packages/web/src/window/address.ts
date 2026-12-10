@@ -1,7 +1,7 @@
 // Which window an address shows, and how a window that names itself in the address opens and
 // closes. One window shows at a time: Settings (`?settings=<section>`), else a routine's
-// (`?routine=<ref>`), else a project's (`?project=<id>`), else the new task's (its own history
-// entry), else a task's (`?task=<ref>`, over any page of the space). A window opens on an entry of
+// (`?routine=<ref>`), else a project's (`?project=<id>`), else a new task's or a new routine's (its
+// own history entry), else a task's (`?task=<ref>`, over any page of the space). A window opens on an entry of
 // its own over the page, so a reload shows it again, Back closes it and Forward opens it again; a
 // link to it opens it over the page it names, with that page beneath it. A routine's and a
 // project's open in the side panel where the panel takes them (panel/context.ts).
@@ -9,7 +9,7 @@ import { useRouter, type AnyRouter, type RouterHistory } from "@tanstack/react-r
 import { useMemo, useRef } from "react";
 import { usePanel, usePanelOpen } from "../panel/context.ts";
 import { searchQueryOf, SEGMENT } from "../route.ts";
-import { kept, windowed } from "./history.ts";
+import { kept, windowed, type NewKind } from "./history.ts";
 
 /** The windows that name themselves in the address, in the order one shows. */
 const KEYS = ["settings", "routine", "project"] as const;
@@ -28,12 +28,13 @@ export function valueOf(search: Record<string, unknown>, key: WindowKey): string
 /** The one window the location shows. */
 export function windowShown(location: {
   readonly search: unknown;
-  readonly state?: { readonly adding?: boolean };
-}): WindowKey | "new" | "task" | undefined {
+  readonly state?: { readonly adding?: NewKind };
+}): WindowKey | "new" | "new-routine" | "task" | undefined {
   const search = location.search as Record<string, unknown>;
   const key = KEYS.find((k) => valueOf(search, k) !== undefined);
   if (key !== undefined) return key;
-  if (location.state?.adding === true) return "new";
+  if (location.state?.adding === "task") return "new";
+  if (location.state?.adding === "routine") return "new-routine";
   return typeof search["task"] === "string" ? "task" : undefined;
 }
 
@@ -151,7 +152,7 @@ export function standWindowsOnTheirPage(router: {
     if (!opening || /^\/s\/[^/]+\/settings(?:\/|$)/u.test(at.pathname)) return;
     opening = false;
     const key = windowShown(at);
-    if (key === undefined || key === "new" || key === "task") return;
+    if (key === undefined || key === "new" || key === "new-routine" || key === "task") return;
     if (at.state[key] === true) return;
     window.history.replaceState(window.history.state, "", withWindow(at.href, key, undefined));
     router.history.push(withWindow(at.href, key, valueOf(at.search, key)), {

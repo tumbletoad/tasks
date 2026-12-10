@@ -31,6 +31,7 @@ import { ToastContext, type SayHow, type ToastAction } from "./frame.ts";
 import { Toast, type Shown, type ToastHandle } from "./Toast.tsx";
 import { SettingsWindow } from "./Settings.tsx";
 import { routineOf } from "../routine/address.ts";
+import { NewRoutineWindow } from "../routine/NewRoutineWindow.tsx";
 import { RoutineAt } from "../routine/RoutineCard.tsx";
 import { valueOf, windowShown, windowTask } from "../window/address.ts";
 import { useTaskWindow } from "../window/history.ts";
@@ -166,7 +167,8 @@ export function Shell({ space }: { readonly space: string }) {
     pathBefore.current = path;
     toView();
   }, [path, toView]);
-  // The one window the address shows, of those the shell holds: Settings or a routine's.
+  // The one window the address shows, of those the shell holds: Settings, a routine's, a project's
+  // or a new routine's.
   const shown = useRouterState({ select: (s) => windowShown(s.location) });
   const welcomed = useRouterState({ select: (s) => s.location.state.welcomed === true });
   const settings = useRouterState({
@@ -530,6 +532,8 @@ export function Shell({ space }: { readonly space: string }) {
                   <RoutineAt routineRef={routine} />
                 ) : shown === "project" && project !== undefined ? (
                   <ProjectAt id={project} />
+                ) : shown === "new-routine" && state.space !== undefined ? (
+                  <NewRoutineWindow space={space} />
                 ) : null}
                 <Toast
                   toast={ended ? withoutAction(toast) : toast}

@@ -13,7 +13,9 @@ import { Session } from "../context.ts";
 import { I18n } from "../i18n/intl.tsx";
 import { Live } from "../live.ts";
 import { FakeFrames } from "../../test/fake-frames.ts";
-import { NewRoutine } from "./NewRoutine.tsx";
+import { NewRoutineFrame, type RoutineMade } from "./NewRoutineWindow.tsx";
+import { ToastContext } from "../app/frame.ts";
+import type { Instance } from "@ttasks/contracts/runs";
 import { RoutineItem, RoutineLists, type RoutineActions } from "./Routine.tsx";
 import type { RoutineCardActions } from "./actions.ts";
 import { ReadRoutine, RoutineCard, type RoutineEntryView } from "./RoutineCard.tsx";
@@ -663,95 +665,160 @@ describe("[A5.routines.web.card] an open routine's card whose read failed", () =
   });
 });
 
-describe("[A5.routines.web.new] + New routine reads its schedule as the person types and makes it", () => {
-  const type = (input: HTMLInputElement | null, value: string) => {
-    if (input === null) throw new Error("no field");
-    act(() => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-  };
+const SPACE = "sp_0123456789abcdefghjkmnpqrs";
+const draftName = `new.routine.${SPACE}`;
+/** The toasts said while a test runs, each with its action's run. */
+const toasts: { text: string; run?: () => void }[] = [];
 
-  test("each field stands under its name, the words read as a schedule, words that are none say so, and Make sends the rule", async () => {
-    const made: string[] = [];
-    act(() => {
-      root.render(
-        <I18n>
-          <NewRoutine
-            space="sp_0123456789abcdefghjkmnpqrs"
-            clock={CLOCK}
-            onMake={(title, rule) => {
-              made.push(`${title} ${rule}`);
-              return Promise.resolve(true);
+/** The new routine's frame over an empty space, as its window holds it. */
+function frame(
+  onMake: (made: RoutineMade) => Promise<boolean>,
+  instances: readonly Instance[] = [],
+  key = "frame",
+) {
+  const api = { client: {}, unserved: new Unserved() } as unknown as Api;
+  const live = new Live({
+    api,
+    route: { space: SPACE },
+    build: "",
+    onSpace: () => undefined,
+    onSignedOut: () => undefined,
+    frames: new FakeFrames(),
+  });
+  act(() => {
+    root.render(
+      <I18n>
+        <Session.Provider value={{ api, live }}>
+          <ToastContext.Provider
+            value={(text, action) => {
+              toasts.push({ text, ...(action === undefined ? {} : { run: action.run }) });
             }}
-          />
-        </I18n>,
-      );
-    });
-    act(() => {
-      container.querySelector<HTMLButtonElement>('[data-part="routine-new"]')?.click();
-    });
-    const field = (part: string) =>
-      container.querySelector<HTMLInputElement>(`[data-part="${part}"]`);
-    const preview = () => container.querySelector('[data-part="routine-new-preview"]')?.textContent;
-    const save = () => container.querySelector<HTMLButtonElement>('[data-part="routine-new-save"]');
-    const name = (part: string) => [...(field(part)?.labels ?? [])].map((l) => l.textContent);
-    expect(name("routine-new-title")).toEqual(["What comes back"]);
-    expect(name("routine-new-schedule")).toEqual(["When"]);
-    type(field("routine-new-title"), "Water the plants");
-    type(field("routine-new-schedule"), "now and then");
-    expect(preview()).toBe("Not a schedule: try every saturday or weekdays at 7");
-    expect(save()?.disabled).toBe(true);
-    type(field("routine-new-schedule"), "every saturday");
-    expect(preview()).toBe("Every Saturday");
-    await act(async () => {
-      save()?.click();
-      await Promise.resolve();
-    });
-    expect(made).toEqual(["Water the plants FREQ=WEEKLY;BYDAY=SA"]);
-    expect(container.querySelector('[data-part="routine-new-form"]')).toBeNull();
+          >
+            <NewRoutineFrame
+              key={key}
+              space={SPACE}
+              clock={CLOCK}
+              instances={instances}
+              onClose={() => undefined}
+              onMake={onMake}
+            />
+          </ToastContext.Provider>
+        </Session.Provider>
+      </I18n>,
+    );
+  });
+}
+
+/** Types `value` into a field as a person would. */
+function set(part: string, value: string) {
+  const element = container.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+    `[data-part="${part}"]`,
+  );
+  if (element === null) throw new Error(`no ${part}`);
+  act(() => {
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), "value")?.set?.call(
+      element,
+      value,
+    );
+    element.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+const newField = (part: string) =>
+  container.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+    `[data-part="new-routine-${part}"]`,
+  );
+const addButton = () => container.querySelector<HTMLButtonElement>('[data-part="new-routine-add"]');
+const pressAdd = () =>
+  act(async () => {
+    addButton()?.click();
+    await Promise.resolve();
   });
 
-  test("Make pressed twice while the first is on its way makes one routine, and a refusal keeps the words", async () => {
+describe("[A5.routines.web.new] the new routine's window reads its schedule as the person types, keeps what was typed for the tab, and makes the routine", () => {
+  beforeEach(() => {
+    toasts.length = 0;
+    tabKept.keep(draftName, undefined);
+  });
+
+  test("each field is named once, Add goes to the field still empty, the words read as a schedule or say they are none, and Add sends the routine", async () => {
+    const made: RoutineMade[] = [];
+    frame((m) => {
+      made.push(m);
+      return Promise.resolve(true);
+    });
+    const names = ["title", "brief", "schedule", "description"].map((part) =>
+      newField(part)?.getAttribute("aria-label"),
+    );
+    expect(names).toEqual(["Title", "Brief", "Schedule", "Description"]);
+    // Without an agent that runs here, the routine is the person's: no choice of who does it.
+    expect(newField("who")).toBeNull();
+    expect(addButton()?.getAttribute("aria-disabled")).toBe("true");
+    set("new-routine-title", "Water the plants");
+    await pressAdd();
+    expect(document.activeElement).toBe(newField("schedule"));
+    set("new-routine-schedule", "now and then");
+    expect(newField("preview")?.textContent).toBe(
+      "Not a schedule: try every saturday or weekdays at 7",
+    );
+    expect(newField("schedule")?.getAttribute("aria-invalid")).toBe("true");
+    set("new-routine-schedule", "every saturday");
+    expect(newField("preview")?.textContent).toBe("Every Saturday");
+    set("new-routine-brief", "The ferns first");
+    await pressAdd();
+    expect(made).toEqual([
+      {
+        routine: { title: "Water the plants", brief: "The ferns first" },
+        rule: "FREQ=WEEKLY;BYDAY=SA",
+      },
+    ]);
+    // Made, its words are let go: the next new routine starts empty.
+    expect(tabKept.read(draftName)).toBeUndefined();
+  });
+
+  test("Add pressed twice while the first is on its way makes one routine, and a refusal keeps the words", async () => {
     const made: string[] = [];
     let settle: (saved: boolean) => void = () => undefined;
-    act(() => {
-      root.render(
-        <I18n>
-          <NewRoutine
-            space="sp_0123456789abcdefghjkmnpqrs"
-            clock={CLOCK}
-            onMake={(title) => {
-              made.push(title);
-              return new Promise<boolean>((resolve) => {
-                settle = resolve;
-              });
-            }}
-          />
-        </I18n>,
-      );
+    frame(({ routine: r }) => {
+      made.push(r.title);
+      return new Promise<boolean>((resolve) => {
+        settle = resolve;
+      });
     });
-    act(() => {
-      container.querySelector<HTMLButtonElement>('[data-part="routine-new"]')?.click();
-    });
-    const field = (part: string) =>
-      container.querySelector<HTMLInputElement>(`[data-part="${part}"]`);
-    type(field("routine-new-title"), "Water the plants");
-    type(field("routine-new-schedule"), "every saturday");
-    const save = () => container.querySelector<HTMLButtonElement>('[data-part="routine-new-save"]');
-    act(() => {
-      save()?.click();
-    });
-    act(() => {
-      save()?.click();
-    });
+    set("new-routine-title", "Water the plants");
+    set("new-routine-schedule", "every saturday");
+    await pressAdd();
+    await pressAdd();
     expect(made).toEqual(["Water the plants"]);
     await act(async () => {
       settle(false);
       await Promise.resolve();
     });
-    expect(field("routine-new-title")?.value).toBe("Water the plants");
-    expect(field("routine-new-schedule")?.value).toBe("every saturday");
+    expect(newField("title")?.value).toBe("Water the plants");
+    expect(newField("schedule")?.value).toBe("every saturday");
+    expect(tabKept.read(draftName)).toBeDefined();
+  });
+
+  test("what is typed outlives the window, Discard lets it go, and its Undo brings it back", () => {
+    frame(() => Promise.resolve(true), [], "first");
+    set("new-routine-title", "Water the plants");
+    set("new-routine-schedule", "every saturday");
+    // Closed and opened again, as Escape, a click beside it or a reload would.
+    frame(() => Promise.resolve(true), [], "again");
+    expect(newField("title")?.value).toBe("Water the plants");
+    expect(newField("schedule")?.value).toBe("every saturday");
+    act(() => {
+      container.querySelector<HTMLButtonElement>('[data-part="new-routine-discard"]')?.click();
+    });
+    expect(newField("title")?.value).toBe("");
+    expect(tabKept.read(draftName)).toBeUndefined();
+    expect(container.querySelector('[data-part="new-routine-discard"]')).toBeNull();
+    expect(toasts.map((said) => said.text)).toEqual(["The new routine's words were discarded."]);
+    act(() => {
+      toasts[0]?.run?.();
+    });
+    expect(newField("title")?.value).toBe("Water the plants");
+    expect(tabKept.read(draftName)).toBeDefined();
   });
 });
 
@@ -809,7 +876,7 @@ describe("[A5.routines.web.agent-line] an agent's routine's line: who does it an
   });
 });
 
-describe("[A5.routines.web.choice] an agent's routine chooses its model and access in the prompt bar's picker, in its form and its window", () => {
+describe("[A5.routines.web.choice] an agent's routine chooses its model and access in the prompt bar's picker, in the new routine's window and its own", () => {
   const CODEX = {
     key: "codex-work",
     app: "Codex",
@@ -912,54 +979,43 @@ describe("[A5.routines.web.choice] an agent's routine chooses its model and acce
     );
   });
 
-  test("the form's An agent opens its words with the picker under them, and Make sends the agent with its choice", async () => {
-    const made: unknown[] = [];
-    act(() => {
-      root.render(
-        <I18n>
-          <NewRoutine
-            space="sp_0123456789abcdefghjkmnpqrs"
-            clock={CLOCK}
-            instances={[CODEX]}
-            onMake={(title, rule, agent) => {
-              made.push({ title, rule, agent });
-              return Promise.resolve(true);
-            }}
-          />
-        </I18n>,
-      );
-    });
-    click(container.querySelector('[data-part="routine-new"]'));
-    const set = (part: string, value: string) => {
-      const element = container.querySelector<
-        HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
-      >(`[data-part="${part}"]`);
-      if (element === null) throw new Error(`no ${part}`);
-      act(() => {
-        Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), "value")?.set?.call(
-          element,
-          value,
-        );
-        element.dispatchEvent(
-          new Event(element instanceof HTMLSelectElement ? "change" : "input", { bubbles: true }),
-        );
-      });
-    };
-    set("routine-new-title", "Read the mail");
-    set("routine-new-schedule", "weekdays at 8");
+  test("An agent opens its words, named once, with the picker beside who does it, and Add sends the agent with its choice", async () => {
+    tabKept.keep(draftName, undefined);
+    const made: RoutineMade[] = [];
+    frame(
+      (m) => {
+        made.push(m);
+        return Promise.resolve(true);
+      },
+      [CODEX],
+    );
+    set("new-routine-title", "Read the mail");
+    set("new-routine-schedule", "weekdays at 8");
     expect(container.querySelector('[data-part="agent"]')).toBeNull();
-    set("routine-new-who", "agent");
+    expect(newField("words")).toBeNull();
+    act(() => {
+      container.querySelector<HTMLButtonElement>('[data-part="new-routine-who"]')?.click();
+    });
+    act(() => {
+      [...document.querySelectorAll<HTMLElement>('[data-part="new-routine-who-choice"]')]
+        .find((item) => item.textContent === "An agent")
+        ?.click();
+    });
     // Until it chooses, the agent's runs take the app's default model and full access.
     expect(chipSays()).toBe("Agent: Codex · work");
-    set("routine-new-words", "Read my new mail and add a task for what needs me.");
+    expect([...(newField("words")?.labels ?? [])].map((l) => l.textContent)).toEqual([
+      "What the agent does each time",
+    ]);
+    expect(newField("words")?.getAttribute("aria-label")).toBeNull();
+    // Without its words an agent has nothing to do: Add goes to them.
+    await pressAdd();
+    expect(document.activeElement).toBe(newField("words"));
+    set("new-routine-words", "Read my new mail and add a task for what needs me.");
     await pickModel("model-small");
-    await act(async () => {
-      container.querySelector<HTMLButtonElement>('[data-part="routine-new-save"]')?.click();
-      await Promise.resolve();
-    });
+    await pressAdd();
     expect(made).toEqual([
       {
-        title: "Read the mail",
+        routine: { title: "Read the mail" },
         rule: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=8;BYMINUTE=0",
         agent: {
           key: "codex-work",
@@ -970,67 +1026,50 @@ describe("[A5.routines.web.choice] an agent's routine chooses its model and acce
     ]);
   });
 
-  test("a kept form whose agent is gone waits for another or You, and Make sends the choice as kept", async () => {
-    const space = "sp_0123456789abcdefghjkmnpqrs";
+  test("a kept routine whose agent is gone waits for another or You, and Add sends the choice as kept", async () => {
     const made: unknown[] = [];
-    const form = (key: string, instances: readonly (typeof CODEX)[]) => {
-      act(() => {
-        root.render(
-          <I18n>
-            <NewRoutine
-              key={key}
-              space={space}
-              clock={CLOCK}
-              instances={instances}
-              onMake={(_title, _rule, agent) => {
-                made.push(agent);
-                return Promise.resolve(true);
-              }}
-            />
-          </I18n>,
-        );
-      });
+    const open = (key: string, instances: readonly (typeof CODEX)[]) => {
+      frame(
+        ({ agent }) => {
+          made.push(agent);
+          return Promise.resolve(true);
+        },
+        instances,
+        key,
+      );
     };
-    const kept = (who: string) => {
+    const kept = (agent: string) => {
       tabKept.keep(
-        `routine.${space}`,
+        draftName,
         JSON.stringify({
           title: "Read the mail",
-          words: "weekdays at 8",
-          who,
-          task: "Read my new mail.",
+          schedule: "weekdays at 8",
+          agent,
+          words: "Read my new mail.",
           choice: { model: "model-small", options: { fast: true } },
         }),
       );
     };
-    const save = () => container.querySelector<HTMLButtonElement>('[data-part="routine-new-save"]');
-    const make = () =>
-      act(async () => {
-        save()?.click();
-        await Promise.resolve();
-      });
 
     kept("codex-old");
-    form("gone", [CODEX]);
-    expect(container.querySelector('[data-part="routine-new-missing"]')?.textContent).toBe(
+    open("gone", [CODEX]);
+    expect(newField("missing")?.textContent).toBe(
       "The agent chosen is not set up on this computer: choose another, or You.",
     );
-    expect(
-      container.querySelector<HTMLTextAreaElement>('[data-part="routine-new-words"]')?.value,
-    ).toBe("Read my new mail.");
-    expect(save()?.disabled).toBe(true);
+    expect(newField("words")?.value).toBe("Read my new mail.");
+    expect(addButton()?.getAttribute("aria-disabled")).toBe("true");
     await pickModel("model-large");
-    expect(container.querySelector('[data-part="routine-new-missing"]')).toBeNull();
-    await make();
+    expect(newField("missing")).toBeNull();
+    await pressAdd();
     expect(made).toEqual([
       { key: "codex-work", words: "Read my new mail.", choice: { model: "model-large" } },
     ]);
 
-    // Its models not known yet, the agent's chip shows no Fast, and Make still sends it.
+    // Its models not known yet, the agent's chip shows no Fast, and Add still sends it.
     made.length = 0;
     kept("codex-work");
-    form("unknown", [{ ...CODEX, models: undefined } as unknown as typeof CODEX]);
-    await make();
+    open("unknown", [{ ...CODEX, models: undefined } as unknown as typeof CODEX]);
+    await pressAdd();
     expect(made).toEqual([
       {
         key: "codex-work",
