@@ -75,6 +75,29 @@ describe("[A7.3.3.demo.built] the demo", () => {
   });
 });
 
+describe("[A7.3.3.demo.text] the demo's text as a person reads it", () => {
+  test("a page's paragraph is one line, and a blocked task's brief does not repeat what it waits on", async () => {
+    const demo = await seeded(new Date(2027, 1, 10, 9, 5).getTime());
+    const found = await read(demo.folder, (conn) => ({
+      bodies: all(conn, "SELECT body FROM pages").map((row) => String(row["body"])),
+      blocked: all(
+        conn,
+        "SELECT n.brief, t.blocked_on FROM tasks t JOIN nodes n ON n.id = t.id " +
+          "WHERE t.blocked_on IS NOT NULL",
+      ),
+    }));
+    // The page keeps a single line break, so a paragraph wrapped by hand breaks mid-sentence.
+    const wrapped = found.bodies.flatMap((body) =>
+      body.split("\n").filter((line, i, lines) => /^\p{Ll}/u.test(lines[i + 1] ?? "") && line !== ""),
+    );
+    expect(wrapped).toEqual([]);
+    expect(found.blocked.length).toBeGreaterThan(0);
+    for (const { brief, blocked_on } of found.blocked) {
+      expect(String(brief ?? "")).not.toContain(String(blocked_on));
+    }
+  });
+});
+
 describe("[A7.3.3.demo.day] the demo's dates", () => {
   test("the same day gives the same demo, and another day the same week moved by it", async () => {
     const morning = await seeded(new Date(2027, 1, 10, 9, 5).getTime());

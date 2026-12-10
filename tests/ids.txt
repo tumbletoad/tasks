@@ -1021,6 +1021,7 @@ A7.3.3.check.selection
 A7.3.3.check.wasm-wrappers
 A7.3.3.demo.built
 A7.3.3.demo.day
+A7.3.3.demo.text
 A7.3.3.demo.today
 A7.3.3.docs.markdown-map
 A7.3.3.gen.freshness
