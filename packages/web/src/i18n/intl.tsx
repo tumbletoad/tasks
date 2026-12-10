@@ -19,7 +19,6 @@ export type MessageId = keyof typeof en;
 /** The values a message takes. */
 export type Values = Readonly<Record<string, string | number>>;
 
-
 export const CATALOGUE: Readonly<Record<MessageId, string>> = en;
 
 /** The names every message may use. */
