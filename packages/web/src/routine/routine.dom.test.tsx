@@ -92,11 +92,13 @@ const show = (routines: RoutineRow[]) => {
     );
   });
 };
+/** A text as a person reads it: any space is a space, however the line is held together. */
+const read = (node: Node | null | undefined) => node?.textContent?.replace(/\s/gu, " ");
 const lines = (part: string) =>
   [...container.querySelectorAll(`[data-part="${part}"] [data-part="routine"]`)].map((row) =>
     [
-      row.querySelector("[data-part=routine] > div > div")?.textContent,
-      ...[...row.querySelectorAll('[data-part="routine-part"]')].map((p) => p.textContent),
+      read(row.querySelector("[data-part=routine] > div > div")),
+      ...[...row.querySelectorAll('[data-part="routine-part"]')].map(read),
     ].join(" · "),
   );
 
@@ -140,9 +142,7 @@ describe("[A5.routines.web.lists] a routine's row and the Routines page's lists"
           </I18n>,
         );
       });
-      return [...container.querySelectorAll('[data-part="routine-part"]')].map(
-        (p) => p.textContent,
-      );
+      return [...container.querySelectorAll('[data-part="routine-part"]')].map(read);
     };
     expect(line(refresh({}))).toEqual(["Runs when you press Refresh · you"]);
     expect(
@@ -308,7 +308,7 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
   };
   const entryLines = () =>
     [...container.querySelectorAll('[data-part="routine-entry"]')].map((li) =>
-      [...li.querySelectorAll("span")].map((s) => s.textContent).join(" · "),
+      [...li.querySelectorAll("span")].map(read).join(" · "),
     );
   const field = (part: string) =>
     container.querySelector<HTMLInputElement>(`[data-part="${part}"]`);
@@ -672,7 +672,7 @@ describe("[A5.routines.web.new] + New routine reads its schedule as the person t
     });
   };
 
-  test("the words read as a schedule, words that are none say so, and Make sends the rule", async () => {
+  test("each field stands under its name, the words read as a schedule, words that are none say so, and Make sends the rule", async () => {
     const made: string[] = [];
     act(() => {
       root.render(
@@ -695,6 +695,9 @@ describe("[A5.routines.web.new] + New routine reads its schedule as the person t
       container.querySelector<HTMLInputElement>(`[data-part="${part}"]`);
     const preview = () => container.querySelector('[data-part="routine-new-preview"]')?.textContent;
     const save = () => container.querySelector<HTMLButtonElement>('[data-part="routine-new-save"]');
+    const name = (part: string) => [...(field(part)?.labels ?? [])].map((l) => l.textContent);
+    expect(name("routine-new-title")).toEqual(["What comes back"]);
+    expect(name("routine-new-schedule")).toEqual(["When"]);
     type(field("routine-new-title"), "Water the plants");
     type(field("routine-new-schedule"), "now and then");
     expect(preview()).toBe("Not a schedule: try every saturday or weekdays at 7");

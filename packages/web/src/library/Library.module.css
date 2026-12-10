@@ -900,7 +900,7 @@
   font-size: 0.875rem;
 }
 
-/* The pages in the Trash, under its tasks. */
+/* The pages and routines in the Trash, under its tasks, in their titles' column at every width. */
 .trashed {
   margin-top: 16px;
 }
@@ -1007,15 +1007,6 @@
 
   .version > .acts {
     grid-area: acts;
-  }
-
-  .trashed > .heading,
-  .trashed ul {
-    padding-inline-start: 16px;
-  }
-
-  .trashed > .more {
-    margin-inline-start: 16px;
   }
 }
 

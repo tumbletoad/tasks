@@ -30,9 +30,10 @@
   cursor: pointer;
 }
 
-/* The person's own value, where no fact shows it (a finished task's title). */
+/* The person's own value, where no fact shows it (a finished task's title), as typed: line breaks too. */
 .value {
   min-width: 0;
   color: var(--k-text);
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

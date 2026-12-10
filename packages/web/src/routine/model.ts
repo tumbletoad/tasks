@@ -82,8 +82,12 @@ export interface Said {
   readonly values?: Readonly<Record<string, string | number>>;
 }
 
-const day = (date: string, clock: Clock): string =>
-  formatDay(date, clock.locale, { weekday: "short", day: "numeric", month: "short" });
+/** A day as a routine names it, such as Thu 3 Dec, held on one line: a wrapped line never splits it. */
+export const routineDay = (date: string, clock: Clock): string =>
+  formatDay(date, clock.locale, { weekday: "short", day: "numeric", month: "short" }).replace(
+    /\s/gu,
+    "\u00a0",
+  );
 
 /** When its open time is: late since a day, today, or next on a day; or when it was finished. */
 export function whenOf(row: RoutineRow, clock: Clock): Said {
@@ -92,14 +96,14 @@ export function whenOf(row: RoutineRow, clock: Clock): Said {
       ? { id: "routine.finished" }
       : {
           id: "routine.finishedOn",
-          values: { date: day(localDate(row.completed_at, clock.timeZone), clock) },
+          values: { date: routineDay(localDate(row.completed_at, clock.timeZone), clock) },
         };
   }
   if (row.due_date < clock.today) {
-    return { id: "routine.late", values: { date: day(row.due_date, clock) } };
+    return { id: "routine.late", values: { date: routineDay(row.due_date, clock) } };
   }
   if (row.due_date === clock.today) return { id: "routine.today" };
-  return { id: "routine.next", values: { date: day(row.due_date, clock) } };
+  return { id: "routine.next", values: { date: routineDay(row.due_date, clock) } };
 }
 
 /** Its newest entry, when it has one: last done or skipped on the day it was, not its scheduled day. */
@@ -108,7 +112,7 @@ export function lastOf(row: RoutineRow, clock: Clock): Said | undefined {
   const date = localDate(row.last_at, clock.timeZone);
   return {
     id: row.last_state === "done" ? "routine.lastDone" : "routine.lastSkipped",
-    values: { date: day(date, clock) },
+    values: { date: routineDay(date, clock) },
   };
 }
 
