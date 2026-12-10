@@ -1,5 +1,5 @@
-// Settings for this machine over the page's routes: the theme and the single-letter
-// keys are machine preferences in machine.toml, the person's own lines and comments kept; every
+// Settings for this machine over the page's routes: the theme, the single-letter keys and the
+// models the agent picker leaves out are machine preferences in machine.toml, the person's own lines and comments kept; every
 // open tab's feed follows a change, a new tab gets them after `hello`, and the shell paints the
 // theme from the first byte. Open's terminal: which one and why, the ones found here, a choice
 // and the way back to the operating system's default.
@@ -42,7 +42,7 @@ const themeOf = (m: Record<string, unknown>) =>
 
 describe("[A7.3.12.m5-11.machine-settings] this machine's settings, kept in machine.toml", () => {
   test(
-    "the theme and the keys are set and reset in machine.toml, and every tab and the shell follow at once",
+    "the theme, the keys and the hidden models are set and reset in machine.toml, and every tab and the shell follow at once",
     SLOW,
     async () => {
       const world = await httpWorld(
@@ -64,6 +64,7 @@ describe("[A7.3.12.m5-11.machine-settings] this machine's settings, kept in mach
       expect(first["preferences"]).toEqual([
         { key: "ui.theme", value: "system", state: "default" },
         { key: "ui.single_keys", value: true, state: "default" },
+        { key: "agents.hidden_models", value: [], state: "default" },
       ]);
       expect(first["home"]).toEqual(expect.stringMatching(/./u));
 
@@ -76,6 +77,7 @@ describe("[A7.3.12.m5-11.machine-settings] this machine's settings, kept in mach
         { key: "ui.theme" },
         { key: "ui.unknown", value: "x" },
         { key: "tasks.dedupe_window_days", value: 7 },
+        { key: "agents.hidden_models", value: ["opus"] },
       ]) {
         expect((await set(body)).status, JSON.stringify(body)).toBe(400);
       }
@@ -95,11 +97,21 @@ describe("[A7.3.12.m5-11.machine-settings] this machine's settings, kept in mach
         value: false,
         state: "set",
       });
+      const hidden = ["claude-work/claude-opus-4-6", "codex/gpt-5"];
+      expect((await set({ key: "agents.hidden_models", value: hidden })).status).toBe(200);
+      expect((await tab.next(isMachine))["preferences"]).toContainEqual({
+        key: "agents.hidden_models",
+        value: hidden,
+        state: "set",
+      });
       // The person's own lines stay, byte for byte.
       const written = machineToml(world);
       expect(written.startsWith(MINE)).toBe(true);
       expect(written).toContain('"ui.theme" = "washi"');
       expect(written).toContain('"ui.single_keys" = false');
+      expect(written).toContain(
+        '"agents.hidden_models" = ["claude-work/claude-opus-4-6", "codex/gpt-5"]',
+      );
 
       // A new tab, as a fresh browser would open it, gets the same.
       const fresh = await openFeed(port, token);
@@ -116,11 +128,9 @@ describe("[A7.3.12.m5-11.machine-settings] this machine's settings, kept in mach
       await world.restart({ ui: UI });
       const again = await signIn(world);
       const after = await openFeed(world.port(), again.token);
-      expect((await after.next(isMachine))["preferences"]).toContainEqual({
-        key: "ui.single_keys",
-        value: false,
-        state: "set",
-      });
+      const kept = (await after.next(isMachine))["preferences"];
+      expect(kept).toContainEqual({ key: "ui.single_keys", value: false, state: "set" });
+      expect(kept).toContainEqual({ key: "agents.hidden_models", value: hidden, state: "set" });
       for (const feed of [tab, fresh, after]) feed.ws.close();
     },
   );

@@ -137,6 +137,7 @@ export function useRunChooser(
   last: LastUsed,
 ): RunChooser {
   const { live } = useContext(Session);
+  const { hiddenModels } = useMachine();
   const space = live.spaceId ?? "";
   const { choice: kept, kept: text } = useChoice(space, task.id);
   const ran = task.last;
@@ -149,7 +150,7 @@ export function useRunChooser(
   const runs = runners(instances);
   return {
     runs,
-    choice: chosenRun(runs, kept, task, last),
+    choice: chosenRun(runs, kept, task, last, hiddenModels),
     choose: (next) => {
       keepChoice(space, task.id, afterRun({}, next));
     },

@@ -6,6 +6,7 @@ import {
   agentFor,
   busyByTask,
   chosenRun,
+  offeredModels,
   picked,
   replyChoice,
   runAgent,
@@ -107,7 +108,7 @@ describe("[A5.3.6.web.run-options] what Run remembers of the options and access"
   } as const;
 
   test("the task's last run's options and access come back while its model offers them", () => {
-    expect(runFor([claude], { last }, {})).toEqual({
+    expect(runFor([claude], { last }, {}, [])).toEqual({
       instance: claude,
       model: "model-large",
       options: { fast: true, ultracode: true },
@@ -118,21 +119,21 @@ describe("[A5.3.6.web.run-options] what Run remembers of the options and access"
       ...claude,
       models: [{ id: "model-large", name: "Large", options: { ultracode: false } }],
     };
-    expect(runFor([fewer], { last }, {})).toEqual({
+    expect(runFor([fewer], { last }, {}, [])).toEqual({
       instance: fewer,
       model: "model-large",
       options: { ultracode: true },
       permission: "read-only",
     });
     // A model that is gone goes with its options, and the run keeps its access.
-    expect(runFor([{ ...claude, models: [] }], { last }, {})).toEqual({
+    expect(runFor([{ ...claude, models: [] }], { last }, {}, [])).toEqual({
       instance: { ...claude, models: [] },
       permission: "read-only",
     });
   });
 
   test("another model picked in Run's menu keeps the access, and the options that model offers", () => {
-    const choice = runFor([claude], { last }, {});
+    const choice = runFor([claude], { last }, {}, []);
     if (choice === undefined) throw new Error("no choice");
     expect(picked(choice, claude, "model-small")).toEqual({
       instance: claude,
@@ -172,7 +173,7 @@ describe("[A5.3.6.web.run-options] what Run remembers of the options and access"
 
   test("the chip's choice is Run's until a run takes it, and its access stays when its agent is gone", () => {
     const kept = { run: "claude", model: "model-small", permission: "auto-edit" } as const;
-    expect(chosenRun([claude], kept, { last }, {})).toEqual({
+    expect(chosenRun([claude], kept, { last }, {}, [])).toEqual({
       instance: claude,
       model: "model-small",
       permission: "auto-edit",
@@ -184,11 +185,13 @@ describe("[A5.3.6.web.run-options] what Run remembers of the options and access"
       target: "codex-cli",
       runs: true,
     };
-    expect(chosenRun([codex], kept, { last }, {})).toEqual({
+    expect(chosenRun([codex], kept, { last }, {}, [])).toEqual({
       instance: codex,
       permission: "auto-edit",
     });
-    expect(chosenRun([claude], undefined, { last }, {})).toEqual(runFor([claude], { last }, {}));
+    expect(chosenRun([claude], undefined, { last }, {}, [])).toEqual(
+      runFor([claude], { last }, {}, []),
+    );
   });
 
   test("a task keeps its access when its last instance is gone, and has the space's when it never ran", () => {
@@ -199,8 +202,8 @@ describe("[A5.3.6.web.run-options] what Run remembers of the options and access"
       target: "codex-cli",
       runs: true,
     };
-    expect(runFor([codex], { last }, {})).toEqual({ instance: codex, permission: "read-only" });
-    expect(runFor([codex], {}, { run: "claude", permission: "auto-edit" })).toEqual({
+    expect(runFor([codex], { last }, {}, [])).toEqual({ instance: codex, permission: "read-only" });
+    expect(runFor([codex], {}, { run: "claude", permission: "auto-edit" }, [])).toEqual({
       instance: codex,
       permission: "auto-edit",
     });
@@ -237,8 +240,8 @@ describe("[A5.3.6.web.run-options] what Run remembers of the options and access"
       target: "codex-cli",
       runs: true,
     };
-    const before = runFor([codex], {}, {});
-    const after = runFor([codex], { last: { run: "codex", permission: "full-access" } }, {});
+    const before = runFor([codex], {}, {}, []);
+    const after = runFor([codex], { last: { run: "codex", permission: "full-access" } }, {}, []);
     if (before === undefined || after === undefined) throw new Error("no choice");
     expect(runAsked(after, "Only the guest network")).toBe(
       runAsked(before, "Only the guest network"),
@@ -260,5 +263,45 @@ describe("[A5.3.9.web.refetch] a late answer never replaces a newer one", () => 
     expect(first()).toBe(false);
     // Each key keeps its own generations.
     expect(other()).toBe(true);
+  });
+});
+
+describe("[M6.page.hidden-models] a model switched off in Settings", () => {
+  const claude: Instance = {
+    key: "claude",
+    app: "Claude Code",
+    label: "Claude Code",
+    target: "claude-cli",
+    runs: true,
+    models: [
+      { id: "model-large", name: "Large" },
+      { id: "model-small", name: "Small" },
+    ],
+  };
+  const hidden = ["claude/model-large"];
+  const ran = { run: "claude", model: "model-large", permission: "read-only" } as const;
+
+  test("is offered only where it is the choice already, on this account alone", () => {
+    expect(offeredModels(claude, hidden, undefined).map((m) => m.id)).toEqual(["model-small"]);
+    expect(offeredModels(claude, hidden, "model-large").map((m) => m.id)).toEqual([
+      "model-large",
+      "model-small",
+    ]);
+    expect(offeredModels({ ...claude, key: "claude-work" }, hidden, undefined)).toHaveLength(2);
+  });
+
+  test("passes to a run from the task's own run or choice, never from the space's last run", () => {
+    // A task that never ran starts on the app's default, with the space's access.
+    expect(runFor([claude], {}, ran, hidden)).toEqual({
+      instance: claude,
+      permission: "read-only",
+    });
+    expect(chosenRun([claude], undefined, {}, ran, hidden)).toEqual({
+      instance: claude,
+      permission: "read-only",
+    });
+    // The task's own run, or the choice kept on its chip, keeps it.
+    expect(runFor([claude], { last: ran }, {}, hidden)).toMatchObject({ model: "model-large" });
+    expect(chosenRun([claude], ran, {}, {}, hidden)).toMatchObject({ model: "model-large" });
   });
 });

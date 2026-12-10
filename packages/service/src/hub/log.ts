@@ -288,7 +288,7 @@ export const EVENTS = {
   "config.preference_set": {
     lvl: "info",
     c: "hub",
-    fields: { key: ["ui.theme", "ui.single_keys"], reset: "bool" },
+    fields: { key: ["ui.theme", "ui.single_keys", "agents.hidden_models"], reset: "bool" },
   },
   "config.terminal_set": { lvl: "info", c: "hub", fields: { app: ["auto", ...TERMINAL_ADAPTERS] } },
   // Settings > About turned the check for a newer release on or off (`[updates] check`).

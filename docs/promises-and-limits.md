@@ -336,7 +336,8 @@ lists only what is built; each section ends with its limits.
   app said it ran on, and Fast only when the app said it served the run that way. To list an app's
   models and what each offers, TTasks asks the app itself, as that app entry's account, at most
   every half hour while the page is open: the ask starts no conversation, adds nothing to the app's
-  history and leaves its settings as they were.
+  history and leaves its settings as they were. A model you switch off in Settings is only left out
+  of the picker: a task or routine that already uses it keeps running on it.
 - A run never has more access than you last chose for its task, unless you choose it: Run keeps the
   access of the run before it until you choose another, and Reply to a run's question takes the
   narrower of the asking run's access and the one you chose. A run starts only when you press Run,
