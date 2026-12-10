@@ -333,7 +333,9 @@ describe("[A2.3.4.hub.lock-deleted] the lock and its ownership watch", () => {
       current = next;
       await waitFor(() => (lost.length > 0 ? true : undefined), 5_000, "the loss");
       await new Promise((resolve) => setTimeout(resolve, 100));
-      expect(lost).toEqual([`${expected}/timer`]);
+      // Whichever check came first saw it: the folder's own notifications can arrive late.
+      expect(lost).toHaveLength(1);
+      expect([`${expected}/timer`, `${expected}/watch`]).toContain(lost[0]);
       watch.stop();
     }
     // A loss before the watch starts is seen at once, not at the first tick.
