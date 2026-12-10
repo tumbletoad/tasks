@@ -99,7 +99,7 @@ const MORE = "menu.more";
 const moreShown = new WeakMap<Kept, boolean>();
 
 /** Whether More shows its lists. */
-export function moreOpen(kept: Kept = browserKept): boolean {
+function moreOpen(kept: Kept = browserKept): boolean {
   let open = moreShown.get(kept);
   if (open === undefined) {
     open = kept.read(MORE) === "open";
@@ -109,7 +109,7 @@ export function moreOpen(kept: Kept = browserKept): boolean {
 }
 
 /** Opens or closes More, and keeps it so. */
-export function keepMore(open: boolean, kept: Kept = browserKept): void {
+function keepMore(open: boolean, kept: Kept = browserKept): void {
   if (moreOpen(kept) === open) return;
   moreShown.set(kept, open);
   kept.keep(MORE, open ? "open" : undefined);
