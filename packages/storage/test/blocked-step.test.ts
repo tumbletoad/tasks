@@ -13,6 +13,8 @@ afterAll(temp.cleanup);
 const OLD = JSON.stringify(["open", "waiting", "review", "backlog"]);
 const NEW = JSON.stringify(["open", "blocked", "review", "backlog"]);
 const KEY = "tasks.statuses";
+/** A preference edit, as the writer records it: its value with the version of its shape. */
+const edit = (value: string) => fieldJson({ value, schema_ver: 1 });
 
 async function space() {
   const { driver } = await checkedDriver();
@@ -30,8 +32,13 @@ async function space() {
     "INSERT INTO changes (entity, entity_id, field, before, after) " +
       "VALUES ('preferences', $key, $field, $before, $after)",
   );
-  insert.run({ key: KEY, field: null, before: null, after: fieldJson({ key: KEY, value: OLD }) });
-  insert.run({ key: KEY, field: "value", before: fieldJson(OLD), after: fieldJson(OLD) });
+  insert.run({
+    key: KEY,
+    field: null,
+    before: null,
+    after: fieldJson({ key: KEY, value: OLD, schema_ver: 1 }),
+  });
+  insert.run({ key: KEY, field: "value", before: edit(OLD), after: edit(OLD) });
   conn.prepare("INSERT INTO preferences (key, value) VALUES ($key, $value)").run({
     key: KEY,
     value: OLD,
@@ -49,8 +56,8 @@ describe("[A1.5.migration.blocked-statuses] the step renames a stored list of st
       .prepare("SELECT before, after FROM changes ORDER BY rowid")
       .all<{ before: string | null; after: string }>();
     expect(history).toEqual([
-      { before: null, after: fieldJson({ key: KEY, value: NEW }) },
-      { before: fieldJson(NEW), after: fieldJson(NEW) },
+      { before: null, after: fieldJson({ key: KEY, value: NEW, schema_ver: 1 }) },
+      { before: edit(NEW), after: edit(NEW) },
     ]);
     conn.close();
   });
@@ -59,7 +66,7 @@ describe("[A1.5.migration.blocked-statuses] the step renames a stored list of st
     const conn = await space();
     BLOCKED_STEP.up(conn);
     conn.prepare("UPDATE changes SET after = $after WHERE field = 'value'").run({
-      after: fieldJson(OLD),
+      after: edit(OLD),
     });
     expect(() => {
       BLOCKED_STEP.verify(conn);
