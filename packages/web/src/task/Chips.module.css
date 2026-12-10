@@ -398,6 +398,18 @@ button.ref > svg {
   }
 }
 
+/* A narrow header names the nearest level alone, so it and the end stay whole: the levels above
+   give way entirely, their marks with them. */
+@container (max-width: 479px) {
+  .levels > :not(:last-child, :has(+ [data-part="archived"]:last-child)) {
+    display: none;
+  }
+
+  .levels > :not([data-part="archived"])::before {
+    content: none;
+  }
+}
+
 @media (forced-colors: active) {
   .chips > .value,
   button.ref[data-part] {

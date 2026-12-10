@@ -193,6 +193,14 @@
   gap: 2px;
 }
 
+/* A narrow header keeps its room for where the thing is: the window goes to the side panel from
+   the row's menu instead. */
+@container (max-width: 479px) {
+  .tools > [data-part="window-dock"] {
+    display: none;
+  }
+}
+
 /* The page's own actions: on a phone, the list of parts has none. */
 .menu {
   display: contents;
