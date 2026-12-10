@@ -1,3 +1,4 @@
+{"schema":"1.4"}
 {"write":"task.add","input":{"tasks":[{"title":"Sweep the yard","under":"Yard","log":"Leaves"}]},"answer":{"as_of":"1.39.<inc>","tasks":[{"result":"created","id":"t#1","ref":"M-12","lifecycle":"active","title":"Sweep the yard","under":"Yard","log_added":true}],"warnings":[]}}
 {"write":"entry.add","input":{"on":"Garden/Fence","kind":"note","text":"New posts ordered"},"answer":{"result":"logged","on":"p#1","entry":"n2","kind":"note","as_of":"1.40.<inc>"}}
 {"write":"history.undo","input":{},"answer":{"result":"undone","commit":"op#1","tasks":["M-6"],"task_count":1,"as_of":"1.41.<inc>","script_change":{"task":"M-12","change":"task.create","at":"2026-12-02T10:02:00.000Z"}}}

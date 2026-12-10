@@ -39,8 +39,14 @@ import {
 import { createRequest, FIXTURE_MACHINE, ownerCredential } from "./fixture-requests.ts";
 import { checkedDriver, createFixtureSpace, TEST_MACHINE, tempFolders } from "./space-helpers.ts";
 import { markOlderBackup } from "./older-format.ts";
-import { encodeRevision } from "../src/schema.ts";
-import { standIn0105, STEPS_1_5 } from "./stand-in-steps.ts";
+import {
+  NEXT,
+  NEXT_VERSION,
+  standInNext,
+  STEPS_NEXT,
+  THIS_BUILD,
+  THIS_BUILD_VERSION,
+} from "./stand-in-steps.ts";
 import { blocked, rejection, sent, workerWithSteps } from "./worker-helpers.ts";
 
 const folders = tempFolders("restore");
@@ -219,12 +225,12 @@ describe("[A1.5.restore.new-folder] restore into a new folder", () => {
   test("a backup of a newer revision than this build is refused, and leaves nothing", async () => {
     const checked = await checkedDriver();
     const { folder } = await createFixtureSpace(folders.make());
-    // The space as a build one step on left it: its schema, revision and format are 1.5's.
+    // The space as a build one step on left it: its schema, revision and format are the next's.
     const raw = await rawWriter(folder);
     try {
-      standIn0105.up(raw);
-      raw.pragma("user_version", encodeRevision(standIn0105.revision));
-      raw.exec("UPDATE space SET format_minor = 5 WHERE one = 1");
+      standInNext.up(raw);
+      raw.pragma("user_version", NEXT_VERSION);
+      raw.exec(`UPDATE space SET format_minor = ${String(NEXT.minor)} WHERE one = 1`);
     } finally {
       raw.close();
     }
@@ -232,9 +238,9 @@ describe("[A1.5.restore.new-folder] restore into a new folder", () => {
       checked,
       folder,
       { backupDir: backupsBeside(folder), kind: "manual" },
-      { steps: STEPS_1_5 },
+      { steps: STEPS_NEXT },
     );
-    expect(newer.sidecar.user_version).toBe(encodeRevision(standIn0105.revision));
+    expect(newer.sidecar.user_version).toBe(NEXT_VERSION);
     const parent = folders.make();
     await expectCode(
       () => restoreBackup(checked, newer.file, join(parent, "mira")),
@@ -891,10 +897,10 @@ describe("[A1.5.restore.recovery] recovering a space with a rollback journal", (
     const checked = await checkedDriver();
     const { folder } = await createFixtureSpace(folders.make());
     writeFileSync(join(folder, `${DATABASE_FILE}-journal`), "");
-    const recovered = recoverSpaceWith(checked, folder, {}, { steps: STEPS_1_5 });
-    expect(recovered.revision).toEqual({ major: 1, minor: 4 });
-    expect((await readFacts(folder)).userVersion).toBe(encodeRevision({ major: 1, minor: 4 }));
-    const reader = openSpaceWith(checked, folder, { role: "reader" }, { steps: STEPS_1_5 });
+    const recovered = recoverSpaceWith(checked, folder, {}, { steps: STEPS_NEXT });
+    expect(recovered.revision).toEqual(THIS_BUILD);
+    expect((await readFacts(folder)).userVersion).toBe(THIS_BUILD_VERSION);
+    const reader = openSpaceWith(checked, folder, { role: "reader" }, { steps: STEPS_NEXT });
     expect(reader.readOnlyReasons).toEqual(["older_revision"]);
     reader.conn.close();
   });
@@ -1000,7 +1006,7 @@ describe("[A1.5.restore.claim-in-place] a space another machine or an earlier in
     const made = await createFixtureSpace(folders.make(), "mira", { machineId: OTHER_MACHINE });
     const folder = made.folder;
     // A build one step on: the space is at an older revision, and another machine owns it.
-    const w = await workerWithSteps("1.5");
+    const w = await workerWithSteps("next");
     workers.push(w);
     const refused = await rejection(
       w.openSpaceWriter(folder, { backupDir: backupsBeside(folder), machine: FIXTURE_MACHINE }),
@@ -1052,7 +1058,7 @@ describe("[A1.5.restore.claim-in-place] a space another machine or an earlier in
       backupDir: backupsBeside(folder),
       machine: FIXTURE_MACHINE,
     });
-    expect(writer.migration?.to).toEqual({ major: 1, minor: 5 });
+    expect(writer.migration?.to).toEqual(NEXT);
     const result = await writer.submit(
       createRequest(writer.spaceId, ownerCredential(await ownerOf(folder)), "Here now"),
     );

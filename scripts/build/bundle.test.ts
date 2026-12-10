@@ -17,6 +17,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as esbuild from "esbuild";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { DEMO_TITLES } from "../../packages/sample/src/demo.ts";
 import { ODD_CORNERS } from "../../packages/sample/src/text.ts";
 import { testEnv } from "../../packages/testkit/src/env.ts";
 import { repoRoot } from "../run.ts";
@@ -270,14 +271,17 @@ describe("[A2.3.12.2.build.bundle] the esbuild bundles of lib/", () => {
     expect(second.thirdParty).toBe(first.thirdParty);
   }, 120_000);
 
-  test("[A2.3.12.2.build.no-sample] a release's bundle holds none of the sample and refuses install --sample; a test build's holds it", async () => {
+  test("[A2.3.12.2.build.no-sample] a release's bundle holds none of the sample or the demo and refuses install --sample; a test build's holds both", async () => {
     const release = { version: "0.1.0", build: "fixture0rel1" };
     for (const edit of chunkEdits(release)) {
       expect(count(readFileSync(join(repoRoot, edit.file), "utf8"), edit.find), edit.file).toBe(1);
     }
     await bundle({ root: repoRoot, out: join(work, "release"), identity: release });
-    expect(bundleText(join(work, "release"))).not.toContain(ODD_CORNERS);
-    expect(bundleText(join(work, "one"))).toContain(ODD_CORNERS);
+    const [released, tested] = [bundleText(join(work, "release")), bundleText(join(work, "one"))];
+    for (const marker of [ODD_CORNERS, DEMO_TITLES.asking]) {
+      expect(released).not.toContain(marker);
+      expect(tested).toContain(marker);
+    }
     const sample = (folder: string) =>
       spawnSync(
         process.execPath,

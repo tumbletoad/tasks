@@ -176,7 +176,7 @@ const SNIPPETS =
   "d.audience AS audience, " +
   "(SELECT snippet(search_fts, 1, char(2), char(3), '…', 12) FROM search_fts " +
   "WHERE search_fts MATCH $match AND search_fts.rowid = j.value) AS snippet " +
-  `FROM json_each($docs) j LEFT JOIN (${shownDocs("task")}) d ON d.doc = j.value`;
+  `FROM json_each($docs) j JOIN (${shownDocs("task")}) d ON d.doc = j.value`;
 
 const MATCH_START = "\u0002";
 const MATCH_END = "\u0003";
