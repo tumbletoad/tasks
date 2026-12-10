@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Today and the other views · TTasks docs</title>
-    <meta name="description" content="The side menu lists the views of your space, always in the same order, and your projects below them. Each open task shows in exactly one of Inbox, Open, Waiting, Review and Backlog; the number beside each is how many it holds." />
+    <meta name="description" content="The side menu lists the views of your space, always in the same order, and your projects below them. At the top are Today, Inbox and Open. More opens the other lists in place and closes them again, and stays as you left it; going to one of its lists opens it. Below a gap are Routines, Agents, Activity and the Library. The number beside a list is how many tasks it holds." />
     <link rel="icon" href="../brand/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="../brand/icon-192.png" />
     <link rel="stylesheet" href="../theme.css" />
@@ -41,8 +41,9 @@
         <article class="prose">
 <h1 id="today-and-the-other-views">Today and the other views</h1>
 <p>The side menu lists the views of your space, always in the same order, and your projects below
-them. Each open task shows in exactly one of Inbox, Open, Waiting, Review and Backlog; the number
-beside each is how many it holds.</p>
+them. At the top are Today, Inbox and Open. <strong>More</strong> opens the other lists in place and closes them
+again, and stays as you left it; going to one of its lists opens it. Below a gap are Routines,
+Agents, Activity and the Library. The number beside a list is how many tasks it holds.</p>
 <p>The button at the top left, or Ctrl+B, hides the side menu and shows it again; TTasks keeps it
 hidden until you show it. On a narrow window the same button opens the menu over the page.</p>
 <h2 id="today">Today</h2>
@@ -68,11 +69,19 @@ above shows.</li>
 </thead>
 <tbody><tr>
 <td>Inbox</td>
-<td>New tasks that wait to be sorted.</td>
+<td>What is new and what waits in Review, under those two names.</td>
 </tr>
 <tr>
 <td>Open</td>
 <td>Tasks you mean to do.</td>
+</tr>
+<tr>
+<td>All</td>
+<td>Every task that is not completed and not in the Trash.</td>
+</tr>
+<tr>
+<td>New</td>
+<td>New tasks that wait to be sorted.</td>
 </tr>
 <tr>
 <td>Waiting</td>
@@ -87,13 +96,14 @@ above shows.</li>
 <td>Work put aside. Only a star brings a backlog task into Focus.</td>
 </tr>
 </tbody></table>
-<p>A task you add without a project lands in the Inbox, unless it waits on someone or repeats. Its row
-there has a <strong>Move to Open</strong> button (or Waiting, Review or Backlog, as its status is): press it when
-the task is sorted. A task&#39;s window changes its status at any time.</p>
+<p>A task you add without a project is new, unless it waits on someone or repeats. A new task stands in
+New and the Inbox, not yet in the list of its status. Its row there has a <strong>Move to Open</strong> button (or
+Waiting, Review or Backlog, as its status is): press it when the task is sorted. A task in Review
+has <strong>Back to Open</strong>, in Review and in the Inbox. A task&#39;s window changes its status at any time.</p>
 <h2 id="the-other-views">The other views</h2>
 <ul>
 <li><strong>Routines</strong>: tasks that come back on a schedule. See <a href="routines.html">Routines</a>.</li>
-<li><strong>Completed</strong>: finished tasks, newest first. <strong>Back to open</strong> reopens one.</li>
+<li><strong>Completed</strong>: finished tasks, newest first. <strong>Reopen</strong> in its window opens one again.</li>
 <li><strong>Agents</strong>: what agents work on now, and what needs you:
 <a href="agents-at-work.html">See what agents do</a>.</li>
 <li><strong>Activity</strong>: what agents and routines did, one line per change, newest first.</li>
@@ -103,9 +113,9 @@ the task is sorted. A task&#39;s window changes its status at any time.</p>
 <p>A project in the side menu opens its own screen with every open task under it. See
 <a href="projects.html">Projects</a>.</p>
 <h2 id="keys">Keys</h2>
-<p>Press <code>g</code>, then a view&#39;s letter: <code>t</code> Today, <code>i</code> Inbox, <code>o</code> Open, <code>w</code> Waiting, <code>r</code> Review, <code>b</code>
-Backlog, <code>u</code> Routines, <code>c</code> Completed, <code>a</code> Agents, <code>v</code> Activity, <code>l</code> Library, <code>x</code> Trash. <code>g</code> then
-<code>p</code> moves into the projects. <code>j</code> and <code>k</code> move through a list. <code>?</code> shows every key, and so does
+<p>Press <code>g</code>, then a view&#39;s letter: <code>t</code> Today, <code>i</code> Inbox, <code>o</code> Open, <code>z</code> All, <code>e</code> New, <code>w</code> Waiting, <code>r</code>
+Review, <code>b</code> Backlog, <code>c</code> Completed, <code>x</code> Trash, <code>u</code> Routines, <code>a</code> Agents, <code>v</code> Activity, <code>l</code> Library.
+<code>g</code> then <code>p</code> moves into the projects. <code>j</code> and <code>k</code> move through a list. <code>?</code> shows every key, and so does
 <a href="keys.html">Keys</a>.</p>
         </article>
         <nav class="pager" aria-label="Previous and next">

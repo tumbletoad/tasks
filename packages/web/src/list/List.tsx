@@ -620,7 +620,7 @@ export function List({
   const measure = virtual ? virtualizer.measureElement : undefined;
   const titleOf = (item: GroupItem | undefined): string => {
     if (item === undefined) return "";
-    if (item.group.kind === "inbox") return t("group.inbox");
+    if (item.group.kind === "new") return t("nav.new");
     // A task in no project is in no place.
     if (item.group.kind === "loose") return t("place.none");
     if (item.group.label !== undefined) return t(item.group.label, item.group.labelValues);
