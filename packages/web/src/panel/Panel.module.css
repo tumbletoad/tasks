@@ -1,18 +1,17 @@
-/* The side panel. Beside the main view it is the frame's third column, below the top bar and as
-   high as the screen; in the main view's place it covers the view below the top bar, the side menu
+/* The side panel. Beside the main view it is the frame's third column, as high as the screen, its
+   tabs in the title bar; in the main view's place it covers the view and its field, the side menu
    left in sight. It never animates its width; what it shows fades in. Tokens only. */
 
 .panel {
   position: sticky;
-  top: var(--k-top);
+  top: 0;
   z-index: 1;
   grid-column: -2 / -1;
   grid-row: 1;
   display: flex;
   flex-direction: column;
   align-self: start;
-  height: calc(100vh - var(--k-top));
-  margin-top: var(--k-top);
+  height: 100vh;
   border-inline-start: 1px solid var(--k-line);
   background: var(--k-bg);
 }
@@ -27,12 +26,13 @@
 
 .panel[data-panel="cover"] {
   position: fixed;
-  inset-block: var(--k-top) 0;
+  inset-block: 0;
   inset-inline: var(--k-shown) 0;
+  /* Over the top row, under the start group and the end group. */
+  z-index: 3;
   /* A fixed box aligned to its start would fit its content: it stretches between its insets. */
   align-self: stretch;
   height: auto;
-  margin-top: 0;
   border-inline-start: 0;
 }
 
@@ -41,17 +41,28 @@
   inset-inline-start: -8px;
 }
 
-/* The strip: one line of text tabs over one hairline, scrolled sideways when they do not fit. */
-.strip {
+/* The panel's row of the title bar, over one hairline: its tabs, then room that moves the window,
+   then the end group (Shell.module.css) and the system's controls. */
+.head {
   display: flex;
   flex: none;
-  gap: 4px;
-  height: 37px;
-  padding-inline: 12px;
-  overflow-x: auto;
-  scroll-padding-inline: 12px;
-  overflow-y: hidden;
+  height: var(--k-top);
+  padding-inline: 12px calc(32px + var(--k-slot) + var(--k-room-end));
   border-bottom: 1px solid var(--k-line);
+}
+
+/* In the view's place the start group may stand over the row's start too. */
+.panel[data-panel="cover"] .head {
+  padding-inline-start: max(12px, var(--k-row-start));
+}
+
+/* The tabs: one line of text, scrolled sideways when they do not fit. */
+.strip {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
   scrollbar-width: none;
 }
 
@@ -209,7 +220,7 @@
 
 .body {
   /* The frame's height, for what sizes itself by it (the prompt field). */
-  --k-frame-height: calc(100dvh - var(--k-top) - 37px);
+  --k-frame-height: calc(100dvh - var(--k-top));
 
   display: grid;
   flex: 1;
