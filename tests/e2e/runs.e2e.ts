@@ -305,7 +305,7 @@ test.describe("[M6.page.run-once] A Run pressed again after a reload is the same
 });
 
 test.describe("[M6.page.e2e.stop] A run while it works: the row, a reload, a second tab and Stop", () => {
-  test("a working run shows calmly in the thread and on the row, the same after a reload and in a second tab; Stop answers at once and then says what was ended @one-browser", async ({
+  test("a working run shows calmly in the thread, on the row and on Agents, the same after a reload and in a second tab; Stop answers at once and then says what was ended @one-browser", async ({
     page,
     runs: world,
   }) => {
@@ -329,6 +329,19 @@ test.describe("[M6.page.e2e.stop] A run while it works: the row, a reload, a sec
     const other = await page.context().newPage();
     await openTask(other, world, ref);
     await expect(stateOf(runsOf(other, ref).first())).toContainText("is working on it");
+    // Agents names who works on it, under Working, where a finished run says how it ended.
+    const agents = await page.context().newPage();
+    await signIn(agents, world, `/s/${world.mira.id}/agents`);
+    await showsSpace(agents, world.mira.name);
+    await expect(
+      agents
+        .getByRole("main")
+        .getByRole("group", { name: "Working", exact: true })
+        .locator(`li[data-task="${ref}"] [data-part="ran"]`),
+    ).toHaveText(`${CODEX_INSTANCE.label} is working on it in the background.`, {
+      timeout: SLOW_MS,
+    });
+    await agents.close();
 
     await runsOf(page, ref)
       .first()

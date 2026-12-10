@@ -210,8 +210,13 @@ export function AgentsPage() {
       // A task in the Trash is here by its run, which asks: its question shows, and Restore, which
       // changes a task in the Trash, is its way on.
       const asked = removed ? (row.questions?.length ?? 0) > 0 : questionsWaiting(row) > 0;
+      // A run that works with no other agent beside it is named where its end will stand.
+      const going =
+        listed.length === 0 && row.run?.state === "working" && row.run.instance !== undefined
+          ? runLabel({ instance: row.run.instance }, instances)
+          : undefined;
       // A task no agent is on now says how its newest run ended, while that is recent.
-      const idle = listed.length === 0 && !asked && !removed;
+      const idle = listed.length === 0 && !asked && !removed && going === undefined;
       const ran = idle && (row.ran?.at ?? -Infinity) >= clock.now - RAN_MS ? row.ran : undefined;
       if (idle && ran === undefined) return undefined;
       // A run's card has its Stop; an agent in a terminal has none here, so the line says where.
@@ -250,6 +255,11 @@ export function AgentsPage() {
             </div>
           ) : null}
           {listed.length === 0 ? null : <TaskAgents agents={listed} current={agents.current} />}
+          {going === undefined ? null : (
+            <p className={ranCss.ran} data-part="ran" data-tone="working">
+              {t("agents.ran", { how: "working", label: going })}
+            </p>
+          )}
           {ran === undefined ? null : <Ran ran={ran} instances={instances} />}
         </>
       );
