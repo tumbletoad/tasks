@@ -402,6 +402,83 @@ test.describe("[A7.3.12.new-task.e2e.shortcuts] The new task's title reads the q
     await title.fill("Rake the leaves p1");
     await expect(chip(win, "priority")).toHaveText("P1");
   });
+
+  test("choosing the value a field already shows is the person's choice too, kept over a reload", async ({
+    page,
+    world,
+  }) => {
+    const tag = test.info().project.name;
+    await signIn(page, world, `/s/${world.mira.id}/inbox`);
+    await showsSpace(page, world.mira.name);
+    await page.locator('[data-part="top-new"]').click();
+    const win = newWindow(page);
+    const title = win.locator('[data-part="new-title"]');
+    // None chosen before any words: a priority typed later stays text.
+    await choose(win, "priority", "None");
+    await title.fill(`Review P1 incident (${tag}) p2`);
+    await expect(marks(win)).toHaveCount(0);
+    await expect(chip(win, "priority")).toHaveText("No priority");
+    await win.locator('[data-part="new-discard"]').click();
+    await expect(title).toHaveValue("");
+
+    // P1 chosen while the words already say P1: the words stay in the title.
+    await title.fill(`Review P1 incident (${tag})`);
+    await expect(marks(win)).toHaveText(["P1"]);
+    await choose(win, "priority", "P1");
+    await expect(marks(win)).toHaveCount(0);
+    await page.reload();
+    await expect(title).toHaveValue(`Review P1 incident (${tag})`, { timeout: SLOW_MS });
+    await expect(marks(win)).toHaveCount(0);
+    await expect(chip(win, "priority")).toHaveText("P1");
+    await title.press("Enter");
+    await expect(page).toHaveURL(/\?task=/u, { timeout: SLOW_MS });
+    expect(await read(world, refIn(page))).toMatchObject({
+      title: `Review P1 incident (${tag})`,
+      priority: 1,
+    });
+  });
+
+  test("a name read in the title adds its field after the others, which stay where they are", async ({
+    page,
+    world,
+  }) => {
+    await signIn(page, world, `/s/${world.mira.id}/inbox`);
+    await showsSpace(page, world.mira.name);
+    const win = newWindow(page);
+    const title = win.locator('[data-part="new-title"]');
+    const fields = [
+      chip(win, "priority"),
+      chip(win, "effort"),
+      chip(win, "due"),
+      win.locator('[data-part="new-star"]'),
+    ];
+    const boxes = async () => {
+      const all = await Promise.all(
+        [chip(win, "status"), ...fields].map((field) => field.boundingBox()),
+      );
+      return all.map((box) => ({ x: box?.x ?? 0, y: box?.y ?? 0, w: box?.width ?? 0 }));
+    };
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
+      await page.locator('[data-part="top-new"]').click();
+      await title.fill("Ask about the fence paint");
+      const [status, ...before] = await boxes();
+      await title.fill("Ask about the fence paint @Sam");
+      await expect(win.locator('[data-part="new-waiting"]')).toHaveValue("Sam");
+      const [statusNow, ...after] = await boxes();
+      // Each stays on its row; one beside the status moves only by its word, Open to Waiting.
+      const grew = (statusNow?.w ?? 0) - (status?.w ?? 0);
+      after.forEach((box, k) => {
+        const was = before[k] ?? box;
+        expect(box.y, `row at ${String(width)} px`).toBe(was.y);
+        const x = was.y === status?.y ? was.x + grew : was.x;
+        expect(box.x, `place at ${String(width)} px`).toBeCloseTo(x, 0);
+      });
+      await win.locator('[data-part="new-discard"]').click();
+      await page.keyboard.press("Escape");
+      await expect(win).toHaveCount(0);
+    }
+  });
 });
 
 test.describe("[A7.3.12.new-task.e2e.screens] The new task's window in both themes", () => {

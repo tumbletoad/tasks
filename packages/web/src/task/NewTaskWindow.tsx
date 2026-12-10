@@ -307,6 +307,7 @@ export function NewTaskWindow({
               <Chips>
                 <ChipMenu
                   part="status"
+                  everyChoice
                   label={t("fact.status")}
                   value={status}
                   shown={statusName(status, t)}
@@ -316,24 +317,9 @@ export function NewTaskWindow({
                     choose("waiting", { status: next });
                   }}
                 />
-                {status === "waiting" ? (
-                  <span className={chipClass.field}>
-                    <PersonIcon />
-                    <input
-                      data-part="new-waiting"
-                      aria-label={t("fact.waitingOn")}
-                      placeholder={t("fact.waitingPlaceholder")}
-                      value={shown.waiting_on ?? ""}
-                      maxLength={USER_LIMITS.waitingOn}
-                      dir="auto"
-                      onChange={(event) => {
-                        choose("waiting", { status: "waiting", waiting_on: event.target.value });
-                      }}
-                    />
-                  </span>
-                ) : null}
                 <ChipMenu
                   part="priority"
+                  everyChoice
                   label={t("fact.priority")}
                   value={priorities.value}
                   shown={priorities.shown}
@@ -347,6 +333,7 @@ export function NewTaskWindow({
                 />
                 <ChipMenu
                   part="effort"
+                  everyChoice
                   label={t("fact.effort")}
                   value={shown.effort ?? NONE}
                   shown={shown.effort ?? t("fact.noEffort")}
@@ -397,6 +384,23 @@ export function NewTaskWindow({
                   <StarIcon />
                   <span>{t(shown.focus === true ? "capture.star" : "new.notStarred")}</span>
                 </button>
+                {/* Last, so the fields before it stay where they are when a name in the title adds it. */}
+                {status === "waiting" ? (
+                  <span className={chipClass.field}>
+                    <PersonIcon />
+                    <input
+                      data-part="new-waiting"
+                      aria-label={t("fact.waitingOn")}
+                      placeholder={t("fact.waitingPlaceholder")}
+                      value={shown.waiting_on ?? ""}
+                      maxLength={USER_LIMITS.waitingOn}
+                      dir="auto"
+                      onChange={(event) => {
+                        choose("waiting", { status: "waiting", waiting_on: event.target.value });
+                      }}
+                    />
+                  </span>
+                ) : null}
               </Chips>
             </div>
           </>
