@@ -34,8 +34,8 @@ lists only what is built; each section ends with its limits.
 - A file attached to a note or to a run's request, or a picture placed in a description or a page,
   is at most 25 MB. It stays in the space as long as the space does, also after its note is taken
   back or its text no longer names it: that frees no room.
-- A file added to a note, a run's request or a text you write that is never sent is removed after
-  a week. The box, or the note waiting above it, then names it and asks you to attach it again, and
+- A file added to a note or a run's request that is never sent, or a picture added to a text that
+  is never saved, is removed after a week. The box, or the note waiting above it, then names it and asks you to attach it again, and
   keeps your words. A file still uploading when the page reloads is asked for the same way.
 - A text you write saves once the pictures it names are uploaded. A picture's reference copied from
   a text not yet saved into another text stays there as its name.
