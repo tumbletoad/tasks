@@ -1141,34 +1141,24 @@
   overflow-wrap: anywhere;
 }
 
-/* A Library's sources and links: one line each that wraps on a narrow screen, its act at the end. */
-.known {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
+/* A Library's sources and links in the pages' columns (.row): the title takes the room of a page's
+   brief, and the acts stand in the place of who and when while the row is pointed at or holds the
+   focus. Without a pointer to point with they follow who and when; narrow, they end its line. */
 .knownRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 10px;
-  row-gap: 2px;
-  min-width: 0;
-  margin-inline-start: -8px;
-  padding: 4px 8px;
-  border-radius: 8px;
+  grid-template-areas: "ref title title meta";
 }
 
-.knownRow:hover {
-  background: var(--k-hover);
+.knownTitle {
+  display: flex;
+  grid-area: title;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
 }
 
 .knownIcon {
   display: inline-grid;
+  flex: none;
   align-self: center;
   color: var(--k-muted);
 }
@@ -1178,16 +1168,79 @@
   height: 16px;
 }
 
-.knownTitle {
+.knownName {
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow: hidden;
   font-weight: 500;
   color: inherit;
   text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.knownTitle:is(a):hover {
+.knownName:is(a):hover {
   text-decoration: underline;
+}
+
+/* A long sender's or project's name gives way to the title. */
+.knownRow > .meta {
+  justify-self: end;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.knownActs {
+  display: inline-flex;
+  grid-area: meta;
+  align-self: center;
+  justify-self: end;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity var(--k-quick) var(--k-quick-ease);
+}
+
+/* Faded, not hidden: Tab still reaches them, both ways, and shows them as it does. */
+.knownRow:is(:hover, :has(:focus-visible), :has([aria-expanded="true"])) > .knownActs {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  @container (min-width: 600px) {
+    .knownRow:is(:hover, :has(:focus-visible), :has([aria-expanded="true"])):has(> .knownActs)
+      > .meta {
+      visibility: hidden;
+    }
+  }
+}
+
+@media (hover: none) {
+  .knownRow {
+    grid-template-columns: 4.5rem minmax(8rem, 15rem) minmax(0, 1fr) auto auto;
+    grid-template-areas: "ref title title meta acts";
+  }
+
+  .knownActs {
+    grid-area: acts;
+    opacity: 1;
+  }
+}
+
+@container (max-width: 599px) {
+  .knownRow {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "ref title"
+      "meta meta";
+  }
+
+  .knownRow > .meta {
+    justify-self: start;
+  }
+
+  .knownActs {
+    grid-area: meta;
+  }
 }
 
 .knownAct {
@@ -1195,7 +1248,6 @@
   place-items: center;
   min-width: 24px;
   height: 24px;
-  margin-inline-start: auto;
   padding: 0 6px;
   border: 0;
   border-radius: 6px;
@@ -1206,29 +1258,12 @@
   cursor: pointer;
 }
 
-.knownActs {
-  display: inline-flex;
-  gap: 2px;
-  margin-inline-start: auto;
-}
-
-.knownActs > .knownAct {
-  margin-inline-start: 0;
-}
-
 .knownAct:hover {
-  background: var(--k-hover);
+  background: var(--k-line);
   color: var(--k-text);
 }
 
 .knownAct svg {
   width: 16px;
   height: 16px;
-}
-
-/* A long sender or project name wraps on a narrow screen rather than pushing the line wider. */
-.knownRow > .meta {
-  min-width: 0;
-  white-space: normal;
-  overflow-wrap: anywhere;
 }

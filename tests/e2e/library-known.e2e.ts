@@ -228,6 +228,75 @@ test.describe("[A5.library.e2e.known] a Library's sources and links on a tree sp
     await expect(sources(page).last()).toContainText("Fixture note source 0");
     await expect(older).toHaveCount(0);
   });
+
+  test("a source stands in the pages' columns, and Move and the bin take the place of who and when while it is pointed at or reached by Tab", async ({
+    page,
+    known: world,
+  }) => {
+    const here = await fresh(world, "N");
+    await agent(world, {
+      action: "create",
+      on: here,
+      title: "Fixture grout colours",
+      brief: "Fixture which grout goes with which tile",
+      body: "Fixture grey.",
+    });
+    const filed = await agent(world, {
+      action: "create",
+      on: here,
+      source: {
+        kind: "doc",
+        title: "Fixture grout data sheet",
+        url: "https://example.com/grout.pdf",
+        who: "Fixture supplier",
+      },
+    });
+    await open(page, world, here);
+    const pageRow = page.locator('[data-part="own-pages"] [data-part="page-row"]');
+    const row = sources(page).filter({ hasText: filed.target });
+    await expect(row).toBeVisible({ timeout: SLOW_MS });
+    await expect(pageRow).toBeVisible();
+    await page.mouse.move(0, 0);
+
+    // Its reference and its title start where a page's do; who sent it ends where who changed a
+    // page does.
+    const box = async (part: ReturnType<Page["locator"]>) => {
+      const found = await part.boundingBox();
+      if (found === null) throw new Error("not on screen");
+      return found;
+    };
+    const cells = (line: ReturnType<Page["locator"]>) => line.locator(":scope > span");
+    const meta = row.getByText("Fixture supplier");
+    for (const n of [0, 1]) {
+      expect((await box(cells(row).nth(n))).x).toBeCloseTo((await box(cells(pageRow).nth(n))).x, 0);
+    }
+    const end = (b: { x: number; width: number }) => b.x + b.width;
+    expect(end(await box(meta))).toBeCloseTo(end(await box(cells(pageRow).last())), 0);
+
+    // At rest only who and when; pointed at, the acts in their place.
+    const move = row.getByRole("button", { name: "Move Fixture grout data sheet to" });
+    const bin = row.getByRole("button", { name: "Remove Fixture grout data sheet" });
+    const shown = (part: ReturnType<Page["locator"]>) =>
+      part.evaluate((el) => {
+        const style = getComputedStyle(el.parentElement ?? el);
+        return style.opacity === "1" && style.visibility === "visible";
+      });
+    await expect.poll(() => shown(move)).toBe(false);
+    await expect(meta).toBeVisible();
+    await row.hover();
+    await expect.poll(() => shown(move)).toBe(true);
+    await expect(meta).toBeHidden();
+    await page.mouse.move(0, 0);
+    await expect.poll(() => shown(move)).toBe(false);
+
+    // By keyboard as a page's row is reached: Tab from its title to Move, then the bin.
+    await row.getByRole("link", { name: "Fixture grout data sheet" }).focus();
+    await page.keyboard.press("Tab");
+    await expect(move).toBeFocused();
+    await expect.poll(() => shown(move)).toBe(true);
+    await page.keyboard.press("Tab");
+    await expect(bin).toBeFocused();
+  });
 });
 
 /** A project of its own at the top, for a test whose lists no other test may meet. */
