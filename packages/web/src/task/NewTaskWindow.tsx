@@ -472,6 +472,10 @@ export function NewTaskWindow({
                   data-part="new-star"
                   aria-label={t("row.star")}
                   aria-pressed={shown.focus === true}
+                  data-tip={t("fact.tip", {
+                    label: t("row.star"),
+                    value: t(shown.focus === true ? "capture.star" : "new.notStarred"),
+                  })}
                   onClick={() => {
                     choose("star", { focus: shown.focus === true ? undefined : true });
                   }}
