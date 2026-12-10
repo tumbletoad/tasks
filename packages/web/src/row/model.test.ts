@@ -288,7 +288,7 @@ describe("[A5.3.6.web.render-row] renderRow, one case per view", () => {
     expect(r.prefix).toEqual({ text: "Lumen Health" });
   });
 
-  test("Inbox and Review: the view's move out of it is a visible button on the row", () => {
+  test("Inbox, New and Review: a row's move out of its list is a visible button, wherever that list shows it", () => {
     const capture = task({ title: "Call the plumber", inbox: true });
     const exit = renderRow(row(capture), ctx("inbox", "flat")).move;
     expect([exit?.kind, say(exit?.text)]).toEqual(["triage", "Move to Open"]);
@@ -298,7 +298,14 @@ describe("[A5.3.6.web.render-row] renderRow, one case per view", () => {
     const docs = task({ title: "Check the docs", status: "review" });
     const back = renderRow(row(docs, LUMEN), ctx("review", "flat")).move;
     expect([back?.kind, say(back?.text)]).toEqual(["reopen", "Back to open"]);
+    // The Inbox shows New and Review: each row keeps its own move there.
+    expect(renderRow(row(capture), ctx("new", "flat")).move?.kind).toBe("triage");
+    expect(renderRow(row(docs, LUMEN), ctx("inbox", "flat")).move?.kind).toBe("reopen");
+    // A new task in Review is sorted first.
+    const newDraft = task({ title: "Draft", inbox: true, status: "review" });
+    expect(renderRow(row(newDraft), ctx("inbox", "flat")).move?.kind).toBe("triage");
     // Elsewhere, and on a finished task, no such button.
+    expect(renderRow(row(docs, LUMEN), ctx("all", "area")).move).toBeUndefined();
     expect(renderRow(row(docs, LUMEN), ctx("area", "project")).move).toBeUndefined();
     expect(renderRow(row(capture), ctx("today", "flat")).move).toBeUndefined();
     const done = task({ title: "Done", inbox: true, lifecycle: "completed" });

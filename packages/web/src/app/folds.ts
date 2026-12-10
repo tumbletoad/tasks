@@ -1,8 +1,9 @@
-// Which projects of a space the person folded or opened in the side menu, kept for this browser on
-// this computer: a reload and a new tab show them as they were left. The first two levels start
-// open and the deeper ones folded, so what is kept is each project the person turned the other way.
-// Another tab's fold does not move this tab's entries: only the person's own click here folds or
-// unfolds. The menus of one tab (the side menu and the narrow drawer) show the same folds.
+// Which projects of a space the person folded or opened in the side menu, and whether More is open,
+// kept for this browser on this computer: a reload and a new tab show them as they were left. The
+// first two levels start open and the deeper ones folded, so what is kept is each project the person
+// turned the other way; More starts closed. Another tab's fold does not move this tab's entries:
+// only the person's own action here folds or unfolds. The menus of one tab (the side menu and the
+// narrow drawer) show the same folds.
 import { useCallback, useSyncExternalStore } from "react";
 import { browserKept, type Kept } from "../kept.ts";
 
@@ -91,3 +92,36 @@ export function useFolds(space: string): {
   );
   return { folded, toggle };
 }
+
+const MORE = "menu.more";
+
+/** Whether More is open in this tab, per store: read once, then moved by this tab only. */
+const moreShown = new WeakMap<Kept, boolean>();
+
+/** Whether More shows its lists. */
+export function moreOpen(kept: Kept = browserKept): boolean {
+  let open = moreShown.get(kept);
+  if (open === undefined) {
+    open = kept.read(MORE) === "open";
+    moreShown.set(kept, open);
+  }
+  return open;
+}
+
+/** Opens or closes More, and keeps it so. */
+export function keepMore(open: boolean, kept: Kept = browserKept): void {
+  if (moreOpen(kept) === open) return;
+  moreShown.set(kept, open);
+  kept.keep(MORE, open ? "open" : undefined);
+  for (const listener of listeners) listener();
+}
+
+/** Whether More is open, and a way to open or close it. */
+export function useMore(): readonly [boolean, (open: boolean) => void] {
+  const open = useSyncExternalStore(subscribe, () => moreOpen());
+  return [open, setMore];
+}
+
+const setMore = (open: boolean): void => {
+  keepMore(open);
+};

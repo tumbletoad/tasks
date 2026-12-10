@@ -55,6 +55,8 @@
   "nav.today": "Today",
   "nav.inbox": "Inbox",
   "nav.open": "Open",
+  "nav.all": "All",
+  "nav.new": "New",
   "nav.waiting": "Waiting",
   "nav.review": "Review",
   "nav.backlog": "Backlog",
@@ -73,6 +75,8 @@
   "nav.fold": "Fold {area}",
   "nav.unfold": "Unfold {area}",
   "nav.archived": "Archived",
+  "nav.more": "More",
+  "nav.moreMoved": "More, {count, plural, one {# task} other {# tasks}} moved to the Trash by agents since you last looked",
 
   "space.switch": "Space {name}. Switch space",
   "space.notYet": "This space cannot do this yet.",
@@ -199,12 +203,13 @@
   "today.numberNameSub": "{label}: {value}, {sub}",
   "view.noProject": "This project is not in the space.",
 
-  "group.inbox": "Inbox",
   "group.nobody": "No one named",
   "group.checkedOff": "Checked off",
 
   "view.empty.inbox": "Inbox is empty.",
   "view.empty.first": "Nothing here yet. Write your first task in New task above and press Enter: a few words are enough.",
+  "view.empty.all": "Nothing left to do.",
+  "view.empty.new": "Nothing new to sort.",
   "view.empty.open": "Nothing open.",
   "view.empty.waiting": "Nothing waiting.",
   "view.empty.review": "Nothing to review.",
