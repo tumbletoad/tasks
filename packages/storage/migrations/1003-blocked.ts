@@ -28,8 +28,13 @@ const rowRenamed = (value: string): string => {
 const statusRenamed = (value: string): string =>
   `CASE WHEN ${value} = '"waiting"' THEN '"blocked"' ELSE ${value} END`;
 
-/** The statuses as a stored `tasks.statuses` and its change rows hold them. */
+/**
+ * The statuses of a stored `tasks.statuses`: in its row a JSON list, in its change rows that list's
+ * text inside a JSON string, where each quote stands escaped.
+ */
 const listRenamed = (value: string): string => `replace(${value}, '"waiting"', '"blocked"')`;
+const listTextRenamed = (value: string): string =>
+  `replace(${value}, '\\"waiting\\"', '\\"blocked\\"')`;
 
 function up(conn: Connection): void {
   conn.exec("ALTER TABLE tasks RENAME COLUMN waiting_on TO blocked_on");
@@ -48,7 +53,7 @@ function up(conn: Connection): void {
   );
   conn.exec(`UPDATE preferences SET value = ${listRenamed("value")} WHERE key = 'tasks.statuses'`);
   conn.exec(
-    `UPDATE changes SET before = ${listRenamed("before")}, after = ${listRenamed("after")} ` +
+    `UPDATE changes SET before = ${listTextRenamed("before")}, after = ${listTextRenamed("after")} ` +
       "WHERE entity = 'preferences' AND entity_id = 'tasks.statuses'",
   );
 }
@@ -65,11 +70,14 @@ function verify(conn: Connection): void {
   const left = conn
     .prepare(
       "SELECT (SELECT count(*) FROM tasks WHERE status = 'waiting' " +
-        "OR json_type(fv, '$.waiting_on') IS NOT NULL) + " +
+        "OR json_type(fv, '$.waiting_on') IS NOT NULL OR json_type(fp, '$.waiting_on') IS NOT NULL) + " +
         "(SELECT count(*) FROM changes WHERE entity = 'tasks' AND (field = 'waiting_on' " +
         `OR (field = 'status' AND '"waiting"' IN (before, after)) ` +
         "OR (field IS NULL AND (json_extract(after, '$.status') = 'waiting' " +
-        "OR json_type(after, '$.waiting_on') IS NOT NULL)))) AS n",
+        "OR json_type(after, '$.waiting_on') IS NOT NULL)))) + " +
+        `(SELECT count(*) FROM preferences WHERE key = 'tasks.statuses' AND instr(value, '"waiting"')) + ` +
+        "(SELECT count(*) FROM changes WHERE entity = 'preferences' AND entity_id = 'tasks.statuses' " +
+        `AND (instr(before, '\\"waiting\\"') OR instr(after, '\\"waiting\\"'))) AS n`,
     )
     .get<{ n: number }>()?.n;
   if (left !== 0) throw new StorageError("SPACE_INVALID", "A task keeps the status waiting");
@@ -88,6 +96,7 @@ export const BLOCKED_STEP: SchemaStep = {
   tables: ATTACHMENTS_STEP.tables,
   up,
   verify,
+  renamesStatuses: { waiting: "blocked" },
 };
 
 /** The user_version of a space at this step. */
