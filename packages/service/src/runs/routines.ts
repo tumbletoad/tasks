@@ -8,14 +8,13 @@ import {
   RUN_LIMITS,
   routineChoiceOf,
   type RoutineChoice,
-  type RunAdapterId,
   type RunLimits,
   type RunModel,
 } from "@ttasks/contracts/runs";
 import { claimRequestId, formatTaskRef, type Row } from "@ttasks/storage";
 import type { ServedSpace } from "../ops/index.ts";
 import { runBriefHash, type RunAgents } from "./agent.ts";
-import { ADAPTER_OPTIONS, runAdapter, runsWith } from "./drivers.ts";
+import { runAdapter, runsWith } from "./drivers.ts";
 
 const SQL = {
   prefix: "SELECT ref_prefix FROM space WHERE one = 1",
@@ -43,25 +42,46 @@ export interface RoutineLook {
 }
 
 /**
- * What a run of an agent's routine asks of its agent: the routine's choice, less what the agent
- * cannot take. A model the agent's known list no longer has goes with its effort and options, so
- * the run takes the app's default rather than failing each time; while the list is not known, the
- * model is asked as chosen. An option the agent's app has not is left out.
+ * What a run of an agent's routine asks of its agent, for its scheduled time, Run now and a run the
+ * person starts with words: the routine's choice, each part the person names for this run (`asked`)
+ * in that one part's place. Of the routine's choice, what the routine's window shows goes on: a
+ * model the agent's known list no longer has goes with its effort and options, so the run takes
+ * the app's default rather than failing each time; an effort or an option the model's entry does
+ * not offer goes; while the list is not known, the model and its effort are asked as chosen. What
+ * the person names is asked as named.
  */
 export function routineRun(
   choice: RoutineChoice | undefined,
-  adapter: RunAdapterId,
+  asked: RoutineChoice,
   models: readonly RunModel[] | undefined,
 ): RoutineChoice {
-  const { model, effort, options, permission } = choice ?? {};
-  const gone = model !== undefined && models !== undefined && !models.some((m) => m.id === model);
-  const kept = Object.entries(options ?? {}).filter(([o]) =>
-    (ADAPTER_OPTIONS[adapter] as readonly string[]).includes(o),
-  );
+  const entry = (id: string | undefined) =>
+    id === undefined ? undefined : models?.find((m) => m.id === id);
+  const saved = choice ?? {};
+  const gone =
+    saved.model !== undefined && models !== undefined && entry(saved.model) === undefined;
+  const model = asked.model ?? (gone ? undefined : saved.model);
+  const offered = entry(model);
+  const effort =
+    asked.effort ??
+    (gone ||
+    saved.effort === undefined ||
+    (offered !== undefined && offered.efforts?.includes(saved.effort) !== true)
+      ? undefined
+      : saved.effort);
+  const options = {
+    ...Object.fromEntries(
+      Object.entries(gone ? {} : (saved.options ?? {})).filter(([o]) =>
+        Object.hasOwn(offered?.options ?? {}, o),
+      ),
+    ),
+    ...asked.options,
+  };
+  const permission = asked.permission ?? saved.permission;
   return {
-    ...(model === undefined || gone ? {} : { model }),
-    ...(effort === undefined || gone ? {} : { effort }),
-    ...(kept.length === 0 || gone ? {} : { options: Object.fromEntries(kept) }),
+    ...(model === undefined ? {} : { model }),
+    ...(effort === undefined ? {} : { effort }),
+    ...(Object.keys(options).length === 0 ? {} : { options }),
     ...(permission === undefined ? {} : { permission }),
   };
 }
@@ -94,7 +114,7 @@ export async function claimRoutines(served: ServedSpace, look: RoutineLook): Pro
     // Just after a start, the first ask of the models decides whether the model chosen is still
     // offered: a time missed overnight would otherwise ask for a model gone since, and fail.
     if (choice?.model !== undefined && models === undefined && look.asking(instance.id)) continue;
-    const { permission, ...asks } = routineRun(choice, adapter, models);
+    const { permission, ...asks } = routineRun(choice, {}, models);
     const result = await writer.submit({
       space_id: space,
       request_id: claimRequestId(id, Number(row["due_at"]), Number(row["attempts"]) + 1),

@@ -227,17 +227,6 @@ async function routineAgent(
 }
 
 /**
- * Whether `asked` names nothing a run starts with but, at most, the routine's own agent: its run
- * then starts with the routine's choice, as its scheduled runs do.
- */
-const asksOwn = (asked: RunRequest, instance: string): boolean =>
-  (asked.instance === undefined || asked.instance === instance) &&
-  asked.model === undefined &&
-  asked.effort === undefined &&
-  asked.options === undefined &&
-  asked.permission === undefined;
-
-/**
  * Whether `asked` asks for the run `run` was queued for: its task, its words, and its agent when one
  * was named. A task asked for that cannot be read is the same only when the run's own task cannot be
  * read either (deleted since); else it is another task, refused as not found.
@@ -261,15 +250,22 @@ async function sameAsked(
   const named = (file: { sha256: string; name: string }) => `${file.sha256} ${file.name}`;
   const sent = JSON.stringify((asked.uploads ?? []).map(named));
   if (JSON.stringify(files.map(named)) !== sent) return false;
-  // A routine's run that asked for nothing took the routine's choice, whatever it was.
-  if (routine === undefined || !asksOwn(asked, routine.instance)) {
-    if (run.model !== asked.model || run.effort !== asked.effort) return false;
-    if (run.permission !== (asked.permission ?? DEFAULT_RUN_PERMISSION)) return false;
-    // An option the model did not offer was not stored: the stored ones are as asked.
-    const stored = run.options ?? {};
-    if (RUN_OPTIONS.some((o) => stored[o] !== undefined && stored[o] !== asked.options?.[o])) {
-      return false;
-    }
+  // A routine's run took the routine's choice for each part the person did not name.
+  const free = (part: unknown) => routine !== undefined && part === undefined;
+  if (!free(asked.model) && run.model !== asked.model) return false;
+  if (!free(asked.effort) && run.effort !== asked.effort) return false;
+  if (!free(asked.permission) && run.permission !== (asked.permission ?? DEFAULT_RUN_PERMISSION)) {
+    return false;
+  }
+  // An option the model did not offer was not stored: the stored ones are as asked.
+  const stored = run.options ?? {};
+  if (
+    RUN_OPTIONS.some(
+      (o) =>
+        !free(asked.options?.[o]) && stored[o] !== undefined && stored[o] !== asked.options?.[o],
+    )
+  ) {
+    return false;
   }
   if (run.task === asked.task) return true;
   try {
@@ -661,21 +657,32 @@ export class RunService {
             );
     }
     const adapter = runAdapter(instance);
-    const wanted =
-      routine !== undefined && asksOwn(asked, routine.instance)
-        ? routineRun(routine.choice, adapter, this.models(instance.id))
-        : asked;
     const cannot = RUN_OPTIONS.find(
-      (o) => wanted.options?.[o] !== undefined && !ADAPTER_OPTIONS[adapter].includes(o),
+      (o) => asked.options?.[o] !== undefined && !ADAPTER_OPTIONS[adapter].includes(o),
     );
     if (cannot !== undefined) {
       throw refusal("option", `A run of ${instance.label} cannot use ${cannot}.`);
     }
+    const models = this.models(instance.id);
+    // A routine's run starts with its choice; on another agent only its access holds, since a
+    // model names one app's.
+    const wanted =
+      routine === undefined
+        ? asked
+        : routineRun(
+            instance.id === routine.instance
+              ? routine.choice
+              : {
+                  ...(routine.choice?.permission === undefined
+                    ? {}
+                    : { permission: routine.choice.permission }),
+                },
+            asked,
+            models,
+          );
     // An option the model's known list does not offer goes, as the page drops it.
     const listed =
-      wanted.model === undefined
-        ? undefined
-        : this.models(instance.id)?.find((m) => m.id === wanted.model);
+      wanted.model === undefined ? undefined : models?.find((m) => m.id === wanted.model);
     const options = Object.fromEntries(
       Object.entries(wanted.options ?? {}).filter(
         ([o]) => listed === undefined || Object.hasOwn(listed.options ?? {}, o),

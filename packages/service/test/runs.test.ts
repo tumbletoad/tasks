@@ -1031,7 +1031,7 @@ describe("[A1.5.attachments.run] a run's request brings the person's files into 
 });
 
 describe("[A4.3.11.9.run.routine-choice] an agent's routine's runs start with the person's choice", () => {
-  test("Run now takes the routine's model and access, a change since, and none as the app's default; a run that names its own keeps it", async () => {
+  test("Run now takes the routine's model and access, a change since, and none as the app's default; a run that names a part keeps the rest of the routine's", async () => {
     const { home, spaceId } = await setUp("runs-routine-choice");
     const service = await start(home, { groups: fakeBoxes().groups });
     let n = 0;
@@ -1080,6 +1080,15 @@ describe("[A4.3.11.9.run.routine-choice] an agent's routine's runs start with th
     expect((await runNow("routine-choice-run-000001")).id).toBe(first.id);
     await service.runs.stop(spaceId, first.id);
 
+    // A run that names only its model stays read-only, and keeps the routine's effort.
+    const named = await runNow("routine-choice-run-000003", { model: "model-other" });
+    expect(ran(named)).toEqual({ model: "model-other", effort: "low", permission: "read-only" });
+    await service.runs.stop(spaceId, named.id);
+    // A run that names only its access keeps the routine's model.
+    const access = await runNow("routine-choice-run-000005", { permission: "auto-edit" });
+    expect(ran(access)).toEqual({ model: "model-small", effort: "low", permission: "auto-edit" });
+    await service.runs.stop(spaceId, access.id);
+
     await person("routine.manage", {
       action: "change",
       routine: task,
@@ -1093,15 +1102,6 @@ describe("[A4.3.11.9.run.routine-choice] an agent's routine's runs start with th
     });
     await service.runs.stop(spaceId, changed.id);
 
-    // A run that names its own model runs on it, with the access it names.
-    const named = await runNow("routine-choice-run-000003", { model: "model-other" });
-    expect(ran(named)).toEqual({
-      model: "model-other",
-      effort: undefined,
-      permission: "full-access",
-    });
-    await service.runs.stop(spaceId, named.id);
-
     await person("routine.manage", { action: "change", routine: task, choice: {} });
     expect(ran(await runNow("routine-choice-run-000004"))).toEqual({
       model: undefined,
@@ -1110,7 +1110,7 @@ describe("[A4.3.11.9.run.routine-choice] an agent's routine's runs start with th
     });
   }, 120_000);
 
-  test("its claim asks for the choice, less a model its agent no longer lists; a routine without one runs as before", async () => {
+  test("its claim asks for the choice as the routine's window shows it: less a model, effort or option its agent no longer offers; a routine without one runs as before", async () => {
     const claims: { input: { run: Record<string, unknown> } }[] = [];
     const routines: Record<string, unknown>[] = [];
     const served = {
@@ -1171,16 +1171,29 @@ describe("[A4.3.11.9.run.routine-choice] an agent's routine's runs start with th
     expect(claims).toEqual([]);
     // A routine without a model does not wait for it.
     expect((await asked(JSON.stringify({ permission: "read-only" }))).permission).toBe("read-only");
-    // An app that could not say: the model is asked as chosen.
+    // An app that could not say: the model is asked as chosen, with no option it cannot show.
     asking = false;
+    expect(await asked(small)).toEqual({
+      model: "model-small",
+      effort: "low",
+      options: undefined,
+      permission: "auto-edit",
+    });
+    listed = [{ id: "model-small", name: "Small", efforts: ["low"], options: { fast: false } }];
     expect(await asked(small)).toEqual({
       model: "model-small",
       effort: "low",
       options: { fast: true },
       permission: "auto-edit",
     });
-    listed = [{ id: "model-small", name: "Small", efforts: ["low"], options: { fast: false } }];
-    expect((await asked(small)).model).toBe("model-small");
+    // The model stays, but no longer offers that effort or Fast: both go.
+    listed = [{ id: "model-small", name: "Small", efforts: ["high"] }];
+    expect(await asked(small)).toEqual({
+      model: "model-small",
+      effort: undefined,
+      options: undefined,
+      permission: "auto-edit",
+    });
     // A model its agent no longer lists: the app's default, with the access chosen.
     listed = [{ id: "model-large", name: "Large" }];
     expect(await asked(small)).toEqual({
