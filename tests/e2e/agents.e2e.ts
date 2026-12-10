@@ -259,7 +259,8 @@ test.describe("[A5.agents.e2e.usage] Plan usage opens from the side menu's foot 
       const side = page.getByRole("navigation", { name: "Views and projects" });
       await side.getByRole("button", { name: "Plan usage" }).click();
       const window = page.getByRole("dialog", { name: "Plan usage" });
-      await expect(window.getByRole("heading", { name: "Plan usage" })).toBeVisible();
+      // Its name stands where a path would, as Settings' does.
+      await expect(window.locator('[data-part="window-path"]')).toHaveText("Plan usage");
       await expect(window.locator('[data-part="account"]')).toHaveCount(7, { timeout: SLOW_MS });
       await expect(usageStatus(page)).toHaveCount(0);
       await eachTheme(world, async (theme) => {
