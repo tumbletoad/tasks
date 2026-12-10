@@ -809,6 +809,23 @@ test.describe("[A7.3.12.m5-12.e2e.settings] A second visit in Settings: removing
     await expect(toggle(page, toolsFor("Codex"))).toBeChecked();
     await expect(changes(page)).toHaveCount(0);
 
+    // After an upgrade, entries an older build wrote: each is written again by one Apply.
+    fresh.outdate();
+    await page.reload();
+    await expect(appsHeading(page)).toBeVisible();
+    await expect(toggle(page, toolsFor("Claude Code"))).toBeChecked();
+    await expect(toggle(page, toolsFor("Codex"))).toBeChecked();
+    await expect(page.getByText(`An older ${PRODUCT_NAME} wrote its entry`)).toHaveCount(2);
+    await expect(changes(page)).toBeVisible();
+    await picture(page, "settings-apps-older-1440.png");
+    await page.getByRole("button", { name: "Apply" }).click();
+    await expect(appsStatus(page)).toContainText("Done.");
+    expect(fresh.claudeEntry()).toMatchObject({
+      args: ["mcp", "--instance", "claude", "--app", "claude-code"],
+    });
+    expect(fresh.codexConfig()).not.toContain("--space");
+    await expect(changes(page)).toHaveCount(0);
+
     // Removing: one switch, then Apply.
     await flip(page, toolsFor("Codex"), false);
     await expect(changes(page)).toContainText(`Codex no longer has the ${PRODUCT_NAME} tools`);

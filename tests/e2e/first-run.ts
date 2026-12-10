@@ -70,6 +70,11 @@ export interface FreshWorld {
   writeCodex(text: string): void;
   /** Setup's record of the agent homes is damaged; the call gives back how to put it back. */
   damageRecord(): () => void;
+  /**
+   * The entries setup wrote become ones an older build wrote: Claude Code's and Codex's name a
+   * space, in their files and in setup's record, as before the space left the entry.
+   */
+  outdate(): void;
   /** An empty `.codex-backup` beside the Codex home, found by its name alone; the call takes it away. */
   backupFolder(): () => void;
   /** Codex's settings file made one setup cannot replace; the call undoes it. */
@@ -203,6 +208,23 @@ export async function startFresh(ui: string): Promise<FreshWorld> {
         return () => {
           writeFileSync(file, kept);
         };
+      },
+      outdate: () => {
+        const old = "sp_00000000000000000000000000";
+        const claude = join(agentHome, ".claude.json");
+        const doc = JSON.parse(read(claude)) as {
+          mcpServers: Record<string, { args: string[] }>;
+        };
+        doc.mcpServers["ttasks"]?.args.splice(1, 0, "--space", old);
+        writeFileSync(claude, JSON.stringify(doc, null, 2));
+        const codex = join(agentHome, ".codex", "config.toml");
+        writeFileSync(codex, read(codex).replace(/(args = \["mcp", )/u, `$1"--space", "${old}", `));
+        const file = join(stateOf(home), "setup", "agents.json");
+        const record = JSON.parse(readFileSync(file, "utf8")) as {
+          homes: { entry: { args: string[] } }[];
+        };
+        for (const h of record.homes) h.entry.args.splice(1, 0, "--space", old);
+        writeFileSync(file, JSON.stringify(record));
       },
       backupFolder: () => {
         const folder = join(agentHome, ".codex-backup");
