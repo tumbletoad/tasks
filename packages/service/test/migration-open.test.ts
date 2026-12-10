@@ -62,8 +62,8 @@ afterEach(async () => {
 /** The machine of every service here: the fixture writer's (writeCommits), so it may write. */
 const MACHINE = FIXTURE_MACHINE.id;
 
-/** What a failed migration's message ends with: how it is tried again. */
-const TRIED_AGAIN = `It is tried again after an update, or now with: ${RETRY_MIGRATION}`;
+/** What a recorded failure's words end with: when it is tried again, and how to try it now. */
+const TRIED_AGAIN = `It is tried again after an update. To try the upgrade again now: ${RETRY_MIGRATION}.`;
 
 /** A temporary root, a home whose machine.json names MACHINE, and a folder for spaces. */
 function setUp(label: string): { home: string; spaces: string } {
@@ -208,12 +208,12 @@ const events = (home: string, ev: string) => readLog(home).filter((e) => e["ev"]
 /** The view of a space whose migration this open tried, and which failed (a failing 1.4). */
 const failedNow = (id: Id<"sp">, backup: string) => ({
   entry: 0,
-  state: "read_only",
+  state: "unavailable",
   reason: "migration_failed",
   code: "MIGRATION_FAILED",
   message:
-    "Migration to 1.4 failed (STORAGE_SQL). Your data is unchanged. The space stays at 1.3. " +
-    `Backup: ${backup}. ${TRIED_AGAIN}`,
+    "This space waits for its upgrade: the upgrade failed (STORAGE_SQL) and was undone, so " +
+    `nothing in it changed. The backup from just before it is ${backup}. ${TRIED_AGAIN}`,
   migration_backup: backup,
   id,
 });
@@ -221,12 +221,12 @@ const failedNow = (id: Id<"sp">, backup: string) => ({
 /** The view of a space whose migration failed before with this build on this state. */
 const notTried = (id: Id<"sp">, backup: string) => ({
   entry: 0,
-  state: "read_only",
+  state: "unavailable",
   reason: "migration_failed",
   code: "MIGRATION_FAILED",
   message:
-    "Migration to 1.4 failed with this version (MIGRATION_FAILED) and was not tried again. " +
-    `Your data is unchanged. The space stays at 1.3. Backup: ${backup}. ${TRIED_AGAIN}`,
+    "This space waits for its upgrade: it failed with this version before (MIGRATION_FAILED), " +
+    `so it was not tried again. The backup from just before it is ${backup}. ${TRIED_AGAIN}`,
   migration_backup: backup,
   id,
 });
@@ -271,7 +271,7 @@ describe("[A2.3.1.hub.failed-migration] a failed migration is not tried again by
       await stop(service);
       const after = written(home, space.folder, id);
 
-      // Opens 2 to 10, each a start of the service: served read-only with what happened, nothing
+      // Opens 2 to 10, each a start of the service: not open, with what happened, nothing
       // opened for writing, backed up or written; the record survives each restart.
       for (let open = 2; open <= 10; open += 1) {
         service = await start(home, space.folder, failing);
@@ -282,12 +282,12 @@ describe("[A2.3.1.hub.failed-migration] a failed migration is not tried again by
       expect(barrierBackups(home, space)).toEqual([backup]);
       expect(digestSpace(await checkedDriver(), space.folder)).toBe(fixture);
       // One attempt, nine opens it held back, and the message never in the log.
-      expect(events(home, "space.read_only").map((e) => [e["code"], e["tried"]])).toEqual([
+      expect(events(home, "space.unavailable").map((e) => [e["code"], e["tried"]])).toEqual([
         ["MIGRATION_FAILED", true],
         ...Array.from({ length: 9 }, () => ["MIGRATION_FAILED", false]),
       ]);
       expect(events(home, "space.open")).toEqual([]);
-      expect(JSON.stringify(readLog(home))).not.toContain("Your data is unchanged");
+      expect(JSON.stringify(readLog(home))).not.toContain("waits for its upgrade");
     },
     LONG,
   );
@@ -400,7 +400,7 @@ describe("[A2.3.1.hub.failed-migration] a failed migration is not tried again by
       // Opened again without the retry: not tried.
       await call(user, "space/close", { space: space.folder });
       const reopened = await call(user, "space/open", { path: space.folder });
-      expect(reopened["space"]).toMatchObject({ state: "read_only", code: "MIGRATION_FAILED" });
+      expect(reopened["space"]).toMatchObject({ state: "unavailable", code: "MIGRATION_FAILED" });
       expect(service.spaces()).toEqual([notTried(id, first)]);
       expect(barrierBackups(home, space)).toEqual([first]);
 
@@ -493,17 +493,17 @@ describe("[A2.3.1.hub.failed-migration] a failed migration is not tried again by
         count += 1;
         expect(barrierBackups(home, space), what).toHaveLength(count);
         expect(service.spaces()[0], what).toMatchObject({
-          state: "read_only",
+          state: "unavailable",
           reason: "migration_failed",
           code: "MIGRATION_FAILED",
         });
         await stop(service);
       }
-      // A failure that could not be recorded is tried again at the next open, and its message does
+      // A failure that could not be recorded is tried again at the next open, and its words do
       // not promise otherwise.
       service = await start(home, space.folder, { startWorker });
       expect(barrierBackups(home, space)).toHaveLength(count + 1);
-      expect(service.spaces()[0]?.message).not.toContain(RETRY_MIGRATION);
+      expect(service.spaces()[0]?.message).not.toContain("It is tried again after an update");
     },
     LONG,
   );
@@ -612,7 +612,7 @@ describe("[A2.3.1.hub.migration-timeout] a migration that runs past the open's b
   );
 
   test(
-    "a migration that fails after the bound passed is a failed migration like any other: the space stays unchanged and read-only, and the failure is recorded",
+    "a migration that fails after the bound passed is a failed migration like any other: the space stays unchanged and unopened, and the failure is recorded",
     async () => {
       const { home, spaces } = setUp("slowfail");
       const space = await treeSpace(join(spaces, "work"));
@@ -662,19 +662,19 @@ async function earlySpace(folder: string) {
 /** The view of a space whose upgrade waits for its backups folder: nothing recorded, no backup. */
 const awayNow = (id: Id<"sp">) => ({
   entry: 0,
-  state: "read_only",
+  state: "unavailable",
   reason: "migration_failed",
   code: "BACKUP_FAILED",
   message:
-    "The barrier backup before the migration to 1.4 failed, so nothing was migrated. The space " +
-    "stays at 1.3. The space's backups folder is not there. If it is on a drive that is not " +
-    "connected, connect it: the migration is tried again when the space next opens.",
+    "This space waits for its upgrade, which makes a backup first, and its backups folder is " +
+    "missing. Reconnect the drive it is on. To try the upgrade again now: " +
+    `${RETRY_MIGRATION}.`,
   id,
 });
 
 describe("[A1.5.backup.folder-away] an upgrade whose backups folder set for the space is not there", () => {
   test(
-    "leaves the space read-only at its revision with no backup anywhere, and a plain open migrates it once the folder is back",
+    "leaves the space unopened at its revision with no backup anywhere, and a plain open migrates it once the folder is back",
     async () => {
       const { home, spaces } = setUp("away-upgrade");
       const space = await treeSpace(join(spaces, "work"));
@@ -712,7 +712,7 @@ describe("[A1.5.backup.folder-away] an upgrade whose backups folder set for the 
 
 describe("[A1.5.backup.outside-home] an upgrade whose backups folder beside the home cannot be made", () => {
   test(
-    "leaves the space read-only at its revision, with no backup in the space's own folder",
+    "leaves the space unopened at its revision, with no backup in the space's own folder",
     async () => {
       const { home, spaces } = setUp("unmade-upgrade");
       const space = await treeSpace(join(spaces, "work"));
@@ -802,23 +802,24 @@ describe("[A2.3.1.hub.search-after-migration] word search on a migrated space, a
   );
 
   test(
-    "a space whose update failed is read-only and still finds its tasks by words and by filters",
+    "a space whose update failed answers no search: one refusal says it waits for its upgrade",
     async () => {
       const { home, spaces } = setUp("search-failed");
       const space = await earlySpace(join(spaces, "work"));
       const id = space.space.spaceId;
       const service = await start(home, space.folder, { startWorker: workers(() => "midway") });
       expect(service.spaces()[0]).toMatchObject({
-        state: "read_only",
+        state: "unavailable",
         reason: "migration_failed",
         code: "MIGRATION_FAILED",
       });
-      const user = await session(home, service, "cli-interactive");
-      expect(await titlesFound(user, id, "early1")).toEqual(["Task early1"]);
-      expect((await titlesFound(user, id, "status:open")).sort()).toEqual([
-        "Task early1",
-        "Task early2",
-      ]);
+      for (const cls of ["cli-interactive", "cli-agent"] as const) {
+        const caller = await session(home, service, cls);
+        const error = await refused(titlesFound(caller, id, "early1"));
+        expect(error.code, cls).toBe("space_unavailable");
+        expect(error.data, cls).toMatchObject({ reason: "not_served", state: "migration_failed" });
+        expect(error.hint, cls).toContain("This space waits for its upgrade");
+      }
     },
     LONG,
   );

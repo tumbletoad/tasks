@@ -53,7 +53,7 @@ describe("[A2.3.1.hub.space-way-out] every space that is not open for writing na
     expect(wayOutOf("unavailable", "open_failed", "page")).toContain(
       `${CLI_NAME} space restore latest`,
     );
-    expect(pageWayOf("read_only", "migration_failed")).toBe("upgrade");
+    expect(pageWayOf("unavailable", "migration_failed")).toBe("upgrade");
     // Nothing to press for these: their words stay, without a button that cannot work.
     for (const reason of [
       "format_too_new",

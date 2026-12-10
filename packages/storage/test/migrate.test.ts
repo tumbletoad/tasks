@@ -177,8 +177,8 @@ describe("[A1.5.migration.barrier] a migration whose backup fails never starts",
       w.openSpaceWriter(folder, { backupDir: blocked, machine: FIXTURE_MACHINE }),
     );
     expect(error.code).toBe("BACKUP_FAILED");
-    expect(error.message).toMatch(
-      /^The barrier backup before the migration to 1\.4 failed, so nothing was migrated\. The space stays at 1\.3\. The space's backups folder is not there\. /,
+    expect(error.message).toBe(
+      "This space waits for its upgrade, which makes a backup first, and its backups folder is missing. Reconnect the drive it is on.",
     );
     expect(error.message).not.toContain(folder);
     expect(await state(folder)).toEqual(before);
@@ -219,7 +219,7 @@ describe("[A1.5.migration.barrier] a migration whose backup fails never starts",
     expect(outcome.error.code).toBe("SPACE_CHANGED");
     // The verified backup stays: it is a good backup of the state before that write.
     expect(outcome.backup?.sidecar.kind).toBe("pre-migrate");
-    expect(outcome.error.message).toContain(`Backup: ${outcome.backup?.name ?? "?"}`);
+    expect(outcome.error.message).toContain(`The backup is ${outcome.backup?.name ?? "?"}`);
     expect((await state(folder)).userVersion).toBe(1003);
   });
 
@@ -479,10 +479,10 @@ describe("[A1.5.migration.stand-in-steps] the runner from the tree's 1.3 to a ma
       const backup = listBackups(backupsBeside(folder)).backups[0];
       expect(backup?.state).toBe("ok");
       expect(backup?.sidecar).toMatchObject({ kind: "pre-migrate", user_version: 1003, seq: 4 });
-      // The message: the revision, the cause, the data unchanged and the barrier backup.
+      // The words: the cause, that nothing changed, and the barrier backup.
       expect(error.message).toBe(
-        `Migration to 1.4 failed (${cause}). Your data is unchanged. The space stays at 1.3. ` +
-          `Backup: ${backup?.name ?? "?"}`,
+        `This space waits for its upgrade: the upgrade failed (${cause}) and was undone, so ` +
+          `nothing in it changed. The backup from just before it is ${backup?.name ?? "?"}.`,
       );
       // The step rolled back whole: one transaction holds it.
       expect(await state(folder)).toEqual(before);
@@ -521,7 +521,7 @@ describe("[A1.5.migration.stand-in-steps] the runner from the tree's 1.3 to a ma
       ),
     );
     expect(outcome.stage).toBe("migration");
-    expect(outcome.error.message).toMatch(/^Migration to 1\.5 failed \(STORAGE_SQL\)\. .* 1\.3\./u);
+    expect(outcome.error.message).toMatch(/^This space waits for its upgrade: the upgrade failed \(STORAGE_SQL\) and was undone/u);
     expect(await state(folder)).toEqual(before);
     expect((await readFacts(folder)).counts["test_labels"]).toBeUndefined();
   });

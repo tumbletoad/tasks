@@ -72,7 +72,7 @@ describe("[A1.5.migration.proven-barrier] an upgrade starts only behind a backup
     expect(outcome.stage).toBe("backup");
     expect(outcome.error.code).toBe("BACKUP_FAILED");
     expect(outcome.error.message).toMatch(
-      /^The barrier backup before the migration to 1\.4 failed, so nothing was migrated\. The space stays at 1\.3\./,
+      /^This space waits for its upgrade, which makes and checks a backup first, and that failed\. /u,
     );
     expect(outcome.error.message).not.toContain(folder);
     // Nothing changed in the space.
@@ -106,6 +106,9 @@ describe("[A1.5.migration.proven-barrier] an upgrade starts only behind a backup
     expect(calls).toBe(2);
     expect(outcome.stage).toBe("backup");
     expect(outcome.error.code).toBe("BUNDLE_LIMIT_EXCEEDED");
+    // The person reads what to do: free up space, not that no backup could be made.
+    expect(outcome.error.message).toContain("there is not enough free disk space");
+    expect(outcome.error.message).toContain("Free up space");
     expect((await readFacts(folder)).userVersion).toBe(1003);
   });
 });

@@ -77,7 +77,7 @@ import {
 } from "./space-records.ts";
 import { backupsFolderOf, readSpaceSettings, readyBackupsFolder } from "./space-settings.ts";
 import { OtherCopyOpen, restoredOf, type Restored } from "./restored.ts";
-import type { SpaceManager, SpaceView } from "./spaces.ts";
+import { claimable, type SpaceManager, type SpaceView } from "./spaces.ts";
 import { newSpaceRefusal, type FolderCheck } from "./sync-folders.ts";
 
 /**
@@ -357,11 +357,6 @@ function existsAnswer(error: AppError, folder: string): AppError {
     hint: `Open it with: ${command(["space", "open", folder], "space open <folder>")}`,
   });
 }
-
-/** Whether `space/claim` takes the space as it is now: a restored copy, or another's space. */
-const claimable = (view: SpaceView): boolean =>
-  view.state === "read_only" &&
-  (view.reason === "read_only_copy" || view.reason === "not_authority");
 
 /** Why a space is not claimed now. */
 function notClaimable(view: SpaceView): AppError {

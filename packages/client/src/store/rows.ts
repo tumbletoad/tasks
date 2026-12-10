@@ -270,14 +270,10 @@ export interface SpaceHead {
   readonly copy?: string;
   /** The space's folder, as the person reads it (the home as `~`). */
   readonly folder?: string;
-  /**
-   * The space takes no change: why, a fixed word, the service's words with the way out, and the
-   * page's button for it when one press ends it.
-   */
+  /** The space takes no change: why, a fixed word, and the service's words with the way out. */
   readonly read_only?: {
     readonly reason: string;
     readonly message?: string;
-    readonly action?: string;
   };
   /** A restored copy not claimed: when it was restored, and the backup file it came from. */
   readonly restored?: { readonly at: string; readonly backup?: string };
@@ -298,7 +294,6 @@ function readOnlyOf(value: unknown): SpaceHead["read_only"] {
   return {
     reason: value["reason"],
     ...(isString(value["message"]) ? { message: value["message"] } : {}),
-    ...(isString(value["action"]) ? { action: value["action"] } : {}),
   };
 }
 
