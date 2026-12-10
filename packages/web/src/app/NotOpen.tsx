@@ -34,12 +34,7 @@ export function NotOpenNotes({
     }
     const way = space.message ?? t("space.way", { why: space.why });
     return (
-      <div
-        key={key}
-        className={className}
-        data-part="not-open"
-        data-why={space.why}
-      >
+      <div key={key} className={className} data-part="not-open" data-why={space.why}>
         <p className={styles.text} dir="auto">
           {withFolders(
             space.name === undefined

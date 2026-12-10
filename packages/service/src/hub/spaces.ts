@@ -394,9 +394,7 @@ const TIMED_OUT =
 const notTriedMessage = (failure: FailedMigration): string =>
   `This space waits for its upgrade: it failed with this version before (${failure.code}), so ` +
   "it was not tried again." +
-  (failure.backup === undefined
-    ? ""
-    : ` The backup from just before it is ${failure.backup}.`);
+  (failure.backup === undefined ? "" : ` The backup from just before it is ${failure.backup}.`);
 
 const reasonFor = (error: unknown): SpaceReason => {
   // Before the codes: SPACE_ID_MISMATCH on its own is a space.json that names another space.

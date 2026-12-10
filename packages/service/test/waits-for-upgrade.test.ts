@@ -39,7 +39,10 @@ describe("[A2.3.1.hub.waits-for-upgrade] a space whose upgrade waits is not open
       const w = await httpWorld(
         "waits-for-upgrade",
         {},
-        { space: false, spaceOptions: { startWorker: () => StorageWorker.start({ driver: "node:sqlite" }) } },
+        {
+          space: false,
+          spaceOptions: { startWorker: () => StorageWorker.start({ driver: "node:sqlite" }) },
+        },
       );
       worlds.push(w);
       // This machine is the one that made the space, so its upgrade is this machine's to run.
@@ -101,7 +104,12 @@ describe("[A2.3.1.hub.waits-for-upgrade] a space whose upgrade waits is not open
           { op: "task.search", input: { q: "fixture", scope: "all", limit: 50 }, space: id },
           CALL,
         );
-      const error = errorOf(await search(user).then(() => undefined, (e: unknown) => e));
+      const error = errorOf(
+        await search(user).then(
+          () => undefined,
+          (e: unknown) => e,
+        ),
+      );
       expect(error.code).toBe("space_unavailable");
       expect(error.data).toMatchObject({ reason: "not_served", state: "migration_failed" });
       expect(error.hint).toContain("Reconnect the drive it is on.");

@@ -48,7 +48,7 @@ export interface SpaceList {
 
 const REASON = /^[a-z_]{1,40}$/u;
 
-export const isWay = (value: unknown): value is PageWay =>
+const isWay = (value: unknown): value is PageWay =>
   value === "again" || value === "upgrade" || value === "recover";
 const COPY = /^[0-9a-f]{24}$/u;
 

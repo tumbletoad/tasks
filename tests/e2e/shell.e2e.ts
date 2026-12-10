@@ -877,9 +877,9 @@ test.describe("[A5.3.3.e2e.ways-out] The page's own way out of a space that is n
     await signIn(page, world, "/");
     const lead = page.locator('[data-part="waiting"]');
     const upgrade = lead.getByRole("button", { name: "Try the upgrade again" });
-    await expect(
-      lead.getByRole("heading", { name: `${world.mira.name} is not open` }),
-    ).toBeVisible({ timeout: SLOW_MS });
+    await expect(lead.getByRole("heading", { name: `${world.mira.name} is not open` })).toBeVisible(
+      { timeout: SLOW_MS },
+    );
     await expect(lead.getByRole("paragraph").first()).toHaveText(WAITS);
     await expect(page.getByRole("button", { name: "Get started" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Make a new space" })).toBeVisible();

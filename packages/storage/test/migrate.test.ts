@@ -521,7 +521,9 @@ describe("[A1.5.migration.stand-in-steps] the runner from the tree's 1.3 to a ma
       ),
     );
     expect(outcome.stage).toBe("migration");
-    expect(outcome.error.message).toMatch(/^This space waits for its upgrade: the upgrade failed \(STORAGE_SQL\) and was undone/u);
+    expect(outcome.error.message).toMatch(
+      /^This space waits for its upgrade: the upgrade failed \(STORAGE_SQL\) and was undone/u,
+    );
     expect(await state(folder)).toEqual(before);
     expect((await readFacts(folder)).counts["test_labels"]).toBeUndefined();
   });

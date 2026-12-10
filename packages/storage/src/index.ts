@@ -34,16 +34,9 @@ export {
 } from "./manifest.ts";
 export { defaultRefPrefix, formatEntryRef, formatTaskRef, parseTaskRef } from "./refs.ts";
 export { decodeSpaceRow, formerOwner, RANGES, type SpaceRow } from "./rows.ts";
-export {
-  decodeRevision,
-  encodeRevision,
-  formatRevision,
-  type Revision,
-  type SchemaStep,
-} from "./schema.ts";
+export { encodeRevision, type SchemaStep } from "./schema.ts";
 export {
   createSpace,
-  LATEST_REVISION,
   moveIntoPlace,
   openSpace,
   SOURCE_APP_VERSION,
