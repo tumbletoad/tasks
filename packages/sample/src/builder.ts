@@ -101,6 +101,8 @@ export class Builder {
   now: number;
   readonly conn: Connection;
   readonly writer: TreeSpaceWriter;
+  /** The space's folder, whose store holds the files a request attaches. */
+  readonly folder: string;
   readonly space: string;
   readonly human: Credential;
   /** The person through the page, as its execution store writes a launch or a run. */
@@ -119,6 +121,7 @@ export class Builder {
     this.#options = options;
     this.now = options.start;
     this.conn = conn;
+    this.folder = folder;
     this.writer = new TreeSpaceWriter(conn, options.machine, () => this.now, {}, folder);
     this.space = space;
     this.human = this.credential(human, "human", `cli:${options.scope}`);
@@ -200,7 +203,11 @@ export class Builder {
     });
     // A random patch can set the values a task already has: then nothing changes.
     if (result.status !== "applied" && result.status !== "unchanged") {
-      throw new Error(`a sample request was ${result.status}: ${result.error?.code ?? ""}`);
+      const named =
+        "command" in sent ? sent.command : sent.commands.map((c) => c.command).join(", ");
+      throw new Error(
+        `a sample request was ${result.status}: ${result.error?.code ?? ""} (${named}: ${result.error?.message ?? ""})`,
+      );
     }
     this.#seen = result.as_of;
     return result;
