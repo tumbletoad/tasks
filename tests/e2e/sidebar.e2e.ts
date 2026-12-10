@@ -307,9 +307,11 @@ test.describe("[A5.3.3.e2e.sidebar-projects] the Projects header and a project's
     await expect(made).toHaveCount(0, { timeout: SLOW_MS });
     const shelf = sidebar(page).locator('[data-part="archived"]');
     if ((await shelf.getAttribute("aria-expanded")) === "false") await shelf.click();
-    await sidebar(page)
-      .getByRole("link", { name: new RegExp(below) })
-      .click({ button: "right" });
+    // A scroll of the side menu closes its menu, and a scroll's event comes a frame late: the row
+    // is brought into view before the press, so the press itself scrolls nothing.
+    const archived = sidebar(page).getByRole("link", { name: new RegExp(below) });
+    await archived.scrollIntoViewIfNeeded();
+    await archived.click({ button: "right" });
     await expect(menu.getByRole("menuitem")).toHaveText(["Open", "Open in the side panel"]);
     await page.keyboard.press("Escape");
     await shelf.click();
