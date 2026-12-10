@@ -564,7 +564,7 @@ test.describe("[A7.3.12.new-task.e2e.suggest] The new task's title suggests proj
 });
 
 test.describe("[A7.3.12.new-task.e2e.screens] The new task's window in both themes", () => {
-  test("empty, written with shortcuts and suggesting projects, at 1,440 and 390 px: axe clean, nothing sideways, the list inside the window", async ({
+  test("empty, written with shortcuts and suggesting projects, at 1,440 and 390 px: axe clean, nothing sideways, the title at the text's edge, the list inside the window", async ({
     page,
     world,
   }) => {
@@ -587,6 +587,13 @@ test.describe("[A7.3.12.new-task.e2e.screens] The new task's window in both them
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
         );
         expect(sideways, `sideways at ${String(width)} px`).toBeLessThanOrEqual(0);
+        // The title starts where the description does: no gutter is kept for a check box.
+        const [typed, described] = await Promise.all(
+          ["new-title", "new-description"].map(
+            async (part) => (await win.locator(`[data-part="${part}"]`).boundingBox())?.x ?? 0,
+          ),
+        );
+        expect(typed, `the title's edge at ${String(width)} px`).toBe(described);
         await picture(page, `new-task-written-${theme}-${String(width)}.png`);
         // The projects a `#word` can name stand under the title, inside the window.
         const title = win.locator('[data-part="new-title"]');
