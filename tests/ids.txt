@@ -504,6 +504,7 @@ A3.pages.budget
 A3.pages.contract
 A3.pages.render
 A3.pages.service
+A3.pages.task-versions
 A3.pages.trail
 A3.pages.trail-sections
 A3.routine.clock
