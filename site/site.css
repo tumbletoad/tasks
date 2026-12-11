@@ -506,6 +506,11 @@ footer {
   color: var(--k-muted);
 }
 
+/* The two links go to a next line together, never one alone. */
+footer .links {
+  white-space: nowrap;
+}
+
 @media (max-width: 900px) {
   .docs {
     grid-template-columns: minmax(0, 1fr);
@@ -548,11 +553,20 @@ footer {
     font-size: 1.625rem;
   }
 
-  /* A command at the head of a table's row may be longer than the line here, so it wraps rather
-     than run past the page. Code inside a sentence stays whole. */
-  .prose td:first-child > code {
+  /* A phone's picture of the app at most a phone's width, not stretched to the column. */
+  .pictures figure:not(.phone) img {
+    max-width: 390px;
+    margin-inline: auto;
+  }
+
+  /* A command of the docs longer than the line here wraps at its spaces, where the page that
+     makes it marks its words, rather than run past the page. */
+  code:has(> span) {
     white-space: normal;
-    overflow-wrap: break-word;
+  }
+
+  code > span {
+    white-space: nowrap;
   }
 
   /* Two columns do not fit a command and its text side by side here, so a row's cells stack:
