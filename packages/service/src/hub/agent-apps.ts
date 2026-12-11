@@ -74,6 +74,7 @@ import {
   type PlanItem,
   type SetupInput,
 } from "../setup/index.ts";
+import type { KnownHome } from "../monitor/homes.ts";
 import { agentHomeVerbs, type AgentHomesHost } from "./agent-homes.ts";
 import { shownPath } from "./paths.ts";
 import { instanceVerbs, readInstancesRecord, type InstancesHost } from "./instances.ts";
@@ -92,6 +93,11 @@ export interface AgentAppsHost {
   base(): Promise<AgentBase>;
   readonly homes: AgentHomesHost;
   readonly instances: InstancesHost;
+  /**
+   * Told the homes of Claude Code and Codex a look lists, each under its name, unless a look that
+   * started later told them first.
+   */
+  readonly onHomes?: (homes: readonly KnownHome[]) => void;
 }
 
 /**
@@ -253,17 +259,30 @@ interface Look {
   readonly items: ReadonlyMap<string, readonly PlanItem[]>;
   readonly offers: ReadonlyMap<string, Offer>;
   readonly owners: ReadonlyMap<string, string>;
+  readonly homes: readonly KnownHome[];
 }
 
-/** Everything the page shows, read now. Writes nothing. */
-async function look(host: AgentAppsHost): Promise<Look> {
+/** Per host, the looks started so far and the number of the last one that told its homes. */
+const looks = new WeakMap<AgentAppsHost, { started: number; told: number }>();
+
+/**
+ * Everything the page shows, read now. Writes nothing. A quiet look starts no program (no
+ * `--version`, no git): its homes and their names are the same, its switches are not.
+ */
+async function look(host: AgentAppsHost, quiet = false): Promise<Look> {
+  const order = looks.get(host) ?? { started: 0, told: 0 };
+  looks.set(host, order);
+  const number = ++order.started;
   const { platform } = host;
   const userHome = host.userHome ?? "";
   const shown = (path: string) => shownPath(platform, host.userHome, path);
   const base = await host.base();
   const { env } = base;
   const machine = loadMachineConfig(host.configDir, platform).config;
-  const detection = await detect(nodeDetectHost({ platform, env, home: userHome }));
+  const detectHost = nodeDetectHost({ platform, env, home: userHome });
+  const detection = await detect(
+    quiet ? { ...detectHost, output: () => Promise.resolve(undefined) } : detectHost,
+  );
   const rows = host.homes
     .grants()
     .list("agent_home")
@@ -286,6 +305,7 @@ async function look(host: AgentAppsHost): Promise<Look> {
     managedPaths: machine.setup.managedPaths,
     ...(host.readinessMs === undefined ? {} : { readinessMs: host.readinessMs }),
     rows,
+    ...(quiet ? { git: [] } : {}),
     isFolder,
     run: (argv, childEnv) => runCommand(argv, childEnv, userHome),
   };
@@ -305,6 +325,8 @@ async function look(host: AgentAppsHost): Promise<Look> {
   const configFile = shown(pathOf(platform).join(host.configDir, MACHINE_TOML));
 
   const items = new Map<string, readonly PlanItem[]>();
+  /** Each row's home, by the row's key. */
+  const paths = new Map<string, string>();
   /** Each row's offer for machine.toml, by the row's key. */
   const byRow = new Map<string, Offer>();
   const owners = new Map<string, string>();
@@ -350,6 +372,7 @@ async function look(host: AgentAppsHost): Promise<Look> {
     const { home } = view;
     const key = JSON.stringify([home.app, home.home]);
     items.set(key, files);
+    paths.set(key, home.home);
     let open: Part | "offer" | undefined;
     let instance: string | undefined;
     // The home's one label: the one machine.toml keeps for it, else the one its offer would write.
@@ -444,7 +467,25 @@ async function look(host: AgentAppsHost): Promise<Look> {
       ? {}
       : { record: shown(damaged) }),
   };
-  return { view, input, items, offers: byRow, owners };
+  const homes = out.flatMap((row): KnownHome[] => {
+    const path = paths.get(row.key);
+    return (row.app === "claude-code" || row.app === "codex") && path !== undefined
+      ? [{ app: row.app, path, name: nameOf(row) }]
+      : [];
+  });
+  if (number > order.told) {
+    order.told = number;
+    host.onHomes?.(homes);
+  }
+  return { view, input, items, offers: byRow, owners, homes };
+}
+
+/**
+ * The homes of Claude Code and Codex that Settings lists now, each under the name it shows, read
+ * without starting a program.
+ */
+export async function knownHomes(host: AgentAppsHost): Promise<readonly KnownHome[]> {
+  return (await look(host, true)).homes;
 }
 
 /**

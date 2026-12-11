@@ -118,6 +118,47 @@ describe("[A5.agents.picture] the Agents page's picture of a snapshot", () => {
     ]);
   });
 
+  test("an account in a home TTasks gave the monitor stands under the name Settings gives it", () => {
+    // The recording's Codex homes as TTasks gives them, by the labels it gave.
+    const line = snapshots.at(-1) ?? {};
+    const snapshot = line["snapshot"] as { homes: Obj[] };
+    const given = {
+      ...line,
+      snapshot: {
+        ...snapshot,
+        homes: snapshot.homes.map((h) =>
+          h["label"] === "spare"
+            ? { ...h, label: "ttasks-1" }
+            : h["label"] === "codex"
+              ? { ...h, label: "ttasks-2" }
+              : h,
+        ),
+      },
+    };
+    const names = new Map([
+      ["codex:ttasks-1", "Codex · spare"],
+      ["codex:ttasks-2", "Codex · work"],
+    ]);
+    const read = readSnapshot(given, MONITOR_SCHEMA_VERSION, names);
+    const [, spare, plus] = read.accounts;
+    if (spare === undefined || plus === undefined) throw new Error("fixture");
+    const picture = pictureOf(
+      { ...read, accounts: [spare, { ...plus, sameAccount: spare.homeId }] },
+      0,
+    );
+    expect(picture.accounts.map((a) => [a.account, a.known, a.sameAs])).toEqual([
+      ["Codex · spare", true, null],
+      ["Codex · work", true, "Codex · spare"],
+    ]);
+    const sessions = picture.sessions.filter((s) => s.app === "codex");
+    expect(sessions.map((s) => [s.account, s.known])).toEqual([
+      ["Codex · work", true],
+      ["Codex · work", true],
+    ]);
+    // A home the monitor found itself keeps its label.
+    expect(picture.sessions[1]).toMatchObject({ account: "claude", known: false });
+  });
+
   test("no session ID, home path or process reaches the page", () => {
     const text = JSON.stringify(pictureOf(last, 0));
     for (const agent of last.agents) expect(text).not.toContain(agent.sessionId);

@@ -177,6 +177,27 @@ function App({ app, name }: { readonly app: string; readonly name: string }) {
   );
 }
 
+/**
+ * Which account: the name Settings gives its home, which names the app, or for a home TTasks does
+ * not know the app and the home's label.
+ */
+function Account({ of }: { readonly of: AgentsAccount | AgentsSession }) {
+  if (of.known) {
+    return (
+      <span className={styles.app}>
+        <AppMark target={of.app} />
+        {of.account}
+      </span>
+    );
+  }
+  return (
+    <>
+      <App app={of.app} name={of.appName} />
+      <span>{of.account}</span>
+    </>
+  );
+}
+
 /** The task TTasks started the agent for: a link that opens it on its own space's Agents page. */
 /** The task, project or space the agent started on, linked to its page. */
 function TaskLink({ task, here }: { readonly task: AgentsTask; readonly here: boolean }) {
@@ -253,8 +274,7 @@ function SessionItem({
         </span>
       </div>
       <div className={styles.meta}>
-        <App app={session.app} name={session.appName} />
-        <span>{session.account}</span>
+        <Account of={session} />
         {session.folder === null ? null : (
           <span title={session.folder} data-machine="">
             {folder}
@@ -410,8 +430,7 @@ function AccountItem({
     <li className={styles.item} data-part="account" data-limited={account.limited || undefined}>
       <div className={styles.top}>
         <span className={`${styles.title} ${styles.account}`}>
-          <App app={account.app} name={account.appName} />
-          <span>{account.account}</span>
+          <Account of={account} />
           {account.plan === null ? null : <span>{account.plan}</span>}
         </span>
         {account.limited ? <span className={styles.state}>{t("computer.limited")}</span> : null}

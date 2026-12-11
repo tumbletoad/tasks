@@ -36,6 +36,8 @@ export interface AgentHomesHost {
   readonly platform: NodeJS.Platform;
   /** The MCP calls this start saw, by instance (`setup/seen`). */
   readonly seen?: SeenCalls;
+  /** Called after a home's row was made or revoked. */
+  readonly changed?: () => void;
 }
 
 /** At most this many instances are remembered; the oldest goes first. */
@@ -270,6 +272,7 @@ export function agentHomeVerbs(host: AgentHomesHost): Readonly<Record<string, Ve
       });
       await flush();
       host.log.log("setup.home_granted", { app, replaced: ofHome.length > 0 });
+      host.changed?.();
       return { grant: rowOf(grant), created: true };
     },
 
@@ -301,7 +304,10 @@ export function agentHomeVerbs(host: AgentHomesHost): Readonly<Record<string, Ve
         if (grant?.kind === "agent_home" && host.grants().revoke(id)) revoked += 1;
       }
       await flush();
-      if (revoked > 0) host.log.log("setup.home_revoked", { count: revoked });
+      if (revoked > 0) {
+        host.log.log("setup.home_revoked", { count: revoked });
+        host.changed?.();
+      }
       return { revoked };
     },
   };
