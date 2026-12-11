@@ -103,6 +103,20 @@ describe("[A2.3.13.cli.doctor] ttasks doctor --self-test", () => {
           "off: this install has no entry, so Windows does not start the service at sign-in. To have it start by itself: ttasks service install",
       });
       expect(await statusLine()).toBe((await row())?.detail);
+      // At a terminal 80 columns wide the row wraps under its label; a pipe keeps it whole, above.
+      const narrow = await runMain(["service", "status"], {
+        home: join(temp.root, "h"),
+        main,
+        tty: { stdin: false, stdout: true, stderr: false },
+        columns: 80,
+        env: { NO_COLOR: "1" },
+      });
+      expect(narrow.stdout.split("\n").filter((line) => line.length > 80)).toEqual([]);
+      expect(narrow.stdout).toContain(
+        "  Autostart: off: this install has no entry, so Windows does not start the\n" +
+          "             service at sign-in. To have it start by itself:\n" +
+          "             ttasks service install\n",
+      );
       const io = captureIO();
       expect(await serviceEntry("install", { yes: true }, io.io, () => fake.ctx)).toBe(0);
       expect(await row()).toEqual({

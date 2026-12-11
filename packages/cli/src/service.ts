@@ -4,6 +4,7 @@
 // terminal and returns its exit code. It is loaded only for this command: the service
 // install reaches parts of the hub that the other verbs never load.
 import { CLI_NAME } from "@ttasks/brand";
+import { terminalStyle } from "@ttasks/brand/terminal";
 import type { ServiceContext } from "@ttasks/service/install";
 import type { Globals } from "./args.ts";
 import type { Io } from "./io.ts";
@@ -93,6 +94,7 @@ export async function serviceCommand(
         io.stderr(text);
       },
       ask,
+      style: terminalStyle(io.tty.stdout, io.env, io.columns),
     },
     context ?? (() => install.defaultServiceContext({ env: io.env })),
   );
