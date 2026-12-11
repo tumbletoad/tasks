@@ -39,12 +39,12 @@ import { closedLine, closedValues, OpenAgain } from "./closed.tsx";
 import { useMachineApi } from "./session.tsx";
 import { SpaceForm } from "./SpaceForm.tsx";
 import setup from "./Setup.module.css";
+import { NotOpenButtons } from "./NotOpen.tsx";
 import type { NotOpen } from "./spaces.ts";
 import { ThemeCards } from "./ThemeCards.tsx";
 import { useTutorial } from "./tutorial.ts";
 import { UseHere } from "./UseHere.tsx";
 import { withFolders } from "./folders.tsx";
-import { WayOut } from "./WayOut.tsx";
 
 const styles = classes(css, [
   "back",
@@ -407,7 +407,8 @@ export interface Waiting {
 
 /**
  * A space that did not open, as the welcome's title: its name, why in the service's words, and the
- * one button that gets it out, or Use it on this computer for a space another computer used last.
+ * one button that gets it out with Forget beside it, or Use it on this computer for a space another
+ * computer used last.
  */
 export function NotOpenLead({
   space,
@@ -429,17 +430,7 @@ export function NotOpenLead({
       <p className={styles.lead} dir="auto">
         {withFolders(space.message ?? t("space.way", { why: space.why }))}
       </p>
-      {space.action === undefined || space.id === undefined || space.folder === undefined ? null : (
-        <WayOut
-          space={space.id}
-          folder={space.folder}
-          action={space.action}
-          name={space.name}
-          primary
-          onDone={onOpened}
-          onChanged={onChanged}
-        />
-      )}
+      <NotOpenButtons space={space} primary onOpened={onOpened} onChanged={onChanged} />
     </>
   );
 }

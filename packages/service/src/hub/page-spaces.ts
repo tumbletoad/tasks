@@ -5,11 +5,13 @@
 // opened. Use it on this computer: `space/claim` of the copy the tab shows. Try again, Try the
 // upgrade again and Recover: `space/open` and `space/recover` of the folder the page shows, while
 // the space is still in the state the button is for. Restore, for a damaged space: the backup it
-// would take (`space/restore_offer`), and once the person agreed, that backup in place. Close: `space/close` of the copy the page
-// shows, which first answers with the space's background runs it would cut short, as Update does,
-// and closes only with `stop`; a closed space in the spaces folder is then offered again by name. And Settings' readable
-// files: where they are, and their refresh, the same `view/rebuild` as the command line. The
-// tutorial: its folder in the spaces folder opened, or made and filled when it is not there.
+// would take (`space/restore_offer`), and once the person agreed, that backup in place. Close:
+// `space/close` of the copy the page shows, which first answers with the space's background runs
+// it would cut short, as Update does, and closes only with `stop`; a closed space in the spaces
+// folder is then offered again by name. Forget: `space/forget` of an entry the page shows not
+// open, which takes it off this computer's list and touches no file. And Settings' readable files:
+// where they are, and their refresh, the same `view/rebuild` as the command line. The tutorial:
+// its folder in the spaces folder opened, or made and filled when it is not there.
 import { existsSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { posix, win32 } from "node:path";
@@ -162,6 +164,7 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
   readonly restoreOffer: Verb;
   readonly restore: Verb;
   readonly close: Verb;
+  readonly forget: Verb;
   readonly tutorial: Verb;
 } {
   const { platform } = host.layout;
@@ -413,6 +416,23 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
         folder: shownPath(platform, host.userHome, folder),
         ...(typeof line === "string" ? { not_remembered: line } : {}),
       };
+    },
+    forget: async (params, cls) => {
+      const space = spaceOf(params);
+      const folder = params["folder"];
+      // The entry the page showed not open, by its folder as the page shows it, while it still is.
+      const shown = host.spaces.manager
+        .list()
+        .find(
+          (view) =>
+            (view.id ?? view.registered) === space &&
+            view.state === "unavailable" &&
+            view.forgotten !== true &&
+            shownPath(platform, host.userHome, entryFolder(view.entry)) === folder,
+        );
+      if (shown === undefined) throw changed();
+      await run("space/forget", { space: entryFolder(shown.entry) }, cls);
+      return { id: space, folder };
     },
     tutorial: async (_params, cls) => {
       const path = p.join(host.layout.spaces, TUTORIAL_FOLDER);

@@ -4,6 +4,12 @@
   margin-top: 8px;
 }
 
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
 .status,
 .error {
   margin: 6px 0 0;
