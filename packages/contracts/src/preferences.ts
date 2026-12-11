@@ -183,6 +183,13 @@ export const PREFERENCES: readonly PreferenceSpec[] = [
     default: true,
     summary: "Keys without Ctrl or Alt, such as n and /, on this computer",
   }),
+  pref("agents.ask_usage", {
+    scope: "machine",
+    shape: { type: "boolean" },
+    default: true,
+    summary:
+      "Whether the Agent Monitor asks the agent apps' services for plan usage on this computer",
+  }),
   // A hide list, so a model an agent app lists for the first time is offered.
   pref("agents.hidden_models", {
     scope: "machine",

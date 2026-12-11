@@ -79,12 +79,26 @@ export function useSettings(): {
   );
 }
 
-/** A link that opens Settings at `section` over the view on screen. */
+/** The setting a link led to, for Settings to bring into view once it shows. */
+let asked: string | undefined;
+
+/** The setting a link led to, once: Settings takes it when it shows a section. */
+export function takeAsked(): string | undefined {
+  const setting = asked;
+  asked = undefined;
+  return setting;
+}
+
+/** A link that opens Settings at `section` over the view on screen, with `setting` in view. */
 export function SettingsLink({
   section = "",
+  setting,
   onClick,
   ...props
-}: { readonly section?: Section | "" } & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href">) {
+}: { readonly section?: Section | ""; readonly setting?: string } & Omit<
+  AnchorHTMLAttributes<HTMLAnchorElement>,
+  "href"
+>) {
   const href = useRouterState({ select: (s) => withSettings(s.location.href, section) });
   const settings = useSettings();
   return (
@@ -96,6 +110,7 @@ export function SettingsLink({
         if (event.defaultPrevented || event.button !== 0) return;
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
+        asked = setting;
         settings.open(section);
       }}
     />

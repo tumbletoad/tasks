@@ -1,5 +1,6 @@
-// This machine's settings as the page reads and changes them: the theme, the single-letter keys and
-// the models the agent picker leaves out (machine preferences in machine.toml's `[preferences]`),
+// This machine's settings as the page reads and changes them: the theme, the single-letter keys, the
+// models the agent picker leaves out and whether the Agent Monitor asks the agent apps' services
+// (machine preferences in machine.toml's `[preferences]`),
 // and the terminal Open uses (`[terminal] app`). They are the person's on this machine, the same in every space and tab, and only the
 // person changes them: the page's grant is the person, and no agent tool reaches this module.
 //
@@ -15,7 +16,12 @@ import type { TerminalView } from "../launch/index.ts";
 import type { Logger } from "./log.ts";
 
 /** The machine preferences the page shows and sets. */
-const PAGE_PREFERENCES = ["ui.theme", "ui.single_keys", "agents.hidden_models"] as const;
+const PAGE_PREFERENCES = [
+  "ui.theme",
+  "ui.single_keys",
+  "agents.hidden_models",
+  "agents.ask_usage",
+] as const;
 type PageKey = (typeof PAGE_PREFERENCES)[number];
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -112,6 +118,14 @@ export class MachineSettings {
   theme(): string {
     const value = this.#values.get("ui.theme") ?? preferenceSpec("ui.theme")?.default;
     return typeof value === "string" ? value : "system";
+  }
+
+  /** Whether the Agent Monitor asks the agent apps' services for plan usage. */
+  askUsage(): boolean {
+    return (
+      (this.#values.get("agents.ask_usage") ?? preferenceSpec("agents.ask_usage")?.default) !==
+      false
+    );
   }
 
   /** Calls `listener` after each change. */

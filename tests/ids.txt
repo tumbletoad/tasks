@@ -784,6 +784,8 @@ A5.3.9.web.thread-request
 A5.activity.e2e
 A5.activity.service
 A5.activity.web
+A5.agents.ask
+A5.agents.e2e.ask
 A5.agents.e2e.homes
 A5.agents.e2e.links
 A5.agents.e2e.none

@@ -66,6 +66,7 @@ describe("[A1.3.16.prefs.registry] every preference is declared once, with a sha
     expect(table).toEqual([
       ["ui.theme", "machine", "human"],
       ["ui.single_keys", "machine", "human"],
+      ["agents.ask_usage", "machine", "human"],
       ["agents.hidden_models", "machine", "human"],
       ["tasks.statuses", "space", "human+agent"],
       ["tasks.effort_scale", "space", "human"],

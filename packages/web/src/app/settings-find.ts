@@ -53,6 +53,12 @@ export const findable = (here: Here): readonly Findable[] => [
   { section: "keyboard", setting: "keys", label: "settings.showKeys", words: ["find.keys"] },
   { section: "apps", label: "apps.title", words: ["apps.lead", "find.apps"] },
   {
+    section: "apps",
+    setting: "ask-usage",
+    label: "settings.askUsage",
+    words: ["settings.askUsageNote", "find.askUsage"],
+  },
+  {
     section: "terminal",
     setting: "terminal",
     label: "settings.open",

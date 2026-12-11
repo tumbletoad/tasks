@@ -65,6 +65,13 @@
   gap: 10px;
 }
 
+/* A section of its own below the agent apps, which apply only together: this one applies at once. */
+.apart {
+  margin-block-start: 28px;
+  padding-block-start: 24px;
+  border-top: 1px solid var(--k-line);
+}
+
 /* One setting of a section: what a search leads to. */
 .setting {
   display: flex;

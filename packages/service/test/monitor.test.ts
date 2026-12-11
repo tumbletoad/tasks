@@ -705,3 +705,37 @@ describe("[A5.agents.homes] the agent homes TTasks knows go to TTAM Core, under 
     ]);
   });
 });
+
+describe("[A5.agents.ask] asking the agent apps for plan usage is the person's switch", () => {
+  const providers = (answer: MonitorAnswer) => [
+    ...new Set(snapshotOf(answer).accounts.map((a) => a.providerName)),
+  ];
+
+  test("turned off, a request out on the child goes again on one that asks no app; the same setting keeps it", async () => {
+    const { monitor, liveUsage, pids, gets, mode } = setup();
+    expect(providers(await monitor.ask("live"))).toContain("grok");
+    monitor.asking(true);
+    // Held before its answer: the request is out on the first child.
+    mode("hold");
+    const asked = monitor.ask("live");
+    await until(() => gets().length === 2);
+    monitor.asking(false);
+    mode("");
+    const answer = await asked;
+    expect(snapshotOf(answer).usage).toBe("cached");
+    expect(providers(answer)).toEqual(["claude", "codex"]);
+    expect(liveUsage()).toEqual([true, false]);
+    monitor.asking(false);
+    snapshotOf(await monitor.ask("live"));
+    expect(pids()).toHaveLength(2);
+  });
+
+  test("turned on again, the next request asks the apps", async () => {
+    const { monitor, liveUsage } = setup();
+    monitor.asking(false);
+    snapshotOf(await monitor.ask("live"));
+    monitor.asking(true);
+    expect(providers(await monitor.ask("live"))).toContain("grok");
+    expect(liveUsage()).toEqual([false, true]);
+  });
+});

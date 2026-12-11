@@ -1,5 +1,6 @@
 // This machine's settings of the page, as every component reads them: the theme, whether
-// single-letter keys work and the models the agent picker leaves out; and the person's home, so a folder shown with `~` is copied whole. The service keeps them (machine.toml) and the feed brings each change,
+// single-letter keys work, the models the agent picker leaves out and whether the Agent Monitor asks
+// the agent apps for plan usage; and the person's home, so a folder shown with `~` is copied whole. The service keeps them (machine.toml) and the feed brings each change,
 // so every tab and every browser on this machine follows. A change applies here at once and goes
 // to the service; when the service refuses it, the page goes back to what the service holds.
 import {
@@ -27,6 +28,8 @@ interface MachineSettings {
   readonly singleKeys: boolean;
   /** `agents.hidden_models`: each an instance's key and a model's ID (hiddenModel). */
   readonly hiddenModels: readonly string[];
+  /** `agents.ask_usage`: whether the Agent Monitor asks the agent apps' services for plan usage. */
+  readonly askUsage: boolean;
 }
 
 export interface MachineControl extends MachineSettings {
@@ -35,6 +38,7 @@ export interface MachineControl extends MachineSettings {
   /** Resolves once the service kept it; rejects when it did not, and the page shows the old one. */
   setTheme(choice: ThemeChoice): Promise<void>;
   setSingleKeys(on: boolean): Promise<void>;
+  setAskUsage(on: boolean): Promise<void>;
   /** `change` gets the list as it is at the call, so a change never undoes one made just before. */
   changeHiddenModels(change: (list: readonly string[]) => readonly string[]): Promise<void>;
   /** The feed's `machine` message. */
@@ -43,13 +47,19 @@ export interface MachineControl extends MachineSettings {
   readonly api: Api | undefined;
 }
 
-const DEFAULTS: MachineSettings = { theme: DEFAULT_THEME, singleKeys: true, hiddenModels: [] };
+const DEFAULTS: MachineSettings = {
+  theme: DEFAULT_THEME,
+  singleKeys: true,
+  hiddenModels: [],
+  askUsage: true,
+};
 
 export const MachineContext = createContext<MachineControl>({
   ...DEFAULTS,
   home: undefined,
   setTheme: () => Promise.resolve(),
   setSingleKeys: () => Promise.resolve(),
+  setAskUsage: () => Promise.resolve(),
   changeHiddenModels: () => Promise.resolve(),
   receive: () => undefined,
   api: undefined,
@@ -68,6 +78,7 @@ const KEYS = {
   theme: "ui.theme",
   singleKeys: "ui.single_keys",
   hiddenModels: "agents.hidden_models",
+  askUsage: "agents.ask_usage",
 } as const satisfies Record<keyof MachineSettings, string>;
 type Key = (typeof KEYS)[keyof MachineSettings];
 type Kept = Awaited<ReturnType<Api["setMachinePreference"]>>;
@@ -82,6 +93,7 @@ function settingsOf(
   const theme = value("theme");
   const keys = value("singleKeys");
   const hidden = value("hiddenModels");
+  const ask = value("askUsage");
   return {
     theme: isThemeChoice(theme) ? theme : before.theme,
     singleKeys: typeof keys === "boolean" ? keys : before.singleKeys,
@@ -89,6 +101,7 @@ function settingsOf(
       Array.isArray(hidden) && hidden.every((item) => typeof item === "string")
         ? hidden
         : before.hiddenModels,
+    askUsage: typeof ask === "boolean" ? ask : before.askUsage,
   };
 }
 
@@ -120,6 +133,7 @@ export function useMachineControl(api: Api | undefined): MachineControl {
       theme: waiting("theme") ? before.theme : now.theme,
       singleKeys: waiting("singleKeys") ? before.singleKeys : now.singleKeys,
       hiddenModels: waiting("hiddenModels") ? before.hiddenModels : now.hiddenModels,
+      askUsage: waiting("askUsage") ? before.askUsage : now.askUsage,
     }));
   }, []);
 
@@ -160,6 +174,7 @@ export function useMachineControl(api: Api | undefined): MachineControl {
 
   const setTheme = useCallback((theme: ThemeChoice) => write("theme", theme), [write]);
   const setSingleKeys = useCallback((on: boolean) => write("singleKeys", on), [write]);
+  const setAskUsage = useCallback((on: boolean) => write("askUsage", on), [write]);
   const changeHiddenModels = useCallback(
     (change: (list: readonly string[]) => readonly string[]) =>
       write("hiddenModels", change(shownRef.current.hiddenModels)),
@@ -176,7 +191,16 @@ export function useMachineControl(api: Api | undefined): MachineControl {
   );
 
   return useMemo(
-    () => ({ ...shown, home, setTheme, setSingleKeys, changeHiddenModels, receive, api }),
-    [shown, home, setTheme, setSingleKeys, changeHiddenModels, receive, api],
+    () => ({
+      ...shown,
+      home,
+      setTheme,
+      setSingleKeys,
+      setAskUsage,
+      changeHiddenModels,
+      receive,
+      api,
+    }),
+    [shown, home, setTheme, setSingleKeys, setAskUsage, changeHiddenModels, receive, api],
   );
 }

@@ -792,6 +792,42 @@ test.describe("[M6.e2e.hidden-models] An account's models in Settings: the ones 
       expect(await picker(`picker-restored-${theme}`)).toEqual(every);
     });
   });
+
+  test("an account's page restores its models and nothing else: asking the agent apps stays as the overview set it @one-browser", async ({
+    page,
+    fresh,
+  }) => {
+    await signIn(page, fresh, "/");
+    await showsSpace(page, "Studio");
+    const restore = page.getByRole("button", { name: "Restore defaults" });
+    const ask = "Ask the agent apps for plan usage";
+    try {
+      await page.goto(`${fresh.origin}/s/${spaceOf(page)}/settings/apps`);
+      await expect(appsHeading(page)).toBeVisible();
+      await expect(restore).toHaveCount(0);
+      await flip(page, ask, false);
+      await expect(restore).toBeVisible();
+
+      // Every model shown: the account's page has nothing to restore, and the switch is not on it.
+      await apps(page).locator('[data-part="models-entry"][data-instance="claude"]').click();
+      await expect(page.getByRole("heading", { name: /Claude Code/u })).toBeFocused();
+      await expect(toggle(page, ask)).toHaveCount(0);
+      await expect(restore).toHaveCount(0);
+      await page.locator('[data-model="fake-haiku-old"]').click();
+      await expect(toggle(page, "Haiku (older) fake-haiku-old")).not.toBeChecked();
+      await restore.click();
+      await expect(toggle(page, "Haiku (older) fake-haiku-old")).toBeChecked();
+      await expect(restore).toHaveCount(0);
+
+      // Back on the overview, asking is still off, and its Restore stands.
+      await page.getByRole("button", { name: "Agent apps" }).click();
+      await expect(toggle(page, ask)).not.toBeChecked();
+      await expect(restore).toBeVisible();
+      expect(fresh.machineToml()).toContain('"agents.ask_usage" = false');
+    } finally {
+      await fresh.machine("agents.ask_usage", null);
+    }
+  });
 });
 
 test.describe("[A7.3.12.m5-12.e2e.settings] A second visit in Settings: removing is as easy as adding, and a home that changed is not written", () => {

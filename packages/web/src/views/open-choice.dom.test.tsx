@@ -86,6 +86,8 @@ function draw() {
     home: undefined,
     setTheme: () => Promise.resolve(),
     setSingleKeys: () => Promise.resolve(),
+    askUsage: true,
+    setAskUsage: () => Promise.resolve(),
     changeHiddenModels: () => Promise.resolve(),
     receive: () => undefined,
     api: undefined,
