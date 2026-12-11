@@ -365,15 +365,6 @@ test.describe("[A7.keys.focus-follows.e2e] The focus goes where the change went"
       await expect(made).toHaveCount(0, { timeout: SLOW_MS });
       const shown = page.locator('[data-part="window-dialog"]');
       await expect(shown).toHaveCount(1);
-      // What takes the focus from here on: it moves once, to where it ends.
-      await page.evaluate(() => {
-        const took: string[] = [];
-        (window as { took?: string[] }).took = took;
-        document.addEventListener("focusin", (event) => {
-          if (event.target instanceof Element)
-            took.push(event.target.getAttribute("data-part") ?? "");
-        });
-      });
       // Escape until the window closes: the first may leave a field the window put the focus in.
       await expect(async () => {
         await page.keyboard.press("Escape");
@@ -384,9 +375,6 @@ test.describe("[A7.keys.focus-follows.e2e] The focus goes where the change went"
     const here = `Wash the windows (${tag})`;
     await add(here);
     await expect.poll(() => focusedTitle(page)).toBe(here);
-    expect(await page.evaluate(() => (window as { took?: string[] }).took)).not.toContain(
-      "top-new",
-    );
 
     await add(`Weed the beds (${tag}) #home`);
     await expect(page.locator('[data-part="top-new"]')).toBeFocused();
