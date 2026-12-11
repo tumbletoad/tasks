@@ -12,6 +12,7 @@ export {
 export {
   autostartLine,
   autostartStatus,
+  entryIsOurs,
   NO_UNIT_LINE,
   startService,
   stopService,

@@ -289,11 +289,11 @@ function unitDropIns(unitDir: string, unit: string): string {
 }
 
 /**
- * Whether this install's unit is installed and ours (Linux). A launcher path systemd does not
- * accept has no unit of this install, so start runs the service by hand and stop asks it over the
- * endpoint, while install still refuses that path.
+ * Whether this install's entry is there and ours: the one its uninstall takes back. On Linux, a
+ * launcher path systemd does not accept has no unit of this install, so start runs the service by
+ * hand and stop asks it over the endpoint, while install still refuses that path.
  */
-async function unitIsOurs(ctx: ServiceContext): Promise<boolean> {
+export async function entryIsOurs(ctx: ServiceContext): Promise<boolean> {
   try {
     return (await readEntry(ctx)).info.state === "ours";
   } catch (error) {
@@ -1522,7 +1522,7 @@ export async function startService(ctx: ServiceContext, guard?: EntryGuard): Pro
   switch (ctx.platform) {
     case "linux": {
       const manager = await userManager(ctx, call);
-      if (manager && (await unitIsOurs(ctx))) {
+      if (manager && (await entryIsOurs(ctx))) {
         await ready();
         const result = await launch(SYSTEMCTL, ["--user", "start", ctx.names.unit]);
         if (result.code !== 0) {
@@ -1633,7 +1633,7 @@ export async function stopService(
   const before = recorded(ctx);
   let via: StopOutcome["via"] = "none";
   let done: string | undefined;
-  if (ctx.platform === "linux" && (await unitIsOurs(ctx))) {
+  if (ctx.platform === "linux" && (await entryIsOurs(ctx))) {
     const active = await call(SYSTEMCTL, ["--user", "is-active", ctx.names.unit]);
     if (SYSTEMD_RUNNING.has(active.stdout.trim())) {
       await check();

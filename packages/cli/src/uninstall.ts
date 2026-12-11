@@ -72,6 +72,11 @@ interface StepSaid {
 }
 
 export interface UninstallSteps {
+  /**
+   * For the plan: whether this install has a service entry of its own, and whether setup wrote an
+   * entry or a block into an agent app. What cannot be read counts as there.
+   */
+  readonly present: () => Promise<{ readonly service: boolean; readonly agents: boolean }>;
   /** The agent apps' entries and instruction blocks taken back, as `setup agents --remove`. */
   readonly agents: () => Promise<AgentsTaken>;
   /** The window closed, when one is open. */
@@ -205,6 +210,26 @@ function closeWindow(versionFolder: string | undefined, io: Io): Promise<void> {
 
 function defaultSteps(io: Io, globals: Globals, options: UninstallOptions): UninstallSteps {
   return {
+    present: async () => {
+      const install = await import("@ttasks/service/install");
+      const setup = await import("@ttasks/service/setup");
+      const state = resolveLayout(hostFacts(io.env, io.platform)).state;
+      let service = true;
+      try {
+        service = await install.entryIsOurs(install.defaultServiceContext({ env: io.env }));
+      } catch {
+        // The service step says what is wrong.
+      }
+      let agents = true;
+      try {
+        const records = setup.setupRecords(state);
+        agents =
+          records.blind || records.all.length > 0 || setup.readBlockRecords(state).length > 0;
+      } catch {
+        // The agents step says what is wrong.
+      }
+      return { service, agents };
+    },
     agents: async () => {
       const done = await (await import("./setup-agents.ts")).takeBackAll(io, globals, options);
       if ("error" in done) {
@@ -426,13 +451,16 @@ async function uninstall(
     unproven: plan.unproven,
     windowsEntries: windows ? plan.windowsEntries : { startMenu: false, path: false, apps: false },
     data: plan.kept[0] ?? "",
-    backups: plan.kept[1] ?? "",
+    backups: plan.kept[1] !== undefined && existsSync(plan.kept[1]) ? plan.kept[1] : undefined,
     home: homeOf(io),
+    service: false,
+    agents: false,
     ...(deletionPlan === undefined ? {} : { deletion: deletionPlan }),
   };
   const deleting = deletionPlan?.own === true ? deletionPlan : undefined;
   const style = terminalStyle(io.tty.stdout, io.env, io.columns);
   const steps = { ...defaultSteps(io, globals, options), ...options.uninstallSteps };
+  facts = { ...facts, ...(await steps.present()) };
   const mac = io.platform === "darwin" ? await steps.macFacts() : undefined;
   if (mac !== undefined) facts = { ...facts, mac };
   io.stdout(uninstallPlanMessage(facts, windows ? await steps.elsewhere() : [], style));
