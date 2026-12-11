@@ -179,9 +179,9 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
         brief: "Run hands this task to an agent that works alone and finishes it.",
         description: [
           `These steps need Claude Code or Codex, turned on in **Settings**, **Agent apps**. Without one, the page *How agents work with ${PRODUCT_NAME}*, in the **Library** of this space, explains what they do.`,
-          "Under **Updates** stands a note from you *to agents*: what an agent on this task should do. An agent takes your notes to agents as its instructions, and the words you type before **Run** as well.",
-          `**What you do:** at the foot of this window, click the chip that names your agent app, press **Full access** and choose **Read only**: the agent then changes no file on this computer, and still works in ${PRODUCT_NAME} through its tools. Leave the field empty and press **Run**, the round button at the end.`,
-          "**What you notice:** the agent works while you do something else: **Agents**, in the side menu, shows it. When it is done, its answer is under **Updates** here, the page *Picnic checklist* is in the **Library** of this project, and this step has left the list: the agent finished it with its outcome, and **Completed** holds it.",
+          "Under **Updates** stands a note from you *to agents*: an agent takes it as its instructions, with any words you type before **Run**.",
+          `**What you do:** click the chip that names your agent app, at the foot of this window, press **Full access** and choose **Read only**: the agent then changes no file on this computer, but still works in ${PRODUCT_NAME}. Leave the field empty and press **Run**, the round button at the end.`,
+          "**What you notice:** **Agents**, in the side menu, shows the agent at work while you do something else. When it is done, its answer is under **Updates** here, the page *Picnic checklist* is in this project's **Library**, and the agent has finished this step: **Completed** holds it.",
           docLink("Let an agent work in the background", "background-runs"),
         ].join("\n\n"),
         toAgents:
