@@ -421,12 +421,14 @@ lists only what is built; each section ends with its limits.
 - It reads the agent apps' own session files on this computer: in every Claude Code and Codex home
   that Settings > Agent apps lists, each account under the name its home has there, and in the
   homes it finds itself in your home folder or because an app runs from one, under its own name for
-  each. Each time it looks, it also opens their sign-in
-  files, only to tell accounts apart and to ask the apps' usage services with them, and keeps no
-  secret from them.
-- To show how much of a plan is left, it asks the app's usage service for each account at most
-  once a minute while the page is in front, and again at once when that account signs in anew, or
-  starts the app's own program briefly; that may renew the app's sign-in, but starts no model turn.
+  each. Each time it looks, it also opens their sign-in files, only to tell accounts apart and,
+  while it asks, to ask the apps' usage services with them, and keeps no secret from them.
+- While **Ask the agent apps for plan usage** in Settings > Agent apps is on, as it is at first,
+  it asks the app's usage service for each account at most once a minute while the page is in
+  front, and again at once when that account signs in anew, or starts the app's own program
+  briefly; that may renew the app's sign-in, but starts no model turn.
+- Turned off, it asks no service and starts no app: Plan usage shows only what Claude Code and
+  Codex saved themselves, which can be hours old, and nothing of Antigravity, Cursor or Grok.
 - What it reports stays on your page: it is not given to agents, not written into a space, a log
   or the browser's storage, and never leaves this computer.
 - A TTAM you installed yourself is another program: TTasks neither starts it nor changes it or its
