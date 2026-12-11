@@ -415,6 +415,15 @@ function Preview({ file }: { readonly file: EntryFile }) {
   );
 }
 
+/** A placed picture's box, from its size when it is known: a fixed frame otherwise. */
+const boxOf = (size: {
+  readonly width?: number | undefined;
+  readonly height?: number | undefined;
+}): CSSProperties | undefined =>
+  size.width === undefined || size.height === undefined
+    ? undefined
+    : ({ "--w": size.width, "--h": size.height } as CSSProperties);
+
 /**
  * A picture a text places, where it stands: as large as the column takes up to a calm height, with
  * the zoom-in pointer; a click or Enter shows it large. `label` is its words in the text, its alt.
@@ -439,10 +448,7 @@ export function PlacedPicture({
     },
     useSave(file),
   );
-  const box =
-    file.width === undefined || file.height === undefined
-      ? undefined
-      : ({ "--w": file.width, "--h": file.height } as CSSProperties);
+  const box = boxOf(file);
   if (read.state === "lost") {
     return (
       <span className={styles.placed} style={box} data-part="placed" data-lost="">
@@ -501,15 +507,17 @@ export interface DraftPicture {
   readonly name: string;
   /** Its bytes or its small copy, while this tab has either. */
   readonly url?: string | undefined;
+  readonly width?: number | undefined;
+  readonly height?: number | undefined;
 }
 
 /** The pictures a text being written places by slot (`attachment:N`), for its Preview. */
 export const DraftPictures = createContext<ReadonlyMap<number, DraftPicture>>(new Map());
 
-/** A picture not yet saved, in the Preview: as it will stand, and opening nothing. */
+/** A picture not yet saved, in the Preview: in the box it will have, and opening nothing. */
 export function DraftPlaced({ picture }: { readonly picture: DraftPicture }) {
   return (
-    <span className={styles.placed} data-part="placed" data-draft="">
+    <span className={styles.placed} style={boxOf(picture)} data-part="placed" data-draft="">
       {picture.url === undefined ? (
         <span className={styles.caption} dir="auto">
           {picture.name}

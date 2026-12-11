@@ -35,6 +35,13 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { ATTACHMENT_MAX_BYTES } from "@ttasks/contracts/limits";
+import {
+  isPictureType,
+  measure,
+  pictureType,
+  TYPE_BYTES,
+  type Pixels,
+} from "@ttasks/contracts/pictures";
 import { makeDir } from "@ttasks/files";
 import { BUNDLE_POLICY, checkFreeSpace, freeBytes } from "../backup/policy.ts";
 import { misuse, StorageError } from "../errors.ts";
@@ -51,7 +58,6 @@ import {
   removeQuietly,
   temporaryTag,
 } from "../files.ts";
-import { measure, type Pixels } from "./measure.ts";
 
 /** The store's folder in its root. */
 const STORE_FOLDER = "attachments";
@@ -225,38 +231,17 @@ export function hashFile(path: string): { sha256: string; size: number } | undef
   }
 }
 
-/** The media types of the pictures the page shows, by their first bytes. */
-const PICTURES: readonly { readonly type: string; readonly test: (head: Uint8Array) => boolean }[] =
-  [
-    {
-      type: "image/png",
-      test: (h) => starts(h, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    },
-    { type: "image/jpeg", test: (h) => starts(h, [0xff, 0xd8, 0xff]) },
-    { type: "image/gif", test: (h) => ascii(h, 0, "GIF87a") || ascii(h, 0, "GIF89a") },
-    { type: "image/webp", test: (h) => ascii(h, 0, "RIFF") && ascii(h, 8, "WEBP") },
-  ];
-
-const starts = (head: Uint8Array, bytes: readonly number[]): boolean =>
-  bytes.every((b, i) => head[i] === b);
-
-const ascii = (head: Uint8Array, at: number, text: string): boolean =>
-  Buffer.from(head.subarray(at, at + text.length)).toString("latin1") === text;
-
 /** Every other file's media type: bytes the page never shows as anything. */
 const FILE_TYPE = "application/octet-stream";
 
-/** A picture's media type by its first bytes, else FILE_TYPE. SVG and HEIC are files. */
-export function typeOf(head: Uint8Array): string {
-  return PICTURES.find((p) => p.test(head))?.type ?? FILE_TYPE;
-}
+/** A picture's media type by its first bytes, else FILE_TYPE. */
+export const typeOf = (head: Uint8Array): string => pictureType(head) ?? FILE_TYPE;
 
 /**
- * The type a file is served as: a picture's own when it is one of PICTURES, else FILE_TYPE, whatever
- * a row says (its column takes any string).
+ * The type a file is served as: a picture's own when it is one of the pictures shown, else
+ * FILE_TYPE, whatever a row says (its column takes any string).
  */
-export const servedType = (type: string): string =>
-  PICTURES.some((p) => p.type === type) ? type : FILE_TYPE;
+export const servedType = (type: string): string => (isPictureType(type) ? type : FILE_TYPE);
 
 /**
  * A file in the store of `root` as a row would name it: its size, its type by its first bytes and
@@ -280,13 +265,15 @@ export function storedFile(
     if (!stats.isFile()) return undefined;
     const readAt = (at: number, length: number): Uint8Array => {
       const bytes = new Uint8Array(length);
-      return bytes.subarray(
-        0,
-        fsCall(() => readSync(fd, bytes, 0, length, at)),
-      );
+      return bytes.subarray(0, readSync(fd, bytes, 0, length, at));
     };
-    const type = typeOf(readAt(0, 16));
-    const pixels = measure(type, readAt);
+    const type = typeOf(fsCall(() => readAt(0, TYPE_BYTES)));
+    let pixels: Pixels | undefined;
+    try {
+      pixels = measure(type, readAt);
+    } catch {
+      // The size is only a place kept for the picture: a read that fails here leaves it unknown.
+    }
     return { size: stats.size, type, ...(pixels === undefined ? {} : { pixels }) };
   } finally {
     closeQuietly(fd);

@@ -934,6 +934,7 @@ function notesOf(sections: {
     text: note.text,
     forAgents: note.for_agents,
     ...(note.edited === undefined ? {} : { edited: note.edited }),
+    ...(note.files === undefined ? {} : { files: note.files }),
   }));
 }
 

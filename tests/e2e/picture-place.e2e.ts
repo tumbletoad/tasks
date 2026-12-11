@@ -194,6 +194,27 @@ async function drawn(text: Locator): Promise<void> {
     .toBe(true);
 }
 
+/** Waits until every picture of `text` in sight is drawn, without moving the page. */
+async function drawnInSight(text: Locator): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        text.evaluate((root) =>
+          [...root.querySelectorAll("[data-part='placed']")]
+            .filter((box) => {
+              const { top, bottom } = box.getBoundingClientRect();
+              return bottom > 0 && top < innerHeight;
+            })
+            .every((box) => {
+              const img = box.querySelector("img");
+              return img !== null && img.complete && img.naturalWidth > 0;
+            }),
+        ),
+      { timeout: SLOW_MS },
+    )
+    .toBe(true);
+}
+
 /**
  * Each picture's box inside its border, the room its picture is fitted into, and the size the
  * browser draws the picture at.
@@ -277,6 +298,87 @@ test.describe("[A1.5.attachments.place.e2e] A picture keeps its place while it l
     expect((await states(page))["page"], "the page's states").toHaveLength(1);
   });
 
+  test("a picture saved into a description has, in the Preview and from the saved text's first frame, the box it keeps", async ({
+    page,
+    world,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const added = (await world.op(world.mira.id, "task.add", {
+      tasks: [
+        {
+          title: `Fix the export dialog (${test.info().project.name})`,
+          under: "lumen",
+          description: "The dialog cuts the last row off.",
+        },
+      ],
+    })) as { tasks: { ref: string }[] };
+    const ref = added.tasks[0]?.ref ?? "";
+    await signIn(page, world, `/s/${world.mira.id}/task/${ref}`);
+    const window = taskWindow(page, ref);
+    const context = window.locator('[data-part="context"]');
+    await context.getByRole("button", { name: "Edit the description" }).click();
+    const field = window.locator('[data-part="text-edit"]');
+    await expect(field).toBeFocused();
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.press("Enter");
+    await field.evaluate((element, base64) => {
+      const data = new DataTransfer();
+      const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+      data.items.add(new File([bytes], "screen.png", { type: "image/png" }));
+      const paste = new ClipboardEvent("paste", { bubbles: true, cancelable: true });
+      Object.defineProperty(paste, "clipboardData", { value: data });
+      element.dispatchEvent(paste);
+    }, screen.toString("base64"));
+    await expect(field).toHaveValue(/attachment:1\)$/u);
+    await expect(window.locator('[data-part="bar-file"][data-state="uploading"]')).toHaveCount(0, {
+      timeout: SLOW_MS,
+    });
+
+    // The Preview gives the picture the box it will have.
+    await window.locator('[data-part="text-preview-toggle"]').click();
+    const draft = window.locator('[data-part="text-preview"] [data-part="placed"]');
+    await expect(draft.locator("img")).toHaveAttribute("src", /^blob:/u);
+    expect(await draft.evaluate((box) => [box.clientWidth, box.clientHeight])).toEqual([411, 240]);
+    await window.locator('[data-part="text-preview-toggle"]').click();
+
+    // The detail's refresh and every question of what a file is wait: the saved words stand with
+    // what the page already knows of their picture.
+    const release = await holdReads(page);
+    const refresh: Route[] = [];
+    await page.route("**/api/v1/op/task.get", (route) => {
+      refresh.push(route);
+    });
+    // The description is drawn anew when the field closes: each frame finds it again.
+    await page.evaluate(() => {
+      const seen: string[] = [];
+      (globalThis as unknown as { seen: string[] }).seen = seen;
+      const frame = () => {
+        const root = document.querySelector('[data-part="context"]');
+        if (root !== null && document.querySelector('[data-part="text-edit"]') === null) {
+          const state = [...root.querySelectorAll("[data-part='placed']")]
+            .map((box) => `${String(box.clientWidth)}x${String(box.clientHeight)}`)
+            .join(" ");
+          if (seen.at(-1) !== state) seen.push(state);
+        }
+        requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+    });
+    await field.focus();
+    await page.keyboard.press("ControlOrMeta+Enter");
+    await expect(field).toHaveCount(0, { timeout: SLOW_MS });
+    await expect(context.locator("[data-part='placed']")).toHaveCount(1);
+    const seen = () => page.evaluate(() => (globalThis as unknown as { seen: string[] }).seen);
+    await expect.poll(async () => (await seen()).length).toBeGreaterThan(0);
+    expect(await seen(), "the saved text's frames").toEqual(["411x240"]);
+
+    await page.unroute("**/api/v1/op/task.get");
+    for (const route of refresh) await route.continue();
+    await release();
+    await drawn(context);
+    expect(await seen(), "the saved text's frames").toEqual(["411x240"]);
+  });
+
   test("the window as it opens and as it stands, in Washi at 1,440 px and Sumi at 390 px", async ({
     browser,
     world,
@@ -305,13 +407,15 @@ test.describe("[A1.5.attachments.place.e2e] A picture keeps its place while it l
             timeout: SLOW_MS,
           });
           await threadDrawn(window);
-          await picture(shot, `place-opening-${theme}-${String(width)}.png`);
+          // Both pictures in one state: the description open and its first picture in sight.
           await window
             .locator('[data-part="context"]')
             .getByRole("button", { name: "More" })
             .click();
+          await description.locator("[data-part='placed']").first().scrollIntoViewIfNeeded();
+          await picture(shot, `place-opening-${theme}-${String(width)}.png`);
           await release();
-          await drawn(description);
+          await drawnInSight(description);
           await picture(shot, `place-standing-${theme}-${String(width)}.png`);
         } finally {
           await context.close();

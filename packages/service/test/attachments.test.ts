@@ -335,6 +335,21 @@ describe("[A1.5.attachments.service] files on notes, through the service", () =>
     ];
     const sections = await call("task.get", { task: ref, sections: ["description"] });
     expect(sections["sections"]).toMatchObject({ description_files: shown(described) });
+    // A routine's notes come with their files, as a task's do.
+    const repeated = await call("task.add", {
+      tasks: [{ title: "Look at the shot weekly", repeat: "every friday", inbox: false }],
+      request_id: rid(),
+    });
+    const routine = String((repeated["tasks"] as { ref: string }[])[0]?.ref);
+    const noted = await call(
+      "entry.add",
+      { task: routine, kind: "note", text: "This week's.", files: ["shot.png"], request_id: rid() },
+      at(w.portal),
+    );
+    expect(await call("task.get", { task: routine, sections: ["notes"] })).toMatchObject({
+      view: "routine",
+      sections: { notes: [{ files: shown((noted["files"] as string[])[0]) }] },
+    });
     expect(await call("page.read", { target })).toMatchObject({ files: shown(inPage) });
     const space = await call("page.read", { target: "space" });
     const onSpace = await op("page.write", {

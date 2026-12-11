@@ -4,7 +4,7 @@
 // with the clean-up, so a file it finds stays.
 import { fileReferences, replaceReferences } from "@ttasks/contracts/file-references";
 import { ATTACHMENT_MAX_BYTES, FILE_NAME_CHARS } from "@ttasks/contracts/limits";
-import type { Pixels } from "../attachments/measure.ts";
+import type { Pixels } from "@ttasks/contracts/pictures";
 import { storedFile, isSha256 } from "../attachments/store.ts";
 import { misuse } from "../errors.ts";
 import type { Fields } from "../write/request.ts";

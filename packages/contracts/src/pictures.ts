@@ -1,6 +1,7 @@
-// A picture's size as a browser shows it, read from its header when it is attached, so the page
-// gives the picture its box before its bytes arrive. A size it cannot be sure of is none: the page
-// then gives the picture a fixed frame.
+// The pictures TTasks shows (PNG, JPEG, GIF and WebP), known by their first bytes, and the size
+// each is shown at, read from its header. Storage reads the size when a picture is attached, and
+// the page reads it from the bytes it holds of a picture being written, so a picture has its box
+// before its bytes arrive. A size it cannot be sure of is none: the picture then gets a fixed frame.
 //
 // A browser turns a JPEG by its EXIF orientation, so a JPEG's size is read after it. A PNG or a
 // WebP that carries EXIF has no size here: browsers differ on whether they turn it.
@@ -30,7 +31,31 @@ const u32be = (b: Uint8Array, at: number): number => u16be(b, at) * 0x10000 + u1
 const u32le = (b: Uint8Array, at: number): number => u16le(b, at) + u16le(b, at + 2) * 0x10000;
 const ascii = (b: Uint8Array, at: number, text: string): boolean =>
   b.length >= at + text.length &&
-  Buffer.from(b.subarray(at, at + text.length)).toString("latin1") === text;
+  Array.from({ length: text.length }, (_, i) => text.charCodeAt(i)).every(
+    (code, i) => b[at + i] === code,
+  );
+
+/** The media types of the pictures shown, by their first bytes. */
+const PICTURES: readonly { readonly type: string; readonly test: (head: Uint8Array) => boolean }[] =
+  [
+    {
+      type: "image/png",
+      test: (h) => [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((b, i) => h[i] === b),
+    },
+    { type: "image/jpeg", test: (h) => h[0] === 0xff && h[1] === 0xd8 && h[2] === 0xff },
+    { type: "image/gif", test: (h) => ascii(h, 0, "GIF87a") || ascii(h, 0, "GIF89a") },
+    { type: "image/webp", test: (h) => ascii(h, 0, "RIFF") && ascii(h, 8, "WEBP") },
+  ];
+
+/** Whether `type` is one of the pictures shown. SVG and HEIC are files. */
+export const isPictureType = (type: string): boolean => PICTURES.some((p) => p.type === type);
+
+/** The bytes a picture's type is known by. */
+export const TYPE_BYTES = 16;
+
+/** A picture's media type by its first TYPE_BYTES bytes, or none for any other file. */
+export const pictureType = (head: Uint8Array): string | undefined =>
+  PICTURES.find((p) => p.test(head))?.type;
 
 const pixels = (width: number, height: number): Pixels | undefined =>
   width >= 1 && height >= 1 && width <= MAX_SIDE && height <= MAX_SIDE

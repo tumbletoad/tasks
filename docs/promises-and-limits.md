@@ -510,6 +510,9 @@ lists only what is built; each section ends with its limits.
   press it.
 - A picture attached by an earlier version, or one whose file does not say its size for sure, stands
   fitted in a frame of one size.
+- A note that places a picture another note carries gets its room a moment after the note shows.
+- A picture the space lost, among the files under a note, turns from its preview into a plain file
+  once the page learns it is lost.
 - The side panel holds tasks, routines, projects, pages, Activity, Agents, the Library and the
   files attached to notes: a task list or a project's screen you open from it opens in the main
   view. Its tabs, their order and its width are kept in this browser, so another browser starts

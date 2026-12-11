@@ -104,20 +104,8 @@ button.placed:hover {
   cursor: default;
 }
 
-/* A picture in the Preview of a text being written: its own size, as it is drawn. */
 .placed[data-draft] {
-  width: fit-content;
-  max-width: calc(100% - 2px);
-  aspect-ratio: auto;
   cursor: default;
-}
-
-.placed[data-draft] img {
-  position: static;
-  width: auto;
-  height: auto;
-  max-width: 100%;
-  max-height: 240px;
 }
 
 /* A file as a chip: under an entry, and where its text names it. */

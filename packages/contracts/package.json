@@ -9,6 +9,7 @@
     "./backups": "./src/backups.ts",
     "./limits": "./src/limits.ts",
     "./file-references": "./src/file-references.ts",
+    "./pictures": "./src/pictures.ts",
     "./preferences": "./src/preferences.ts",
     "./query-terms": "./src/query-terms.ts",
     "./day": "./src/day.ts",

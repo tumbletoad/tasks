@@ -12,8 +12,10 @@ import type { UploadedFile } from "../api.ts";
 import { Session } from "../context.ts";
 import { useT } from "../i18n/intl.tsx";
 import { dropBytes, heldBytes, loseUpload, useBar, type BarFile, type Bar } from "./barFiles.ts";
-import { fileName, isPictureType, labelOf, lostUpload, pastedFiles, shownFiles } from "./attach.ts";
+import { isPictureType } from "@ttasks/contracts/pictures";
+import { fileName, labelOf, lostUpload, pastedFiles, pictureSize, shownFiles } from "./attach.ts";
 import type { DraftPicture } from "./Files.tsx";
+import { useFileFacts, type EntryFile } from "./files.ts";
 
 /** What the text names its pictures by in the field: the label is the picture's name. */
 const placeText = (name: string, slot: number): string =>
@@ -75,7 +77,7 @@ export interface PictureField {
     readonly onDrop: (event: DragEvent<HTMLTextAreaElement>) => void;
   };
   /** Picked pictures, from the picker. */
-  readonly add: (list: readonly File[]) => void;
+  readonly add: (list: readonly File[]) => Promise<void>;
   /** The text is gone: so are its pictures. */
   readonly clear: () => void;
   readonly save: (words: string) => PictureSave;
@@ -95,12 +97,14 @@ export function usePictureField(
     say(t("attached.tooLarge", { name }));
   });
   const files = useMemo(() => shownFiles(typed, bar.files), [typed, bar.files]);
-  const add = (list: readonly File[]) => {
+  const add = async (list: readonly File[]) => {
     const pictures = list.filter((file) => isPictureType(file.type));
     const others = list.filter((file) => !isPictureType(file.type));
     for (const other of others) say(t("text.notPicture", { name: fileName(other.name) }));
     if (pictures.length === 0) return;
-    const slots = bar.add(pictures, true);
+    // Read before the picture is placed, so its box in the Preview is the one it keeps when saved.
+    const sizes = await Promise.all(pictures.map(pictureSize));
+    const slots = bar.add(pictures, true, sizes);
     const named = bar.now();
     const field = area.current;
     if (field === null || slots.length === 0) return;
@@ -122,7 +126,12 @@ export function usePictureField(
         url = URL.createObjectURL(bytes);
         urls.current.set(file.id, url);
       }
-      out.set(file.slot, { name: file.name, url: url ?? file.thumb });
+      out.set(file.slot, {
+        name: file.name,
+        url: url ?? file.thumb,
+        width: file.width,
+        height: file.height,
+      });
     }
     return out;
   }, [files]);
@@ -143,7 +152,7 @@ export function usePictureField(
         const pasted = pastedFiles(event.clipboardData);
         if (pasted.length === 0) return;
         event.preventDefault();
-        add(pasted);
+        void add(pasted);
       },
       onDragOver: (event) => {
         if (!carriesFiles(event)) return;
@@ -153,7 +162,7 @@ export function usePictureField(
       onDrop: (event) => {
         if (!carriesFiles(event)) return;
         event.preventDefault();
-        add([...event.dataTransfer.files]);
+        void add([...event.dataTransfer.files]);
       },
     },
     add,
@@ -177,6 +186,13 @@ export function usePictureField(
         saved: (answer) => {
           const ids = (answer as { files?: unknown } | undefined)?.files;
           if (!Array.isArray(ids)) return sent;
+          // The saved words and their pictures reach the page together: no box waits for a list.
+          const known = new Map<string, EntryFile>();
+          named.forEach(({ name, type, size, width, height }, i) => {
+            const id: unknown = ids[i];
+            if (typeof id === "string") known.set(id, { id, name, type, size, width, height });
+          });
+          useFileFacts.learn(api, known);
           return replaceReferences(sent, ({ opening, target }) => {
             const id: unknown = /^\d+$/u.test(target) ? ids[Number(target) - 1] : undefined;
             return typeof id === "string" ? `${opening}](attachment:${id})` : undefined;
@@ -236,7 +252,7 @@ export function PickPictures({
         hidden
         onChange={(event) => {
           onPick?.();
-          field.add([...(event.currentTarget.files ?? [])]);
+          void field.add([...(event.currentTarget.files ?? [])]);
           event.currentTarget.value = "";
         }}
       />

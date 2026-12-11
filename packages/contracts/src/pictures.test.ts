@@ -1,12 +1,14 @@
 // A picture's size as shown, read from its header at attach: each format, a phone photo turned by
 // its EXIF orientation, and the headers it gives up on. Every header is made here.
 import { describe, expect, test } from "vitest";
-import { measure } from "../src/attachments/measure.ts";
+import { measure } from "./pictures.ts";
 
 const bytes = (...parts: (number[] | string | Uint8Array)[]): Uint8Array =>
   Uint8Array.from(
     parts.flatMap((part) =>
-      typeof part === "string" ? Array.from(Buffer.from(part, "latin1")) : Array.from(part),
+      typeof part === "string"
+        ? Array.from({ length: part.length }, (_, i) => part.charCodeAt(i))
+        : Array.from(part),
     ),
   );
 const be16 = (n: number): number[] => [(n >> 8) & 0xff, n & 0xff];

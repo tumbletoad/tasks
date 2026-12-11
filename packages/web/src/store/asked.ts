@@ -26,6 +26,13 @@ const empty = <T>(): Facts<T> => ({
   version: 0,
 });
 
+/** What the texts drawn ask by their keys, and what the tab already learned without asking. */
+export interface Asked<T> {
+  (api: Api | undefined, keys: readonly string[]): ReadonlyMap<string, T | null>;
+  /** The tab knows what the space holds by these keys: a text that names them asks nothing. */
+  readonly learn: (api: Api, held: ReadonlyMap<string, T>) => void;
+}
+
 /**
  * A hook that gives, for the keys a text names, what the space holds by each: undefined while it is
  * asked, null for a key that names nothing. `question` answers for at most `perCall` keys. With
@@ -36,7 +43,7 @@ export function asked<T>(
   question: (api: Api, keys: readonly string[]) => Promise<ReadonlyMap<string, T>>,
   perCall: number,
   changes = false,
-): (api: Api | undefined, keys: readonly string[]) => ReadonlyMap<string, T | null> {
+): Asked<T> {
   const tabs = new WeakMap<Api, Facts<T>>();
   /** Where there is no service to ask: a text drawn outside a space's session. */
   const none = empty<T>();
@@ -85,7 +92,20 @@ export function asked<T>(
     }
   };
 
-  return function useAsked(api, keys) {
+  const learn = (api: Api, held: ReadonlyMap<string, T>): void => {
+    const of = factsOf(api);
+    for (const [key, value] of held) {
+      of.missed.delete(key);
+      of.known.set(key, value);
+    }
+    of.version += 1;
+    for (const listener of [...of.listeners]) listener();
+  };
+
+  const useAsked = (
+    api: Api | undefined,
+    keys: readonly string[],
+  ): ReadonlyMap<string, T | null> => {
     const of = api === undefined ? none : factsOf(api);
     const key = keys.join(",");
     const version = useSyncExternalStore(
@@ -112,4 +132,5 @@ export function asked<T>(
       // `version` is when the tab learned more.
     }, [of, key, version]);
   };
+  return Object.assign(useAsked, { learn });
 }
