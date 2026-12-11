@@ -24,6 +24,7 @@ export async function run(options: RunOptions = {}): Promise<number> {
     process.exit(130);
   });
   const { uiFolder, ...rest } = options;
+  const { versionFolder } = rest;
   const ui =
     uiFolder !== undefined && existsSync(join(uiFolder, "index.html")) ? uiFolder : undefined;
   return main(io, {
@@ -31,7 +32,12 @@ export async function run(options: RunOptions = {}): Promise<number> {
     // `ttasks serve` ends the process with its own exit code, whatever is still open.
     serve: async () => {
       const { runServe } = await import("@ttasks/service/hub");
-      process.exit(await runServe(ui === undefined ? {} : { http: { ui } }));
+      process.exit(
+        await runServe({
+          ...(versionFolder === undefined ? {} : { versionFolder }),
+          ...(ui === undefined ? {} : { http: { ui } }),
+        }),
+      );
     },
   });
 }

@@ -1,9 +1,10 @@
 // Every download of the build and the release's build: Node's runtime, its SHASUMS256.txt and the
-// signature (node-runtime.ts), and Electron (apps/desktop/build.ts). The download servers answer a
-// 5xx or drop a connection now and then, so such a failure is tried again after a short pause, a
-// few times and well under a minute in all, and the log says so. A 404 or another 4xx fails at
-// once with its own words. What comes back is only bytes: its checksum or signature is checked by
-// the caller, and a mismatch fails there at once, never tried again.
+// signature (node-runtime.ts), TTAM Core (monitor-core.ts) and Electron (apps/desktop/build.ts).
+// The download servers answer a 5xx or drop a connection now and then, so such a failure is tried
+// again after a short pause, a few times and well under a minute in all, and the log says so. A 404
+// or another 4xx fails at once with its own words. What comes back is only bytes: its checksum or
+// signature is checked by the caller, and a mismatch fails there at once, never tried again.
+import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 
 export type Fetch = (url: string, init: { redirect: "follow" }) => Promise<Response>;
 
@@ -53,4 +54,19 @@ export async function download(url: string, options: DownloadOptions = {}): Prom
     log(`GET ${url}: ${failure}; trying again in ${String(next / 1_000)} s`);
     await pause(next);
   }
+}
+
+/** Downloads `url` into the file `to`, which appears only once it is whole. */
+export async function downloadTo(url: string, to: string): Promise<Buffer> {
+  const data = await download(url);
+  const tmp = `${to}.part`;
+  writeFileSync(tmp, data);
+  renameSync(tmp, to);
+  return data;
+}
+
+/** Reads a cached download, or fetches it. The caller checks cached bytes like fresh ones. */
+export async function cachedDownload(url: string, to: string): Promise<Buffer> {
+  if (existsSync(to)) return readFileSync(to);
+  return downloadTo(url, to);
 }

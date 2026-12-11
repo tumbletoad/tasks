@@ -29,14 +29,7 @@ const buildText = (t: Translate, build: AboutBuild | MonitorBuild): string =>
 function monitorText(t: Translate, monitor: AboutView["monitor"]): string {
   if (monitor.fits) return buildText(t, monitor.build);
   const problem = monitor.problem;
-  const why = t("about.monitorWhy", {
-    why:
-      problem.kind === "not_installed"
-        ? problem.reason
-        : problem.kind === "does_not_fit"
-          ? problem.monitor
-          : "failed",
-  });
+  const why = t("about.monitorWhy", { why: problem.kind });
   const found = problem.kind === "does_not_fit" ? problem.found : null;
   return found === null ? why : `${buildText(t, found)} · ${why}`;
 }

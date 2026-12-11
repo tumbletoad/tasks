@@ -1,6 +1,6 @@
-// The Agent Monitor's child against the test kit's fake `ttam`, which answers from TTAM's own
+// The Agent Monitor's child against the test kit's fake TTAM Core, which answers from TTAM's own
 // recorded conversations: every rule of the conversation, every way the fake misbehaves, and after
-// each test no fake left running. Nothing here starts the real `ttam`.
+// each test no fake left running. Nothing here starts a real monitor.
 import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -67,6 +67,8 @@ interface Setup {
   readonly pids: () => number[];
   /** Each `get` the fakes read: its ID and usage. */
   readonly gets: () => { get: number; usage: string }[];
+  /** Per fake, in the order they started: whether it got --live-usage. */
+  readonly liveUsage: () => boolean[];
 }
 
 function setup(
@@ -103,7 +105,8 @@ function setup(
     onChange: () => options.onChange?.(monitor),
   });
   monitors.push(monitor);
-  const lines = () => readJsonLines(log) as { pid: number; get?: number; usage?: string }[];
+  const lines = () =>
+    readJsonLines(log) as { pid: number; liveUsage?: boolean; get?: number; usage?: string }[];
   return {
     monitor,
     dir,
@@ -113,6 +116,8 @@ function setup(
       lines().flatMap((line) =>
         line.get === undefined ? [] : [{ get: line.get, usage: line.usage ?? "" }],
       ),
+    liveUsage: () =>
+      lines().flatMap((line) => (line.liveUsage === undefined ? [] : [line.liveUsage])),
   };
 }
 
@@ -122,8 +127,8 @@ function snapshotOf(answer: MonitorAnswer) {
 }
 
 describe("[A5.agents.monitor] the monitor module speaks TTAM's line protocol", () => {
-  test("it starts the child on the first ask, reads its hello, and gets one snapshot per get", async () => {
-    const { monitor, gets, pids } = setup();
+  test("it starts the child on the first ask, free to ask for live usage, reads its hello, and gets one snapshot per get", async () => {
+    const { monitor, gets, pids, liveUsage } = setup();
     expect(monitor.status().state).toBe("off");
     expect(pids()).toEqual([]);
     const first = snapshotOf(await monitor.ask());
@@ -141,6 +146,7 @@ describe("[A5.agents.monitor] the monitor module speaks TTAM's line protocol", (
       { get: 2, usage: "live" },
     ]);
     expect(pids()).toHaveLength(1);
+    expect(liveUsage()).toEqual([true]);
   });
 
   test("asks while one request is out share the next one, sent after the answer: never busy", async () => {
@@ -180,17 +186,15 @@ describe("[A5.agents.monitor] the monitor module speaks TTAM's line protocol", (
     });
   });
 
-  test("not installed: no ttam, a script by that name, a build without ttam query", async () => {
-    const missing = setup({ command: { ok: false, reason: "not_found" } });
+  test("missing, or a build that does not understand its arguments and so does not fit", async () => {
+    const missing = setup({ command: { ok: false } });
     expect(await missing.monitor.ask()).toEqual({
       ok: false,
-      problem: { kind: "not_installed", reason: "not_found" },
+      problem: { kind: "missing" },
     });
-    const script = setup({ command: { ok: false, reason: "script" } });
-    expect(await script.monitor.ask()).toMatchObject({ problem: { reason: "script" } });
 
     const old = setup({ mode: "no_query" });
-    const answer = { ok: false, problem: { kind: "not_installed", reason: "no_query" } };
+    const answer = { ok: false, problem: { kind: "does_not_fit", found: null } };
     expect(await old.monitor.ask()).toEqual(answer);
     // Kept until a page looks again: nothing is started meanwhile.
     expect(await old.monitor.ask()).toEqual(answer);
@@ -200,22 +204,12 @@ describe("[A5.agents.monitor] the monitor module speaks TTAM's line protocol", (
     expect(old.pids()).toHaveLength(2);
   });
 
-  test("a hello with other versions does not fit, and says whether TTAM is newer or older", async () => {
-    const cases = [
-      ["version=9,2", "newer"],
-      ["version=8,3", "newer"],
-      ["version=4,1", "older"],
-      ["version=8,1", "older"],
-    ] as const;
-    for (const [mode, side] of cases) {
+  test("a hello with other versions does not fit, and names the build it found", async () => {
+    for (const mode of ["version=9,2", "version=8,3", "version=4,1", "version=8,1"]) {
       const { monitor, pids } = setup({ mode });
       expect(await monitor.ask()).toEqual({
         ok: false,
-        problem: {
-          kind: "does_not_fit",
-          monitor: side,
-          found: { version: "0.1.0", build: "0123456789ab" },
-        },
+        problem: { kind: "does_not_fit", found: { version: "0.1.0", build: "0123456789ab" } },
       });
       expect(await monitor.ask()).toMatchObject({ problem: { kind: "does_not_fit" } });
       expect(pids()).toHaveLength(1);
@@ -227,7 +221,7 @@ describe("[A5.agents.monitor] the monitor module speaks TTAM's line protocol", (
     const { monitor } = setup({ mode: "bad_shape" });
     expect(await monitor.ask()).toMatchObject({
       ok: false,
-      problem: { kind: "does_not_fit", monitor: "other_shape" },
+      problem: { kind: "does_not_fit" },
     });
   });
 
@@ -403,7 +397,8 @@ describe("[A5.agents.fake-ttam] the fake ttam answers TTAM's recorded conversati
       const dir = mkdtempSync(join(tmpdir(), "ttasks-fake-ttam-"));
       dirs.push(dir);
       const fake = fakeTtam({ conversation: name, log: join(dir, "fake.log") });
-      const child = spawn(fake.file, [...fake.args, "query"], {
+      // Recorded with usage queries allowed, as the service starts the monitor.
+      const child = spawn(fake.file, [...fake.args, "query", "--live-usage"], {
         stdio: ["pipe", "pipe", "ignore"],
         windowsHide: true,
       });
@@ -453,7 +448,7 @@ describe("[A5.agents.fake-ttam] the fake ttam answers TTAM's recorded conversati
       command: (): Promise<MonitorCommand> =>
         Promise.resolve(
           readFileSync(control, "utf8").trim() === "none"
-            ? { ok: false, reason: "not_found" }
+            ? { ok: false }
             : { ok: true, file: fake.file, args: fake.args, env: process.env, cwd: dir },
         ),
       times: { ...NEVER, retryMs: [0] },
@@ -461,7 +456,7 @@ describe("[A5.agents.fake-ttam] the fake ttam answers TTAM's recorded conversati
     monitors.push(monitor);
     const pids = () => new Set(readJsonLines(log).map((line) => (line as { pid: number }).pid));
     const exited = { ok: false, problem: { kind: "failed", reason: "exited" } };
-    const missing = { ok: false, problem: { kind: "not_installed", reason: "not_found" } };
+    const missing = { ok: false, problem: { kind: "missing" } };
 
     expect((await monitor.ask()).ok).toBe(true);
     writeFileSync(control, "none");
@@ -478,52 +473,52 @@ describe("[A5.agents.fake-ttam] the fake ttam answers TTAM's recorded conversati
   });
 });
 
-describe("[A3.3.14.doctor.monitor] where ttam comes from, and whether it fits", () => {
-  const host = (platform: NodeJS.Platform, files: readonly string[]): DetectHost => ({
+describe("[A3.3.14.doctor.monitor] which monitor the service starts, and whether it fits", () => {
+  const host = (
+    platform: NodeJS.Platform,
+    files: readonly string[],
+  ): Pick<DetectHost, "platform" | "env" | "stat"> => ({
     platform,
-    env:
-      platform === "win32"
-        ? { Path: "C:\\bin;C:\\tools", PATHEXT: ".EXE;.CMD" }
-        : { PATH: "/usr/bin:/opt/bin" },
-    home: platform === "win32" ? "C:\\home" : "/home/fixture",
+    env: platform === "win32" ? { Path: "C:\\tools" } : { PATH: "/opt/bin" },
     stat: (path) => (files.includes(path) ? { kind: "file", executable: true } : undefined),
-    list: () => undefined,
-    realpath: (path) => path,
-    output: () => Promise.resolve(undefined),
   });
 
-  test("an installed build: the ttam on the PATH; on Windows an executable only, never a script", () => {
-    expect(
-      findMonitor(host("linux", ["/opt/bin/ttam"]), "/home/fixture", undefined, true),
-    ).toMatchObject({
+  test("the TTAM Core of the service's own version folder, never a ttam on the PATH", () => {
+    const files = ["/opt/bin/ttam", "/opt/bin/ttam-core", "/v/0.2.0/runtime/ttam-core"];
+    expect(findMonitor(host("linux", files), "/home/fixture", undefined, "/v/0.2.0")).toEqual({
       ok: true,
-      file: "/opt/bin/ttam",
+      file: "/v/0.2.0/runtime/ttam-core",
+      env: { PATH: "/opt/bin" },
+      cwd: "/home/fixture",
     });
     expect(
-      findMonitor(host("win32", ["C:\\tools\\ttam.exe"]), "C:\\home", undefined, true),
-    ).toMatchObject({
-      ok: true,
-      file: "C:\\tools\\ttam.exe",
-    });
-    expect(findMonitor(host("win32", ["C:\\bin\\ttam.cmd"]), "C:\\home", undefined, true)).toEqual({
+      findMonitor(
+        host("win32", ["C:\\v\\0.2.0\\runtime\\ttam-core.exe"]),
+        "C:\\home",
+        undefined,
+        "C:\\v\\0.2.0",
+      ),
+    ).toMatchObject({ ok: true, file: "C:\\v\\0.2.0\\runtime\\ttam-core.exe" });
+    // A version folder without its core, and a service from source, have none.
+    expect(findMonitor(host("linux", files), "/home/fixture", undefined, "/v/0.1.0")).toEqual({
       ok: false,
-      reason: "script",
     });
-    expect(findMonitor(host("linux", []), "/home/fixture", undefined, true)).toEqual({
+    expect(findMonitor(host("linux", files), "/home/fixture", undefined, undefined)).toEqual({
       ok: false,
-      reason: "not_found",
     });
   });
 
-  test("a service from source never takes the ttam on the PATH: only the one TTASKS_MONITOR names", () => {
-    const files = ["/opt/bin/ttam", "/fixture/fake-ttam"];
-    expect(findMonitor(host("linux", files), "/home/fixture", undefined, false)).toEqual({
-      ok: false,
-      reason: "not_found",
-    });
+  test("TTASKS_MONITOR names the one to start instead, and must name an executable file by its full path", () => {
+    const files = ["/v/0.2.0/runtime/ttam-core", "/fixture/fake-ttam"];
     expect(
-      findMonitor(host("linux", files), "/home/fixture", "/fixture/fake-ttam", false),
+      findMonitor(host("linux", files), "/home/fixture", "/fixture/fake-ttam", undefined),
     ).toMatchObject({ ok: true, file: "/fixture/fake-ttam" });
+    // A name that is no file there is no monitor: the bundled core does not stand in for it.
+    for (const named of ["/fixture/missing", "fake-ttam"]) {
+      expect(findMonitor(host("linux", files), "/home/fixture", named, "/v/0.2.0")).toEqual({
+        ok: false,
+      });
+    }
   });
 
   /** A monitor that starts no child, and a command for the fake in `mode`, which logs to `log`. */
@@ -532,7 +527,7 @@ describe("[A3.3.14.doctor.monitor] where ttam comes from, and whether it fits", 
     dirs.push(dir);
     const log = join(dir, "fake.log");
     const monitor = new Monitor({
-      command: () => Promise.resolve({ ok: false, reason: "not_found" }),
+      command: () => Promise.resolve({ ok: false }),
       times: { ...NEVER, ...times },
     });
     monitors.push(monitor);
@@ -546,26 +541,24 @@ describe("[A3.3.14.doctor.monitor] where ttam comes from, and whether it fits", 
     return { monitor, command, log, pids };
   }
 
-  test("the probe reads the hello of a child whose input is closed: no pass runs", async () => {
+  test("the probe reads the hello of a child whose input is closed and that may not ask for live usage: no pass runs", async () => {
     const { monitor, command, log } = prober();
     expect(await monitor.probe(command())).toEqual({
       fits: true,
       build: { version: "0.1.0", build: "0123456789ab" },
     });
-    expect(
-      readJsonLines(log).filter((line) => (line as { get?: number }).get !== undefined),
-    ).toEqual([]);
+    expect(readJsonLines(log)).toEqual([{ pid: expect.any(Number) as unknown, liveUsage: false }]);
     expect(await monitor.probe(command("version=9,2"))).toMatchObject({
       fits: false,
-      problem: { kind: "does_not_fit", monitor: "newer" },
+      problem: { kind: "does_not_fit" },
     });
     expect(await monitor.probe(command("no_query"))).toEqual({
       fits: false,
-      problem: { kind: "not_installed", reason: "no_query" },
+      problem: { kind: "does_not_fit", found: null },
     });
-    expect(await monitor.probe({ ok: false, reason: "not_found" })).toEqual({
+    expect(await monitor.probe({ ok: false })).toEqual({
       fits: false,
-      problem: { kind: "not_installed", reason: "not_found" },
+      problem: { kind: "missing" },
     });
   });
 
