@@ -605,7 +605,8 @@ lists only what is built; each section ends with its limits.
   installer placed: your data, your backups, your files and entries you changed in an agent app
   stay. On Windows it ends only TTasks's own programs, once your work is saved. On macOS it removes
   the app in `~/Applications` only while it is exactly the one the install put there, and from
-  `~/.zprofile` only the line with TTasks's mark, also when you put it back yourself.
+  `~/.zprofile` only the line with TTasks's mark, also when you put it back yourself, and the file
+  only when nothing else is in it.
 - `--delete-data` deletes your spaces and their backups beside the home; backups in a folder you
   chose stay and are named. `--delete-settings` deletes TTasks's
   settings and what it knows of this computer, and keeps your spaces, backups, skills and this
