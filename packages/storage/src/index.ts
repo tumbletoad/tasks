@@ -106,7 +106,6 @@ export { backupSpace, makeDurableFolder } from "./backup/backup.ts";
 export {
   backupHistories,
   compareInHistory,
-  historiesAcross,
   listBackups,
   removeBackupLeftovers,
   type BackupHistory,

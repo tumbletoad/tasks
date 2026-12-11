@@ -31,7 +31,7 @@ export interface BackupsView {
   readonly folders: readonly BackupsFolderRef[];
 }
 
-export type BackupKindName = "daily" | "manual" | "pre-migrate" | "pre-claim";
+type BackupKindName = "daily" | "manual" | "pre-migrate" | "pre-claim";
 
 /** A backup's state as its files show it, without a restore: `ok` is complete. */
 type BackupStateName =
