@@ -365,7 +365,8 @@ export class Backups {
     const after = folder ?? fallback;
     if (this.#same(before, after)) {
       // The folder in use stays, and needs no proof; a setting that now names it anyway goes.
-      if ((setting === undefined) !== (folder === undefined)) this.#record(space, concerned, folder);
+      if ((setting === undefined) !== (folder === undefined))
+        this.#record(space, concerned, folder);
       return { view: this.view(), proved: 0 };
     }
 

@@ -206,25 +206,27 @@ export function Backups() {
   const remove = (what: Asked) => {
     const ids = [...what.ids];
     const files = what.files;
-    api.backupsDelete(ids, files === undefined ? undefined : `${files.folder.key}/${files.space}`).then(
-      (done) => {
-        setChosen(new Set());
-        say(
-          [
-            t("backups.deleted", { count: done.removed, size: sizeText(done.freed) }),
-            done.kept.length === 0 ? "" : t("backups.kept", { count: done.kept.length }),
-            files === undefined || done.files === true ? "" : t("backups.filesStayed"),
-          ]
-            .filter((s) => s !== "")
-            .join(" "),
-        );
-        load();
-      },
-      () => {
-        say(t("backups.notDeleted"));
-        load();
-      },
-    );
+    api
+      .backupsDelete(ids, files === undefined ? undefined : `${files.folder.key}/${files.space}`)
+      .then(
+        (done) => {
+          setChosen(new Set());
+          say(
+            [
+              t("backups.deleted", { count: done.removed, size: sizeText(done.freed) }),
+              done.kept.length === 0 ? "" : t("backups.kept", { count: done.kept.length }),
+              files === undefined || done.files === true ? "" : t("backups.filesStayed"),
+            ]
+              .filter((s) => s !== "")
+              .join(" "),
+          );
+          load();
+        },
+        () => {
+          say(t("backups.notDeleted"));
+          load();
+        },
+      );
   };
 
   const toggle = (id: string, on: boolean) => {
@@ -283,7 +285,9 @@ export function Backups() {
             <span className={settings.label}>{t("backups.found")}</span>
           ) : (
             <>
-              <span>{t("backups.chosen", { count: choice.count, size: sizeText(choice.size) })}</span>
+              <span>
+                {t("backups.chosen", { count: choice.count, size: sizeText(choice.size) })}
+              </span>
               <Button
                 className={settings.button}
                 onPress={() => {
@@ -353,7 +357,9 @@ export function Backups() {
             ? {}
             : {
                 onClear: () => change(null, choosing.space),
-                clearText: t(choosing.space === undefined ? "backups.useOwn" : "backups.useDefault"),
+                clearText: t(
+                  choosing.space === undefined ? "backups.useOwn" : "backups.useDefault",
+                ),
               })}
         />
       )}

@@ -5,7 +5,7 @@
 import { mkdirSync, renameSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { expect, type Locator, type Page } from "@playwright/test";
-import { backupSpace, type BackupKind } from "../../packages/storage/src/index.ts";
+import { backupSpace } from "../../packages/storage/src/index.ts";
 import { checkedDriver } from "../../packages/testkit/src/index.ts";
 import { test } from "./fixture.ts";
 import { atRest, axeFound, eachTheme, picture, showsSpace, signIn } from "./page.ts";
@@ -22,7 +22,7 @@ const toast = (page: Page) => page.locator('[data-part="toast-text"]');
 async function madeBefore(
   world: World,
   id: string,
-  backups: readonly (readonly [days: number, kind: BackupKind])[],
+  backups: readonly (readonly [days: number, kind: Parameters<typeof backupSpace>[2]["kind"]])[],
 ): Promise<void> {
   const listed = (await world.space("list", {})) as { spaces: { id?: string; folder: string }[] };
   const folder = listed.spaces.find((s) => s.id === id)?.folder;

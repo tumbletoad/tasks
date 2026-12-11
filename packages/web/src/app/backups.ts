@@ -46,8 +46,7 @@ const folderOf = (
 };
 
 /** A folder holds something of a space: backups, or attached files that only Delete all takes. */
-const holds = (folder: GroupFolder): boolean =>
-  folder.backups.length > 0 || folder.filesSize > 0;
+const holds = (folder: GroupFolder): boolean => folder.backups.length > 0 || folder.filesSize > 0;
 
 /** The newest backup's time in a group, for ordering removed spaces. */
 const newestOf = (group: Group): string =>
