@@ -204,7 +204,9 @@ describe("[A2.cli.uninstall] ttasks uninstall", () => {
       }
       expect(readFileSync(join(root, "notes.txt"), "utf8")).toBe("mine");
       expect(readFileSync(join(root, "spaces", "mine", "space.db"), "utf8")).toBe("tasks");
-      expect(ran.stdout).toContain(`${root}, which holds files the install did not place`);
+      // The root is this install's data folder: Keeps and Kept each name it once, as your data.
+      expect(ran.stdout.split(`your data, in ${root}`)).toHaveLength(3);
+      expect(ran.stdout).not.toContain("which holds files the install did not place");
       expect(ran.stdout).toContain("TTasks's program is uninstalled.");
       expect(ran.stdout).toMatch(/Reinstall +install TTasks again, and your spaces are there/);
     },
