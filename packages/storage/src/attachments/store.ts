@@ -28,6 +28,7 @@ import {
   openSync,
   readdirSync,
   readSync,
+  rmdirSync,
   unlinkSync,
   utimesSync,
   writeSync,
@@ -442,6 +443,10 @@ export function sweepTemporary(root: string, now: number): number {
   return removed;
 }
 
+/** Whether `folder` is a folder itself, not a link to one. */
+const ownFolder = (folder: string): boolean =>
+  fsCall(() => lstatSync(folder, { throwIfNoEntry: false }))?.isDirectory() === true;
+
 /** The names in `folder`, or none when it is not there. */
 function list(folder: string): string[] {
   try {
@@ -449,5 +454,75 @@ function list(folder: string): string[] {
   } catch (error) {
     if (errnoCode(error) === "ENOENT" || errnoCode(error) === "ENOTDIR") return [];
     throw fsError(error);
+  }
+}
+
+/** The files in the store of `root`, each with its size: the hashes' files and temporary ones. */
+function storeFiles(root: string): { path: string; size: number }[] {
+  const folder = join(root, STORE_FOLDER);
+  const hashes = join(folder, HASH_FOLDER);
+  const files: { path: string; size: number }[] = [];
+  const add = (path: string): void => {
+    const stats = fsCall(() => lstatSync(path, { throwIfNoEntry: false }));
+    if (stats?.isFile() === true) files.push({ path, size: stats.size });
+  };
+  // Only folders of the store's own: a link in their place is not followed.
+  if (!ownFolder(folder)) return files;
+  for (const name of list(folder)) if (RECEIVED.test(name)) add(join(folder, name));
+  for (const prefix of ownFolder(hashes) ? list(hashes) : []) {
+    const at = join(hashes, prefix);
+    if (!/^[0-9a-f]{2}$/.test(prefix) || !ownFolder(at)) continue;
+    for (const name of list(at)) {
+      if (isSha256(name) && name.startsWith(prefix)) add(join(at, name));
+    }
+  }
+  return files;
+}
+
+/** The bytes the store of `root` holds. */
+export const storeBytes = (root: string): number =>
+  storeFiles(root).reduce((sum, file) => sum + file.size, 0);
+
+/**
+ * Removes the store of `root`: its files by their own names, then its folders while they are empty.
+ * Nothing else is touched, and no link is followed. Returns the bytes removed, and whether no file
+ * of it stayed.
+ */
+export function removeStore(root: string): { readonly freed: number; readonly whole: boolean } {
+  let freed = 0;
+  let whole = true;
+  for (const file of storeFiles(root)) {
+    try {
+      fsCall(() => {
+        unlinkSync(file.path);
+      });
+      freed += file.size;
+    } catch {
+      // Held open on Windows, say: it stays, and so do the folders above it.
+      whole = false;
+    }
+  }
+  const folder = join(root, STORE_FOLDER);
+  const hashes = join(folder, HASH_FOLDER);
+  // Only folders of the store's own: through a link, an empty folder elsewhere would go.
+  if (ownFolder(folder)) {
+    if (ownFolder(hashes)) {
+      for (const prefix of list(hashes)) {
+        if (/^[0-9a-f]{2}$/.test(prefix) && ownFolder(join(hashes, prefix))) {
+          removeIfEmpty(join(hashes, prefix));
+        }
+      }
+      removeIfEmpty(hashes);
+    }
+    removeIfEmpty(folder);
+  }
+  return { freed, whole };
+}
+
+function removeIfEmpty(folder: string): void {
+  try {
+    rmdirSync(folder);
+  } catch {
+    // Not empty, or not there.
   }
 }

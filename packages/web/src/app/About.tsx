@@ -1,6 +1,6 @@
 // Settings > About: the version of each part of TTasks that runs here (the service, this page,
-// this window or a browser tab, the Agent Monitor), the platform, updates, where the program, the
-// data and the backups are, and the licence, privacy and website. After an update the service runs
+// this window or a browser tab, the Agent Monitor), the platform, updates, where the program and
+// the data are, and the licence, privacy and website. After an update the service runs
 // another build than this page: About names it and offers what the page's bar offers. The section
 // shows once the service answered, whole, so nothing moves when an answer comes late.
 import { WEBSITE } from "@ttasks/brand";
@@ -157,7 +157,6 @@ export function About() {
             facts={[
               { name: t("about.program"), value: view.places.program, machine: true },
               { name: t("about.data"), value: view.places.data, machine: true },
-              { name: t("about.backups"), value: view.places.backups, machine: true },
             ]}
           />
         </div>

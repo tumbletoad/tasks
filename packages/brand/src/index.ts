@@ -73,11 +73,11 @@ export const TUTORIAL_FOLDER = "tutorial";
 export const SHIPPED_FOLDERS: readonly string[] = [SAMPLE_FOLDER, DEMO_FOLDER, TUTORIAL_FOLDER];
 
 /**
- * The Agent Monitor, a separate program by the same publisher that the Agents page reads: its name
- * in text, and the command TTasks finds on the PATH.
+ * The Agent Monitor, the core of TTAM that every install carries and the Agents page reads: its
+ * name in text, and its program's name in a version folder's `runtime/` (with `.exe` on Windows).
  */
-export const MONITOR_NAME = "TTAM";
-export const MONITOR_COMMAND = "ttam";
+export const MONITOR_NAME = "TTAM Core";
+export const MONITOR_PROGRAM = "ttam-core";
 
 /**
  * The folder of the data folder (or of TTASKS_HOME) that holds the person's skills,

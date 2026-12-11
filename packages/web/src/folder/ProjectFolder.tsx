@@ -11,6 +11,7 @@ import { FolderElsewhereIcon, FolderIcon } from "../row/icons.tsx";
 import { useLive, useServes } from "../store/hooks.ts";
 import { FolderPill, folderQuietClass, useFolderMenu } from "../task/FolderChip.tsx";
 import { FolderDialog, refusalText } from "./FolderDialog.tsx";
+import { useShowFolder } from "./show.ts";
 import { useFolderWrites } from "./writes.ts";
 
 /** What the page knows of a project's folder, and the ways to change it. */
@@ -139,9 +140,14 @@ export function ProjectFolderChip({
   useEffect(() => {
     onHere?.(shown);
   }, [onHere, shown]);
+  const show = useShowFolder();
   const menu = useFolderMenu({
     path: here?.folder,
-    owner: shown ? project : undefined,
+    onShow: shown
+      ? () => {
+          show(project);
+        }
+      : undefined,
     onClear: here === undefined ? undefined : clear,
   });
   // A space that keeps no project folders yet shows no pill for one.

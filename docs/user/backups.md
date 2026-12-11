@@ -3,14 +3,28 @@
 TTasks backs up each space that is open for changes once a day, by itself. This page is for the
 day you want a backup of your own, or want to go back.
 
-Backups and restores run from a terminal, in your own session: an agent cannot run them.
+You make and restore backups in a terminal, and choose where they go and delete them in
+**Settings > Backups**, in your own session: an agent can do none of these.
 
 ## Where backups are
 
 Backups go to `~/.ttasks-backups`, beside TTasks's own folder, in a folder for each space.
 `ttasks doctor` says when the last backup failed.
 
-`ttasks space backups` lists a space's backups in their folder, newest first: when each was made,
+To keep them on another drive, press the backups folder in **Settings > Backups** and choose
+another, or press a space's folder there to give it a folder of its own. TTasks makes a backup into
+the new folder first, to check that it works. Backups already made stay where they are: the page
+says whether it still lists them. A right click on a folder copies its path, opens it, or goes
+back.
+
+**Settings > Backups** lists every backup TTasks finds, by space, in its own folder, the one you
+chose and each space's own, also those of a space you removed. "Checked by a restore" marks the
+newest backup whose trial restore passed; "Incomplete" one whose files are not whole. Tick backups
+to delete them. The files attached to notes stay in the folder, unless you delete all the backups
+of a removed space, or of a space whose backups now go elsewhere, with the bin at the end of the
+folder's path.
+
+`ttasks space backups` lists a space's backups in each folder, newest first: when each was made,
 its kind, the size of its file, its state and its name. `ttasks space backups --all` lists every
 space's, also those of a space you removed, under its name or, once TTasks no longer knows the
 name, its ID.
@@ -44,8 +58,9 @@ ttasks space claim ~/.ttasks/spaces/<name>
 ttasks space restore latest --to restored-space
 ```
 
-This restores the newest backup that restores well into a new folder, `restored-space` in the
-folder you are in, as a read-only copy; your space is not touched. Give a backup's name from
+This restores the newest backup that restores well, from any of the space's backups folders, into
+a new folder, `restored-space` in the folder you are in, as a read-only copy; your space is not
+touched. Give a backup's name from
 `ttasks space backups` instead of `latest` to choose an older one.
 
 Only one copy of a space is open at a time, so the copy stays closed while your space is open.

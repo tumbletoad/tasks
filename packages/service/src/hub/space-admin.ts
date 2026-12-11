@@ -43,7 +43,8 @@ export type AdminJob =
   | {
       /** The newest backup of the space that verifies, into a new folder. */
       readonly kind: "restore-latest";
-      readonly backupDir: string;
+      /** The backups folders that can hold the space's backups, its folder now first. */
+      readonly backupDirs: readonly string[];
       readonly spaceId: Id<"sp">;
       readonly target: string;
       /** The incarnation of the copy this machine serves, when known: its history is taken first. */
@@ -124,8 +125,9 @@ export type AdminResult =
   | {
       readonly kind: "restore";
       readonly spaceId: Id<"sp">;
-      /** Restore latest's: the backup, its history, and the space's other histories. */
+      /** Restore latest's: the backup, its folder, its history, and the space's other histories. */
       readonly backup?: string;
+      readonly folder?: string;
       readonly history?: AdminHistory & { readonly this_copy: boolean };
       readonly others?: readonly AdminHistory[];
       /** The files restored without their bytes, which neither copy held, by name. */

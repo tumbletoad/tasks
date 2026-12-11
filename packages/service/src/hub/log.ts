@@ -214,7 +214,7 @@ export const EVENTS = {
     lvl: "info",
     c: "hub",
     fields: {
-      why: ["idle", "not_installed", "does_not_fit", ...MONITOR_FAILURES],
+      why: ["idle", "missing", "does_not_fit", ...MONITOR_FAILURES],
       killed: "bool",
     },
   },
@@ -297,6 +297,18 @@ export const EVENTS = {
   "config.terminal_set": { lvl: "info", c: "hub", fields: { app: ["auto", ...TERMINAL_ADAPTERS] } },
   // Settings > About turned the check for a newer release on or off (`[updates] check`).
   "config.updates_set": { lvl: "info", c: "hub", fields: { check: "bool" } },
+  // Settings > Backups changed where backups go, after the backups that proved the folder. No path.
+  "backups.folder_set": {
+    lvl: "info",
+    c: "hub",
+    fields: { of: ["default", "space"], chosen: "bool", proved: "int" },
+  },
+  // Settings > Backups deleted the backups a person chose. No name, no path.
+  "backups.deleted": {
+    lvl: "info",
+    c: "hub",
+    fields: { removed: "int", kept: "int", files: "bool" },
+  },
   // A space verb recorded what it did in [[spaces]] (space-records.ts), or could not. No ID, no path.
   "config.spaces_changed": { lvl: "info", c: "hub", fields: { enabled: "bool", edits: "int" } },
   // `ttasks space forget` took a space's entry out of [[spaces]]. No ID, no path.

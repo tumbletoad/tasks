@@ -9,6 +9,17 @@
     <link rel="apple-touch-icon" href="../brand/icon-192.png" />
     <link rel="stylesheet" href="../theme.css" />
     <link rel="stylesheet" href="../site.css" />
+    <link rel="canonical" href="https://ttasks.app/docs/promises-and-limits" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="TTasks" />
+    <meta property="og:url" content="https://ttasks.app/docs/promises-and-limits" />
+    <meta property="og:title" content="What TTasks promises, and what it does not · TTasks docs" />
+    <meta property="og:description" content="What you can count on when you trust TTasks with your work, and where the protection stops. It lists only what is built; each section ends with its limits." />
+    <meta property="og:image" content="https://ttasks.app/brand/card-84d4fd0de79b.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="TTasks. A calm task list for you and your coding agents, on your own computer." />
+    <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
     <a class="skip" href="#page">Skip to the page</a>
@@ -102,8 +113,10 @@ expect; <code><span>ttasks</span> <span>undo</span></code> reaches the rest.</li
 <li>One Undo opens again a task finished with its open subtasks, and all of them.</li>
 <li>Wrapping up a task keeps its description, notes, activity and sources. Reopening keeps the earlier
 outcome and what was learned.</li>
-<li>Every version of a page and of a description is kept; bringing back an earlier version of a page
-is a new change.</li>
+<li>Every version of a page and of a description is kept, and listed where you read it: on the page,
+in the task&#39;s window and in a Library. Bringing an earlier version back is a new change, which
+Undo takes back; where the words are only read (a read-only space, a task in the Trash or
+finished), a version is shown and not restored.</li>
 <li>Moving a task to the Trash deletes nothing, and nothing empties the Trash: Restore brings the task
 back as it was, with its subtasks and pages, in its project or the Inbox when its project is gone.
 A task someone changed since you looked is not moved, and a trashed task&#39;s window is read-only.</li>
@@ -119,8 +132,8 @@ each under the agent&#39;s name, with Restore.</li>
 Undo.</li>
 <li>A new project whose creation you undid is archived, not gone.</li>
 <li>A task&#39;s updates show its newest 200 such changes; its history has every one.</li>
-<li>Only a page lists its earlier versions. To put back a description or brief that an agent
-rewrote, restore a backup to look inside and copy the words from there.</li>
+<li>A brief&#39;s earlier lines are kept, and nothing lists them. A description brought back is listed
+as your change, without naming the version it came from.</li>
 </ul>
 <h2 id="routines">Routines</h2>
 <ul>
@@ -167,20 +180,27 @@ never remove it.</li>
 <li>While a space is open for changes it is backed up once a day, consistently while people and agents
 work. Seven daily and four weekly backups are kept; those you make, and the one before an upgrade,
 stay until you remove them.</li>
-<li>Backups sit beside the TTasks home, not in it, so removing the home leaves them.</li>
+<li>Backups sit beside the TTasks home or in a backups folder you choose, never in the home, so
+removing the home leaves them. A new backups folder is used only after a backup into it passed
+its trial restore; a refused change says what it left there.</li>
 <li>A backup called verified has passed a trial restore, as has every backup made with
 <code><span>ttasks</span> <span>space</span> <span>backup</span></code>. When the daily backup fails or the newest does not restore, <code><span>ttasks</span> <span>doctor</span></code>
 and the space switcher say so until one succeeds.</li>
 <li>Clean-up never removes the newest backup, nor the newest one that restores, and one copy&#39;s backups
-never decide which of another copy&#39;s are kept.</li>
+never decide which of another copy&#39;s are kept: when two computers back up the same space into one
+folder, it keeps the seven daily and four weekly backups of each computer&#39;s copy. It runs in
+whichever folder a space&#39;s backups go to: a program that copies that folder elsewhere copies its
+removals too.</li>
 <li>A backups folder that is not there, such as one on a drive that is not connected, is said as
-missing: nothing goes elsewhere, nothing is cleaned up, and an upgrade waits for it.</li>
+missing: nothing goes elsewhere, nothing is cleaned up, and an upgrade waits for it. TTasks never
+makes a backups folder you chose, only a space&#39;s folder in it.</li>
 <li>Making a backup or an export never overwrites an existing file.</li>
 <li>A restore checks the backup first and never leaves a space half restored. Restoring over a space
 keeps what was there before, and takes only a backup of that space.</li>
-<li>When the backups folder holds none of this copy&#39;s, <code><span>ttasks</span> <span>space</span> <span>restore</span> <span>latest</span></code> takes another
-copy&#39;s newest and says which, so name a backup to choose it yourself. When the disk is full or
-fails, it says so and restores no older one in its place.</li>
+<li><code><span>ttasks</span> <span>space</span> <span>restore</span> <span>latest</span></code> looks in TTasks&#39;s own backups folder, the one you chose and the
+space&#39;s own, and names the folder it restored from and any it could not look in. When they hold
+none of this copy&#39;s, it takes another copy&#39;s newest and says which, so name a backup to choose it
+yourself. When the disk is full or fails, it says so and restores no older one in its place.</li>
 <li><code><span>ttasks</span> <span>space</span> <span>rescue</span></code> writes every readable row saved before it began, also while the space is in
 use, and copies each readable attached file beside them.</li>
 <li>A space whose database file is damaged says so wherever you look, takes no more changes, and keeps
@@ -205,15 +225,25 @@ neither holds is named by the backup you make, by its restore and by <code><span
 <li>An export that holds text shaped like a secret, such as an access token, is still written, and
 says what kind and where without printing it.</li>
 <li>Apart from the clean-up of scheduled backups, TTasks never deletes your data or a backup as a side
-effect of something else.</li>
+effect of something else. A backup you delete in Settings &gt; Backups goes only while it is the one
+the page listed, and the answer says what went, what stayed and the room it freed.</li>
 </ul>
 <p><strong>Limits</strong></p>
 <ul>
-<li>Backups and exports are not encrypted, and sit on the same disk as the TTasks home: a lost disk
-loses them with the space.</li>
-<li>A space&#39;s backups share one copy of each attached file in their folder. Clean-up never removes
-one, so the folder keeps every file the space ever held, and a single backup file is no copy of
-the files without its folder.</li>
+<li>Backups and exports are not encrypted. Unless you choose a backups folder on another drive,
+backups sit on the same disk as the TTasks home: a lost disk loses them with the space.</li>
+<li>A space&#39;s backups share one copy of each attached file in their folder. Neither clean-up nor
+deleting a backup removes one, so the folder keeps every file the space held while backing up
+there. Settings &gt; Backups deletes them, with the space&#39;s backups there, only in a folder the
+space no longer uses. A single backup file is no copy of the files without its folder.</li>
+<li>Changing a backups folder moves no backups. Once no space uses the earlier folder, Settings &gt;
+Backups and <code><span>restore</span> <span>latest</span></code> no longer look in it.</li>
+<li>A backups folder written into <code>machine.toml</code> by hand is compared as written: a link to another
+backups folder is listed as a folder of its own.</li>
+<li>A backup named to <code><span>ttasks</span> <span>space</span> <span>restore</span></code> that stands in two backups folders is taken from the
+first of them that holds it.</li>
+<li>A drive mounted on a folder that stays when the drive is gone looks connected, and backups go to
+that folder on this disk: choose a folder on the drive, not the folder it is mounted on.</li>
 <li>A space that waits for its upgrade cannot be read, backed up or exported until the upgrade runs.
 Its existing backups still list and restore.</li>
 <li>Damage to an index that still reads can pass the check at opening, until a full check or a read
@@ -448,14 +478,29 @@ Fast off.</li>
 </ul>
 <h2 id="the-agent-monitor">The Agent Monitor</h2>
 <ul>
-<li>Opening the Agents page or Plan usage starts the Agent Monitor (TTAM), which ends ten minutes
-after the page last asked. It reads the agent apps&#39; own session files on this computer, and opens their sign-in
-files only to tell accounts apart, keeping no secret from them.</li>
-<li>To show how much of a plan is left, it asks the app&#39;s usage service at most once a minute, or
-starts the app briefly; that may renew the app&#39;s sign-in, but starts no model turn.</li>
-<li>What TTAM reports stays on your page: it is not given to agents, not written into a space, a log
+<li>The Agent Monitor, TTAM Core, is part of TTasks: every install carries it, and an update, a
+rollback or an uninstall takes it along with the rest of the program. Opening the Agents page or
+Plan usage starts it, and it ends ten minutes after the page last asked.</li>
+<li>It reads the agent apps&#39; own session files on this computer. Each time it looks, it also opens
+their sign-in files, only to tell accounts apart and to ask for plan usage, and keeps no secret
+from them.</li>
+<li>To show how much of a plan is left, it asks the app&#39;s usage service for each account at most
+once a minute while the page is in front, and again at once when that account signs in anew, or
+starts the app&#39;s own program briefly; that may renew the app&#39;s sign-in, but starts no model turn.</li>
+<li>What it reports stays on your page: it is not given to agents, not written into a space, a log
 or the browser&#39;s storage, and never leaves this computer.</li>
+<li>A TTAM you installed yourself is another program: TTasks neither starts it nor changes it or its
+settings.</li>
 <li>A picture that is no longer current is shown muted with its age.</li>
+</ul>
+<p><strong>Limits</strong></p>
+<ul>
+<li>On macOS it does not read the sign-ins an app keeps in the login keychain: such an account shows
+no plan usage, or, for Claude Code, is asked by starting the app briefly.</li>
+<li>An app&#39;s home that it finds only because the app runs from it, one outside your home folder or
+not named after the app (<code>~/.codex-work</code> is found), never gets the app&#39;s program started: a Codex
+account there shows no plan usage, and neither does a Claude Code account once its sign-in
+expires.</li>
 </ul>
 <h2 id="the-page">The page</h2>
 <ul>
@@ -594,7 +639,8 @@ installer placed: your data, your backups, your files and entries you changed in
 stay. On Windows it ends only TTasks&#39;s own programs, once your work is saved. On macOS it removes
 the app in <code>~/Applications</code> only while it is exactly the one the install put there, and from
 <code>~/.zprofile</code> only the line with TTasks&#39;s mark, also when you put it back yourself.</li>
-<li><code>--delete-data</code> deletes your spaces and their backups. <code>--delete-settings</code> deletes TTasks&#39;s
+<li><code>--delete-data</code> deletes your spaces and their backups beside the home; backups in a folder you
+chose stay and are named. <code>--delete-settings</code> deletes TTasks&#39;s
 settings and what it knows of this computer, and keeps your spaces, backups, skills and this
 computer&#39;s identity. Each names what goes and asks first, defaulting to no, and deletes nothing
 while the service runs. Neither touches a space outside TTasks&#39;s <code>spaces</code> folder or what a link
@@ -641,7 +687,8 @@ reads.</li>
         TTasks is source-available under the Sustainable Use License 1.0: use it and change it for
         your own work, but do not sell it or offer it as a paid service.
         <span class="links"><a href="https://github.com/tumbletoad/tasks/blob/main/LICENSE">The licence</a> ·
-        <a href="https://github.com/tumbletoad/tasks">The source</a></span>
+        <a href="https://github.com/tumbletoad/tasks">The source</a> ·
+        <a href="https://github.com/tumbletoad/tasks/issues">Report a problem</a></span>
       </p>
     </footer>
   </body>

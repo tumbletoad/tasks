@@ -9,12 +9,12 @@
 // out of the verified archive unchanged.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { readTarGz, readZip } from "./archive.ts";
+import { archivePicker } from "./archive.ts";
 import type { Platform } from "./platforms.ts";
-import { download } from "./download.ts";
+import { cachedDownload, downloadTo } from "./download.ts";
 
 const NODE_PIN_FILE = join(dirname(fileURLToPath(import.meta.url)), "node-pin.json");
 
@@ -127,20 +127,6 @@ export function verifyWithGpgv(
   return { ok: false, problem: `gpgv exited ${String(result.status)}: ${status || "no status"}` };
 }
 
-async function downloadTo(url: string, to: string): Promise<Buffer> {
-  const data = await download(url);
-  const tmp = `${to}.part`;
-  writeFileSync(tmp, data);
-  renameSync(tmp, to);
-  return data;
-}
-
-/** Reads a cached download, or fetches it. Cached bytes are verified like fresh ones. */
-async function cached(url: string, to: string): Promise<Buffer> {
-  if (existsSync(to)) return readFileSync(to);
-  return downloadTo(url, to);
-}
-
 export interface FetchedRuntime {
   /** The extracted binary, byte for byte the one in the verified archive. */
   binary: string;
@@ -173,7 +159,7 @@ export async function fetchNodeRuntime(options: FetchOptions): Promise<FetchedRu
     join(dir, "SHASUMS256.txt"),
   );
   await downloadTo(new URL("SHASUMS256.txt.sig", pin.base).href, join(dir, "SHASUMS256.txt.sig"));
-  const keyring = await cached(pin.signature.keyring, join(dir, "release-keys.kbx"));
+  const keyring = await cachedDownload(pin.signature.keyring, join(dir, "release-keys.kbx"));
   if (sha256(keyring) !== pin.signature.keyringSha256) {
     throw new Error("the Node release keyring does not match its pinned SHA-256");
   }
@@ -186,7 +172,7 @@ export async function fetchNodeRuntime(options: FetchOptions): Promise<FetchedRu
   const signer = sig.fingerprint ?? "";
   log(`node: SHASUMS256.txt signature valid, key ${signer}`);
 
-  const archive = await cached(new URL(entry.file, pin.base).href, join(dir, entry.file));
+  const archive = await cachedDownload(new URL(entry.file, pin.base).href, join(dir, entry.file));
   const problems = checkNodeArchive(
     pin,
     options.platform,
@@ -196,12 +182,7 @@ export async function fetchNodeRuntime(options: FetchOptions): Promise<FetchedRu
   if (problems.length > 0) throw new Error(`node download rejected: ${problems.join("; ")}`);
   log(`node: ${entry.file} matches SHASUMS256.txt and node-pin.json (${entry.sha256})`);
 
-  const entries = options.platform === "win-x64" ? readZip(archive) : readTarGz(archive);
-  const pick = (path: string): Buffer => {
-    const found = entries.find((e) => e.path === path);
-    if (found?.type !== "file") throw new Error(`${entry.file} has no file ${path}`);
-    return found.data;
-  };
+  const pick = archivePicker(archive, options.platform, entry.file);
   const out = join(dir, options.platform);
   mkdirSync(out, { recursive: true });
   const binary = join(out, options.platform === "win-x64" ? "node.exe" : "node");

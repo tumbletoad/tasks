@@ -48,6 +48,7 @@ import { shellLine } from "@ttasks/launch";
 import {
   backupFault,
   backupHistories,
+  historiesAcross,
   exportsFolder,
   isId,
   listBackups,
@@ -77,7 +78,15 @@ import {
   type SpaceChange,
   type SpaceRecordsHost,
 } from "./space-records.ts";
-import { backupsFolderOf, readSpaceSettings, readyBackupsFolder } from "./space-settings.ts";
+import type { Backups } from "./backups.ts";
+import {
+  backupsFolderOf,
+  isFolder,
+  missingFolderOf,
+  readSpaceSettings,
+  readyBackupsFolder,
+  type SpaceBackups,
+} from "./space-settings.ts";
 import { OtherCopyOpen, restoredOf, type Restored } from "./restored.ts";
 import { claimable, DAMAGED_REFUSAL } from "./space-ways.ts";
 import { standardSpace } from "./standard-space.ts";
@@ -109,16 +118,17 @@ export interface SpaceVerbsHost {
     | "viewFiles"
     | "repairSearch"
     | "backedUp"
+    | "backupBegun"
     | "incarnationOf"
     | "checkDamaged"
     | "pageWay"
     | "shown"
   >;
   readonly machine: MachineInfo;
-  /** The state folder, for each space's machine-local settings (`backup.dir`). */
+  /** The state folder, for each space's machine-local settings (space-settings.ts). */
   readonly settingsDir: string;
-  /** The spaces' backups folder beside the TTasks home (paths.ts Layout.backups). */
-  readonly backups: string;
+  /** This computer's backups folders (backups.ts). */
+  readonly backups: Pick<Backups, "roots" | "rootFolders" | "foldersOf">;
   /** The machine's default space, which `space/list` names. */
   readonly defaultSpace?: () => string | undefined;
   /** Unsets the default when it names this space, which `space/forget` took off the list. */
@@ -240,6 +250,19 @@ function backupsAway(folder: string): AppError {
     data: { reason: "backups_folder_missing", folder },
   });
 }
+
+/** When the newest backup of a space's folders was made. */
+const newest = (group: {
+  readonly folders: readonly (
+    | { readonly backups: readonly { readonly created_at: string }[] }
+    | {
+        readonly away: true;
+      }
+  )[];
+}): string =>
+  group.folders
+    .flatMap((f) => ("backups" in f ? f.backups : []))
+    .reduce((at, b) => (b.created_at > at ? b.created_at : at), "");
 
 /** The space an admin job made: a create's new space, a restore's read-only copy. */
 function spaceOf(result: AdminResult): Id<"sp"> {
@@ -666,11 +689,11 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
     };
   };
 
-  /** Where the space's backups are written and read (space-settings.ts backupsFolderOf). */
-  const backupsOf = (view: SpaceView): { dir: string; set: boolean } => {
+  /** Where the space's backups go now (space-settings.ts backupsFolderOf). */
+  const backupsOf = (view: SpaceView): SpaceBackups => {
     const id = view.id ?? view.registered;
     if (id === undefined) throw invalid("space", "The space's ID is not known yet");
-    return backupsFolderOf(readSpaceSettings(host.settingsDir, id), host.backups, id);
+    return backupsFolderOf(readSpaceSettings(host.settingsDir, id), host.backups.roots(), id);
   };
 
   /**
@@ -681,7 +704,7 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
     const folder = backupsOf(view);
     const dir = readyBackupsFolder(folder);
     // As for the daily backup: none goes to another folder in place of one that is not there.
-    if (dir === undefined || !existsSync(dir)) throw backupsAway(folder.dir);
+    if (dir === undefined || !existsSync(dir)) throw backupsAway(missingFolderOf(folder));
     return runAdmin({
       kind: "backup",
       folder: manager.folderOf(view.entry),
@@ -692,23 +715,26 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
 
   /**
    * The backups a restore in place of `view` may take, newest first by the work they hold: this
-   * copy's own history only, complete ones, after `before` when it is given. Refused with the way
-   * on when there is none: another copy's backup the person names, a drive to connect, or a
-   * rescue of what can still be read.
+   * copy's own history only, complete ones, in every backups folder that holds the space's backups
+   * (its folder now first), after `before` when it is given. Refused with the way on when there is
+   * none: another copy's backup the person names, a drive to connect, or a rescue of what can still
+   * be read.
    */
   const ownBackups = (view: SpaceView, before?: string) => {
     const spaceId = view.id ?? view.registered;
     if (spaceId === undefined) throw invalid("space", "The space's ID is not known yet");
-    const { dir, set } = backupsOf(view);
-    const listing = listBackups(dir);
-    if (set && !listing.present) throw backupsAway(dir);
+    const folders = host.backups.foldersOf(spaceId);
+    const listings = folders.filter((f) => f.present).map((f) => listBackups(f.dir));
     const incarnation = manager.incarnationOf(view.entry);
-    const histories = backupHistories(listing, spaceId);
+    const histories = historiesAcross(listings, spaceId);
     const own = histories.find((h) => h.incarnation === incarnation)?.backups ?? [];
     const complete = own.filter((b) => b.state === "ok");
     const at = before === undefined ? -1 : complete.findIndex((b) => b.name === before);
     const left = complete.slice(at + 1);
     if (left.length > 0) return left;
+    // Its folder now is on a drive that is not connected: the backups there may be the ones.
+    const now = folders[0];
+    if (now !== undefined && !now.present) throw backupsAway(missingFolderOf(backupsOf(view)));
     const others = histories.some(
       (h) => h.incarnation !== incarnation && h.backups.some((b) => b.state === "ok"),
     );
@@ -721,7 +747,7 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
       hint: others
         ? `${CLI_NAME} space backups <space> lists another copy's backups. Restore one by its name: ${CLI_NAME} space restore <name> --in-place <space>`
         : `To write out what can still be read: ${CLI_NAME} space rescue <space>`,
-      data: { reason: "no_backup", folder: dir },
+      data: { reason: "no_backup", folders: folders.map((f) => f.dir) },
     });
   };
 
@@ -813,8 +839,7 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
         ...historyView(h),
         ...(own === undefined ? {} : { this_copy: h.incarnation === own }),
       })),
-      // A backup.dir can be shared: another space's backups are not this one's. One whose
-      // sidecar does not read names no space and no history, and is listed for each, last.
+      // A backup whose sidecar does not read names no history, and is listed last.
       backups: [
         ...ordered.flatMap((h) => h.backups),
         ...listing.backups.filter((b) => b.sidecar === undefined),
@@ -838,9 +863,44 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
   };
 
   /**
-   * The backups of every space this machine keeps backups of: each listed space's, then those in
-   * the backups folder of spaces no longer listed (removed, or forgotten), newest first. Only reads.
-   * A space's own backup.dir that is not there now is named with `away`.
+   * A space's backups in every backups folder that holds them. For a space on this computer
+   * (`listed`), its folder now first and marked `current`, named with `away` when it is not there.
+   * Any other folder is named only when it holds some of the space's backups or leftovers.
+   */
+  type FolderBackups = (
+    ReturnType<typeof backupsIn> | { readonly folder: string; readonly away: true }
+  ) & { readonly current?: true };
+  const spaceBackups = (id: Id<"sp">, listed: boolean, own?: string): FolderBackups[] =>
+    host.backups.foldersOf(id).flatMap(({ dir, present }, i): FolderBackups[] => {
+      const current = listed && i === 0 ? ({ current: true } as const) : {};
+      if (!present) return "current" in current ? [{ folder: dir, away: true, ...current }] : [];
+      const listing = backupsIn(listBackups(dir), id, own);
+      const empty = listing.backups.length === 0 && listing.leftovers.length === 0;
+      return !("current" in current) && empty ? [] : [{ ...listing, ...current }];
+    });
+
+  /**
+   * The file of the backup `name` of the space `of`, in whichever of its backups folders holds it,
+   * its folder now first. Not found: the answer names the folders looked in.
+   */
+  const backupNamed = (of: SpaceView, name: string): string => {
+    const id = of.id ?? of.registered;
+    if (id === undefined) throw invalid("of", "The space's ID is not known yet");
+    const folders = host.backups.foldersOf(id).filter((f) => f.present);
+    const found = folders.map((f) => join(f.dir, name)).find((file) => existsSync(file));
+    if (found !== undefined) return found;
+    throw new AppError({
+      code: "not_found",
+      message: `No backup ${name} of this space is in ${folders.map((f) => f.dir).join(", ")}`,
+      hint: `${CLI_NAME} space backups <space> lists every backup of the space, in each folder.`,
+      data: { reason: "no_backup", folders: folders.map((f) => f.dir) },
+    });
+  };
+
+  /**
+   * The backups of every space this computer keeps backups of, by space: each listed space's, then
+   * those of spaces no longer listed (removed, or forgotten), newest first. A space is known by its
+   * ID, whichever folders its backups are in. Only reads.
    */
   const everySpacesBackups = () => {
     // A space forgotten since the service started is still known by its name.
@@ -852,39 +912,26 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
     const groups = [];
     for (const view of listed()) {
       const id = view.id ?? view.registered;
-      if (id === undefined) continue;
-      const { dir, set } = backupsOf(view);
-      if (seen.has(`${id}\0${dir}`)) continue;
-      seen.add(`${id}\0${dir}`);
-      const listing = listBackups(dir);
-      if (!listing.present) {
-        if (set) groups.push({ id, listed: true, ...named(id), folder: dir, away: true });
-        continue;
-      }
+      if (id === undefined || seen.has(id)) continue;
+      seen.add(id);
       groups.push({
         id,
         listed: true,
         ...named(id),
-        ...backupsIn(listing, id, manager.incarnationOf(view.entry)),
+        folders: spaceBackups(id, true, manager.incarnationOf(view.entry)),
       });
     }
-    const gone = (existsSync(host.backups) ? readdirSync(host.backups) : [])
-      .flatMap((id) =>
-        isId(id, "sp") && !seen.has(`${id}\0${join(host.backups, id)}`)
-          ? [
-              {
-                id,
-                listed: false,
-                ...named(id),
-                ...backupsIn(listBackups(join(host.backups, id)), id),
-              },
-            ]
-          : [],
-      )
-      .filter((g) => g.backups.length > 0 || g.leftovers.length > 0)
-      .sort((a, b) =>
-        (b.backups[0]?.created_at ?? "").localeCompare(a.backups[0]?.created_at ?? ""),
-      );
+    const others = new Set<Id<"sp">>();
+    for (const root of host.backups.rootFolders()) {
+      if (!isFolder(root)) continue;
+      for (const name of readdirSync(root)) {
+        if (isId(name, "sp") && !seen.has(name)) others.add(name);
+      }
+    }
+    const gone = [...others]
+      .map((id) => ({ id, listed: false, ...named(id), folders: spaceBackups(id, false) }))
+      .filter((g) => g.folders.length > 0)
+      .sort((a, b) => newest(b).localeCompare(newest(a)));
     return [...groups, ...gone];
   };
 
@@ -1063,10 +1110,12 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
           data: { reason: "not_served", retryable: false, state: view.state },
         });
       }
+      const begun = manager.backupBegun(view.entry);
       try {
         const done = await backupNow(view);
         if (done.kind !== "backup") return {};
-        manager.backedUp(view.entry, Date.parse(done.backup.created_at), done.missing ?? []);
+        const at = Date.parse(done.backup.created_at);
+        manager.backedUp(view.entry, at, done.missing ?? [], begun);
         if (done.searchIndexDamaged === true) manager.repairSearch(view.entry);
         return {
           backup: { ...done.backup, folder: backupsOf(view).dir },
@@ -1111,14 +1160,12 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
         }
       }
       const view = find(required(params, "space"));
-      const { dir, set } = backupsOf(view);
+      const id = view.id ?? view.registered;
+      if (id === undefined) throw invalid("space", "The space's ID is not known yet");
       try {
-        const listing = listBackups(dir);
-        // The default folder is made at the space's first backup: until then it holds none.
-        if (set && !listing.present) throw backupsAway(dir);
-        return Promise.resolve(
-          backupsIn(listing, view.id ?? view.registered, manager.incarnationOf(view.entry)),
-        );
+        return Promise.resolve({
+          folders: spaceBackups(id, true, manager.incarnationOf(view.entry)),
+        });
       } catch (error) {
         throw failure(error);
       }
@@ -1200,18 +1247,26 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
         const spaceId = of.id ?? of.registered;
         if (spaceId === undefined) throw invalid("of", "The space's ID is not known yet");
         const target = resolve(to);
-        const { dir, set } = backupsOf(of);
+        // Every backups folder that can hold the space's backups: a folder change leaves the
+        // earlier ones where they were. One that is not there is named as not looked in.
+        const folders = host.backups.foldersOf(spaceId);
+        const dirs = folders.filter((f) => f.present).map((f) => f.dir);
+        const away = folders.filter((f) => !f.present).map((f) => f.dir);
         try {
-          // A folder that is not there, or holds no backup of the space, is said as itself: never
-          // as a backup that does not verify.
-          const listing = listBackups(dir);
-          if (set && !listing.present) throw backupsAway(dir);
-          if (!listing.backups.some((b) => b.state === "ok" && b.sidecar?.space_id === spaceId)) {
+          // Folders without a backup of the space are said as such: never as a backup that does
+          // not verify.
+          const complete = dirs.some((dir) =>
+            listBackups(dir).backups.some(
+              (b) => b.state === "ok" && b.sidecar?.space_id === spaceId,
+            ),
+          );
+          if (!complete) {
+            const where = [...dirs, ...away.map((dir) => `${dir} (not there)`)].join(", ");
             throw new AppError({
               code: "not_found",
-              message: `No complete backup of this space is in ${dir}`,
-              hint: `${CLI_NAME} space backups <folder> lists what is there.`,
-              data: { reason: "no_backup", folder: dir },
+              message: `No complete backup of this space is in ${where}`,
+              hint: `${CLI_NAME} space backups <space> lists what is there.`,
+              data: { reason: "no_backup", folders: [...dirs, ...away] },
             });
           }
           return await oneAtATime(async () => {
@@ -1221,7 +1276,7 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
             const incarnation = manager.incarnationOf(of.entry);
             const restored = await runAdmin({
               kind: "restore-latest",
-              backupDir: dir,
+              backupDirs: dirs,
               spaceId,
               target,
               ...(incarnation === undefined ? {} : { incarnation }),
@@ -1232,6 +1287,8 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
               restored.kind === "restore" && restored.backup !== undefined
                 ? {
                     backup: restored.backup,
+                    ...(restored.folder === undefined ? {} : { backup_folder: restored.folder }),
+                    ...(away.length === 0 ? {} : { not_looked_in: away }),
                     ...(restored.history === undefined ? {} : { history: { ...restored.history } }),
                     other_histories: (restored.others ?? []).map((h) => ({ ...h })),
                     ...(restored.missing === undefined ? {} : { missing: [...restored.missing] }),
@@ -1257,7 +1314,7 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
         const name = backup.endsWith(".db.gz") ? backup : `${backup}.db.gz`;
         file = /\.zip$/i.test(backup)
           ? join(exportsFolder(manager.folderOf(of.entry)), backup)
-          : join(backupsOf(of).dir, name);
+          : backupNamed(of, name);
       } else {
         throw invalid(
           "backup",
@@ -1369,10 +1426,10 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
       // Its backup comes first, into the space's backups folder and nowhere else.
       const folder = backupsOf(view);
       const dir = readyBackupsFolder(folder);
-      if (dir === undefined || !existsSync(dir)) throw backupsAway(folder.dir);
+      if (dir === undefined || !existsSync(dir)) throw backupsAway(missingFolderOf(folder));
       let change;
       try {
-        change = await manager.claim(view.entry);
+        change = await manager.claim(view.entry, folder);
       } catch (error) {
         throw claimFailure(error);
       }

@@ -9,6 +9,17 @@
     <link rel="apple-touch-icon" href="../brand/icon-192.png" />
     <link rel="stylesheet" href="../theme.css" />
     <link rel="stylesheet" href="../site.css" />
+    <link rel="canonical" href="https://ttasks.app/docs/update-and-remove" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="TTasks" />
+    <meta property="og:url" content="https://ttasks.app/docs/update-and-remove" />
+    <meta property="og:title" content="Update or remove TTasks · TTasks docs" />
+    <meta property="og:description" content="TTasks looks for a new release every six hours and installs nothing by itself. When one is out, the side menu says so; it leads to Settings &gt; About, where Update to version installs it. While background runs work, it says so first and offers Update when it has finished: that waits up to 15 minutes, and calls the update off if they still work, stopping none." />
+    <meta property="og:image" content="https://ttasks.app/brand/card-84d4fd0de79b.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="TTasks. A calm task list for you and your coding agents, on your own computer." />
+    <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
     <a class="skip" href="#page">Skip to the page</a>
@@ -65,21 +76,26 @@ from the same release into one folder, and run:</p>
 <p>This goes back to the version before the last update. An update that was cut off is finished or
 undone when the service starts again, or by <code><span>ttasks</span> <span>update</span> <span>--repair</span></code>; <code><span>ttasks</span> <span>version</span></code> then says
 which version you have.</p>
+<h2 id="mend-ttasks">Mend TTasks</h2>
+<p>When <code><span>ttasks</span> <span>doctor</span></code> or the Agents page says a part of TTasks is missing or does not fit, such as
+its Agent Monitor, run the <a href="install.html#install">one-line install</a> again. If it says the version
+is already there but is not the signed release, do what it says and run it once more.</p>
 <h2 id="remove-ttasks">Remove TTasks</h2>
 <p>Choose how much goes before you start: once TTasks is removed, the <code>ttasks</code> command is gone too.</p>
 <pre><code class="language-sh">ttasks uninstall
 ttasks uninstall --delete-settings
 ttasks uninstall --delete-data
 </code></pre>
-<p>The first removes the program and its command, the window, the service, and TTasks&#39;s entries in
-your agent apps and your apps (on Windows the Start menu, Path and Settings &gt; Apps entries; on
-macOS TTasks in <code>~/Applications</code> and the line it added to <code>~/.zprofile</code>). It keeps all your data:
-settings, skills, spaces and backups.</p>
+<p>The first removes the program with its Agent Monitor and its command, the window, the service,
+and TTasks&#39;s entries in your agent apps and your apps (on Windows the Start menu, Path and
+Settings &gt; Apps entries; on macOS TTasks in <code>~/Applications</code> and the line it added to
+<code>~/.zprofile</code>). It keeps all your data: settings, skills, spaces and backups.</p>
 <p>The second also removes TTasks&#39;s settings and working files (<code>config/</code>, <code>state/</code> and <code>cache/</code> in
 <code>~/.ttasks</code>). It keeps your skills, the agent work folders that hold files, this computer&#39;s
 identity, your spaces and their backups.</p>
 <p>The third also removes your skills, the agent work folders, each space in <code>~/.ttasks/spaces</code> and
-that space&#39;s backups. Anything else you put in <code>~/.ttasks</code> is named, not deleted.</p>
+that space&#39;s backups in <code>~/.ttasks-backups</code>. Its backups in a folder you chose stay, and are named.
+Anything else you put in <code>~/.ttasks</code> is named, not deleted.</p>
 <p>Whichever you choose, a space in a folder elsewhere stays with its backups. Each command names
 what it will remove and asks once. On Windows, uninstalling TTasks in Settings &gt; Apps is the plain
 <code><span>ttasks</span> <span>uninstall</span></code>.</p>
@@ -98,7 +114,8 @@ is under
         TTasks is source-available under the Sustainable Use License 1.0: use it and change it for
         your own work, but do not sell it or offer it as a paid service.
         <span class="links"><a href="https://github.com/tumbletoad/tasks/blob/main/LICENSE">The licence</a> ·
-        <a href="https://github.com/tumbletoad/tasks">The source</a></span>
+        <a href="https://github.com/tumbletoad/tasks">The source</a> ·
+        <a href="https://github.com/tumbletoad/tasks/issues">Report a problem</a></span>
       </p>
     </footer>
   </body>

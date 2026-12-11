@@ -308,8 +308,8 @@ describe("[A2.3.1.hub.startup] the start-up sequence for spaces", () => {
     const oldBefore = leftover(join(own.folder, "backups"), "0123456789abcdee", 2);
     // The second space keeps its backups in a machine-local folder, shared or not: never cleaned.
     const shared = join(root, "shared-backups");
-    const oldShared = leftover(shared, "00112233445566aa", 2);
-    writeSettings(home, elsewhere.space.spaceId, { format: 1, backup: { dir: shared } });
+    const oldShared = leftover(join(shared, elsewhere.space.spaceId), "00112233445566aa", 2);
+    writeSettings(home, elsewhere.space.spaceId, { format: 1, backups: { folder: shared } });
 
     await start(home, [own.folder, elsewhere.folder]);
     const maintained = await waitFor(
@@ -337,7 +337,9 @@ describe("[A2.3.1.hub.startup] the start-up sequence for spaces", () => {
       listBackups(dir).backups.filter((b) => b.sidecar?.kind === "daily" && b.state === "ok");
     expect(daily(backupsOf(home, own.space.spaceId))).toHaveLength(1);
     expect(daily(join(own.folder, "backups"))).toHaveLength(0);
-    expect(daily(shared).map((b) => b.sidecar?.space_id)).toEqual([elsewhere.space.spaceId]);
+    expect(daily(join(shared, elsewhere.space.spaceId)).map((b) => b.sidecar?.space_id)).toEqual([
+      elsewhere.space.spaceId,
+    ]);
     expect(existsSync(join(elsewhere.folder, "backups"))).toBe(false);
   }, 120_000);
 

@@ -168,7 +168,11 @@ try {
   ]);
   if (!edited.ok) throw new Error(`machine.toml not written: ${edited.reason}`);
   // The space's backups folder, made as the service makes it before a backup.
-  const backupDir = readyBackupsFolder({ dir: join(backupsRoot, spaceId), set: false });
+  const backupDir = readyBackupsFolder({
+    root: backupsRoot,
+    dir: join(backupsRoot, spaceId),
+    own: true,
+  });
   if (backupDir === undefined) throw new Error("the backups folder was not made");
   await runAdmin({ kind: "backup", folder, backupDir });
 

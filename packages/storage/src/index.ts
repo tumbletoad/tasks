@@ -92,16 +92,27 @@ export {
 export { NODE_IO, type FileIo } from "./files.ts";
 // The files attached to notes and runs: a caller streams a file into the space's store, its
 // writer publishes it, and a reader copies one out.
-export { copyStored, hashFile, receiveFile, servedType, storedPath } from "./attachments/store.ts";
+export {
+  copyStored,
+  hashFile,
+  receiveFile,
+  removeStore,
+  servedType,
+  storeBytes,
+  storedPath,
+} from "./attachments/store.ts";
 export { lostNames } from "./attachments/named.ts";
 export { backupSpace, makeDurableFolder } from "./backup/backup.ts";
 export {
   backupHistories,
   compareInHistory,
+  historiesAcross,
   listBackups,
   removeBackupLeftovers,
   type BackupHistory,
+  type ListedBackup,
 } from "./backup/list.ts";
+export { backupIdentity, removeEmptyFolder, removeListedBackup } from "./backup/remove.ts";
 export { applyRetention, dailyBackupDue, planRetention } from "./backup/retention.ts";
 export { finishInterruptedRestore } from "./restore/folders.ts";
 export { READ_ONLY_COPY, restoreBackup } from "./restore/restore.ts";

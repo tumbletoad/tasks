@@ -13,6 +13,7 @@ import {
   HttpApp,
   type AppOptions,
   type UiApps,
+  type UiBackups,
   type UiDefaultSpace,
   type UiFolders,
   type UiMachine,
@@ -101,6 +102,8 @@ export interface HttpOptions extends HttpStart {
   readonly machine?: UiMachine;
   /** The update from inside the app, for Settings > About. */
   readonly updates?: UiUpdates;
+  /** Where backups go, the backups found, and deleting them, for Settings > Backups. */
+  readonly backups?: UiBackups;
   /** What Settings > About says of this computer. */
   readonly about?: () => Promise<AboutView>;
   /** New space and Open folder in the page. */
@@ -196,6 +199,7 @@ export async function startHttp(options: HttpOptions): Promise<RunningHttp> {
     ...(options.defaults === undefined ? {} : { defaults: options.defaults }),
     ...(options.machine === undefined ? {} : { machine: options.machine }),
     ...(options.updates === undefined ? {} : { updates: options.updates }),
+    ...(options.backups === undefined ? {} : { backups: options.backups }),
     ...(options.about === undefined ? {} : { about: options.about }),
     ...(options.spaces === undefined ? {} : { spaces: options.spaces }),
     ...(options.apps === undefined ? {} : { apps: options.apps }),

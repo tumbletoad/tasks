@@ -537,6 +537,15 @@
   overflow-wrap: anywhere;
 }
 
+/* A setting's pill (a folder's): at its own width, its edge on the section's line, never wider
+   than the column. */
+.pill {
+  --pill-width: auto;
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .button {
   min-height: 32px;
   padding: 0 12px;

@@ -87,6 +87,8 @@ import { Logger, MANAGERS, type Level, type Manager } from "./log.ts";
 import { DefaultSpace } from "./default-space.ts";
 import { MachineSettings } from "./machine-settings.ts";
 import { Updates } from "./updates.ts";
+import { Backups } from "./backups.ts";
+import { runAdmin } from "./space-admin.ts";
 import { aboutView } from "./about.ts";
 import { loadOrCreateMachine, MACHINE_FILE, MachineFileInvalid } from "./machine.ts";
 import { Maintenance } from "./maintenance.ts";
@@ -105,7 +107,7 @@ import {
   type Layout,
   type RuntimeNames,
 } from "./paths.ts";
-import { SPACES_FOLDER } from "./space-settings.ts";
+import { SPACES_FOLDER, type SpaceBackups } from "./space-settings.ts";
 import {
   SPACE_OPEN_TIMEOUT_MS,
   SpaceManager,
@@ -282,7 +284,12 @@ export interface StartOptions {
     readonly home?: string;
     readonly readinessMs?: number;
   };
-  /** The Agent Monitor to start, for tests. Default: `ttam` on the person's PATH. */
+  /**
+   * The version folder this service runs from (`lib/ttasks.mjs`'s parent), which holds the TTAM Core
+   * it starts. None when it runs from source.
+   */
+  readonly versionFolder?: string;
+  /** The Agent Monitor to start, for tests. Default: findMonitor's. */
   readonly monitor?: {
     readonly command: () => Promise<MonitorCommand>;
     /** Its deadlines, for tests that hold it in a state. Default: MONITOR_TIMES. */
@@ -824,13 +831,42 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
     } catch {
       personHome = undefined;
     }
+    // Where backups go, the backups TTasks finds, and deleting them (Settings > Backups).
+    const backups = new Backups({
+      own: layout.backups,
+      chosen: config.backups.folder,
+      configDir: layout.config,
+      state: layout.state,
+      data: layout.data,
+      platform,
+      home: personHome,
+      log,
+      shown: (path) => shownPath(platform, personHome, path),
+      spaces: () => spaceManager().named(),
+      folderOf: (entry) => spaceManager().folderOf(entry),
+      backUp: async (entry, dir) => {
+        const done = await runAdmin({
+          kind: "backup",
+          folder: spaceManager().folderOf(entry),
+          backupDir: dir,
+        });
+        if (done.kind !== "backup") throw new StorageError("BACKUP_FAILED", "No backup was made");
+        if (done.searchIndexDamaged === true) spaceManager().repairSearch(entry);
+        return { at: Date.parse(done.backup.created_at), missing: done.missing ?? [] };
+      },
+      lastGood: (entry) => spaceManager().lastGoodOf(entry),
+      proven: (entry, at, missing) => {
+        spaceManager().backedUp(entry, at, missing);
+      },
+      show: (path) => launches.showPath(path),
+    });
     // The markers in projects' and tasks' folders, which the writes leave and a launch checks.
     const markers = new FolderMarkers({
       file: join(layout.state, MARKS_FILE),
       platform,
       ...(personHome === undefined ? {} : { home: personHome }),
     });
-    // The person's own `ttam`, looked for in their environment as Open's agents get it.
+    // The monitor runs in the person's own environment, as Open's agents get it.
     const monitorHome = personHome ?? layout.state;
     const monitorIn = (found: Env): Promise<MonitorCommand> =>
       options.monitor?.command() ??
@@ -839,7 +875,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
           nodeDetectHost({ platform, env: found, home: monitorHome }),
           monitorHome,
           env[MONITOR_VARIABLE],
-          !fromSource(),
+          options.versionFolder,
         ),
       );
     const monitorCommand = async (): Promise<MonitorCommand> => {
@@ -946,11 +982,19 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
         handlers: () => launching.service?.handlers() ?? {},
         // `doctor/launch`: the launch service's own scope probe and environment check,
         // and the monitor row, found in the environment that check read: TTAM's hello only.
+        // Run from source, with none named, there is no monitor by design: null.
         doctor: async (take: boolean) => {
           const service = launching.service;
           if (service === undefined) return undefined;
           const { facts, env: found } = await service.doctor(take);
-          return { ...facts, monitor: await monitor.probe(await monitorIn(found)) };
+          const none =
+            options.monitor === undefined &&
+            options.versionFolder === undefined &&
+            env[MONITOR_VARIABLE] === undefined;
+          return {
+            ...facts,
+            monitor: none ? null : await monitor.probe(await monitorIn(found)),
+          };
         },
       },
       // `ttasks setup t3`: T3's routes over `<state>/t3`; Open uses the same paired one.
@@ -966,7 +1010,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
       spaces: {
         machine,
         settingsDir: layout.state,
-        backups: layout.backups,
+        backups,
         defaultSpace: () => defaults.get(),
         clearDefault: (id: string) => defaults.clear(id),
         makeDefault: (id: string) => defaults.make(id, "kept"),
@@ -984,7 +1028,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
             spaceManager().forget(entry);
           },
           forgettable: (entry: number) => spaceManager().forgettable(entry),
-          claim: (entry: number) => spaceManager().claim(entry),
+          claim: (entry: number, folder?: SpaceBackups) => spaceManager().claim(entry, folder),
           restoreInPlace: (
             entry: number,
             file: string,
@@ -997,8 +1041,9 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
           repairSearch: (entry: number) => {
             spaceManager().repairSearch(entry);
           },
-          backedUp: (entry: number, at: number, lost: readonly string[]) => {
-            spaceManager().backedUp(entry, at, lost);
+          backupBegun: (entry: number) => spaceManager().backupBegun(entry),
+          backedUp: (entry: number, at: number, lost: readonly string[], begun?: number) => {
+            spaceManager().backedUp(entry, at, lost, begun);
           },
           incarnationOf: (entry: number) => spaceManager().incarnationOf(entry),
           checkDamaged: (entry: number) => spaceManager().checkDamaged(entry),
@@ -1186,7 +1231,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
       instance,
       stateDir: canonical,
       settingsDir: layout.state,
-      backups: layout.backups,
+      backupRoots: () => backups.roots(),
       log,
       shownPath: (path) => shownPath(platform, personHome, path),
       // The maintenance worker's work: the backups, and each open space's projection.
@@ -1271,6 +1316,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
         defaults,
         machine: machineSettings,
         updates,
+        backups,
         // Settings > About: the monitor's build while it runs, else the hello of a look at it.
         about: async () => {
           const build = monitor.status().build;
@@ -1281,7 +1327,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
               release: release(),
               arch: process.arch,
               home: personHome,
-              places: { program: layout.root, data: layout.data, backups: layout.backups },
+              places: { program: layout.root, data: layout.data },
             },
             build === null ? await monitor.probe(await monitorCommand()) : { fits: true, build },
           );

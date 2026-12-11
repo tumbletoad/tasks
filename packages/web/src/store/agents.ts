@@ -1,4 +1,4 @@
-// The Agents page's part from the Agent Monitor (TTAM): the view the service sends on the feed while
+// The Agents page's part from the Agent Monitor (TTAM Core): the view the service sends on the feed while
 // the tab watches, and what the tab tells the service about itself. The view lives in memory only,
 // while an Agents page is mounted: it is never written to the browser's storage.
 import {
@@ -130,19 +130,12 @@ function troubleOf(v: unknown): AgentsView["trouble"] | undefined {
   switch (v["kind"]) {
     case "slow":
       return { kind: "slow" };
-    case "not_installed": {
-      const reason = v["reason"];
-      return {
-        kind: "not_installed",
-        reason: reason === "script" || reason === "no_query" ? reason : "not_found",
-      };
-    }
+    case "missing":
+      return { kind: "missing" };
     case "does_not_fit": {
       const found = v["found"];
-      const monitor = v["monitor"];
       return {
         kind: "does_not_fit",
-        monitor: monitor === "newer" || monitor === "older" ? monitor : "other_shape",
         found: isObj(found)
           ? { version: text(found["version"]), build: textOrNull(found["build"]) }
           : null,

@@ -128,10 +128,13 @@ import {
   recordSyncedConfirmed,
   recordWriterFolder,
   backupsFolderOf,
+  missingFolderOf,
   readyBackupsFolder,
+  type BackupRoots,
   type BuildIdentity,
   type FailedMigration,
   type LastMigration,
+  type SpaceBackups,
   type SpaceSettings,
 } from "./space-settings.ts";
 import {
@@ -270,8 +273,8 @@ export interface SpaceManagerOptions {
   readonly stateDir: string;
   /** The state folder, for the machine-local space settings (space-settings.ts). */
   readonly settingsDir: string;
-  /** The spaces' backups folder beside the TTasks home (paths.ts Layout.backups). */
-  readonly backups: string;
+  /** This computer's backups folders, as they are now (space-settings.ts BackupRoots). */
+  readonly backupRoots: () => BackupRoots;
   readonly log: Logger;
   readonly startWorker?: () => Promise<StorageWorker>;
   readonly openTimeoutMs?: number;
@@ -470,8 +473,8 @@ class Hosted {
    * (storage's backupHistories).
    */
   incarnation: Id<"ai"> | undefined;
-  /** Where the space's backups are written (space-settings.ts backupsFolderOf), once it opens. */
-  backupFolder: { readonly dir: string; readonly set: boolean } | undefined;
+  /** The backups folder of the space's last open, which an upgrade's backup went to. */
+  upgradeFolder: string | undefined;
   /** The readable files' worker while the space is open as this machine's. */
   projection: FilesRunner | undefined;
   /** When a pass last found the space's readable files all in place. */
@@ -742,6 +745,15 @@ export class SpaceManager {
     return this.#spaces.map((space) => space.view());
   }
 
+  /** list() with the ID each entry names and each served space's name, from memory alone. */
+  named(): SpaceView[] {
+    return this.#spaces.map((space) => ({
+      ...space.view(),
+      registered: space.registered,
+      ...(space.name === undefined ? {} : { name: space.name }),
+    }));
+  }
+
   /**
    * list() with the ID each entry names and each served space's name and prefix, for people
    * (status, `ttasks space`).
@@ -750,7 +762,7 @@ export class SpaceManager {
     return this.#spaces.map((space) => {
       const settings = readSpaceSettings(this.#options.settingsDir, space.id ?? space.registered);
       const last = settings.lastMigration;
-      const backups = backupsFolderOf(settings, this.#options.backups, space.registered);
+      const backups = this.#backupsOf(space.registered, settings);
       // The backup from before it is sent to only while it is there, data and sidecar: a person
       // may have removed it since.
       const at = last?.backup_folder;
@@ -1129,12 +1141,23 @@ export class SpaceManager {
     })();
   }
 
+  /** When the newest backup of the open space `entry` known to pass a trial restore was made. */
+  lastGoodOf(entry: number): number | undefined {
+    const space = this.#space(entry);
+    return space.state === "open" ? space.backups.lastGood() : undefined;
+  }
+
+  /** What a backup the person starts now passes to backedUp: see BackupHealth.proven. */
+  backupBegun(entry: number): number {
+    return this.#space(entry).backups.begin();
+  }
+
   /**
    * A backup the person made of the space passed its trial restore: whatever its upkeep found wrong
-   * with its backups is over.
+   * with its backups is over, unless the folder changed since it began.
    */
-  backedUp(entry: number, at: number, lost: readonly string[]): void {
-    this.#space(entry).backups.proven(at, lost);
+  backedUp(entry: number, at: number, lost: readonly string[], begun?: number): void {
+    this.#space(entry).backups.proven(at, lost, begun);
   }
 
   /** A backup of the space found its search index damaged: its writer repairs it (#repairSearch). */
@@ -1199,6 +1222,8 @@ export class SpaceManager {
    */
   async claim(
     entry: number,
+    /** The backups folder the claim's backup goes to, as its caller found it ready. */
+    folder?: SpaceBackups,
   ): Promise<SpaceChange & { readonly backup: string; readonly folders?: KeptFolders }> {
     const space = this.#space(entry);
     if (!claimable(space)) {
@@ -1207,7 +1232,7 @@ export class SpaceManager {
     let backup = "";
     const change = await this.#changed(space, async (worker, settings) => {
       const refFloor = await this.#refFloor(space, worker);
-      const backups = backupsFolderOf(settings, this.#options.backups, space.registered);
+      const backups = folder ?? this.#backupsOf(space.registered, settings);
       const claim = await worker.claimSpace(space.folder, {
         machine: this.#options.machine,
         // The folder must still hold the space the entry names.
@@ -1407,7 +1432,6 @@ export class SpaceManager {
     }
     // By the space the entry names: the folder's space.json may be gone (it is written again).
     const settings = this.#settingsFor(space.registered);
-    space.backupFolder = backupsFolderOf(settings, this.#options.backups, space.registered);
 
     // The folder and every folder above it, at every open. A network file system is never
     // written; a synced folder is read-only until the person confirmed it is excluded from sync,
@@ -1452,7 +1476,8 @@ export class SpaceManager {
       space.worker = worker;
       if (await this.#stopped(space)) return;
       const progress = { migrating: false };
-      const backups = backupsFolderOf(settings, this.#options.backups, space.registered);
+      const backups = this.#backupsOf(space.registered, settings);
+      space.upgradeFolder = missingFolderOf(backups);
       const opening = worker.openSpaceWriter(space.folder, {
         machine,
         // Another space in the folder is refused before anything is claimed, locked or written.
@@ -2179,7 +2204,7 @@ export class SpaceManager {
    * its drive is full), they name the folder, which storage does not know as the person reads it.
    */
   #upgradeWords(space: Hosted, error: StorageError): string {
-    const folder = space.backupFolder?.dir;
+    const folder = space.upgradeFolder;
     if (
       folder === undefined ||
       error.code === "MIGRATION_FAILED" ||
@@ -2269,15 +2294,10 @@ export class SpaceManager {
   #maintain(space: Hosted, atStart: boolean): void {
     const { maintenance, log } = this.#options;
     const spaceId = space.id;
-    const { incarnation, backupFolder } = space;
-    if (
-      maintenance === undefined ||
-      spaceId === undefined ||
-      incarnation === undefined ||
-      backupFolder === undefined
-    ) {
-      return;
-    }
+    const { incarnation } = space;
+    if (maintenance === undefined || spaceId === undefined || incarnation === undefined) return;
+    // Read once: a change of the backups folder counts from the next run.
+    const backupFolder = this.#backupsOf(space.registered);
     const now = (this.#options.now?.() ?? new Date()).getTime();
     const t0 = performance.now();
     // Files uploaded and never attached go after a week, in the writer's turn (store.ts).
@@ -2308,7 +2328,7 @@ export class SpaceManager {
               backupDir: dir,
               // Only the default folder, which this service alone writes while it holds the
               // space's writer.lock (maintenance.ts).
-              cleanup: !backupFolder.set,
+              cleanup: backupFolder.own,
               atStart,
               now,
               utcOffsetMinutes: -new Date(now).getTimezoneOffset(),
@@ -2622,6 +2642,11 @@ export class SpaceManager {
         await this.#begin(space);
       }
     }
+  }
+
+  /** Where the space's backups go now (space-settings.ts backupsFolderOf). */
+  #backupsOf(spaceId: Id<"sp">, settings = this.#settingsFor(spaceId)): SpaceBackups {
+    return backupsFolderOf(settings, this.#options.backupRoots(), spaceId);
   }
 
   #settingsFor(spaceId: Id<"sp">): SpaceSettings {

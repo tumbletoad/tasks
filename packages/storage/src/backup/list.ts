@@ -160,6 +160,20 @@ function groupHistories(backups: readonly ListedBackup[]): BackupHistory[] {
 export const backupHistories = (listing: BackupListing, spaceId: Id<"sp">): BackupHistory[] =>
   groupHistories(listing.backups).filter((h) => h.spaceId === spaceId);
 
+/**
+ * The histories of the space `spaceId` across several folders' listings, the one written to last
+ * first: one copy's backups can stand in two folders when its backups folder changed. A name found
+ * in two folders (a folder copied whole) stands twice, the folder listed first first: a restore
+ * that refuses one copy goes on to the other.
+ */
+export const historiesAcross = (
+  listings: readonly BackupListing[],
+  spaceId: Id<"sp">,
+): BackupHistory[] =>
+  groupHistories(
+    listings.flatMap((listing) => listing.backups.filter((b) => b.sidecar?.space_id === spaceId)),
+  );
+
 /** What is at `path`, without following a link. */
 const look = (path: string): Stats | undefined =>
   fsCall(() => lstatSync(path, { throwIfNoEntry: false }));

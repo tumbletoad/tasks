@@ -55,6 +55,7 @@ const sheet = classes(setupCss, [
   "actions",
   "primary",
   "secondary",
+  "remove",
   "quiet",
   "error",
 ]);
@@ -439,7 +440,7 @@ function RemoveDialog({
               {t("phones.cancel")}
             </Button>
             <Button
-              className={sheet.secondary}
+              className={sheet.remove}
               onPress={() => {
                 onClose(true);
               }}

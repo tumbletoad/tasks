@@ -3,7 +3,14 @@
 // from a new backup of all the file still holds when nothing is seen missing, else from this
 // copy's newest backup that restores. Services run in this process on temporary homes; fixture
 // spaces only.
-import { chmodSync, mkdirSync, readdirSync, truncateSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  truncateSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import type { RpcSession } from "@ttasks/bridge/protocol";
 import { backupSpace, createSpace } from "@ttasks/storage";
@@ -61,12 +68,13 @@ const hiddenNote = async (folder: string) => {
 /**
  * A home whose machine.json names a new machine, and in its spaces folder a space with commits,
  * a backup made before the damage when `backedUp`, then the damage: `object`'s page overwritten,
- * or what `damage` does.
+ * or what `damage` does. `ownFolder`: the space's backups go to a folder this machine set for it.
  */
 async function damagedSpace(
   label: string,
   object: string | ((folder: string) => Promise<void>),
   backedUp = true,
+  ownFolder = false,
 ) {
   const { root, cleanup } = tempRoot(label);
   cleanups.push(cleanup);
@@ -96,7 +104,17 @@ async function damagedSpace(
   let older: string | undefined;
   let olderAt: number | undefined;
   if (backedUp) {
-    const dir = backupsOf(home, spaceId);
+    let dir = backupsOf(home, spaceId);
+    if (ownFolder) {
+      const chosen = join(root, "elsewhere");
+      dir = join(chosen, spaceId);
+      mkdirSync(join(stateOf(home), "spaces"), { recursive: true, mode: 0o700 });
+      writeFileSync(
+        join(stateOf(home), "spaces", `${spaceId}.json`),
+        JSON.stringify({ format: 1, backups: { folder: chosen } }),
+        { mode: 0o600 },
+      );
+    }
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     const made = await backupSpace(await checkedDriver(), folder, {
       backupDir: dir,
@@ -194,6 +212,22 @@ describe("[A2.3.1.hub.damaged] a space whose database file is damaged", () => {
       expect(service.spaces()).toEqual([
         expect.objectContaining({ state: "read_only", reason: "damaged" }),
       ]);
+      const restored = await call(user, "space/restore", { backup: "latest", space: folder });
+      expect(restored).toMatchObject({ whole: false, backup: older, space: { state: "open" } });
+    },
+    SLOW,
+  );
+
+  test(
+    "a damaged table of a space whose backups go to its own folder: the backup from before is taken from there",
+    async () => {
+      const { home, spaceId, folder, older, user } = await damagedSpace(
+        "damagedown",
+        "tasks",
+        true,
+        true,
+      );
+      expect(existsSync(backupsOf(home, spaceId))).toBe(false);
       const restored = await call(user, "space/restore", { backup: "latest", space: folder });
       expect(restored).toMatchObject({ whole: false, backup: older, space: { state: "open" } });
     },

@@ -1420,9 +1420,14 @@ ${instance}`;
     if (where.status === "failed") {
       throw new LaunchFolderUnavailable(where.reason, planned?.stored);
     }
+    return this.showPath(where.folder);
+  }
+
+  /** Shows a folder of this computer in its file manager. Nothing but the file manager starts. */
+  async showPath(folder: string): Promise<OpenResult> {
     const show = this.#options.showFolder;
-    if (show !== undefined) return show(where.folder);
-    const shown = await openFolder(where.folder, await this.#openerOptions());
+    if (show !== undefined) return show(folder);
+    const shown = await openFolder(folder, await this.#openerOptions());
     this.#options.log.log("launch.opener", { opener: shown.opener, result: shown.result });
     return shown.result;
   }

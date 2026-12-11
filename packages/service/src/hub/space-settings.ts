@@ -1,8 +1,8 @@
 // What this machine keeps about each space, outside every space folder:
 // `<state>/spaces/<space_id>.json`. These entries matter to the service now:
 //
-// - `backup.dir`: the machine-local backup folder. The service only reads it: no command
-//   writes it. Default: `<backups>/<space ID>`, beside the TTasks home (backupsFolderOf).
+// - `backups.folder`: the backups folder the person chose for this space on Settings > Backups, in
+//   place of the default. Its backups go to `<folder>/<space ID>` (backupsFolderOf).
 // - `seen`: the `spaces_seen` entry, `{epoch, incarnation}`: the highest epoch this machine
 //   has seen for the space. A claim and a restore in place go above it
 //   (`knownEpochs`). The service records it when a writer opens the space as its authority and
@@ -34,7 +34,7 @@
 //
 // Fields this module does not know are kept when it writes the file.
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 import {
   isId,
@@ -90,8 +90,8 @@ const FAILED_MIGRATION_CODES: readonly string[] = [
 ];
 
 export interface SpaceSettings {
-  /** The machine-local backup folder, when one is set and is an absolute path. */
-  readonly backupDir?: string;
+  /** The backups folder the person chose for this space, when one is set and is an absolute path. */
+  readonly backupsFolder?: string;
   readonly seen?: Seen;
   /** The canonical folder the person confirmed is excluded from sync. */
   readonly syncedFolderConfirmed?: string;
@@ -117,35 +117,67 @@ export interface LastMigration {
 }
 
 /**
- * Where a space's backups are written on this machine: `backup.dir` when this machine set one
- * (`set`: a person's choice, maybe on a drive that is away, so never made here and never cleaned),
- * else `<backups>/<space ID>` beside the TTasks home (paths.ts), which this service alone writes.
+ * The backups folders of this computer: TTasks' own, beside its home (paths.ts), and the default the
+ * person chose (machine.toml `[backups] folder`), when they chose one.
  */
-export function backupsFolderOf(
-  settings: SpaceSettings,
-  backups: string,
-  spaceId: Id<"sp">,
-): { readonly dir: string; readonly set: boolean } {
-  return settings.backupDir === undefined
-    ? { dir: join(backups, spaceId), set: false }
-    : { dir: settings.backupDir, set: true };
+export interface BackupRoots {
+  readonly own: string;
+  readonly chosen?: string | undefined;
 }
 
 /**
- * The folder a backup is about to be written to. The default is made here with each new folder's
- * entry synced in its parent, so a power loss cannot keep an upgrade and lose the folder of the
- * backup from before it. When that fails: undefined, and the backups folder is not there.
+ * Where a space's backups go: `<backups folder>/<space ID>`, in every backups folder, so two spaces
+ * never share one. `own`: the backups folder is TTasks' own, which this service alone writes.
  */
-export function readyBackupsFolder(
-  folder: { readonly dir: string; readonly set: boolean },
-  io: FileIo = NODE_IO,
-): string | undefined {
-  if (folder.set) return folder.dir;
+export interface SpaceBackups {
+  /** The backups folder. */
+  readonly root: string;
+  /** The space's folder in it. */
+  readonly dir: string;
+  readonly own: boolean;
+}
+
+/**
+ * The folder a person is told of when backups cannot go: a chosen folder as they chose it, which
+ * TTasks never makes, else the space's folder in TTasks' own.
+ */
+export const missingFolderOf = (folder: SpaceBackups): string =>
+  folder.own ? folder.dir : folder.root;
+
+/** The space's folder in its own backups folder, else in the chosen default, else in TTasks' own. */
+export function backupsFolderOf(
+  settings: SpaceSettings,
+  roots: BackupRoots,
+  spaceId: Id<"sp">,
+): SpaceBackups {
+  const root = settings.backupsFolder ?? roots.chosen ?? roots.own;
+  return { root, dir: join(root, spaceId), own: root === roots.own };
+}
+
+/**
+ * The folder a backup is about to be written to, made when it is not there yet, with each new
+ * folder's entry synced in its parent, so a power loss cannot keep an upgrade and lose the folder of
+ * the backup from before it. A chosen backups folder is never made: it may be on a drive that is not
+ * connected, and a folder made in its place is one nobody looks in. When the folder cannot be had:
+ * undefined, and the backups folder is not there.
+ */
+export function readyBackupsFolder(folder: SpaceBackups, io: FileIo = NODE_IO): string | undefined {
   try {
-    makeDurableFolder(folder.dir, io);
+    if (!folder.own && !isFolder(folder.root)) return undefined;
+    // In a chosen folder, only the space's own folder is made: never the chosen one in its place.
+    makeDurableFolder(folder.dir, io, folder.own);
     return folder.dir;
   } catch {
     return undefined;
+  }
+}
+
+/** Whether a backups folder is there now: a chosen one on a drive that is away is not. */
+export function isFolder(path: string): boolean {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
   }
 }
 
@@ -320,8 +352,8 @@ function failedMigrationsOf(value: unknown): FailedMigration[] {
 /** A space's machine-local settings, each field checked; a bad field is left out. */
 export function readSpaceSettings(state: string, spaceId: Id<"sp">): SpaceSettings {
   const record = readRecord(fileOf(state, spaceId));
-  const backup = record["backup"];
-  const dir = isRecord(backup) ? backup["dir"] : undefined;
+  const backups = record["backups"];
+  const dir = isRecord(backups) ? backups["folder"] : undefined;
   const seen = record["seen"];
   const epoch = isRecord(seen) ? seen["epoch"] : undefined;
   const incarnation = isRecord(seen) ? seen["incarnation"] : undefined;
@@ -333,7 +365,7 @@ export function readSpaceSettings(state: string, spaceId: Id<"sp">): SpaceSettin
   const migrated = lastMigrationOf(record["last_migration"]);
   return {
     ...(typeof dir === "string" && dir.length <= MAX_PATH && isAbsolute(dir)
-      ? { backupDir: dir }
+      ? { backupsFolder: dir }
       : {}),
     ...(typeof epoch === "number" &&
     Number.isSafeInteger(epoch) &&
@@ -396,6 +428,24 @@ export function recordSyncedConfirmed(
     ...record,
     synced_folder_confirmed: { path: canonicalPath, at: now.toISOString() },
   };
+  atomicWrite(path, `${JSON.stringify(next, null, 2)}\n`);
+}
+
+/**
+ * Records the backups folder the person chose for this space, or none: the space then follows the
+ * default. Other fields are kept.
+ */
+export function recordBackupsFolder(
+  state: string,
+  spaceId: Id<"sp">,
+  folder: string | undefined,
+): void {
+  const path = fileOf(state, spaceId);
+  const record = readRecord(path);
+  makeDir(join(state, SPACES_FOLDER), 0o700);
+  const next: Record<string, unknown> = { format: 1, ...record };
+  if (folder === undefined) delete next["backups"];
+  else next["backups"] = { folder };
   atomicWrite(path, `${JSON.stringify(next, null, 2)}\n`);
 }
 

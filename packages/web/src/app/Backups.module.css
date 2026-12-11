@@ -1,0 +1,208 @@
+/* The lead stands apart from the first setting, as one setting does from the next. */
+.lead {
+  margin-block-end: 14px;
+}
+
+/* "Backups found", or the choice: how many and how large, with Delete and Clear. One line that is
+   always there, so the list does not move; it stays in sight while the list scrolls. */
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  align-self: stretch;
+  min-height: 32px;
+  background: var(--k-raised);
+  color: var(--k-text);
+  font-size: 0.8125rem;
+}
+
+.bar > span:not(:only-child) {
+  flex: 1 1 auto;
+}
+
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  align-self: stretch;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* A space's line: its name and the room its backups take, and its folder's pill at the end. */
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 30px;
+}
+
+.heading {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  color: var(--k-text);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.total {
+  margin-inline-start: 8px;
+  color: var(--k-muted);
+  font-weight: 400;
+}
+
+.quiet {
+  margin: 0;
+  color: var(--k-muted);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+
+.folder {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* Another folder that holds some of a space's backups: its path, then Delete all at the end. */
+.sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-block-start: 8px;
+}
+
+.path {
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--k-muted);
+  font-family: var(--k-font-mono);
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  border-bottom: 1px solid var(--k-line);
+}
+
+/* A backup: its box, when it was made, its kind with a word on its state, and its size. */
+.check {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  grid-template-areas: "box made size" ". kind kind";
+  align-items: center;
+  gap: 0 10px;
+  padding: 6px 0;
+  color: var(--k-text);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  cursor: pointer;
+}
+
+@media (min-width: 560px) {
+  .check {
+    grid-template-columns: 16px 7.5rem minmax(0, 1fr) auto;
+    grid-template-areas: "box made kind size";
+  }
+}
+
+.check[data-focus-visible] {
+  outline: 2px solid var(--k-focus);
+  outline-offset: -2px;
+}
+
+/* The box: out of sight until its line is reached for, or once any line is ticked; an empty
+   outline in the page's line colour, the accent with its mark when ticked. */
+.box {
+  grid-area: box;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--k-line-strong);
+  border-radius: 4px;
+  color: var(--k-accent-ink);
+  visibility: hidden;
+}
+
+.check[data-hovered] .box,
+.check[data-focus-visible] .box,
+.groups[data-choosing] .box {
+  visibility: visible;
+}
+
+@media (hover: none) {
+  .box {
+    visibility: visible;
+  }
+}
+
+.check[data-selected] .box {
+  border-color: var(--k-accent);
+  background: var(--k-accent);
+}
+
+.box svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.5;
+}
+
+.made {
+  grid-area: made;
+}
+
+.kind {
+  grid-area: kind;
+  color: var(--k-muted);
+}
+
+.size {
+  grid-area: size;
+  color: var(--k-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.state,
+.checked {
+  margin-inline-start: 12px;
+}
+
+.state {
+  color: var(--k-muted);
+}
+
+.checked {
+  color: var(--k-accent);
+}
+
+@media (forced-colors: active) {
+  .check[data-selected] .box {
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+}

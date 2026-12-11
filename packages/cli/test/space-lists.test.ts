@@ -65,14 +65,16 @@ describe("[A2.3.10.cli.space-lists] The space lists read as aligned tables, and 
       "Gone (no longer listed)",
     ]);
     const json = JSON.parse((await user(["space", "backups", "--all", "--json"])).stdout) as {
-      spaces: { name?: string; listed: boolean; backups: { name: string }[] }[];
+      spaces: { name?: string; listed: boolean; folders: { backups?: { name: string }[] }[] }[];
     };
-    expect(json.spaces.map((s) => [s.name, s.listed, s.backups.length > 0])).toEqual([
+    const backupsOf = (s: (typeof json.spaces)[number]) =>
+      s.folders.flatMap((f) => f.backups ?? []);
+    expect(json.spaces.map((s) => [s.name, s.listed, backupsOf(s).length > 0])).toEqual([
       ["Mira", true, true],
       ["Life at home", true, true],
       ["Gone", false, true],
     ]);
-    for (const s of json.spaces) for (const b of s.backups) expect(every).toContain(b.name);
+    for (const s of json.spaces) for (const b of backupsOf(s)) expect(every).toContain(b.name);
 
     expect((await user(["space", "backups", "Mira", "--all"])).code).toBe(2);
   }, 180_000);

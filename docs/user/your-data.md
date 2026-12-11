@@ -38,7 +38,8 @@ Change your tasks in TTasks, or through an agent with the tools. Settings > Read
 - `skills/`: your own versions of the skills agents follow, once you make one;
 - `spaces/`: your spaces, unless you put them elsewhere.
 
-Backups sit beside it, in `~/.ttasks-backups`. See [Backups and restore](./backups.md).
+Backups sit beside it, in `~/.ttasks-backups`, unless you choose another folder in
+**Settings > Backups**. See [Backups and restore](./backups.md).
 
 ## A space from another computer
 
