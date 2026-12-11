@@ -75,6 +75,15 @@ function siteHref(
   return place + rest;
 }
 
+/**
+ * A link's address on a page of the docs, from what `siteHref` gives: a page of the docs by its
+ * short address, relative, so a click is one request; anything else as it is.
+ */
+const linkTo = (href: string): string =>
+  /^[a-z][a-z0-9+.-]*:/i.test(href)
+    ? href
+    : href.replace(/^index\.html(?=$|[?#])/, "./").replace(/\.html(?=$|[?#])/, "");
+
 /** A PNG's width and height from its header, for the page to keep the picture's room. */
 function pngSize(data: Buffer): { width: number; height: number } | undefined {
   const png = data.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
@@ -155,7 +164,10 @@ function render(
   void marked.walkTokens(tokens, (token) => {
     if (token.type === "link" || token.type === "image") {
       const link = token as Tokens.Link | Tokens.Image;
-      link.href = siteHref(link.href, from, places, token.type === "image" ? "picture" : "link");
+      link.href =
+        token.type === "image"
+          ? siteHref(link.href, from, places, "picture")
+          : linkTo(siteHref(link.href, from, places));
     }
   });
   const first = tokens.find((t): t is Tokens.Paragraph => t.type === "paragraph");
@@ -187,7 +199,7 @@ function contents(index: string, places: Places, pages: ReadonlySet<string>): Gr
 }
 
 interface Frame {
-  /** The way from the page to the site's root: `../` from a page of the docs, `/` for 404.html. */
+  /** The way from the page to the site's root, which is also the start page's address: `../` from a page of the docs, `/` for 404.html. */
   readonly root: string;
   /** The page's file in site/, for its one address and its card; 404.html, which has neither, has none. */
   readonly file?: string;
@@ -202,7 +214,7 @@ interface Frame {
 /** A page of the site around its body: the site's head, its navigation and its footer. */
 function frame({ root, file, title, description, current, body, bodyClass }: Frame): string {
   const here = (place: Frame["current"]) => (place === current ? ' aria-current="page"' : "");
-  const docsIndex = root === "/" ? "/docs/index.html" : "index.html";
+  const docsIndex = root === "/" ? "/docs/" : "./";
   return `<!doctype html>
 <html lang="en" data-theme="system">
   <head>
@@ -223,14 +235,14 @@ function frame({ root, file, title, description, current, body, bodyClass }: Fra
   <body${bodyClass === undefined ? "" : ` class="${bodyClass}"`}>
     <a class="skip" href="#page">Skip to the page</a>
     <header class="bar">
-      <a class="home" href="${root}index.html">
+      <a class="home" href="${root}">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="${root}brand/wordmark-paper.svg" />
           <img src="${root}brand/wordmark-ink.svg" alt="${PRODUCT_NAME}" width="177" height="48" />
         </picture>
       </a>
       <nav aria-label="Site">
-        <a href="${root}install.html"${here("install")}>Install</a>
+        <a href="${root}install"${here("install")}>Install</a>
         <a href="${docsIndex}"${here("docs")}>Docs</a>
         <a href="${REPOSITORY}">Source</a>
       </nav>
@@ -262,9 +274,9 @@ function docsPage(
   const near = (file: string | undefined, rel: "prev" | "next") =>
     file === undefined || at === -1
       ? ""
-      : `\n          <a rel="${rel}" href="${file}"><span>${rel === "prev" ? "Previous" : "Next"}</span> ${escape(titles.get(file) ?? file)}</a>`;
+      : `\n          <a rel="${rel}" href="${linkTo(file)}"><span>${rel === "prev" ? "Previous" : "Next"}</span> ${escape(titles.get(file) ?? file)}</a>`;
   const item = (file: string) =>
-    `<li><a href="${file}"${file === page.file ? ' aria-current="page"' : ""}>${escape(titles.get(file) ?? file)}</a></li>`;
+    `<li><a href="${linkTo(file)}"${file === page.file ? ' aria-current="page"' : ""}>${escape(titles.get(file) ?? file)}</a></li>`;
   const lists = groups
     .map((group) =>
       [
@@ -278,7 +290,7 @@ function docsPage(
       <details class="contents">
         <summary>Contents</summary>
         <nav aria-label="Docs">
-          <a class="top" href="index.html"${page.file === "index.html" ? ' aria-current="page"' : ""}>${escape(index)}</a>
+          <a class="top" href="./"${page.file === "index.html" ? ' aria-current="page"' : ""}>${escape(index)}</a>
           ${lists}
         </nav>
       </details>
@@ -307,8 +319,8 @@ const NOT_FOUND = frame({
       <h1>Not here</h1>
       <p>
         There is no page at this address. It may have moved:
-        <a href="/index.html">the start page</a>, <a href="/install.html">Install</a> and
-        <a href="/docs/index.html">the docs</a> lead to everything on this site.
+        <a href="/">the start page</a>, <a href="/install">Install</a> and
+        <a href="/docs/">the docs</a> lead to everything on this site.
       </p>
     </main>`,
 });

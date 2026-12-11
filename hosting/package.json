@@ -1,0 +1,19 @@
+{
+  "name": "@ttasks/hosting",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.18.0",
+  "scripts": {
+    "site-check": "node ../scripts/site-check.ts"
+  },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "26.13.1",
+      "onFail": "download"
+    }
+  },
+  "devDependencies": {
+    "wrangler": "4.172.1"
+  }
+}

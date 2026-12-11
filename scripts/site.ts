@@ -7,15 +7,13 @@
 // stale. site/docs/ is all written here: a file in it that the docs no longer give goes.
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
-import { fileURLToPath } from "node:url";
 import { format, resolveConfig } from "prettier";
 import { FAVICON_SVG, iconPng, wordmarkFile } from "../packages/brand/src/icons.ts";
 import { makeDir, stageFile } from "../packages/files/src/index.ts";
 import { shippedThemeCss } from "../packages/web/src/theme/themes.ts";
 import { docsPages } from "./site-docs.ts";
+import { SITE } from "./site-host.ts";
 import { CARD, inter, ROBOTS, shareTags, sitemap, unescape } from "./site-share.ts";
-
-export const SITE = fileURLToPath(new URL("../site/", import.meta.url));
 
 /** The pages written by hand. Every other page of the site is a page of the docs. */
 const BY_HAND = ["index.html", "install.html"];

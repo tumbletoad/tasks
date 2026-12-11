@@ -1,24 +1,15 @@
-// The site (site/) as a reader meets it on a host: the start page, Install, the docs and the page
-// for an address the site lacks, on a wide and a phone-sized screen, by keyboard, and as axe reads
-// them in Washi and Sumi. The docs are a small sample rendered as `pnpm site` renders docs/user/.
-import {
-  copyFileSync,
-  cpSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { createServer, type Server } from "node:http";
+// The site (site/) as a reader meets it on the host, served as the host serves it (site-host.ts),
+// its headers included: the start page, Install, the docs and the page for an address the site
+// lacks, on a wide and a phone-sized screen, by keyboard, as axe reads them and as the page's policy
+// holds them, in Washi and Sumi. The docs are a small sample rendered as `pnpm site` renders
+// docs/user/.
+import { copyFileSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, extname, join, normalize } from "node:path";
-import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { docsPages } from "../../scripts/site-docs.ts";
+import { serveSite, SITE } from "../../scripts/site-host.ts";
 import { axeFound, linkTab } from "./page.ts";
-
-const SITE = fileURLToPath(new URL("../../site/", import.meta.url));
 
 const DOCS: Record<string, string> = {
   "README.md":
@@ -28,19 +19,11 @@ const DOCS: Record<string, string> = {
   "agents.md": "# Agents\n\n## Setting up\n\nRun `ttasks setup agents`.\n",
 };
 
-const TYPES: Record<string, string> = {
-  ".html": "text/html; charset=utf-8",
-  ".css": "text/css",
-  ".svg": "image/svg+xml",
-  ".png": "image/png",
-  ".woff2": "font/woff2",
-};
-
 let folder = "";
-let server: Server;
 let origin = "";
+let close = async () => {};
 
-/** The site with the sample docs, served as a static host serves it: 404.html for what it lacks. */
+/** The site with the sample docs, served as the host serves it. */
 test.beforeAll(async () => {
   folder = mkdtempSync(join(tmpdir(), "ttasks-site-"));
   const repository = join(folder, "repository");
@@ -60,31 +43,15 @@ test.beforeAll(async () => {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), data);
   }
-  server = createServer((request, response) => {
-    const path = new URL(request.url ?? "/", "http://site").pathname;
-    const file = normalize(join(root, path.endsWith("/") ? `${path}index.html` : path));
-    try {
-      const data = readFileSync(file);
-      response.writeHead(200, {
-        "content-type": TYPES[extname(file)] ?? "application/octet-stream",
-      });
-      response.end(data);
-    } catch {
-      response.writeHead(404, { "content-type": TYPES[".html"] });
-      response.end(readFileSync(join(root, "404.html")));
-    }
-  });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const address = server.address();
-  origin = `http://127.0.0.1:${String(typeof address === "object" && address !== null ? address.port : 0)}`;
+  ({ origin, close } = await serveSite(root));
 });
 
 test.afterAll(async () => {
-  await new Promise((resolve) => server.close(resolve));
+  await close();
   rmSync(folder, { recursive: true, force: true });
 });
 
-const PAGES = ["/", "/install.html", "/docs/", "/docs/install.html", "/no/such/page"];
+const PAGES = ["/", "/install", "/docs/", "/docs/install", "/no/such/page"];
 
 /** Tabs on from where the focus is until `target` has it: it is reachable by keyboard. */
 async function tabTo(page: Page, target: Locator): Promise<void> {
@@ -161,7 +128,7 @@ test("[A7.site.pages] the docs' contents stand beside the page on a wide screen,
   page,
 }) => {
   const contents = page.getByRole("navigation", { name: "Docs" });
-  await page.goto(`${origin}/docs/install.html`);
+  await page.goto(`${origin}/docs/install`);
   await expect(contents.getByRole("link", { name: "Agents" })).toBeVisible();
   await expect(contents.getByRole("link", { name: "Install it" })).toHaveAttribute(
     "aria-current",
@@ -177,14 +144,14 @@ test("[A7.site.pages] the docs' contents stand beside the page on a wide screen,
   const agents = contents.getByRole("link", { name: "Agents" });
   await tabTo(page, agents);
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/docs\/agents\.html$/);
+  await expect(page).toHaveURL(/\/docs\/agents$/);
   await expect(page.getByRole("heading", { level: 1, name: "Agents" })).toBeVisible();
 });
 
 test("[A7.site.pages] one click on an install line selects all of it, ready to copy", async ({
   page,
 }) => {
-  await page.goto(`${origin}/install.html`);
+  await page.goto(`${origin}/install`);
   for (const line of await page.locator("pre code").all()) {
     await line.click();
     expect(await page.evaluate(() => getSelection()?.toString())).toBe(await line.textContent());
@@ -203,4 +170,46 @@ test("[A7.site.pages] Skip to the page leads past the navigation, and the next p
     .getByRole("link", { name: /Next/ })
     .click();
   await expect(page.getByRole("heading", { level: 1, name: "Install it" })).toBeVisible();
+});
+
+/**
+ * What the page's policy refused while it loaded, every picture in it shown: nothing, on a page
+ * that holds to it. The listener is the test's own, which the policy does not govern.
+ */
+async function refused(page: Page, path: string): Promise<string[]> {
+  await page.goto(`${origin}${path}`);
+  await page.evaluate(async () => {
+    for (const img of document.images) {
+      img.loading = "eager";
+      await img.decode().catch(() => undefined);
+    }
+    await document.fonts.ready;
+  });
+  return page.evaluate(() => (window as unknown as { refused: string[] }).refused);
+}
+
+test("[A7.site.policy] every kind of page holds to the site's policy, in Washi and in Sumi", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    (window as unknown as { refused: string[] }).refused = seen;
+    document.addEventListener("securitypolicyviolation", (event) => {
+      seen.push(`${event.effectiveDirective} ${event.blockedURI}`);
+    });
+  });
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    for (const path of ["/", "/install", "/docs/install", "/no/such/page"]) {
+      expect(await refused(page, path), `${path}, ${colorScheme}`).toEqual([]);
+    }
+  }
+  await page.goto(`${origin}/install`);
+  await page.locator("main").evaluate((main) => {
+    main.setAttribute("style", "color: red");
+  });
+  await page.waitForFunction(() => (window as unknown as { refused: string[] }).refused.length > 0);
+  expect(await page.evaluate(() => (window as unknown as { refused: string[] }).refused)).toEqual([
+    "style-src-attr inline",
+  ]);
 });

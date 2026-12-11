@@ -1,0 +1,17 @@
+/docs/add-tasks.html#shortcuts
+/docs/add-tasks.html#the-quick-add
+/docs/agents-at-work.html
+/docs/agents.html
+/docs/background-runs.html
+/docs/background-runs.html#when-it-ends
+/docs/keys.html
+/docs/library.html
+/docs/open-in-an-agent.html
+/docs/projects.html
+/docs/routines.html
+/docs/search.html
+/docs/tasks.html#check-it-off
+/docs/tasks.html#effort-levels
+/docs/tasks.html#what-a-task-holds
+/docs/views.html#today
+/docs/views.html#where-a-task-belongs
