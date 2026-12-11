@@ -302,6 +302,15 @@ test.describe("[A7.3.12.m5-08.e2e.flow] Edit due, priority and effort, check off
 
 /** The page now at 1,440 and 390 px wide, for the pull request, and back to 1,440. */
 async function bothWidths(page: Page, name: string): Promise<void> {
+  // A menu or a window that is closing still fades: the picture shows where it settles.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => Number.isFinite(Number(a.effect?.getComputedTiming().endTime)))
+        .map((a) => a.finished.catch(() => a)),
+    ),
+  );
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await picture(page, `${name}-${String(width)}.png`);
@@ -424,7 +433,7 @@ test.describe("[A5.3.12.e2e.redo-passed-over] Redo of a step an agent added to s
     // The next Redo brings back the title behind it.
     await page.locator("main").focus();
     await page.keyboard.press("ControlOrMeta+Shift+z");
-    await expect(toast(page)).toHaveText("Redone");
+    await expect(toast(page)).toHaveText("Set the title again");
     await expect(thing(page)).toHaveText(`Order the printer ink (${tag})`);
     await expect.poll(titleOf).toBe(renamed);
     expect((await read(world, removed)).task.deleted).toBeUndefined();
@@ -512,7 +521,7 @@ test.describe("[A5.3.11.e2e.unanswered] An undo that gets no answer does not hol
     await star.click();
     await expect(star).toHaveAttribute("aria-pressed", "true");
     // The page asks for the undo's outcome by its ID, sends it again, and then the star.
-    await expect(toast(page)).toHaveText("Undone", {
+    await expect(toast(page)).toHaveText("Put back the title", {
       timeout: SLOW_MS,
     });
     await expect(thing(page)).toHaveText(`Book the boiler service (${tag})`);
