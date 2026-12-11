@@ -4129,6 +4129,32 @@ async function projectsListed(
   });
 }
 
+/** A reference that names no page: a task's points to the task's own read. */
+async function notAPage(
+  reader: WorkerConnection,
+  prefix: string,
+  given: string,
+  call: Call,
+): Promise<AppError> {
+  const ref = parseTaskRef(given);
+  const task =
+    ref === undefined || ref.prefix !== prefix
+      ? undefined
+      : await reader.get("SELECT id FROM main.tasks WHERE ref = $ref", { ref: ref.ref });
+  if (ref === undefined || task === undefined) return noPage("target");
+  const shown = `${prefix}-${String(ref.ref)}`;
+  return new AppError({
+    code: "not_found",
+    message: `${shown} is a task, not a page.`,
+    hint: forFace(
+      faceOf(call),
+      `Read it with ${String(way("mcp", "task.get", ""))}.`,
+      (face) => `Run ${String(way(face, "task.get", shown))}.`,
+    ),
+    data: { field: "target" },
+  });
+}
+
 const HANDLERS: Readonly<Record<string, Handler>> = {
   "page.read": async (call) => {
     const { input } = call;
@@ -4156,7 +4182,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     // references, so a reference that names no page may name one.
     if (row?.["shown"] !== 1 || row["deleted_at"] !== null) {
       const source = await readSource(reader, read.refPrefix, target.page);
-      if (source === undefined) throw noPage("target");
+      if (source === undefined) throw await notAPage(reader, read.refPrefix, target.page, call);
       return {
         view: "source",
         as_of: read.asOf,
