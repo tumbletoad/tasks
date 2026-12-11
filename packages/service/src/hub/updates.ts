@@ -27,7 +27,7 @@ import {
 } from "../version/attempt.ts";
 import { commandFolder } from "../version/folder.ts";
 import { readJournal } from "../version/journal.ts";
-import type { LatestRelease, ReleaseSource } from "../version/latest.ts";
+import type { LatestRelease } from "../version/latest.ts";
 import { currentVersion } from "../version/switch.ts";
 import { checkLatest } from "../version/installed.ts";
 import type { HostFacts } from "./paths.ts";
@@ -55,7 +55,7 @@ export interface UpdateStatus {
   /** A check is under way now. */
   readonly checking: boolean;
   /** The newer release the last check found. */
-  readonly newer: { readonly version: string; readonly page: string | null } | null;
+  readonly newer: { readonly version: string; readonly page: string } | null;
   /** The latest update attempt, as the page shows it. */
   readonly attempt: AttemptView | null;
 }
@@ -79,8 +79,8 @@ export interface UpdatesOptions {
   readonly log: Logger;
   /** The background runs an update would cut short. */
   readonly blocking: () => Promise<readonly RunBlocker[]>;
-  /** Tests: a release of their own, the hand-over, the clock and the timers' delays. */
-  readonly source?: ReleaseSource;
+  /** Tests: an origin that serves their releases, the hand-over, the clock and the timers' delays. */
+  readonly origin?: string;
   readonly handOver?: HandOver;
   readonly now?: () => Date;
   readonly firstMs?: number;
@@ -134,7 +134,7 @@ export class Updates {
     this.#checking ??= (async () => {
       try {
         setGlobalProxyFromEnv(process.env);
-        const found = await checkLatest({ facts: this.#o.facts }, this.#o.source);
+        const found = await checkLatest({ facts: this.#o.facts }, this.#o.origin);
         this.#newer = found.newer;
         this.#checked = { at: this.#nowIso(), ok: true };
         this.#o.log.log("update.checked", { ok: true, newer: found.newer !== undefined });
@@ -188,7 +188,7 @@ export class Updates {
       newer:
         newer === undefined || newer.version === current
           ? null
-          : { version: newer.version, page: newer.page ?? null },
+          : { version: newer.version, page: newer.page },
       attempt,
     };
   }

@@ -1,7 +1,8 @@
 // The update from a release, with real builds, a real install and real processes, as a person meets
 // it after the first tag: the run's older version installed by its install script, the newer one
-// served as GitHub serves a release (fixture.ts serveRelease), and both builds pointed at that
-// server and trusting the key that signed it (bundle.ts testReleaseEdits, test builds only):
+// served at TTasks's own addresses with its own update feed (fixture.ts serveRelease), and both
+// builds pointed at that server and trusting the key that signed it (bundle.ts testReleaseEdits,
+// test builds only):
 //
 //   command   `ttasks update --check` names the newer release, and `ttasks update --yes` downloads,
 //             verifies and installs it.
@@ -21,7 +22,7 @@ import { currentVersion } from "../../packages/service/src/version/switch.ts";
 import { createSpace } from "../../packages/storage/src/index.ts";
 import { checkedDriver } from "../../packages/testkit/src/index.ts";
 import { testEnv } from "../../packages/testkit/src/env.ts";
-import { TEST_RELEASES_VARIABLE } from "../../scripts/build/bundle.ts";
+import { TEST_RELEASES_VARIABLE } from "../../scripts/install/render.ts";
 import { installsHere, runVersion } from "../../scripts/install/test/kit.ts";
 import { serveRelease } from "./fixture.ts";
 import { installedForFile, SLOW } from "./installed.ts";
@@ -36,14 +37,14 @@ beforeAll(async () => {
   if (skip) return;
   const second = await runVersion("second");
   newer = second.release.version;
-  served = await serveRelease(second.release.dist, newer);
+  served = await serveRelease(second.release.dist);
 }, SLOW);
 afterAll(() => {
   served?.close();
 });
 
-/** The server's address, as a test build reads it: `<base>/api/latest` and `<base>/dl`. */
-const base = () => served?.source.latest.replace(/\/api\/latest$/, "") ?? "";
+/** The server's origin, which a test build asks in place of TTasks's own. */
+const base = () => served?.origin ?? "";
 const install = installedForFile("latest", {
   skip,
   env: () => ({ [TEST_RELEASES_VARIABLE]: base() }),

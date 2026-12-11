@@ -10,9 +10,9 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { createServer } from "node:http";
 import { basename, join } from "node:path";
 import { describe as suite, expect, test } from "vitest";
-import { RELEASE_REPOSITORY } from "../../packages/brand/src/index.ts";
+import { downloadPath, PUBLIC_ORIGIN } from "../../packages/service/src/version/release.ts";
 import { testEnv } from "../../packages/testkit/src/env.ts";
-import { bootstrapName, installerName, renderBootstrap, TEST_RELEASE_VARIABLE } from "./render.ts";
+import { bootstrapName, installerName, renderBootstrap, TEST_RELEASES_VARIABLE } from "./render.ts";
 import { HAS_INSTALLER, HOME_VAR, powershell51, refuseRealAccount, windows } from "./test/kit.ts";
 import {
   expectInstalled,
@@ -41,9 +41,9 @@ function bootstrapIn(dir: string): string {
 }
 
 /**
- * The release folder served over HTTP as GitHub serves a release's files, any address ending in a
- * file's name; `serve` may answer for a name itself. Every address asked for is kept, in order.
- * A test build of the bootstrap is given only the server's `origin`: the release's path it adds.
+ * The release folder served over HTTP, any address ending in a file's name; `serve` may answer for
+ * a name itself. Every address asked for is kept, in order. A test build of the bootstrap is given
+ * only the server's `origin`: the release's path on TTasks's own origin it adds.
  */
 async function serveRelease(
   folder: string,
@@ -125,7 +125,7 @@ function run(script: string, args: readonly string[], env: Record<string, string
 
 describe("[A2.install.bootstrap] the one line's bootstrap", () => {
   test.runIf(!windows)(
-    "from a folder and through curl by the exact tag: the installer it pins, then a verified install",
+    "from a folder and through curl by the exact version on TTasks's own address: the installer it pins, then a verified install",
     () => {
       const script = bootstrapIn(join(work, "bootstrap"));
       const local = join(homes, "bootstrap-local");
@@ -153,7 +153,7 @@ describe("[A2.install.bootstrap] the one line's bootstrap", () => {
         PATH: `${fake}:${process.env["PATH"] ?? ""}`,
       });
       expectInstalled(downloaded, ran);
-      const base = `https://github.com/${RELEASE_REPOSITORY}/releases/download/v${release.version}/`;
+      const base = `${PUBLIC_ORIGIN}${downloadPath(release.version, "")}`;
       expect(readFileSync(asked, "utf8").trim().split("\n")).toEqual([
         `${base}${installerName("sh", release.version, "test")}`,
         `${base}${release.archive}`,
@@ -221,11 +221,11 @@ describe("[A2.install.bootstrap] the one line's bootstrap", () => {
         const root = join(homes, "bootstrap-line");
         const ran = await paste(`${served.origin}/${basename(bootstrap)}`, {
           [HOME_VAR]: root,
-          [TEST_RELEASE_VARIABLE]: served.origin,
+          [TEST_RELEASES_VARIABLE]: served.origin,
         });
         expectInstalled(root, ran);
-        // The bootstrap asks by the repository and the exact tag it was rendered with.
-        const tag = `/${RELEASE_REPOSITORY}/releases/download/v${release.version}/`;
+        // The bootstrap asks TTasks's own path by the exact version it was rendered with.
+        const tag = downloadPath(release.version, "");
         expect(served.asked.slice(1)).toEqual([
           `${tag}${installerName("ps1", release.version, "test")}`,
           `${tag}${release.archive}`,
@@ -254,7 +254,7 @@ describe("[A2.install.bootstrap] the one line's bootstrap", () => {
       try {
         const refused = await paste(`${changed.origin}/${basename(bootstrap)}`, {
           [HOME_VAR]: root,
-          [TEST_RELEASE_VARIABLE]: changed.origin,
+          [TEST_RELEASES_VARIABLE]: changed.origin,
         });
         expect(refused.status).not.toBe(0);
         expect(refused.stderr).toContain(installer);
@@ -269,7 +269,7 @@ describe("[A2.install.bootstrap] the one line's bootstrap", () => {
         try {
           const short = await paste(`${served.origin}/${basename(bootstrap)}`, {
             [HOME_VAR]: root,
-            [TEST_RELEASE_VARIABLE]: missing.origin,
+            [TEST_RELEASES_VARIABLE]: missing.origin,
           });
           expect(short.status).not.toBe(0);
           expect(short.stderr).toContain(installerName("ps1", release.version, "test"));
@@ -298,7 +298,7 @@ describe("[A2.install.bootstrap] the one line's bootstrap", () => {
         try {
           await paste(`${cut.origin}/cut.ps1`, {
             [HOME_VAR]: root,
-            [TEST_RELEASE_VARIABLE]: cut.origin,
+            [TEST_RELEASES_VARIABLE]: cut.origin,
           });
           expect(cut.asked, `cut after ${String(keep)} lines`).toHaveLength(1);
           expect(existsSync(root), `cut after ${String(keep)} lines`).toBe(false);

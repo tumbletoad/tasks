@@ -99,13 +99,7 @@ import {
 } from "./journal.ts";
 import { writeAttempt } from "./attempt.ts";
 import { currentInstalled, isNewer, openInstall, type Install } from "./installed.ts";
-import {
-  downloadRelease,
-  GITHUB,
-  LatestError,
-  type LatestRelease,
-  type ReleaseSource,
-} from "./latest.ts";
+import { downloadRelease, LatestError, RELEASE_ORIGIN, type LatestRelease } from "./latest.ts";
 import { retireLocked } from "./retire.ts";
 import { TRIAL_FORMAT, TRIAL_TELL_MS, type Trial } from "./trial.ts";
 import {
@@ -201,6 +195,7 @@ interface UpdateSeams extends Partial<RepairSeams> {
 
 export { InstallError as UpdateError } from "./switch.ts";
 export { checkLatest } from "./installed.ts";
+export { LatestError } from "./latest.ts";
 export { settleAttempt } from "./attempt.ts";
 
 // ---------------------------------------------------------------------------------------------
@@ -1412,8 +1407,8 @@ async function tryCandidate(
 }
 
 /**
- * `ttasks update` without an archive: the newest stable release (`checkLatest`'s; none while none
- * is published), installed as `--from` installs an archive. All of it holds the update lock: an update that was cut off is
+ * `ttasks update` without an archive: the newest release (`checkLatest`'s), installed as `--from`
+ * installs an archive. All of it holds the update lock: an update that was cut off is
  * finished or rolled back first, the installed version is looked at again, and only a newer
  * release is downloaded into `<state>/downloads/<version>/`, where the downloads of other versions
  * go. The download goes once the update completes; after a failure it stays for the next try,
@@ -1421,8 +1416,8 @@ async function tryCandidate(
  */
 export async function updateToLatest(
   options: UpdateOptions,
-  latest: LatestRelease | undefined,
-  source: ReleaseSource = GITHUB,
+  latest: LatestRelease,
+  origin: string = RELEASE_ORIGIN,
 ): Promise<UpdateResult> {
   const install = openInstall(options.facts);
   const platform = hostPlatform(install.platform);
@@ -1435,8 +1430,8 @@ export async function updateToLatest(
     const repaired = await repairFirst(install, options, false, decision);
     sayRepair(options, repaired.repair);
     const from = currentInstalled(install);
-    if (latest === undefined || !isNewer(latest.version, from)) {
-      say(options, `${PRODUCT_NAME} ${from} is up to date.`);
+    if (!isNewer(latest.version, from)) {
+      say(options, `No newer version of ${PRODUCT_NAME} is out. You have ${from}.`);
       const spaces = await checkSpaces(install, options, from, undefined, repaired.seen);
       return { outcome: "current", version: from, ...(spaces === undefined ? {} : { spaces }) };
     }
@@ -1468,7 +1463,7 @@ export async function updateToLatest(
             latest.version,
             platform,
             join(downloads, latest.version),
-            source,
+            origin,
           );
         } catch (error) {
           if (!(error instanceof LatestError)) throw error;

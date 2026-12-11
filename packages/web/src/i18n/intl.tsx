@@ -3,11 +3,11 @@
 // (eslint-plugin-formatjs), and every message ID is a key of the catalogue, checked by the
 // compiler. Plurals and selects are ICU; nothing is concatenated.
 //
-// Every product name comes from packages/brand: a message says `{product}`, `{cli}` or `{monitor}`,
-// and `t` supplies them, so the rename touches no message.
+// Every product name comes from packages/brand: a message says `{product}`, `{cli}`, `{monitor}` or
+// `{website}`, and `t` supplies them, so the rename touches no message.
 import { useCallback, type ReactNode } from "react";
 import { IntlProvider, useIntl } from "react-intl";
-import { CLI_NAME, MONITOR_NAME, PRODUCT_NAME } from "@ttasks/brand";
+import { CLI_NAME, MONITOR_NAME, PRODUCT_NAME, WEBSITE } from "@ttasks/brand";
 import en from "./en.json" with { type: "json" };
 import { SOURCE_LOCALE } from "./locale.ts";
 
@@ -26,6 +26,7 @@ const BRAND_VALUES = {
   product: PRODUCT_NAME,
   cli: CLI_NAME,
   monitor: MONITOR_NAME,
+  website: WEBSITE,
 } as const;
 
 export function I18n({ children }: { readonly children: ReactNode }) {

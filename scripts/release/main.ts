@@ -13,6 +13,7 @@
 //   rehearse --dist <folder> [--trust-from <commit>]
 //   check-install --dist <signed folder> [--from <previous signed folder>] --work <new folder>
 //   publish --dist <signed folder> --version <v> --commit <sha> --work <new folder> [--repo <owner/name>]
+//   check-domain --version <v> [--repo <owner/name>]
 //
 // The secrets are in the environment until takeSecrets runs, which is after every static import
 // has run. So this file imports statically only what signing needs, none of it a dependency's code
@@ -48,6 +49,7 @@ const USAGE = [
   "       pnpm release gather --from <folder> --prefix <name> --version <v> --out <new folder>",
   "       pnpm release check-install --dist <signed folder> [--from <signed folder>] --work <new folder>",
   "       pnpm release publish --dist <signed folder> --version <v> --commit <sha> --work <new folder> [--repo <owner/name>]",
+  "       pnpm release check-domain --version <v> [--repo <owner/name>]",
 ].join("\n");
 
 /** Reads one line from the terminal without echoing it. Ctrl+C ends the script with nothing done. */
@@ -184,7 +186,11 @@ async function main(
     case "check-files": {
       const values = options(rest, { dist: str, version: str }, ["dist", "version"]);
       checkRehearsalFiles(resolve(values.dist ?? ""), values.version ?? "");
-      log("check-files: exactly the files a release holds");
+      const { checkFeed } = await import("./feed.ts");
+      checkFeed(resolve(values.dist ?? ""), values.version ?? "");
+      log(
+        "check-files: exactly the files a release holds, and an update feed that names its version",
+      );
       return 0;
     }
     case "plan": {
@@ -288,7 +294,7 @@ async function main(
         "work",
       ]);
       const { publishRelease } = await import("./github.ts");
-      publishRelease({
+      await publishRelease({
         repo: repository(values.repo),
         dist: resolve(values.dist ?? ""),
         version: values.version ?? "",
@@ -296,6 +302,13 @@ async function main(
         work: resolve(values.work ?? ""),
         log,
       });
+      return 0;
+    }
+    case "check-domain": {
+      const values = options(rest, { version: str, repo: str }, ["version"]);
+      const { checkDomain } = await import("./github.ts");
+      await checkDomain({ repo: repository(values.repo), version: values.version ?? "", log });
+      log("check-domain passed");
       return 0;
     }
     default:

@@ -2,17 +2,11 @@
 // version current names, and the newest release when it is newer. Apart from the updater
 // (update.ts), so the service can ask without loading the updater's way to the service.
 import { join } from "node:path";
-import { PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand";
+import { PRODUCT_NAME } from "@ttasks/brand";
 import { compareAppVersions, isAppVersion } from "@ttasks/storage";
 import { LayoutError, resolveLayout, type HostFacts, type Layout } from "../hub/paths.ts";
 import { readJournal } from "./journal.ts";
-import {
-  findLatest,
-  GITHUB,
-  LatestError,
-  type LatestRelease,
-  type ReleaseSource,
-} from "./latest.ts";
+import { findLatest, RELEASE_ORIGIN, type LatestRelease } from "./latest.ts";
 import { RELEASE_PUBLIC_KEYS, UPDATE_KEYS } from "./release-keys.ts";
 import { trustedKeys } from "./release.ts";
 import {
@@ -91,36 +85,25 @@ export const isNewer = (a: string, b: string): boolean =>
 
 /**
  * What `ttasks update --check` finds, writing nothing: the installed version, the newest release,
- * the same when it is newer, and whether an update was cut off and waits for its repair.
+ * the same when it is newer, and whether an update was cut off and waits for its repair. A check
+ * that could not be made is a LatestError.
  */
 export async function checkLatest(
   options: { readonly facts: HostFacts },
-  source: ReleaseSource = GITHUB,
+  origin: string = RELEASE_ORIGIN,
 ): Promise<{
   readonly installed: string;
-  readonly latest: LatestRelease | undefined;
+  readonly latest: LatestRelease;
   readonly newer: LatestRelease | undefined;
   readonly interrupted: boolean;
 }> {
   const install = openInstall(options.facts);
   const installed = currentInstalled(install);
-  const latest = await askLatest(source);
+  const latest = await findLatest(origin);
   return {
     installed,
     latest,
-    newer: latest !== undefined && isNewer(latest.version, installed) ? latest : undefined,
+    newer: isNewer(latest.version, installed) ? latest : undefined,
     interrupted: readJournal(install.state).kind !== "none",
   };
-}
-
-async function askLatest(source: ReleaseSource): Promise<LatestRelease | undefined> {
-  try {
-    return await findLatest(source);
-  } catch (error) {
-    if (!(error instanceof LatestError)) throw error;
-    throw new InstallError(
-      `${error.message} Nothing was changed. With a release's files at hand: ${PRODUCT_ID} update --from <archive>`,
-      1,
-    );
-  }
 }

@@ -32,13 +32,15 @@ import {
   outputLoadProblems,
   SHIM_BUILTINS,
   shimEdits,
-  TEST_RELEASES_VARIABLE,
   testReleaseEdits,
   trustEdit,
   WORKERS,
   type BundleResult,
 } from "./bundle.ts";
 import { machinePathNeedles } from "./version-folder.ts";
+import { WEBSITE } from "../../packages/brand/src/index.ts";
+import { FEED_FILE } from "../../packages/service/src/version/release.ts";
+import { TEST_RELEASES_VARIABLE } from "../install/render.ts";
 
 const identity = { version: "0.1.0-dev.42", build: "fixture0b0d1" };
 
@@ -80,10 +82,12 @@ describe("[A2.3.12.2.build.bundle] the esbuild bundles of lib/", () => {
     for (const worker of WORKERS) expect(existsSync(join(repoRoot, worker.entry))).toBe(true);
   });
 
-  test("an ordinary bundle never reads the test releases' variable: it asks GitHub, and trusts only the pinned keys", () => {
+  test("an ordinary bundle never reads the test releases' variable: it asks TTasks's own origin, and trusts only the pinned keys", () => {
     const text = bundleText(join(work, "one"));
     expect(text).not.toContain(TEST_RELEASES_VARIABLE);
-    expect(text).toContain("https://api.github.com/repos/");
+    expect(text).toContain(WEBSITE);
+    expect(text).toContain(FEED_FILE);
+    expect(text).not.toContain("api.github.com");
     expect(text).not.toContain(TEST_KEY_LINE);
   });
 
