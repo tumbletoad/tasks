@@ -34,6 +34,7 @@ const daily: UninstallFacts = {
   windowsEntries: { startMenu: true, path: false, apps: true },
   data: String.raw`C:\Users\p\.ttasks`,
   backups: String.raw`C:\Users\p\.ttasks-backups`,
+  home: undefined,
 };
 
 const clean: UninstallDone = {
@@ -228,6 +229,17 @@ describe("[A2.cli.uninstall.message] what an uninstall says before and after", (
     expect(result.replace(ANSI, "")).toBe(uninstalledMessage(daily, clean, words));
     expect(terminalStyle(false, {})).toBe(PLAIN_STYLE);
   });
+
+  test("every path below the home shows the home as ~, as the page does", () => {
+    const facts = { ...daily, home: String.raw`C:\Users\p`, deletion: deletion("data") };
+    const said = [
+      uninstallPlanMessage(facts, [], terminalStyle(true, {})).replace(ANSI, ""),
+      uninstalledMessage(facts, clean, PLAIN_STYLE),
+    ].join("\n");
+    expect(said).not.toContain(String.raw`C:\Users\p`);
+    expect(said).toContain(String.raw`the space Work, in ~\.ttasks\spaces\work`);
+    expect(said).toContain(String.raw`the program (1.1.0 and 1.2.0), in ~\.local\share\ttasks`);
+  });
 });
 
 const at = win32.join;
@@ -413,6 +425,7 @@ describe("[A2.cli.uninstall.delete] what --delete-data and --delete-settings say
       },
       "--delete-data",
       "win32",
+      undefined,
       PLAIN_STYLE,
     );
     expect(said).toContain("TTasks is not uninstalled: deleting stopped, and the program stays.");
@@ -435,6 +448,7 @@ describe("[A2.cli.uninstall.delete] what --delete-data and --delete-settings say
       },
       "--delete-data",
       "win32",
+      undefined,
       PLAIN_STYLE,
     );
     expect(row(said, "Deleted")).toEqual([`the backups of Work, in ${at(daily.backups, WORK)}`]);

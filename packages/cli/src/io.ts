@@ -27,6 +27,15 @@ export function currentFolder(io: Pick<Io, "cwd">): string {
   });
 }
 
+/** The person's home folder, or undefined when it cannot be read. */
+export function homeOf(io: Pick<Io, "env" | "platform">): string | undefined {
+  try {
+    return homeFolder(hostFacts(io.env, io.platform));
+  } catch {
+    return undefined;
+  }
+}
+
 /** Where a helper program runs: the current folder, or the home folder once that is gone. */
 export const helperFolder = (io: Pick<Io, "cwd" | "env" | "platform">): string =>
   io.cwd ?? homeFolder(hostFacts(io.env, io.platform));

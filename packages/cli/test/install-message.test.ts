@@ -14,6 +14,7 @@ const daily: InstalledFacts = {
   command: "C:\\Users\\p\\.local\\bin\\ttasks.exe",
   data: "C:\\Users\\p\\.ttasks",
   backups: "C:\\Users\\p\\.ttasks-backups",
+  home: undefined,
   daily: true,
   onPath: false,
   window: true,
@@ -126,5 +127,25 @@ describe("[A2.3.12.4.install.message] the end of an install says what was done a
     expect(said).toContain(
       "             To turn that off: /Users/p/.local/bin/ttasks service uninstall",
     );
+  });
+
+  test("the home shows as ~ in every path, as the page shows it", () => {
+    const said = installedMessage(
+      {
+        ...daily,
+        platform: "darwin",
+        root: "/Users/p/.local/share/ttasks",
+        command: "/Users/p/.local/bin/ttasks",
+        data: "/Users/p/.ttasks",
+        backups: "/Users/p/.ttasks-backups",
+        home: "/Users/p",
+        mac: { app: APP, copy: "placed", pathLine: "added" },
+      },
+      PLAIN_STYLE,
+    );
+    expect(said).not.toContain("/Users/p");
+    expect(said).toContain("TTasks 1.2.0 is installed in ~/.local/share/ttasks.");
+    expect(said).toContain("In this one: ~/.local/bin/ttasks\n");
+    expect(said).toMatch(/Data +~\/\.ttasks, and backups in ~\/\.ttasks-backups\n/);
   });
 });

@@ -4,6 +4,7 @@
 import { posix, win32 } from "node:path";
 import { CLI_NAME, FOLDER_MARKER, PRODUCT_NAME } from "@ttasks/brand";
 import { labelledRows, wrapLine, type TerminalStyle } from "@ttasks/brand/terminal";
+import { shownPaths } from "@ttasks/service/paths";
 import type { Deleted, DeletionPlan } from "@ttasks/service/version-uninstall";
 
 /** What the uninstall's plan names (version/uninstall.ts planUninstall). */
@@ -21,6 +22,8 @@ export interface UninstallFacts {
   };
   readonly data: string;
   readonly backups: string;
+  /** The person's home folder, shown as `~`; undefined when it cannot be read. */
+  readonly home: string | undefined;
   /** The daily macOS install: its app in ~/Applications and the PATH line (uninstall.ts MacFacts). */
   readonly mac?: {
     readonly app: string;
@@ -86,6 +89,19 @@ const WINDOWS_ENTRY: Readonly<Record<string, string>> = {
   "windows:path": "the entry it added to your Path",
   "windows:apps": "its entry in Settings > Apps",
 };
+
+/** Rows as the person reads them: each path with the home as `~`, wrapped as `style` lays out. */
+function rows(
+  style: TerminalStyle,
+  platform: NodeJS.Platform,
+  home: string | undefined,
+  list: readonly (readonly [string, readonly string[]])[],
+): string[] {
+  return labelledRows(
+    style,
+    list.map(([label, lines]) => [label, lines.map((line) => shownPaths(platform, home, line))]),
+  );
+}
 
 /** "a", "a and b", "a, b and c". */
 const listed = (items: readonly string[]): string =>
@@ -319,7 +335,7 @@ export function uninstallPlanMessage(
   return [
     headline,
     "",
-    ...labelledRows(style, [
+    ...rows(style, facts.platform, facts.home, [
       ["Removes", removes],
       ["Ends", elsewhere],
       ["Deletes", deleting ? goingOf(d, style).map((g) => g.text) : []],
@@ -348,7 +364,11 @@ export function uninstallPlanMessage(
               style,
               "",
               "",
-              `${style.dim(d.home)} was a folder before ${PRODUCT_NAME} was installed in it, so nothing in it is deleted: delete what you want gone yourself.`,
+              shownPaths(
+                facts.platform,
+                facts.home,
+                `${style.dim(d.home)} was a folder before ${PRODUCT_NAME} was installed in it, so nothing in it is deleted: delete what you want gone yourself.`,
+              ),
             ),
             "",
           ]),
@@ -405,7 +425,7 @@ export function uninstalledMessage(
   return [
     result,
     "",
-    ...labelledRows(style, [
+    ...rows(style, facts.platform, facts.home, [
       ["Removed", removed],
       ["Ended", done.ended],
       [
@@ -431,6 +451,7 @@ export function deletionStoppedMessage(
   deleted: Deleted & { readonly failed: NonNullable<Deleted["failed"]> },
   flag: string,
   platform: NodeJS.Platform,
+  home: string | undefined,
   style: TerminalStyle,
 ): string {
   const { path, code } = deleted.failed;
@@ -443,7 +464,7 @@ export function deletionStoppedMessage(
   return [
     `${style.warn(`${PRODUCT_NAME} is not uninstalled`)}: deleting stopped, and the program stays.`,
     "",
-    ...labelledRows(style, [
+    ...rows(style, platform, home, [
       ["Deleted", wentOf(goingOf(plan, style), deleted.deleted, platform)],
       [
         "Stopped",

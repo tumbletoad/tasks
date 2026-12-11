@@ -260,6 +260,7 @@ A2.3.2.4.hub.spaces
 A2.3.2.data-folder.kept
 A2.3.2.hub.install-id
 A2.3.2.hub.paths
+A2.3.2.hub.shown-paths
 A2.3.3.2.launcher-win.handover
 A2.3.3.2.launcher-win.supervisor
 A2.3.3.2.service-install.no-trace-registry

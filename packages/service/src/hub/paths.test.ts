@@ -12,6 +12,7 @@ import {
   pipeName,
   resolveLayout,
   runtimeNames,
+  shownPaths,
   type HostFacts,
 } from "./paths.ts";
 
@@ -243,5 +244,27 @@ describe("[A2.3.2.hub.install-id] the install ID", () => {
       expect(name).toBe(`\\\\.\\pipe\\ttasks-${winId}-9c4e1f07a2d35b8e6f10c2a94d7b3e51`);
     }
     expect(pipes[0]?.name).not.toBe(pipes[1]?.name);
+  });
+});
+
+describe("[A2.3.2.hub.shown-paths] the home as ~ in a line a person reads", () => {
+  test("each path below the home and the home itself, and nothing that only starts like it", () => {
+    const home = "/Users/pat";
+    expect(
+      shownPaths(
+        "darwin",
+        home,
+        "Removed /Users/pat/.local/share/ttasks, kept /Users/pat, and /Users/patricia/x.",
+      ),
+    ).toBe("Removed ~/.local/share/ttasks, kept ~, and /Users/patricia/x.");
+    expect(shownPaths("darwin", home, "\u001b[2m/Users/pat\u001b[22m: home")).toBe(
+      "\u001b[2m~\u001b[22m: home",
+    );
+    expect(shownPaths("darwin", home, "/Users/pat.old stays")).toBe("/Users/pat.old stays");
+    expect(shownPaths("linux", "/", "/etc/x")).toBe("/etc/x");
+    expect(shownPaths("linux", undefined, "/home/x")).toBe("/home/x");
+    expect(shownPaths("win32", String.raw`C:\Users\Pat`, String.raw`in c:\users\pat\.ttasks`)).toBe(
+      String.raw`in ~\.ttasks`,
+    );
   });
 });

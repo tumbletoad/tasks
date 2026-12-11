@@ -41,7 +41,7 @@ import type {
 } from "@ttasks/service/version-uninstall";
 import type { Globals } from "./args.ts";
 import type { ConnectOptions } from "./connect.ts";
-import { personAtTerminal, type Io } from "./io.ts";
+import { homeOf, personAtTerminal, type Io } from "./io.ts";
 import { printUsage } from "./output.ts";
 import { macProgram, windowApp } from "./window.ts";
 import type { HomesRemoved } from "./setup-agents.ts";
@@ -257,16 +257,9 @@ function defaultSteps(io: Io, globals: Globals, options: UninstallOptions): Unin
         resolveLayout(hostFacts(io.env, io.platform)),
         created,
       ),
-    deleteData: async (plan, layout) => {
-      // A marker's folder is recorded with `~` for the person's home; without one, those stay.
-      let home: string | undefined;
-      try {
-        home = homeFolder(hostFacts(io.env, io.platform));
-      } catch {
-        home = undefined;
-      }
-      return (await import("@ttasks/service/version-uninstall")).deleteData(plan, layout, home);
-    },
+    // A marker's folder is recorded with `~` for the person's home; without one, those stay.
+    deleteData: async (plan, layout) =>
+      (await import("@ttasks/service/version-uninstall")).deleteData(plan, layout, homeOf(io)),
     macFacts: () => {
       const facts = hostFacts(io.env, io.platform);
       const layout = resolveLayout(facts);
@@ -423,6 +416,7 @@ async function uninstall(
     windowsEntries: windows ? plan.windowsEntries : { startMenu: false, path: false, apps: false },
     data: plan.kept[0] ?? "",
     backups: plan.kept[1] ?? "",
+    home: homeOf(io),
     ...(deletionPlan === undefined ? {} : { deletion: deletionPlan }),
   };
   const deleting = deletionPlan?.own === true ? deletionPlan : undefined;
@@ -507,6 +501,7 @@ async function uninstall(
           { ...went, failed: went.failed },
           flag,
           io.platform,
+          facts.home,
           style,
         ),
       );

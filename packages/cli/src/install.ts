@@ -30,10 +30,10 @@ import { labelledRows, terminalStyle, wrapLine, type TerminalStyle } from "@ttas
 import { makeDir } from "@ttasks/files";
 import { shellLine } from "@ttasks/launch";
 import type { ServiceInstalled } from "@ttasks/service/install";
-import { hostFacts, type Layout } from "@ttasks/service/paths";
+import { hostFacts, shownPaths, type Layout } from "@ttasks/service/paths";
 import type { Globals } from "./args.ts";
 import { candidateRows, versionChecks, type Check } from "./doctor.ts";
-import type { Io } from "./io.ts";
+import { homeOf, type Io } from "./io.ts";
 import { openCommand, type OpenOptions } from "./open.ts";
 import { printError, printUsage } from "./output.ts";
 import { loadSample } from "./sample.ts";
@@ -255,6 +255,7 @@ export async function installCommand(
         command: finished.command,
         data: target.layout.data,
         backups: target.layout.backups,
+        home: homeOf(io),
         daily,
         // A new account's shell puts ~/.local/bin on the PATH at the next sign-in, once the folder
         // exists.
@@ -312,6 +313,8 @@ export interface InstalledFacts {
   readonly command: string;
   readonly data: string;
   readonly backups: string;
+  /** The person's home folder, shown as `~`; undefined when it cannot be read. */
+  readonly home: string | undefined;
   /** The person's own install; else a separate one, which only offers the service. */
   readonly daily: boolean;
   /** The command's folder is on this shell's PATH already. */
@@ -346,6 +349,7 @@ function sampleText(sample: SampleMade, style: TerminalStyle): string {
  * checked.
  */
 export function installedMessage(facts: InstalledFacts, style: TerminalStyle): string {
+  const shown = (line: string) => shownPaths(facts.platform, facts.home, line);
   // On macOS the command is on the PATH by its name only through the PATH line.
   const named = facts.daily && facts.mac?.pathLine !== "not_added";
   const command = named ? CLI_NAME : facts.command;
@@ -399,10 +403,15 @@ export function installedMessage(facts: InstalledFacts, style: TerminalStyle): s
       style,
       "",
       "",
-      `${style.done(`${PRODUCT_NAME} ${facts.version} is installed`)} ${style.dim(`in ${facts.root}`)}.`,
+      shown(
+        `${style.done(`${PRODUCT_NAME} ${facts.version} is installed`)} ${style.dim(`in ${facts.root}`)}.`,
+      ),
     ),
     "",
-    ...labelledRows(style, rows),
+    ...labelledRows(
+      style,
+      rows.map(([label, lines]) => [label, lines.map(shown)]),
+    ),
     "",
     ...wrapLine(
       style,
