@@ -1736,6 +1736,50 @@ describe("[A5.3.12.web.undo-steps] Undo for the steps worth it, and Redo beside 
     expect(history(w).map((c) => c.input["commit"])).toEqual([commitAt(12), commitAt(11)]);
   });
 
+  test("Ctrl+Z on a new task before an edit sent earlier has answered: refused, as a newer change comes first, the step stays, and once the edit answers Ctrl+Z takes it back, then the task", async () => {
+    const w = new World([task(1)]);
+    let hold!: (answer: unknown) => void;
+    w.answer("task.update", () => new Promise((resolve) => (hold = resolve)));
+    w.edits.edit(task(1), dueChange("2026-11-20", "Fri 20 Nov"));
+    w.edits.added(
+      {
+        request: "rq-add",
+        answer: Promise.resolve({
+          tasks: [{ result: "created", id: "t_00009", ref: "M-9", title: "Order the lamps" }],
+          as_of: w.asOf(11),
+        }),
+        commit: Promise.resolve(commitAt(11)),
+      },
+      "add",
+      madeTask,
+    );
+    await flush();
+    w.feed([task(9, { title: "Order the lamps" })], "rq-add", ["title"]);
+    w.answer("history.undo", () => {
+      throw appError("conflict", { cause: "INVALID_TRANSITION" });
+    });
+    // Ctrl+Z names the new task at once; its undo goes out after the edit, which the service made
+    // after the task.
+    const first = w.edits.undo();
+    hold({ result: "updated", task: "M-1", fields: ["due"], as_of: w.asOf(12), warnings: [] });
+    await flush();
+    const edit = w.calls.find((c) => c.name === "task.update");
+    w.feed([task(1, { due_date: "2026-11-20", version: 2 })], String(edit?.input["request_id"]), [
+      "due",
+    ]);
+    await first;
+    expect(w.lastToast()?.text).toEqual({ id: "toast.newerFirst" });
+    w.answer("history.undo", undone(w, commitAt(12), 13));
+    w.answer("history.undo", undone(w, commitAt(11), 14));
+    await w.edits.undo();
+    await w.edits.undo();
+    expect(history(w).map((c) => c.input["commit"])).toEqual([
+      commitAt(11),
+      commitAt(12),
+      commitAt(11),
+    ]);
+  });
+
   test("an Undo toast keeps its button while the feed brings changes of every kind, and its Undo goes to the service, which may refuse it with its reason", async () => {
     const w = new World([task(1), task(2)]);
     await checkedOff(w, 1, 11);

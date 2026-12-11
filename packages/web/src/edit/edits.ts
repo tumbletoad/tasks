@@ -1205,7 +1205,11 @@ export class Edits {
         // The undo or redo before it said what happened.
         if (decision.error instanceof NothingLeft) return;
         if (named !== undefined && at >= 0 && era === this.#era) {
-          if (this.#retryable(decision.error)) this.#undoable.splice(at, 0, named);
+          // A newer change of the person's comes first: the step stays, in the place the
+          // service gives it once that change has answered.
+          const newer = problemOf(decision.error)?.cause === "INVALID_TRANSITION";
+          if (newer || this.#retryable(decision.error)) this.#undoable.splice(at, 0, named);
+          if (newer) this.#inOrder(named);
         }
         if (decision.error instanceof UnknownCommit) {
           say({ kind: "info", text: { id: "toast.undoUnknown" } });
@@ -2188,7 +2192,8 @@ export class Edits {
    * sent: a new task goes out at once, while an edit waits behind the same task's earlier one. The
    * list follows the service, so Ctrl+Z asks for the step the service has as the newest.
    */
-  #inOrder(step: Named, at: Position): void {
+  #inOrder(step: Named, at = this.#stepAt.get(step)): void {
+    if (at === undefined) return;
     this.#stepAt.set(step, at);
     let i = this.#undoable.indexOf(step);
     if (i < 0) return;

@@ -8,6 +8,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   actionOf,
   noteInput,
+  noteTyped,
   actionsIn,
   ariaKeys,
   isSingle,
@@ -223,6 +224,9 @@ describe("[A7.3.12.m5-11.keymap] one keymap: no key does two things, and single 
     type("Buy milk");
     type("");
     expect([z(), y()]).toEqual([undefined, undefined]);
+    // A paste the page splits itself is the person's input too: sent and emptied, Undo is the page's.
+    noteTyped(field, "Buy milk");
+    expect([z(), y()]).toEqual(["undo", "redo"]);
     document.removeEventListener("input", noteInput);
     expect(actionOf(press({ key: "z", mod: true }), "page", true)).toBe("undo");
     expect(actionOf(press({ key: "z", mod: true, shift: true }), "page", true)).toBe("redo");

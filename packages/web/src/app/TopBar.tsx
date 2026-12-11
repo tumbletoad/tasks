@@ -49,7 +49,7 @@ import { sayMsg } from "../row/say.ts";
 import { scheduleWords } from "../row/schedule.ts";
 import { useClock } from "../row/useClock.ts";
 import { useLive } from "../store/hooks.ts";
-import { actionOf, ariaKeys, isMac, keysOf } from "../keys/keymap.ts";
+import { actionOf, ariaKeys, isMac, keysOf, noteTyped } from "../keys/keymap.ts";
 import { useKeyLabel } from "../keys/labels.ts";
 import { arrive } from "../list/reach.ts";
 import { onFieldRequest, wantResults } from "./field.ts";
@@ -615,6 +615,7 @@ export function TopBar({
             event.preventDefault();
             suggest.place(split.caret);
             setText(split.text);
+            noteTyped(input, split.text);
             if (split.rest !== "") setRest((kept) => joinRest(kept, split.rest).slice(0, REST_MAX));
           }}
           onKeyDown={(event) => {

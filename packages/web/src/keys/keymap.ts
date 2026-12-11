@@ -327,7 +327,12 @@ const typed = new WeakMap<HTMLInputElement | HTMLTextAreaElement, string>();
 
 /** Keeps what a text box holds after the person's input: the page hears every `input` with it. */
 export function noteInput(event: Event): void {
-  if (isBox(event.target)) typed.set(event.target, event.target.value);
+  if (isBox(event.target)) noteTyped(event.target, event.target.value);
+}
+
+/** The person's input that the page puts in a box itself, such as a paste it splits. */
+export function noteTyped(box: HTMLInputElement | HTMLTextAreaElement, value: string): void {
+  typed.set(box, value);
 }
 
 /**
