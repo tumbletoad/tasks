@@ -499,7 +499,8 @@ const rewritten = (changes: Detail["changes"]): boolean =>
 /**
  * The description, folded at ten lines with More when it is longer, with its pen at its end: the
  * person corrects it in place, whoever wrote it. Beside the pen its versions (Versions.tsx)
- * open above it, read when asked for, and one shown stands in its place. A task or a routine
+ * open above it, read when asked for, and one shown stands in its place; an emptied one keeps
+ * them beside its Add. A task or a routine
  * without one has its Add where it would stand.
  */
 export function Description({
@@ -587,19 +588,27 @@ export function Description({
       </div>
     );
   }
-  if (text.trim() === "") {
+  if (versions.shown === undefined && text.trim() === "") {
+    // An emptied description keeps the way to its earlier words, in sight: no words to rest on.
+    const back = earlier === true ? <VersionsPen versions={versions} always /> : null;
     return (
       <>
-        {write === undefined ? null : (
+        {versions.list}
+        {write === undefined && back === null ? null : (
           <div className={styles.description}>
-            <Add
-              label={t("text.addDescription")}
-              part="add-context"
-              opens={opens}
-              onPress={() => {
-                setEditing(true);
-              }}
-            />
+            <div className={styles.penned}>
+              {write === undefined ? null : (
+                <Add
+                  label={t("text.addDescription")}
+                  part="add-context"
+                  opens={opens}
+                  onPress={() => {
+                    setEditing(true);
+                  }}
+                />
+              )}
+              {back}
+            </div>
           </div>
         )}
         {notSaved}

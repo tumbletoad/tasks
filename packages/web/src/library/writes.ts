@@ -1,6 +1,6 @@
 // The person's writes to the library: a page's title, brief or body, a version written back, the
-// Trash and back, and a node's brief, description (a version of it too) and text for agents. Each goes in turn with the
-// page's other edits, from the base the screen read. A page's words, its Trash and a node's texts
+// Trash and back, and a node's brief, description (a version of it too) and text for agents. Each
+// goes in turn with the page's other edits, from the base the screen read. A page's words, its Trash and a node's texts
 // are Undo's kinds, as a task's words are: their toasts offer Undo. A new page offers none.
 import { useContext, useMemo } from "react";
 import type { UploadedFile } from "../api.ts";

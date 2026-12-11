@@ -184,7 +184,14 @@ export function useVersions({ target, round, name, restore, onRead, draw }: Vers
  * The way to a description's versions, beside its pen: in sight while the pointer is on the text or
  * the focus in it, and always on a touch screen, which has no pointer to rest there.
  */
-export function VersionsPen({ versions }: { readonly versions: Versions }) {
+export function VersionsPen({
+  versions,
+  always = false,
+}: {
+  readonly versions: Versions;
+  /** In sight at rest too: there are no words to rest the pointer on. */
+  readonly always?: boolean;
+}) {
   const t = useT();
   return (
     <button
@@ -195,6 +202,7 @@ export function VersionsPen({ versions }: { readonly versions: Versions }) {
       aria-label={t("versions.title")}
       data-tip={t("versions.title")}
       aria-expanded={versions.open}
+      data-always={always || undefined}
       onClick={(event) => {
         // The text around it asks an agent on a click: this only opens the list.
         event.stopPropagation();

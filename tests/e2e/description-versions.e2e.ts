@@ -1,6 +1,7 @@
 // A description's versions where it is read, against the real service: in a task's window and in a
 // project's Library, an agent's rewrite, the way to the list in sight only while the pointer rests
-// on the words, Show, Restore and its Undo; the pictures in Sumi and Washi at 1,440 and 390 px.
+// on the words, Show, Restore and its Undo, and an emptied description's way back to its words;
+// the pictures in Sumi and Washi at 1,440 and 390 px.
 // Agents write through their own requests outside the page. Fixture text only.
 import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
@@ -21,8 +22,8 @@ const REWRITTEN = "Fixture paint the shed green, two coats.";
 
 let made = 0;
 
-/** A task the person added with its description, which an agent then rewrote. Its reference. */
-async function rewrittenTask(world: World): Promise<string> {
+/** A task the person added with its description, which an agent then rewrote as `to`. Its reference. */
+async function rewrittenTask(world: World, to = REWRITTEN): Promise<string> {
   made += 1;
   const added = (await world.op(world.mira.id, "task.add", {
     tasks: [{ title: `Fixture repaint the shed ${String(made)}`, description: FIRST }],
@@ -36,7 +37,7 @@ async function rewrittenTask(world: World): Promise<string> {
     "task.update",
     {
       task: ref,
-      description: { mode: "replace", text: REWRITTEN },
+      description: { mode: "replace", text: to },
       reason: "the owner chose green",
       base: as_of,
     },
@@ -119,6 +120,33 @@ test.describe("[A5.pages.e2e.description-versions] a description's versions wher
       }
     });
     await page.setViewportSize({ width: 1440, height: 900 });
+  });
+
+  test("an emptied description: its versions beside Add, and the earlier words restored", async ({
+    page,
+    world,
+  }) => {
+    const ref = await rewrittenTask(world, "");
+    await open(page, world, `/s/${world.mira.id}/task/${ref}`);
+    const window = taskWindow(page, ref);
+    await expect(window).toBeVisible({ timeout: SLOW_MS });
+    await threadDrawn(window);
+    const toggle = window.locator('[data-part="versions-toggle"]');
+    // With no words to rest the pointer on, the way to the versions is in sight beside Add.
+    await expect(window.locator('[data-part="add-context"]')).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expect(toggle).toHaveCSS("opacity", "1");
+    await shot(page, "task-emptied-1440.png");
+
+    await toggle.click();
+    const versions = window.locator('[data-part="version"]');
+    await expect(versions.first()).toContainText("the owner chose green", { timeout: SLOW_MS });
+    await versions.nth(1).locator('[data-part="version-show"]').click();
+    const shown = window.locator('[data-part="version-shown"]');
+    await expect(shown).toContainText(FIRST);
+    await shown.locator('[data-part="restore-shown"]').click();
+    await expect(shown).toHaveCount(0, { timeout: SLOW_MS });
+    await expect(window.locator('[data-part="context"]')).toContainText(FIRST);
   });
 
   test("a project's Library: its description's versions, shown, restored and undone", async ({

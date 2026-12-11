@@ -791,6 +791,7 @@
 
 :hover > .versionsPen,
 :focus-within > .versionsPen,
+.versionsPen[data-always],
 .versionsPen[aria-expanded="true"] {
   opacity: 1;
 }

@@ -1,7 +1,8 @@
 // The person's corrections of a task's text: its brief and its description through task.update (an
-// emptied one taken away, an earlier version written back), a note's or a log entry's words through entry.edit. Each goes as the
-// person, in turn with the page's other edits, from the base the editor opened at, and its toast's
-// Undo or Ctrl+Z puts the words before back: words are a nuisance to type again.
+// emptied one taken away, an earlier version written back), a note's or a log entry's words
+// through entry.edit. Each goes as the person, in turn with the page's other edits, from the base
+// the editor opened at, and its toast's Undo or Ctrl+Z puts the words before back: words are a
+// nuisance to type again.
 import { useContext, useMemo } from "react";
 import type { Client } from "@ttasks/contracts/generated/client.ts";
 import type { UploadedFile } from "../api.ts";
