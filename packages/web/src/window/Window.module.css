@@ -143,6 +143,9 @@
   align-items: center;
   min-width: 0;
   gap: 6px;
+  /* Room inside the clip for the focus ring of what stands at its edges, in the same place. */
+  padding: 3px;
+  margin: -3px;
   overflow: hidden;
   font-size: 0.8125rem;
   color: var(--k-muted);

@@ -170,4 +170,34 @@ test.describe("[A7.keys.focus-mark.e2e] Where the keys are is drawn", () => {
     await window.locator('[data-part="prompt-bar"] [contenteditable]').focus();
     expect(await ring('[data-window] [data-part="prompt-bar"]')).toBe("solid");
   });
+
+  test("the focus ring of a window's reference stands whole inside its path", async ({
+    page,
+    world,
+  }) => {
+    const added = (await world.op(world.mira.id, "task.add", {
+      tasks: [{ title: `Oil the hinges (${test.info().project.name})`, inbox: true }],
+    })) as { tasks: { ref: string }[] };
+    const ref = added.tasks[0]?.ref ?? "";
+    await signIn(page, world, `/s/${world.mira.id}/task/${ref}`);
+    await showsSpace(page, world.mira.name);
+    const window = taskWindow(page, ref);
+    await expect(window).toBeVisible({ timeout: SLOW_MS });
+    const end = window.locator('[data-part="area"]');
+    await end.focus();
+    // The path cuts what overflows it: the ring around its end has to stand inside it.
+    const room = await end.evaluate((button) => {
+      const style = getComputedStyle(button);
+      const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+      const own = button.getBoundingClientRect();
+      const clip = button.closest('[data-part="window-path"]')?.getBoundingClientRect();
+      if (clip === undefined) return -1;
+      return Math.min(
+        own.left - ring - clip.left,
+        own.top - ring - clip.top,
+        clip.bottom - (own.bottom + ring),
+      );
+    });
+    expect(room).toBeGreaterThanOrEqual(0);
+  });
 });
