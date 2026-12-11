@@ -165,18 +165,18 @@ export function Backups() {
     return failed ? <p className={settings.description}>{t("backups.failed")}</p> : null;
   }
 
-  const afterChange = (done: BackupsChanged) => {
+  const afterChange = (done: BackupsChanged, space: BackupsSpace | undefined) => {
     load(done.view);
     const now = done.view;
     const where =
-      (choosing?.space === undefined
-        ? now.chosen
-        : now.spaces.find((s) => s.id === choosing.space?.id)?.folder) ??
+      (space === undefined ? now.chosen : now.spaces.find((s) => s.id === space.id)?.folder) ??
       now.chosen ??
       now.own;
     setChanged(
       [
-        t("backups.changed", { folder: where }),
+        space === undefined
+          ? t("backups.changed", { folder: where })
+          : t("backups.changedOf", { name: space.name ?? space.id, folder: where }),
         done.earlier === undefined
           ? ""
           : t(done.earlier.listed ? "backups.earlierListed" : "backups.earlierUnlisted", {
@@ -191,7 +191,7 @@ export function Backups() {
 
   const change = async (folder: string | null, space?: BackupsSpace) => {
     try {
-      afterChange(await api.backupsFolder(folder, space?.id));
+      afterChange(await api.backupsFolder(folder, space?.id), space);
     } catch (error) {
       throw said(error);
     }

@@ -833,6 +833,7 @@
   "backups.followsTip": "Backups go to the backups folder, {folder}.",
   "backups.useDefault": "Use the backups folder",
   "backups.changed": "Backups now go to {folder}.",
+  "backups.changedOf": "Backups of {name} now go to {folder}.",
   "backups.earlierListed": "Earlier backups stay in {folder} and are listed below.",
   "backups.earlierUnlisted": "Earlier backups stay in {folder}, which is no longer listed here.",
   "backups.missing": "The backup lacks attached files that this space no longer has: {files}.",

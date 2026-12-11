@@ -8,7 +8,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { backupSpace, type BackupKind } from "../../packages/storage/src/index.ts";
 import { checkedDriver } from "../../packages/testkit/src/index.ts";
 import { test } from "./fixture.ts";
-import { axeFound, eachTheme, picture, showsSpace, signIn } from "./page.ts";
+import { atRest, axeFound, eachTheme, picture, showsSpace, signIn } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -47,7 +47,10 @@ async function pictures(
   await eachTheme(world, async (theme) => {
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 });
+      // Nothing under the pointer: the page at rest, or the menu `open` opens.
+      await page.mouse.move(1, 1);
       await open?.();
+      await atRest(page);
       await picture(page, `backups-${name}-${theme}-${String(width)}.png`, { home });
       if (open !== undefined) await page.keyboard.press("Escape");
     }
@@ -149,10 +152,11 @@ test.describe("[A1.5.backup.page-e2e] Settings > Backups shows each space's fold
       await page.reload();
       await expect(studio.locator('[data-part="backup"]')).toHaveCount(4, { timeout: SLOW_MS });
 
-      // Back to the backups folder from the pill's menu: the drive keeps its backup, listed.
+      // Back to the backups folder from the pill's menu: the drive keeps its backup, and no space
+      // uses it now, so it is no longer listed.
       await pill(studio).click({ button: "right" });
       await page.getByRole("menuitem", { name: "Use the backups folder" }).click();
-      await expect(section(page).getByRole("status")).toContainText("listed below", {
+      await expect(section(page).getByRole("status")).toContainText("no longer listed", {
         timeout: SLOW_MS,
       });
       await expect(pill(studio)).toHaveText("Backups folder");
