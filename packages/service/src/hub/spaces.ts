@@ -146,7 +146,15 @@ import {
   type SyncHost,
 } from "./sync-folders.ts";
 import { OtherCopyOpen, restoredOf, type Restored } from "./restored.ts";
-import { claimable, wayOutOf, type Reader } from "./space-ways.ts";
+import {
+  claimable,
+  DAMAGED_ELSEWHERE,
+  DAMAGED_REFUSAL,
+  pageWayOf,
+  wayOutOf,
+  type PageWay,
+  type Reader,
+} from "./space-ways.ts";
 import { realSyncHost } from "./sync-host.ts";
 import { readOnly, type ServedSpace } from "../ops/index.ts";
 import { readSpace } from "../ops/read.ts";
@@ -368,10 +376,6 @@ export function canonicalFolder(
   return platform === "win32" || platform === "darwin" ? real.toLowerCase() : real;
 }
 
-/** Why a synced space whose database fails PRAGMA quick_check is read-only. */
-const CHECK_FAILED =
-  "This space is in a synced folder and its database does not pass its check. It is never written. Restore the latest verified backup into a new folder.";
-
 /** The read-only state a refused writer's open leaves the space in, at this build's format. */
 const READ_ONLY_REFUSALS: Readonly<Record<string, SpaceReason>> = {
   SPACE_READ_ONLY_COPY: "read_only_copy",
@@ -425,6 +429,11 @@ const reasonFor = (error: unknown): SpaceReason => {
       return "open_failed";
   }
 };
+
+/** SQLite named damage, itself or as the cause of a failure (a backup's, an upgrade's). */
+const isCorrupt = (error: unknown): boolean =>
+  error instanceof StorageError &&
+  (error.code === "STORAGE_CORRUPT" || error.causeCode === "STORAGE_CORRUPT");
 
 const codeOf = (error: unknown): string | undefined => {
   const code = (error as { code?: unknown } | null)?.code;
@@ -522,6 +531,13 @@ class Hosted {
   migrationBackup: string | undefined;
   /** A claim just committed: the open that follows brings the former owner's folders along. */
   claimedNow = false;
+  /**
+   * A check of the live database answered something other than ok. Kept across reset(): the file
+   * stays damaged until a restore in place replaces it, so a reopen serves it read-only at once.
+   */
+  damaged = false;
+  /** This open's database had its full check after an error that named damage: once per open. */
+  suspected = false;
   /** What the open after the last claim did with the former owner's folders. */
   keptFolders: KeptFolders | undefined;
   readonly index: number;
@@ -584,6 +600,7 @@ class Hosted {
     this.copy = undefined;
     this.incarnation = undefined;
     this.filesAt = undefined;
+    this.suspected = false;
     this.backups.reset();
   }
 
@@ -611,6 +628,11 @@ class Hosted {
     if (this.message === undefined) return wayOutOf(this.state, this.reason, reader);
     if (this.reason !== "migration_failed") return this.message;
     return `${this.message}${this.triedAgain ? AFTER_UPDATE : ""}${TRY_NOW[reader]}`;
+  }
+
+  /** The page's button for the state: none where its own words name a way the page lacks. */
+  pageWay(): PageWay | undefined {
+    return pageWayOf(this.state, this.reason, this.message === undefined);
   }
 
   view(): SpaceView {
@@ -780,8 +802,10 @@ export class SpaceManager {
     return this.#spaces
       .filter((space) => !space.forgotten)
       .map((space) => {
-        const message = space.shown();
+        // A write to a damaged space is refused in one short line (agents, the phone).
+        const message = space.reason === "damaged" ? DAMAGED_REFUSAL : space.shown();
         const pageMessage = space.shown("page");
+        const pageWay = space.pageWay();
         const backup = space.view().backup;
         return {
           id: space.id,
@@ -792,6 +816,7 @@ export class SpaceManager {
           ...(space.reason === undefined ? {} : { reason: space.reason }),
           ...(message === undefined ? {} : { message }),
           ...(pageMessage === undefined ? {} : { pageMessage }),
+          ...(pageWay === undefined ? {} : { pageWay }),
           ...(backup === undefined ? {} : { backup: backup.why }),
           writer: space.state === "open" ? space.writer : undefined,
           reader:
@@ -819,6 +844,11 @@ export class SpaceManager {
    * The incarnation of the copy in the entry's folder, whose backups are its history: as served,
    * else as its space.json names it when that names the entry's space. Undefined when neither says.
    */
+  /** The page's button for the entry's space now (space-ways.ts). */
+  pageWay(entry: number): PageWay | undefined {
+    return this.#space(entry).pageWay();
+  }
+
   incarnationOf(entry: number): Id<"ai"> | undefined {
     const space = this.#space(entry);
     if (space.incarnation !== undefined) return space.incarnation;
@@ -1273,13 +1303,10 @@ export class SpaceManager {
    * The folder check for a change that writes a new database into the space's folder (a restore in
    * place, a
    * recovery): refused, with the words of the read-only state, on a network file system, and with
-   * `synced`, in a synced or unchecked folder the person has not confirmed, or for a database that
-   * failed its check there. The folder is checked again now.
+   * `synced`, in a synced or unchecked folder the person has not confirmed. The folder is checked
+   * again now.
    */
   async #refuseUnwritableFolder(space: Hosted, options: { synced: boolean }): Promise<void> {
-    if (options.synced && space.reason === "check_failed") {
-      throw readOnly("check_failed", space.message ?? CHECK_FAILED);
-    }
     const check = await this.checkFolder(space.folder);
     if (check.verdict === "local") return;
     if (check.verdict === "network") throw readOnly("network_filesystem", folderMessage(check));
@@ -1418,7 +1445,11 @@ export class SpaceManager {
       check = UNCHECKED;
     }
     space.check = check.verdict === "local" ? undefined : check;
-    if (check.verdict !== "local" && (await this.#servedForFolder(space, check, t0))) return;
+    if (check.verdict !== "local") {
+      if (await this.#servedForFolder(space, check, t0)) return;
+    } else if (await this.#damagedAtOpen(space, t0)) {
+      return;
+    }
 
     // STARTUP 2, first: a migration that this build tried on this state of the database, and that
     // failed, is not tried again by itself, unless the person asked for it.
@@ -1473,6 +1504,10 @@ export class SpaceManager {
         writer = await opening;
       }
       space.writer = writer;
+      // An error that names damage, in any read or write of this worker, has the file checked.
+      worker.onCorrupt = () => {
+        this.#suspect(space);
+      };
       if (await this.#stopped(space)) return;
       // Reads go through a reader of their own, never the writer (the request path).
       const { conn } = await bounded(worker.openSpaceReader(space.folder), this.#openMs);
@@ -1632,6 +1667,7 @@ export class SpaceManager {
           }
           if (report.code !== undefined) {
             log.log("space.projection_failed", { entry, space: spaceId, code: report.code });
+            if (report.code === "STORAGE_CORRUPT") this.#suspect(space);
           }
         },
         failed: (code) => {
@@ -1640,6 +1676,7 @@ export class SpaceManager {
             space: spaceId,
             ...(code === undefined ? {} : { code }),
           });
+          if (code === "STORAGE_CORRUPT") this.#suspect(space);
         },
       },
     );
@@ -1648,7 +1685,7 @@ export class SpaceManager {
   /**
    * A space whose folder is synced or on a network file system. Its reader opens first: on
    * a network file system the space is read_only(network_filesystem); in a synced folder PRAGMA
-   * quick_check runs, and the space is read_only(check_failed) when it fails, read_only
+   * quick_check runs, and the space is damaged when it fails (#serveDamaged), read_only
    * (synced_folder) while the person has not confirmed this folder is excluded from sync, and
    * otherwise goes on to its writer in the same worker. Returns whether the open ended here.
    */
@@ -1664,11 +1701,19 @@ export class SpaceManager {
       if (await this.#stopped(space)) return true;
       let reason: SpaceReason | undefined = "network_filesystem";
       if (check.verdict === "synced") {
-        const verdict = await bounded(conn.pragma("quick_check"), this.#openMs);
+        const verdict = space.damaged
+          ? "damaged"
+          : await bounded(conn.pragma("quick_check"), this.#openMs);
+        if (verdict !== "ok") {
+          space.reader = undefined;
+          await conn.close();
+          await this.#serveDamaged(space, t0, "quick_check");
+          return true;
+        }
         const confirmed =
           this.#settingsFor(space.registered).syncedFolderConfirmed ===
           canonicalFolder(space.folder);
-        reason = verdict !== "ok" ? "check_failed" : confirmed ? undefined : "synced_folder";
+        reason = confirmed ? undefined : "synced_folder";
       }
       if (reason === undefined) {
         // Confirmed and sound: the writer opens as for any space, in this worker.
@@ -1678,7 +1723,7 @@ export class SpaceManager {
       }
       space.id = info.spaceId;
       await this.#learnSpace(space);
-      space.message = reason === "check_failed" ? CHECK_FAILED : folderMessage(check);
+      space.message = folderMessage(check);
       const served = await this.#servedAsRead(space, info, reason, undefined, {
         ms: Math.round(performance.now() - t0),
       });
@@ -1687,10 +1732,165 @@ export class SpaceManager {
       }
       return true;
     } catch (error) {
+      // A file SQLite names as damaged is damaged here too, with the way back by where it may be
+      // written (#serveDamaged).
+      if (isCorrupt(error) && !closing(space)) {
+        const reader = space.reader;
+        space.reader = undefined;
+        await reader?.close().catch(() => undefined);
+        await this.#serveDamaged(space, t0, "quick_check");
+        return true;
+      }
       await this.#release(space);
       if (!closing(space)) this.#unavailable(space, error);
       return true;
     }
+  }
+
+  /**
+   * The verdict of `check` on the live database in `folder`, through a connection of its own in
+   * `worker`: `damaged` only when the check ran and answered something other than ok, or SQLite
+   * named damage while it read. A lock, the time bound or any other failure says nothing, and the
+   * open or the use goes on as it would have.
+   */
+  async #checkLive(
+    worker: StorageWorker,
+    folder: string,
+    check: "quick_check" | "integrity_check",
+  ): Promise<"sound" | "damaged" | undefined> {
+    let conn: WorkerConnection | undefined;
+    try {
+      // Through the space's reader, which refuses a format this build does not open before it
+      // makes or changes a file in the folder.
+      conn = (await bounded(worker.openSpaceReader(folder), this.#openMs)).conn;
+      return (await bounded(conn.pragma(check), this.#openMs)) === "ok" ? "sound" : "damaged";
+    } catch (error) {
+      return isCorrupt(error) ? "damaged" : undefined;
+    } finally {
+      await conn?.close().catch(() => undefined);
+    }
+  }
+
+  /**
+   * STARTUP 2, before the writer of a space in a local folder: PRAGMA quick_check of its live
+   * database, in the space's worker. Returns whether the open ended here, with the space damaged.
+   */
+  async #damagedAtOpen(space: Hosted, t0: number): Promise<boolean> {
+    if (!space.damaged) {
+      let worker: StorageWorker;
+      try {
+        worker = space.worker ?? (await this.#startWorkerBounded());
+      } catch (error) {
+        // No worker: the open fails as the writer's would.
+        await this.#refused(space, error, undefined);
+        return true;
+      }
+      space.worker = worker;
+      if (await this.#stopped(space)) return true;
+      if ((await this.#checkLive(worker, space.folder, "quick_check")) !== "damaged") return false;
+    }
+    await this.#serveDamaged(space, t0, "quick_check");
+    return true;
+  }
+
+  /**
+   * The space's live database failed its check: it is served by a reader alone, read-only, and
+   * nothing writes it, backs it up or cleans its backups up. Unavailable with the same words when
+   * even a reader cannot serve it. The way back is the person's: a restore in place where the
+   * folder may be written, into a new folder elsewhere.
+   */
+  async #serveDamaged(
+    space: Hosted,
+    t0: number,
+    check: "quick_check" | "integrity_check",
+  ): Promise<void> {
+    if (!space.damaged) {
+      space.damaged = true;
+      this.#options.log.log("space.damaged", {
+        entry: space.index,
+        ...(space.id === undefined ? {} : { space: space.id }),
+        check,
+      });
+    }
+    const writable =
+      space.check === undefined ||
+      (space.check.verdict === "synced" &&
+        this.#settingsFor(space.registered).syncedFolderConfirmed ===
+          canonicalFolder(space.folder));
+    try {
+      const worker = space.worker ?? (await this.#startWorkerBounded());
+      space.worker = worker;
+      if (await this.#stopped(space)) return;
+      const { conn, info } = await bounded(worker.openSpaceReader(space.folder), this.#openMs);
+      space.reader = conn;
+      if (info.spaceId !== space.registered) throw new UnexpectedSpace();
+      space.id = info.spaceId;
+      if (await this.#stopped(space)) return;
+      await this.#learnSpace(space);
+      space.message = writable ? undefined : DAMAGED_ELSEWHERE;
+      await this.#servedAsRead(space, info, "damaged", undefined, {
+        ms: Math.round(performance.now() - t0),
+      });
+    } catch (error) {
+      await this.#release(space);
+      if (closing(space)) return;
+      if (error instanceof UnexpectedSpace) {
+        this.#unavailable(space, error);
+        return;
+      }
+      space.message = writable ? undefined : DAMAGED_ELSEWHERE;
+      this.#notServed(space, "damaged", codeOf(error));
+    }
+  }
+
+  /**
+   * An error in use named damage (a read or write, the readable files, a daily backup): the live
+   * database gets its full check once per open, and when it fails the space opens again,
+   * read-only. A sound check, or one that could not run, leaves the space as it is.
+   */
+  #suspect(space: Hosted): void {
+    void this.#suspectNow(space);
+  }
+
+  /** #suspect, awaited: whether the space is damaged now. */
+  async #suspectNow(space: Hosted): Promise<boolean> {
+    if (space.damaged) return true;
+    const worker = space.worker;
+    if (space.state !== "open" || space.suspected || worker === undefined) return false;
+    space.suspected = true;
+    const attempt = space.attempt;
+    const verdict = await this.#checkLive(worker, space.folder, "integrity_check");
+    // A check that could not answer (a lock, the time bound) was no check: the next error asks again.
+    if (verdict === undefined && space.attempt === attempt) space.suspected = false;
+    if (verdict !== "damaged") return false;
+    space.damaged = true;
+    this.#options.log.log("space.damaged", {
+      entry: space.index,
+      ...(space.id === undefined ? {} : { space: space.id }),
+      check: "integrity_check",
+    });
+    if (space.attempt !== attempt || space.stopping || this.#isDraining()) return true;
+    const closes = space.closes;
+    const { name, refPrefix } = space;
+    await this.#exclusive(space, async () => {
+      await this.#close(space, this.#closeMs);
+      // A person's close that met this one stands: the space stays closed.
+      if (space.closes !== closes || space.stuck || this.#isDraining()) return;
+      space.reset();
+      // Known while it was open: still its name when the damage keeps a reader from reading it.
+      space.name = name;
+      space.refPrefix = refPrefix;
+      await this.#begin(space);
+    }).catch(() => undefined);
+    return true;
+  }
+
+  /**
+   * A backup of the space failed on damage in its snapshot (STORAGE_CORRUPT): whether the live
+   * database is damaged, by its full check. A damaged space opens again, read-only.
+   */
+  async checkDamaged(entry: number): Promise<boolean> {
+    return this.#suspectNow(this.#space(entry));
   }
 
   /**
@@ -1805,6 +2005,16 @@ export class SpaceManager {
     const worker = space.worker;
     if (!(error instanceof Timeout) && worker !== undefined) this.#unwatch(worker);
     if (error instanceof SpaceLockedElsewhere) space.holder = error.holder;
+    // An open, or an upgrade's backup, that met damage: the live file's own check decides.
+    if (
+      isCorrupt(error) &&
+      worker !== undefined &&
+      !space.stopping &&
+      (await this.#checkLive(worker, space.folder, "integrity_check")) === "damaged"
+    ) {
+      await this.#serveDamaged(space, performance.now(), "integrity_check");
+      return;
+    }
     if (error instanceof Timeout && worker !== undefined && !space.stopping) {
       const after = await this.#afterTimeout(space);
       if (after === "served") return;
@@ -2145,6 +2355,12 @@ export class SpaceManager {
           if (error instanceof MaintenanceFailed && error.stopped) return;
           const code = error instanceof MaintenanceFailed ? error.code : undefined;
           space.backups.failed(begun, code);
+          if (
+            error instanceof MaintenanceFailed &&
+            (code === "STORAGE_CORRUPT" || error.causeCode === "STORAGE_CORRUPT")
+          ) {
+            this.#suspect(space);
+          }
           log.log("space.maintenance_failed", {
             entry: space.index,
             space: spaceId,
@@ -2408,6 +2624,8 @@ export class SpaceManager {
           });
         }
       }
+      // Another database is in the folder now.
+      space.damaged = false;
       if (outcome.change !== undefined) {
         try {
           recordSeen(this.#options.settingsDir, outcome.spaceId, outcome.change);

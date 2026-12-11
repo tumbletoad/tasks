@@ -203,6 +203,11 @@ none of this copy&#39;s, it takes another copy&#39;s newest and says which, so n
 yourself. When the disk is full or fails, it says so and restores no older one in its place.</li>
 <li><code><span>ttasks</span> <span>space</span> <span>rescue</span></code> writes every readable row saved before it began, also while the space is in
 use, and copies each readable attached file beside them.</li>
+<li>A space whose database file is damaged says so wherever you look, takes no more changes, and keeps
+its backups. Restore, or <code><span>ttasks</span> <span>space</span> <span>restore</span> <span>latest</span> <span>--in-place</span></code>, brings it back from a new
+backup of all the file still holds when TTasks finds nothing missing in it, else from this copy&#39;s
+newest backup that restores, and says which. The page asks first. Nothing replaces the damaged
+file without your word, and it is kept beside the space.</li>
 <li>A restored copy cannot be edited until you make it the current copy, and says which backup it came
 from. A restore never resumes a run or an agent session the backup held open, and an agent opened
 before it changes nothing in the restored space.</li>
@@ -241,6 +246,14 @@ first of them that holds it.</li>
 that folder on this disk: choose a folder on the drive, not the folder it is mounted on.</li>
 <li>A space that waits for its upgrade cannot be read, backed up or exported until the upgrade runs.
 Its existing backups still list and restore.</li>
+<li>Damage to an index that still reads can pass the check at opening, until a full check or a read
+meets it.</li>
+<li>TTasks finds rows missing from a damaged file by its indexes: rows gone from a table and from
+every index of it alike are not seen.</li>
+<li>TTasks does not put a damaged space together from the rows that still read: <code><span>ttasks</span> <span>space</span> <span>rescue</span></code>
+writes them out.</li>
+<li>When a damaged space comes back from an earlier backup, the work since that backup is only what
+<code><span>ttasks</span> <span>space</span> <span>rescue</span></code> can still read.</li>
 </ul>
 <h2 id="your-spaces-on-this-computer">Your spaces on this computer</h2>
 <ul>
@@ -252,9 +265,9 @@ switch.</li>
 <li>A space another computer used last says so. Use it on this computer (<code><span>ttasks</span> <span>space</span> <span>claim</span></code>) backs
 it up first and changes nothing when it cannot; a readable file you edited on the other computer
 is moved to <code>rescued/</code>, never lost.</li>
-<li>A space that did not open says why and offers the fix: Try again, Try the upgrade again, or
+<li>A space that did not open says why and offers the fix: Try again, Try the upgrade again,
 Recover, which replays a crash&#39;s unfinished change into a checked copy and keeps the old folder
-beside it. When the copy does not check out, nothing changes.</li>
+beside it, or Restore for a damaged one. When the copy does not check out, nothing changes.</li>
 <li>A space that takes no change, such as a restored copy, says why before you act, keeps what you
 typed to copy, and never sends it later by itself. So does a tab whose space was closed or
 restored since it loaded.</li>

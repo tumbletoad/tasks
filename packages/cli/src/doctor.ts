@@ -361,14 +361,15 @@ interface Status {
 /**
  * The spaces row: each space's state, with the service's own words for it. A space the person
  * closed, and a restored copy or another machine's space that is read-only by design, are as they
- * should be. One that did not open, such as one that waits for its upgrade, whose backups are
- * not working, or that lost files for good is a warning. The migrations the service ran since
+ * should be. One that did not open, such as one that waits for its upgrade, whose database is
+ * damaged, whose backups are not working, or that lost files for good is a warning. The migrations the service ran since
  * `startedMs` are named.
  */
 export function spacesCheck(spaces: NonNullable<Status["spaces"]>, startedMs: number): Check {
   const bad = spaces.filter(
     (s) =>
       (s.state !== "open" && s.state !== "read_only" && s.state !== "closed") ||
+      s.reason === "damaged" ||
       s.backup !== undefined ||
       (s.lost_files?.length ?? 0) > 0,
   );

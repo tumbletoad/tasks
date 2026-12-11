@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { TaskRow } from "@ttasks/client/store";
 import { areaNode, projectNode, TEST_SPACE, treeOf } from "@ttasks/client/test/nodes";
-import { landingLead } from "./between.ts";
+import { landingLead, unshownLead } from "./between.ts";
 import { landingSpace, notOpen, type SpaceList } from "./spaces.ts";
 import {
   COUNTED,
@@ -253,5 +253,42 @@ describe("[A5.3.3.web.landing] what a new tab opens", () => {
       { why: "opening" },
     ]);
     expect(notOpen(list(null, [[A, "open"]]))).toEqual([]);
+  });
+});
+
+describe("[A5.3.3.web.damaged] a damaged space the tab could not load", () => {
+  test("leads with what happened and Restore, not with a load that fails again", () => {
+    const damaged: SpaceList = {
+      ...list(null, []),
+      spaces: [
+        {
+          id: A,
+          name: "Work",
+          state: "read_only",
+          reason: "damaged",
+          message: "Its file is damaged.",
+          folder: "~/spaces/work",
+          action: "restore",
+        },
+      ],
+    };
+    expect(unshownLead(damaged, { space: A, copy: undefined, gone: undefined })).toEqual({
+      kind: "waiting",
+      space: {
+        id: A,
+        name: "Work",
+        why: "damaged",
+        message: "Its file is damaged.",
+        folder: "~/spaces/work",
+        action: "restore",
+      },
+    });
+    // Served without a way out, the tab loads it again.
+    expect(
+      unshownLead(list(null, [[A, "read_only"]]), { space: A, copy: undefined, gone: undefined }),
+    ).toEqual({
+      kind: "reload",
+      why: "open",
+    });
   });
 });

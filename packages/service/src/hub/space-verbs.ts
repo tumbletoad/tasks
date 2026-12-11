@@ -46,7 +46,9 @@ import { CLI_NAME, PRODUCT_NAME, SHIPPED_FOLDERS } from "@ttasks/brand";
 import { AppError } from "@ttasks/contracts";
 import { shellLine } from "@ttasks/launch";
 import {
+  backupFault,
   backupHistories,
+  historiesAcross,
   exportsFolder,
   isId,
   listBackups,
@@ -54,6 +56,7 @@ import {
   StorageError,
   type Id,
   type MachineInfo,
+  type MissingFile,
 } from "@ttasks/storage";
 import type { JsonObject } from "@ttasks/bridge/protocol";
 import type { ConnectionClass } from "../local/index.ts";
@@ -85,7 +88,7 @@ import {
   type SpaceBackups,
 } from "./space-settings.ts";
 import { OtherCopyOpen, restoredOf, type Restored } from "./restored.ts";
-import { claimable } from "./space-ways.ts";
+import { claimable, DAMAGED_REFUSAL } from "./space-ways.ts";
 import { standardSpace } from "./standard-space.ts";
 import type { SpaceManager, SpaceView } from "./spaces.ts";
 import { newSpaceRefusal, type FolderCheck } from "./sync-folders.ts";
@@ -117,6 +120,8 @@ export interface SpaceVerbsHost {
     | "backedUp"
     | "backupBegun"
     | "incarnationOf"
+    | "checkDamaged"
+    | "pageWay"
     | "shown"
   >;
   readonly machine: MachineInfo;
@@ -208,6 +213,31 @@ function userOnly(cls: ConnectionClass): void {
   }
 }
 
+/** A person's backup of a damaged space that could not hold all of it: the space's own words. */
+function damagedBackup(words: string | undefined): AppError {
+  return new AppError({
+    code: "read_only",
+    message: `No backup was made: the space's database file is damaged in what a backup must read. ${words ?? DAMAGED_REFUSAL}`,
+    data: { reason: "damaged", retryable: false },
+  });
+}
+
+/** A backup refused for its format, which its own words name (space-errors.ts). */
+const hasOwnWords = (error: unknown): boolean =>
+  error instanceof StorageError &&
+  (error.code === "SPACE_VERSION_UNKNOWN" ||
+    error.code === "SPACE_TOO_NEW" ||
+    error.code === "SPACE_SCHEMA_FOREIGN");
+
+/** A backup a restore in place found damaged: the page offers the one before it. */
+function doesNotRestore(backup: string): AppError {
+  return new AppError({
+    code: "invalid_input",
+    message: `The backup ${backup} does not restore. Nothing was changed.`,
+    data: { reason: "backup_damaged", backup },
+  });
+}
+
 /**
  * A backups folder this machine set for a space that is not there: a drive that is not connected,
  * a folder moved. Said as such, never as a folder without backups.
@@ -279,7 +309,18 @@ function failure(error: unknown): AppError {
     return filesMissing(error.files ?? []);
   }
   if (error instanceof AdminFailed || error instanceof StorageError) {
-    return new AppError(storageFailureBody(error.code, error.backup, error.limit));
+    const body = storageFailureBody(error.code, error.backup, error.limit);
+    // A failed backup says what failed in it, by its code: its own words name no cause.
+    const cause = error.code === "BACKUP_FAILED" ? error.causeCode : undefined;
+    return new AppError(
+      cause === undefined
+        ? body
+        : {
+            ...body,
+            message: `${body.message} Its cause: ${cause}.`,
+            data: { ...body.data, cause_code: cause },
+          },
+    );
   }
   return new AppError({ code: "internal", message: "Something went wrong in the service." });
 }
@@ -656,6 +697,127 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
   };
 
   /**
+   * A backup of the space now, proven by a trial restore, into its backups folder and nowhere
+   * else. A damaged space's copy is made again from its tables (storage's rebuild).
+   */
+  const backupNow = (view: SpaceView) => {
+    const folder = backupsOf(view);
+    const dir = readyBackupsFolder(folder);
+    // As for the daily backup: none goes to another folder in place of one that is not there.
+    if (dir === undefined || !existsSync(dir)) throw backupsAway(missingFolderOf(folder));
+    return runAdmin({
+      kind: "backup",
+      folder: manager.folderOf(view.entry),
+      backupDir: dir,
+      ...(view.reason === "damaged" ? { rebuild: true } : {}),
+    });
+  };
+
+  /**
+   * The backups a restore in place of `view` may take, newest first by the work they hold: this
+   * copy's own history only, complete ones, in every backups folder that holds the space's backups
+   * (its folder now first), after `before` when it is given. Refused when its folder now is not
+   * there, whatever an earlier folder holds: the newest backups may be on that drive. Refused with
+   * the way on when there is none: another copy's backup the person names, or a rescue of what can
+   * still be read.
+   */
+  const ownBackups = (view: SpaceView, before?: string) => {
+    const spaceId = view.id ?? view.registered;
+    if (spaceId === undefined) throw invalid("space", "The space's ID is not known yet");
+    const folders = host.backups.foldersOf(spaceId);
+    if (folders[0]?.present === false) throw backupsAway(missingFolderOf(backupsOf(view)));
+    const listings = folders.filter((f) => f.present).map((f) => listBackups(f.dir));
+    const incarnation = manager.incarnationOf(view.entry);
+    const histories = historiesAcross(listings, spaceId);
+    const own = histories.find((h) => h.incarnation === incarnation)?.backups ?? [];
+    const complete = own.filter((b) => b.state === "ok");
+    const at = before === undefined ? -1 : complete.findIndex((b) => b.name === before);
+    const left = complete.slice(at + 1);
+    if (left.length > 0) return left;
+    const others = histories.some(
+      (h) => h.incarnation !== incarnation && h.backups.some((b) => b.state === "ok"),
+    );
+    throw new AppError({
+      code: "not_found",
+      message:
+        before !== undefined
+          ? "No older backup of this copy of the space is there. Nothing was changed."
+          : "No complete backup of this copy of the space is there. Nothing was changed.",
+      hint: others
+        ? `${CLI_NAME} space backups <space> lists another copy's backups. Restore one by its name: ${CLI_NAME} space restore <name> --in-place <space>`
+        : `To write out what can still be read: ${CLI_NAME} space rescue <space>`,
+      data: { reason: "no_backup", folders: folders.map((f) => f.dir) },
+    });
+  };
+
+  /**
+   * Restores `backup`, one of ownBackups, in place of the space. A backup that does not restore is
+   * refused as `backup_damaged`, so the one before it can be offered; other failures stop.
+   */
+  const restoreOwn = async (
+    view: SpaceView,
+    backup: { name: string; file: string },
+    options: { readonly withoutMissingFiles: boolean },
+  ) => {
+    try {
+      return await manager.restoreInPlace(view.entry, backup.file, options);
+    } catch (error) {
+      if (backupFault(error, backup.file) !== "damaged" || hasOwnWords(error)) throw failure(error);
+      throw doesNotRestore(backup.name);
+    }
+  };
+
+  /** A backup failed for the damage itself: its tables do not read whole. */
+  const lostToDamage = (error: unknown): boolean =>
+    error instanceof AdminFailed &&
+    (error.code === "STORAGE_CORRUPT" || error.causeCode === "STORAGE_CORRUPT");
+
+  /**
+   * The backup a restore in place of a damaged space takes first: a new one of all its database
+   * still holds, when its tables read whole and no index knows rows they lost. Undefined when the
+   * damage itself keeps it from being whole; any other failure stops the restore with its cause.
+   */
+  const freshOfDamaged = async (view: SpaceView): Promise<string | undefined> => {
+    if (view.reason !== "damaged") return undefined;
+    try {
+      const done = await backupNow(view);
+      return done.kind === "backup" ? done.backup.name : undefined;
+    } catch (error) {
+      if (lostToDamage(error)) return undefined;
+      throw failure(error);
+    }
+  };
+
+  /**
+   * What a restore in place answers: the space now, the backup it came from, and whether it is a
+   * new backup of all the damaged database held, in which nothing was seen missing (`whole`).
+   */
+  const restoredAnswer = (
+    entry: number,
+    backup: { name: string; createdAt: number },
+    whole: boolean,
+    change: {
+      epoch: number;
+      incarnation: string;
+      missing: readonly MissingFile[];
+      replaced: string;
+    },
+  ) => {
+    const restored = viewOf(entry);
+    return {
+      space: describe(restored),
+      backup: backup.name,
+      made_at: new Date(backup.createdAt).toISOString(),
+      whole,
+      epoch: change.epoch,
+      incarnation: change.incarnation,
+      replaced: change.replaced,
+      ...missingNames(change.missing),
+      ...remember(restored, true),
+    };
+  };
+
+  /**
    * One folder's backups of the space `id`. Each copy of the space writes its own history (a copy
    * claimed on another machine, one a restore in place replaced): this copy's (`own`) first, then
    * the one written to last.
@@ -851,7 +1013,7 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
           const view = viewOf(entry);
           if (excluded && (view.state === "read_only" || view.state === "unavailable")) {
             if (view.reason === "synced_folder") await manager.confirmExcluded(entry);
-            else if (view.reason === "network_filesystem" || view.reason === "check_failed") {
+            else if (view.reason === "network_filesystem" || view.reason === "damaged") {
               throw new AppError({
                 code: "invalid_input",
                 message: `${view.message ?? "The space is read-only."} Confirming the folder does not change that.`,
@@ -940,32 +1102,33 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
       userOnly(cls);
       const view = find(required(params, "space"));
       if (view.state !== "open" && view.state !== "read_only") {
+        if (view.reason === "damaged") throw damagedBackup(view.message);
         throw new AppError({
           code: "space_unavailable",
           message: "The space is not served now.",
           data: { reason: "not_served", retryable: false, state: view.state },
         });
       }
-      const folder = backupsOf(view);
       const begun = manager.backupBegun(view.entry);
-      const dir = readyBackupsFolder(folder);
-      // As for the daily backup: none goes to another folder in place of one that is not there.
-      if (dir === undefined || !existsSync(dir)) throw backupsAway(missingFolderOf(folder));
       try {
-        const done = await runAdmin({
-          kind: "backup",
-          folder: manager.folderOf(view.entry),
-          backupDir: dir,
-        });
+        const done = await backupNow(view);
         if (done.kind !== "backup") return {};
         const at = Date.parse(done.backup.created_at);
         manager.backedUp(view.entry, at, done.missing ?? [], begun);
         if (done.searchIndexDamaged === true) manager.repairSearch(view.entry);
         return {
-          backup: { ...done.backup, folder: dir },
+          backup: { ...done.backup, folder: backupsOf(view).dir },
+          ...(done.rebuilt === true ? { rebuilt: true } : {}),
           ...(done.missing === undefined ? {} : { missing: done.missing }),
         };
       } catch (error) {
+        // A snapshot that met damage: the live database's own check decides what is said.
+        if (
+          lostToDamage(error) &&
+          (view.reason === "damaged" || (await manager.checkDamaged(view.entry)))
+        ) {
+          throw damagedBackup(viewOf(view.entry).message);
+        }
         throw failure(error);
       }
     },
@@ -1044,11 +1207,38 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
       if ((to === undefined) === (inPlace === undefined)) {
         throw invalid("to", "Give either a new folder or the space to restore in place");
       }
-      // `latest`: the newest backup of the space `of` that verifies, into a new folder. The way
-      // out of a database that fails its check, whose restore in place is refused.
+      // `latest` in place: a damaged space's new backup of all it still holds first, then this
+      // copy's backups newest first, until one restores. `--in-place` is the person's word for it.
+      if (backup === "latest" && inPlace !== undefined) {
+        const view = find(inPlace);
+        const options = { withoutMissingFiles: flag(params, "without_missing_files") };
+        const fresh = await freshOfDamaged(view);
+        const skipped: string[] = [];
+        for (const candidate of ownBackups(view)) {
+          try {
+            const change = await restoreOwn(view, candidate, options);
+            return {
+              ...restoredAnswer(view.entry, candidate, candidate.name === fresh, change),
+              ...(skipped.length === 0 ? {} : { skipped }),
+            };
+          } catch (error) {
+            if (!(error instanceof AppError) || error.data["reason"] !== "backup_damaged") {
+              throw error;
+            }
+            skipped.push(candidate.name);
+          }
+        }
+        throw new AppError({
+          code: "not_found",
+          message: "No backup of this copy of the space restores. Nothing was changed.",
+          hint: `${CLI_NAME} space backups <space> lists them. To write out what can still be read: ${CLI_NAME} space rescue <space>`,
+          data: { reason: "no_backup", skipped },
+        });
+      }
+      // `latest` into a new folder: the newest backup of the space `of` that verifies.
       if (backup === "latest") {
         if (to === undefined || !isAbsolute(to)) {
-          throw invalid("to", "The latest backup is restored into a new folder");
+          throw invalid("to", "Expected an absolute path");
         }
         const of = find(required(params, "of"));
         // A space that never opened, such as one whose database is refused, still has the ID its
@@ -1154,9 +1344,17 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
           });
         }
         const view = find(inPlace ?? "");
-        const change = await manager.restoreInPlace(view.entry, file, {
-          withoutMissingFiles: flag(params, "without_missing_files"),
-        });
+        let change;
+        try {
+          change = await manager.restoreInPlace(view.entry, file, {
+            withoutMissingFiles: flag(params, "without_missing_files"),
+          });
+        } catch (error) {
+          // A backup that does not restore is said as such, so the page can offer the one before.
+          // A format this build does not restore keeps its own words: the one before is the same.
+          if (backupFault(error, file) !== "damaged" || hasOwnWords(error)) throw error;
+          throw doesNotRestore(backup);
+        }
         // The space opens again after a restore in place, whatever it was before.
         const restored = viewOf(view.entry);
         return {
@@ -1170,6 +1368,24 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
       } catch (error) {
         throw failure(error);
       }
+    },
+
+    // The page's Restore, before it asks: the backup a restore in place of the space would take
+    // now, after `before` (one that did not restore) when given. A damaged space's new backup of
+    // all it still holds comes first. Not a command of its own: the page names the backup it was
+    // shown to `space/restore`.
+    "space/restore_offer": async (params, cls) => {
+      userOnly(cls);
+      const view = find(required(params, "space"));
+      const before = text(params, "before");
+      const fresh = before === undefined ? await freshOfDamaged(view) : undefined;
+      const [first] = ownBackups(view, before);
+      if (first === undefined) throw new AppError({ code: "internal", message: "No backup." });
+      return {
+        backup: first.name,
+        made_at: new Date(first.createdAt).toISOString(),
+        whole: first.name === fresh,
+      };
     },
 
     "space/rescue": async (params, cls) => {

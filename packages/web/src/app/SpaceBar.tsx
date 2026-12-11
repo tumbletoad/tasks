@@ -1,9 +1,10 @@
 // What a tab says above its views about the copy of its space it shows, before the person acts: a
 // restored copy, with its folder, the backup it came from and the ways out; a space another
 // computer used last, with Use it on this computer; why a space takes no change, in the service's
-// words; and a copy closed or replaced since the tab loaded it, with Open again for a closed one and
+// words, with Restore for a damaged one; and a copy closed or replaced since the tab loaded it, with Open again for a closed one and
 // else the way to load what the space is now. The rows stay under it, so what was typed stays. A tab that loaded nothing of its space shows the page between spaces (Between.tsx).
-import { useContext } from "react";
+import { useContext, useState } from "react";
+import type { RestoreOffer } from "../api.ts";
 import { Session } from "../context.ts";
 import { useT } from "../i18n/intl.tsx";
 import type { LiveState } from "../store/store.ts";
@@ -11,20 +12,54 @@ import { OpenAgain } from "./closed.tsx";
 import { classes } from "./css.ts";
 import { openedFor } from "./opened.ts";
 import css from "./SpaceBar.module.css";
+import { commandWord } from "./spaces.ts";
+import { RestoreDialog } from "./Restore.tsx";
 import { UseHere } from "./UseHere.tsx";
+import { WayOut } from "./WayOut.tsx";
 
 const styles = classes(css, ["bar", "line"]);
 
-/**
- * The space as a command names it: its name, which means the one folder that serves it, quoted when
- * a shell would split it; its ID when no quoting is safe.
- */
-function commandWord(name: string, id: string): string {
-  if (/^[\p{L}\p{N}._-]+$/u.test(name)) return name;
-  return /^[\p{L}\p{N} ._-]+$/u.test(name) ? `"${name}"` : id;
+export function SpaceBar({ state }: { readonly state: LiveState }) {
+  // Restore's question stands beside the bar, not in it: the restore replaces the copy the tab
+  // shows, and while the question is open it is the message, so the bar says nothing of that.
+  const [offer, setOffer] = useState<RestoreOffer | undefined>();
+  const head = state.space;
+  return (
+    <>
+      <Bar state={state} asking={offer !== undefined} onOffered={setOffer} />
+      {offer === undefined || head?.folder === undefined ? null : (
+        <RestoreDialog
+          space={head.id}
+          folder={head.folder}
+          name={head.name}
+          offer={offer}
+          onDone={(answer) => {
+            // The space is open again, as a new copy: the tab loads it.
+            openedFor(answer.id, answer.copy);
+            location.reload();
+          }}
+          onChanged={() => {
+            location.reload();
+          }}
+          onClose={() => {
+            setOffer(undefined);
+          }}
+        />
+      )}
+    </>
+  );
 }
 
-export function SpaceBar({ state }: { readonly state: LiveState }) {
+function Bar({
+  state,
+  asking,
+  onOffered,
+}: {
+  readonly state: LiveState;
+  /** Restore's question is open. */
+  readonly asking: boolean;
+  readonly onOffered: (offer: RestoreOffer) => void;
+}) {
   const t = useT();
   const { live } = useContext(Session);
   const head = state.space;
@@ -32,6 +67,7 @@ export function SpaceBar({ state }: { readonly state: LiveState }) {
   const name = head.name;
   const folder = head.folder ?? "";
   if (state.gone !== undefined) {
+    if (asking) return null;
     return (
       <div className={styles.bar} role="status" data-part="gone" dir="auto">
         {/* The words name a folder, but not of a closed space. */}
@@ -94,6 +130,21 @@ export function SpaceBar({ state }: { readonly state: LiveState }) {
           {why ?? t("space.readOnlyNote")}
         </p>
       )}
+      {readOnly?.action === "restore" && head.folder !== undefined ? (
+        <WayOut
+          space={head.id}
+          folder={head.folder}
+          action={readOnly.action}
+          name={name}
+          onOffered={onOffered}
+          onDone={() => {
+            location.reload();
+          }}
+          onChanged={() => {
+            location.reload();
+          }}
+        />
+      ) : null}
     </div>
   );
 }

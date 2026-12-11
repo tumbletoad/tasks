@@ -20,6 +20,7 @@ import { afterEach, describe, expect, test } from "vitest";
 import { startService, type RunningService } from "../src/hub/service.ts";
 import { readSpaceSettings } from "../src/hub/space-settings.ts";
 import { canonicalFolder } from "../src/hub/spaces.ts";
+import { DAMAGED_ELSEWHERE } from "../src/hub/space-ways.ts";
 import {
   readLog,
   registerSpaces,
@@ -370,6 +371,30 @@ describe("[A1.5.sync.read-only] the service serves a synced or network space rea
       // The person's word opens it, as for a synced folder.
       const confirmed = await call(s, "space/open", { path: folder, excluded: true });
       expect(confirmed["space"]).toMatchObject({ state: "open" });
+    },
+    LONG,
+  );
+
+  test(
+    "a synced space whose database file is damaged is said as damaged, with the way back into a folder of this computer",
+    async () => {
+      const world = setUp("sydamaged");
+      mkdirSync(join(world.root, "Sync", ".stfolder"), { recursive: true });
+      const folder = join(world.root, "Sync", "spaces", "mira");
+      mkdirSync(dirname(folder), { recursive: true });
+      createSpace(await checkedDriver(), folder, {
+        name: "Mira",
+        ownerLabel: "Mira Okafor",
+        machineId: world.machine,
+      });
+      writeFileSync(join(folder, "space.db"), "not a database ".repeat(400));
+      registerSpaces(world.home, [folder]);
+      const service = await start(world);
+      expect(service.spaces()[0]).toMatchObject({
+        state: "unavailable",
+        reason: "damaged",
+        message: DAMAGED_ELSEWHERE,
+      });
     },
     LONG,
   );

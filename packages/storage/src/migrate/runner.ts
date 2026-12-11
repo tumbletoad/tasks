@@ -242,6 +242,8 @@ export async function migrateOpened(
       ...(away ? {} : { attempt: attempt() }),
       // Which limit the backup met, so the service can name the folder to free up.
       ...(error instanceof StorageError && error.limit !== undefined ? { limit: error.limit } : {}),
+      // What the backup met, so the service can check the live database when it was damage.
+      ...(error instanceof StorageError ? { causeCode: error.causeCode ?? error.code } : {}),
     });
     return { state: "failed", stage: "backup", from, to, error: failure, backup: undefined };
   }

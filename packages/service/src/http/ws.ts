@@ -149,7 +149,11 @@ const COPY = /^[0-9a-f]{24}$/u;
 interface CopyFacts {
   readonly copy?: string;
   readonly folder?: string;
-  readonly read_only?: { readonly reason: string; readonly message?: string };
+  readonly read_only?: {
+    readonly reason: string;
+    readonly message?: string;
+    readonly action?: string;
+  };
   readonly restored?: { readonly at: string; readonly backup?: string };
 }
 
@@ -164,10 +168,14 @@ function factsOf(space: ServedSpace, host: FeedHost): CopyFacts {
   };
 }
 
-/** Why a served space takes no change, in the page's words. */
+/** Why a served space takes no change, in the page's words, and the button that gets it out. */
 function readOnlyFacts(space: ServedSpace): NonNullable<CopyFacts["read_only"]> {
   const message = space.pageMessage ?? space.message;
-  return { reason: space.reason ?? "read_only", ...(message === undefined ? {} : { message }) };
+  return {
+    reason: space.reason ?? "read_only",
+    ...(message === undefined ? {} : { message }),
+    ...(space.pageWay === undefined ? {} : { action: space.pageWay }),
+  };
 }
 
 function cursorOf(value: unknown): Cursor | undefined | "invalid" {

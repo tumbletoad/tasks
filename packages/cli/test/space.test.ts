@@ -601,14 +601,7 @@ describe("[A1.5.sync.way-out] a space read-only for its synced or network folder
       EXCLUDED_WAY,
       ...BACKUP_WAY,
     ]);
-    // A database that failed its check takes no new backup: it has its two actions.
-    expect(wayOut({ entry: 0, state: "read_only", reason: "check_failed" })).toEqual([
-      "Restore the newest backup that verifies into a new local folder, or keep the rows that can still be read:",
-      `  ${CLI_NAME} space restore latest <folder> --to <new folder>`,
-      `  ${CLI_NAME} space rescue <folder>`,
-      "<new folder> must not exist yet. The rescue writes a file into <folder>/exchange/rescued. The old folder keeps all its files.",
-    ]);
-    for (const reason of ["read_only_copy", "not_authority", undefined]) {
+    for (const reason of ["read_only_copy", "not_authority", "damaged", undefined]) {
       expect(
         wayOut({ entry: 0, state: "read_only", ...(reason === undefined ? {} : { reason }) }),
       ).toEqual([]);

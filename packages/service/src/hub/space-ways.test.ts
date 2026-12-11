@@ -4,7 +4,7 @@ import { SPACE_REASONS } from "./log.ts";
 import { pageWayOf, wayOutOf } from "./space-ways.ts";
 
 /** Reasons whose open writes its own message, with its way out (spaces.ts). */
-const OWN_MESSAGE = ["network_filesystem", "synced_folder", "check_failed", "migration_failed"];
+const OWN_MESSAGE = ["network_filesystem", "synced_folder", "migration_failed"];
 
 describe("[A2.3.1.hub.space-way-out] every space that is not open for writing names its way out", () => {
   test("each reason has its own message or a way out; an open space has none", () => {
@@ -54,6 +54,15 @@ describe("[A2.3.1.hub.space-way-out] every space that is not open for writing na
       `${CLI_NAME} space restore latest`,
     );
     expect(pageWayOf("unavailable", "migration_failed")).toBe("upgrade");
+    // A damaged space, served or not, has its one way back: the page's Restore, which asks first.
+    expect(pageWayOf("read_only", "damaged")).toBe("restore");
+    expect(pageWayOf("unavailable", "damaged")).toBe("restore");
+    // Where its folder takes no new database (synced, not confirmed), its words name a new folder.
+    expect(pageWayOf("read_only", "damaged", false)).toBeUndefined();
+    expect(wayOutOf("read_only", "damaged")).toContain(
+      `${CLI_NAME} space restore latest --in-place <folder>`,
+    );
+    expect(wayOutOf("read_only", "damaged", "page")).not.toContain(CLI_NAME);
     // Nothing to press for these: their words stay, without a button that cannot work.
     for (const reason of [
       "format_too_new",

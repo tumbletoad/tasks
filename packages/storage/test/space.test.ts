@@ -676,7 +676,7 @@ describe("[A1.5.space.create-open] a refusal in phase 1 changes nothing in the d
     ]);
     const before = snapshot(folder);
     for (const role of ["writer", "reader"] as const) {
-      await expectCode(() => openAs(folder, role), "SPACE_INVALID");
+      await expectCode(() => openAs(folder, role), "STORAGE_CORRUPT");
       expect(snapshot(folder), role).toEqual(before);
     }
   });
@@ -827,7 +827,7 @@ describe("[A1.5.space.create-open] the writer's second phase", () => {
           writeFileSync(join(folder, "space.db"), "");
           writeFileSync(wal, "frames of a database that is gone");
         }),
-      "SPACE_INVALID",
+      "STORAGE_CORRUPT",
     );
     // A first read would have deleted the -wal beside the empty file.
     expect(readFileSync(wal, "utf8")).toBe("frames of a database that is gone");

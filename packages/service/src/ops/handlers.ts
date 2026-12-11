@@ -306,6 +306,8 @@ export interface ServedSpace {
   readonly message?: string;
   /** The same for the page, whose ending names the button beside it instead of the command. */
   readonly pageMessage?: string;
+  /** The page's button that gets it out, when one press does (space-ways.ts). */
+  readonly pageWay?: "again" | "upgrade" | "recover" | "restore";
   /** An open space whose backups are not working: why, in a fixed word (hub/backup-health.ts). */
   readonly backup?: string;
   /** Set while the space is open as this machine's. */

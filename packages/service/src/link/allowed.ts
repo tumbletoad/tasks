@@ -385,6 +385,9 @@ const WORDS: Partial<Record<ErrorCode, string>> = {
   service_unavailable: "The computer cannot do this now. Try again later.",
 };
 
+/** A damaged space: the one reason a phone is told, as its way back is on the computer alone. */
+const DAMAGED = "This space's database file is damaged. It is restored on the computer.";
+
 /**
  * Every error a phone is told: the code, and the message and data only of the link's own
  * refusals. A handler's message and data may name a folder, a machine, the instances here or a
@@ -410,7 +413,10 @@ export function phoneError(error: unknown): ErrorBody {
   const retryable = body.data?.["retryable"];
   return {
     code: body.code,
-    message: WORDS[body.code] ?? "The computer could not do this.",
+    message:
+      body.data?.["reason"] === "damaged"
+        ? DAMAGED
+        : (WORDS[body.code] ?? "The computer could not do this."),
     ...(typeof retryable === "boolean" ? { data: { retryable } } : {}),
   };
 }

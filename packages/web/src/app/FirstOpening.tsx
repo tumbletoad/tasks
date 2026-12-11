@@ -43,7 +43,8 @@ import type { NotOpen } from "./spaces.ts";
 import { ThemeCards } from "./ThemeCards.tsx";
 import { useTutorial } from "./tutorial.ts";
 import { UseHere } from "./UseHere.tsx";
-import { WayOut, withFolders } from "./WayOut.tsx";
+import { withFolders } from "./folders.tsx";
+import { WayOut } from "./WayOut.tsx";
 
 const styles = classes(css, [
   "back",

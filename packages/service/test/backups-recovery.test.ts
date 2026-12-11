@@ -491,6 +491,31 @@ describe("[A1.5.backup.folder-away] a backups folder set for the space that is n
   );
 
   test(
+    "restore latest in place while the folder now is away is refused, though an earlier folder holds a backup of this copy",
+    async () => {
+      const machine = newId("m");
+      const { root, home, spaces } = setUp("in-place-away", machine);
+      const work = await fixtureSpace(join(spaces, "work"), machine);
+      // A backup in TTasks' own folder, then the space's folder set to a drive that is away.
+      const earlier = backupsOf(home, work.space.spaceId);
+      mkdirSync(earlier, { recursive: true });
+      await backupSpace(await checkedDriver(), work.folder, { kind: "manual", backupDir: earlier });
+      const drive = join(root, "drive");
+      writeSettings(home, work.space.spaceId, { format: 1, backups: { folder: drive } });
+      const { user } = await start(home, [work.folder]);
+      const body = await refused(
+        call(user, "space/restore", { backup: "latest", space: work.folder }),
+      );
+      expect(body).toMatchObject({
+        code: "not_found",
+        data: { reason: "backups_folder_missing", folder: drive },
+      });
+      expect(readdirSync(spaces)).toEqual(["work"]);
+    },
+    SLOW,
+  );
+
+  test(
     "restore latest with no backup of the space says there is none, and names the backups folder",
     async () => {
       const machine = newId("m");
