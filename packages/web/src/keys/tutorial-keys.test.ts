@@ -1,8 +1,8 @@
 // A step of the tutorial that tells a person to press a key the page does not answer loses them in
 // their first minutes: each single character a step puts in code is a key of the page's keymap.
 import { describe, expect, test } from "vitest";
-import { TUTORIAL_CHAPTERS, TUTORIAL_LAST } from "../../service/src/hub/tutorial-steps.ts";
-import { KEYMAP, type Binding } from "../src/keys/keymap.ts";
+import { TUTORIAL_CHAPTERS, TUTORIAL_LAST } from "../../../service/src/hub/tutorial-steps.ts";
+import { KEYMAP, type Binding } from "./keymap.ts";
 
 describe("[S7.tutorial.keys] Every key a step tells the person to press is a key of the page", () => {
   test("each single character a step puts in code is a key in the page's keymap", () => {
