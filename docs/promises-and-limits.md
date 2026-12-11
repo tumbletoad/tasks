@@ -437,11 +437,13 @@ lists only what is built; each section ends with its limits.
   each. Each time it looks, it also opens their sign-in files, only to tell accounts apart and,
   while it asks, to ask the apps' usage services with them, and keeps no secret from them.
 - While **Ask the agent apps for plan usage** in Settings > Agent apps is on, as it is at first,
-  it asks the app's usage service for each account at most once a minute while the page is in
-  front, and again at once when that account signs in anew, or starts the app's own program
-  briefly; that may renew the app's sign-in, but starts no model turn.
-- Turned off, it asks no service and starts no app: Plan usage shows only what Claude Code and
-  Codex saved themselves, which can be hours old, and nothing of Antigravity, Cursor or Grok.
+  and the Agents page or Plan usage is on screen in a window used in the last five minutes, it
+  asks the app's usage service for each home at most once a minute, and again at once when another
+  account signs in there, or starts the app's own program briefly; that may renew the app's
+  sign-in, but starts no model turn.
+- Turned off, it asks no service and starts no app, and still opens the sign-in files to tell
+  accounts apart: Plan usage shows only what Claude Code and Codex saved themselves, which can be
+  hours old, and nothing of Antigravity, Cursor or Grok.
 - What it reports stays on your page: it is not given to agents, not written into a space, a log
   or the browser's storage, and never leaves this computer.
 - A TTAM you installed yourself is another program: TTasks neither starts it nor changes it or its

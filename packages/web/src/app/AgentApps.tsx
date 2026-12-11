@@ -9,7 +9,7 @@
 //
 // In Settings, an app's row that can run leads to its account's page, where its models are chosen
 // for the picker (AgentModels).
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button, Heading, SwitchButton, SwitchField } from "react-aria-components";
 import { Refused, SignedOut } from "../api.ts";
 import { useT, type Translate } from "../i18n/intl.tsx";
@@ -126,6 +126,7 @@ export function AgentApps({
   onOpenChanged,
   headingLevel = 2,
   titled = true,
+  overview,
 }: {
   /** The first start: the usual choice made, Skip, and `onDone` once it is applied or skipped. */
   readonly firstStart?: boolean;
@@ -137,6 +138,8 @@ export function AgentApps({
   readonly headingLevel?: 1 | 2;
   /** Has a heading of its own: Settings' window names it. */
   readonly titled?: boolean;
+  /** What stands below the list of apps once it is read, and not on an account's page. */
+  readonly overview?: ReactNode;
 }) {
   const t = useT();
   const api = useMachineApi();
@@ -227,11 +230,14 @@ export function AgentApps({
   }
   if (view === "failed") {
     return (
-      <section className={styles.apps} data-first={firstStart || undefined}>
-        {heading}
-        <p className={styles.error}>{t("apps.failed")}</p>
-        {firstStart ? <FirstStartEnd t={t} onDone={onDone} /> : null}
-      </section>
+      <>
+        <section className={styles.apps} data-first={firstStart || undefined}>
+          {heading}
+          <p className={styles.error}>{t("apps.failed")}</p>
+          {firstStart ? <FirstStartEnd t={t} onDone={onDone} /> : null}
+        </section>
+        {overview}
+      </>
     );
   }
 
@@ -353,173 +359,178 @@ export function AgentApps({
   };
 
   return (
-    <section className={styles.apps} data-first={firstStart || undefined} aria-busy={busy}>
-      {heading}
-      {firstStart ? null : <p className={styles.lead}>{t("apps.lead")}</p>}
-      {home === undefined ? null : (
-        <p className={styles.note} data-part="default-space">
-          {t("apps.defaultSpace", { space: home })}
-        </p>
-      )}
-      {view.record === undefined ? null : (
-        <p className={styles.note} data-part="record">
-          {t("apps.recordUnreadable", { file: view.record })}
-        </p>
-      )}
-      {view.rows.length === 0 ? (
-        <p className={firstStart ? styles.promise : styles.note}>
-          {t(firstStart ? "apps.noneFirst" : "apps.none")}
-        </p>
-      ) : !full ? (
-        <ul className={styles.brief} id={fullId}>
-          {view.rows.map((row) => (
-            <OneSwitch
-              key={row.key}
-              t={t}
-              row={row}
-              on={appOn(choices, row)}
-              busy={busy}
-              onChange={(on) => {
-                setSaid(undefined);
-                setChoices((before) => chooseApp(view, before, row, on));
-              }}
-            />
-          ))}
-        </ul>
-      ) : (
-        <ul className={styles.list} id={fullId}>
-          {view.rows.map((row) => (
-            <li key={row.key} className={styles.app} data-app={row.app}>
-              <div className={styles.head}>
-                <span className={styles.name}>
-                  <AppMark target={row.app} app={row.label} />
-                  {row.label}
-                </span>
-                {row.home === null ? null : (
-                  <span className={styles.home} data-machine="" dir="ltr">
-                    {row.home}
-                  </span>
-                )}
-              </div>
-              {row.ready === undefined ? null : <ReadyLine t={t} ready={row.ready} />}
-              {row.byName ? (
-                <p className={styles.why} data-part="by-name">
-                  {t("apps.byName", { label: row.label })}
-                </p>
-              ) : null}
-              {row.also.map((host) => (
-                <p key={host} className={styles.why}>
-                  {t("apps.also", { host: host.replace("-", "_") })}
-                </p>
-              ))}
-              {(["open", "tools"] as const).map((part) => {
-                const found = row[part];
-                if (found === undefined) return null;
-                return (
-                  <Switch
-                    key={part}
-                    t={t}
-                    row={row}
-                    part={part}
-                    found={found}
-                    on={shownOn(choices, row, part)}
-                    offChosen={offChosen(choices, row, part)}
-                    moreChosen={moreChosen(choices, row, part)}
-                    busy={busy}
-                    onChange={(on) => {
-                      turn(row, part, on);
-                    }}
-                    onOff={(off) => {
-                      setSaid(undefined);
-                      setChoices((before) => chooseOff(before, row, part, off));
-                    }}
-                    onMore={(more) => {
-                      setSaid(undefined);
-                      setChoices((before) => chooseMore(before, row, part, more));
-                    }}
-                  />
-                );
-              })}
-              {firstStart || row.instance === undefined ? null : (
-                <ModelsEntry
-                  instance={row.instance}
-                  onOpen={() => {
-                    setAccount(row.key);
-                  }}
-                />
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      {firstStart && view.rows.length > 0 ? (
-        <div className={styles.promise}>
-          {pending.length === 0 ? null : <p>{t("apps.promiseFirst", { turn: turnOf(pending) })}</p>}
-          <Button
-            className={styles.quiet}
-            aria-expanded={full}
-            aria-controls={fullId}
-            onPress={() => {
-              setFull((open) => !open);
-            }}
-          >
-            {t(full ? "apps.fewer" : "apps.every")}
-          </Button>
-        </div>
-      ) : null}
-      {pending.length === 0 || !full ? null : (
-        <div className={styles.changes} data-part="changes">
-          <Heading level={headingLevel + 1}>{t("apps.changes")}</Heading>
-          <ul>
-            {pending.map((p) => (
-              <li key={switchKey(p.row.key, p.part)}>{changeText(t, p)}</li>
+    <>
+      <section className={styles.apps} data-first={firstStart || undefined} aria-busy={busy}>
+        {heading}
+        {firstStart ? null : <p className={styles.lead}>{t("apps.lead")}</p>}
+        {home === undefined ? null : (
+          <p className={styles.note} data-part="default-space">
+            {t("apps.defaultSpace", { space: home })}
+          </p>
+        )}
+        {view.record === undefined ? null : (
+          <p className={styles.note} data-part="record">
+            {t("apps.recordUnreadable", { file: view.record })}
+          </p>
+        )}
+        {view.rows.length === 0 ? (
+          <p className={firstStart ? styles.promise : styles.note}>
+            {t(firstStart ? "apps.noneFirst" : "apps.none")}
+          </p>
+        ) : !full ? (
+          <ul className={styles.brief} id={fullId}>
+            {view.rows.map((row) => (
+              <OneSwitch
+                key={row.key}
+                t={t}
+                row={row}
+                on={appOn(choices, row)}
+                busy={busy}
+                onChange={(on) => {
+                  setSaid(undefined);
+                  setChoices((before) => chooseApp(view, before, row, on));
+                }}
+              />
             ))}
           </ul>
-          {/* The first opening's disclosure was opened to see exactly this. */}
-          {firstStart ? null : (
-            <div>
-              <Button
-                className={styles.quiet}
-                aria-expanded={details}
-                aria-controls={detailId}
-                onPress={() => {
-                  setDetails((open) => !open);
-                }}
-              >
-                {t(details ? "apps.hideDetails" : "apps.showDetails")}
-              </Button>
-            </div>
-          )}
-          {details || firstStart ? (
-            <pre id={detailId} className={styles.detail} dir="ltr">
-              {pending.map((p) => [`# ${p.found.file}`, ...p.detail, ""].join("\n")).join("\n")}
-            </pre>
+        ) : (
+          <ul className={styles.list} id={fullId}>
+            {view.rows.map((row) => (
+              <li key={row.key} className={styles.app} data-app={row.app}>
+                <div className={styles.head}>
+                  <span className={styles.name}>
+                    <AppMark target={row.app} app={row.label} />
+                    {row.label}
+                  </span>
+                  {row.home === null ? null : (
+                    <span className={styles.home} data-machine="" dir="ltr">
+                      {row.home}
+                    </span>
+                  )}
+                </div>
+                {row.ready === undefined ? null : <ReadyLine t={t} ready={row.ready} />}
+                {row.byName ? (
+                  <p className={styles.why} data-part="by-name">
+                    {t("apps.byName", { label: row.label })}
+                  </p>
+                ) : null}
+                {row.also.map((host) => (
+                  <p key={host} className={styles.why}>
+                    {t("apps.also", { host: host.replace("-", "_") })}
+                  </p>
+                ))}
+                {(["open", "tools"] as const).map((part) => {
+                  const found = row[part];
+                  if (found === undefined) return null;
+                  return (
+                    <Switch
+                      key={part}
+                      t={t}
+                      row={row}
+                      part={part}
+                      found={found}
+                      on={shownOn(choices, row, part)}
+                      offChosen={offChosen(choices, row, part)}
+                      moreChosen={moreChosen(choices, row, part)}
+                      busy={busy}
+                      onChange={(on) => {
+                        turn(row, part, on);
+                      }}
+                      onOff={(off) => {
+                        setSaid(undefined);
+                        setChoices((before) => chooseOff(before, row, part, off));
+                      }}
+                      onMore={(more) => {
+                        setSaid(undefined);
+                        setChoices((before) => chooseMore(before, row, part, more));
+                      }}
+                    />
+                  );
+                })}
+                {firstStart || row.instance === undefined ? null : (
+                  <ModelsEntry
+                    instance={row.instance}
+                    onOpen={() => {
+                      setAccount(row.key);
+                    }}
+                  />
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {firstStart && view.rows.length > 0 ? (
+          <div className={styles.promise}>
+            {pending.length === 0 ? null : (
+              <p>{t("apps.promiseFirst", { turn: turnOf(pending) })}</p>
+            )}
+            <Button
+              className={styles.quiet}
+              aria-expanded={full}
+              aria-controls={fullId}
+              onPress={() => {
+                setFull((open) => !open);
+              }}
+            >
+              {t(full ? "apps.fewer" : "apps.every")}
+            </Button>
+          </div>
+        ) : null}
+        {pending.length === 0 || !full ? null : (
+          <div className={styles.changes} data-part="changes">
+            <Heading level={headingLevel + 1}>{t("apps.changes")}</Heading>
+            <ul>
+              {pending.map((p) => (
+                <li key={switchKey(p.row.key, p.part)}>{changeText(t, p)}</li>
+              ))}
+            </ul>
+            {/* The first opening's disclosure was opened to see exactly this. */}
+            {firstStart ? null : (
+              <div>
+                <Button
+                  className={styles.quiet}
+                  aria-expanded={details}
+                  aria-controls={detailId}
+                  onPress={() => {
+                    setDetails((open) => !open);
+                  }}
+                >
+                  {t(details ? "apps.hideDetails" : "apps.showDetails")}
+                </Button>
+              </div>
+            )}
+            {details || firstStart ? (
+              <pre id={detailId} className={styles.detail} dir="ltr">
+                {pending.map((p) => [`# ${p.found.file}`, ...p.detail, ""].join("\n")).join("\n")}
+              </pre>
+            ) : null}
+          </div>
+        )}
+        {said === undefined ? null : <SaidLine t={t} said={said} />}
+        <div className={styles.actions}>
+          {pending.length > 0 ? (
+            <Button ref={primary} className={styles.primary} isDisabled={busy} onPress={apply}>
+              {busy
+                ? t("apps.applying")
+                : firstStart
+                  ? t("apps.goOn", { turn: turnOf(pending) })
+                  : t("apps.apply")}
+            </Button>
+          ) : firstStart ? (
+            <Button ref={primary} className={styles.primary} onPress={() => onDone?.()}>
+              {t("apps.continue")}
+            </Button>
+          ) : null}
+          {firstStart && pending.length > 0 ? (
+            <Button className={styles.quiet} isDisabled={busy} onPress={() => onDone?.()}>
+              {t("apps.skip")}
+            </Button>
           ) : null}
         </div>
-      )}
-      {said === undefined ? null : <SaidLine t={t} said={said} />}
-      <div className={styles.actions}>
-        {pending.length > 0 ? (
-          <Button ref={primary} className={styles.primary} isDisabled={busy} onPress={apply}>
-            {busy
-              ? t("apps.applying")
-              : firstStart
-                ? t("apps.goOn", { turn: turnOf(pending) })
-                : t("apps.apply")}
-          </Button>
-        ) : firstStart ? (
-          <Button ref={primary} className={styles.primary} onPress={() => onDone?.()}>
-            {t("apps.continue")}
-          </Button>
-        ) : null}
-        {firstStart && pending.length > 0 ? (
-          <Button className={styles.quiet} isDisabled={busy} onPress={() => onDone?.()}>
-            {t("apps.skip")}
-          </Button>
-        ) : null}
-      </div>
-      <p className={styles.note}>{t(firstStart ? "apps.laterFirst" : "apps.signIn")}</p>
-    </section>
+        <p className={styles.note}>{t(firstStart ? "apps.laterFirst" : "apps.signIn")}</p>
+      </section>
+      {overview}
+    </>
   );
 }
 

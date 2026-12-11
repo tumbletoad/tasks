@@ -563,7 +563,9 @@ export function PlanUsage() {
           {t("computer.usageOff")}
           <>
             {" "}
-            <SettingsLink section="apps">{t("computer.usageOffLink")}</SettingsLink>
+            <SettingsLink section="apps" setting="ask-usage">
+              {t("computer.usageOffLink")}
+            </SettingsLink>
           </>
         </p>
       )}

@@ -822,7 +822,7 @@
   "settings.singleKeys": "Single-letter keys",
   "settings.singleKeysNote": "n for a new task, / to search, ? for every key, j and k to move. On by default. Turn them off if you use a screen reader or voice control: {search} still searches.",
   "settings.askUsage": "Ask the agent apps for plan usage",
-  "settings.askUsageNote": "On by default. While Plan usage is in front, {monitor} asks each app's usage service at most once a minute with the app's own sign-in, or starts the app briefly, never for a model turn. Off, Plan usage shows only what Claude Code and Codex saved themselves, which can be hours old, and nothing of Antigravity, Cursor or Grok.",
+  "settings.askUsageNote": "On by default. While Agents or Plan usage is on screen in a window used in the last five minutes, {monitor} asks each app's usage service with the app's own sign-in, once a minute for each home, or starts the app briefly, never for a model turn. Off, it asks nothing and starts no app, but still opens the sign-in files to tell accounts apart. Plan usage then shows only what Claude Code and Codex saved themselves, which can be hours old, and nothing of Antigravity, Cursor or Grok.",
   "settings.showKeys": "Show every key",
   "settings.open": "Open a task in",
   "settings.terminal": "Terminal",

@@ -466,17 +466,28 @@ test.describe("[A5.agents.e2e.ask] the switch for asking the agent apps for plan
         await picture(page, `ask-off-usage-${theme}-${wide ? "1440" : "390"}.png`);
       });
 
-      // The link leads to the switch.
-      await page.setViewportSize({ width: 1440, height: 1000 });
-      await off.getByRole("link", { name: "Turn it on in Settings" }).click();
-      await expect(ask).not.toBeChecked({ timeout: SLOW_MS });
+      // The link lands on the switch: in view and focused, also below the fold of a phone.
+      const lands = async (size: { width: number; height: number }) => {
+        await page.setViewportSize(size);
+        await off.getByRole("link", { name: "Turn it on in Settings" }).click();
+        await expect(ask).toBeFocused({ timeout: SLOW_MS });
+        await expect(ask).not.toBeChecked();
+        await expect(settings.locator('[data-setting="ask-usage"]')).toBeInViewport();
+      };
+      // Settings took Plan usage's place: closing it brings Plan usage back.
+      const close = async () => {
+        await settings.getByRole("button", { name: "Close", exact: true }).click();
+        await expect(settings).toBeHidden();
+        await expect(window).toBeVisible();
+      };
+      // On a short screen the switch stands below the fold until the link brings it up.
+      await lands({ width: 390, height: 320 });
+      await close();
       await eachTheme(world, async (theme) => {
         const wide = theme === "washi";
-        await page.setViewportSize(
-          wide ? { width: 1440, height: 1000 } : { width: 390, height: 900 },
-        );
-        await ask.scrollIntoViewIfNeeded();
+        await lands(wide ? { width: 1440, height: 1000 } : { width: 390, height: 900 });
         await picture(page, `ask-off-${theme}-${wide ? "1440" : "390"}.png`);
+        await close();
       });
     } finally {
       await world.machine("agents.ask_usage", null);

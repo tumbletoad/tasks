@@ -46,6 +46,7 @@ import {
   SECTION_NAMES,
   SECTIONS,
   SettingsLink,
+  takeAsked,
   useSettings,
   type Section,
 } from "./settings-address.tsx";
@@ -111,8 +112,10 @@ export function SettingsWindow({ section }: { readonly section: Section | "" }) 
     setRestore(() => next);
   }, []);
   const [restoring, setRestoring] = useState(false);
-  /** A setting a search led to; a new object for each choice, so the same one is found again. */
-  const [found, setFound] = useState<{ readonly item: Findable } | undefined>(undefined);
+  /** A setting a search or a link led to; a new object each time, so the same one is found again. */
+  const [found, setFound] = useState<{ readonly setting: string | undefined } | undefined>(
+    undefined,
+  );
   const field = useRef<HTMLInputElement>(null);
   const main = useRef<HTMLDivElement>(null);
 
@@ -133,12 +136,17 @@ export function SettingsWindow({ section }: { readonly section: Section | "" }) 
     };
   }, [singleKeys]);
 
+  useEffect(() => {
+    const setting = takeAsked();
+    if (setting !== undefined) setFound({ setting });
+  }, [section]);
+
   // A found setting: in view, its control focused, and marked until the next key or press. Its page
   // may still be on its way, or reading what it shows.
   useEffect(() => {
     const root = main.current;
     if (found === undefined || root === null) return;
-    const setting = found.item.setting;
+    const setting = found.setting;
     if (setting === undefined) {
       headingOf(root)?.focus();
       return;
@@ -177,7 +185,7 @@ export function SettingsWindow({ section }: { readonly section: Section | "" }) 
 
   const choose = (item: Findable) => {
     if (item.section !== section) settings.open(item.section);
-    setFound({ item });
+    setFound({ setting: item.setting });
   };
 
   const restoreNow = () => {
@@ -284,15 +292,13 @@ function Sections({ shown }: { readonly shown: Section }) {
 function Apps() {
   const { live } = useContext(Session);
   return (
-    <>
-      <AgentApps
-        onOpenChanged={() => {
-          live.refresh();
-        }}
-        titled={false}
-      />
-      <AskUsage />
-    </>
+    <AgentApps
+      onOpenChanged={() => {
+        live.refresh();
+      }}
+      titled={false}
+      overview={<AskUsage />}
+    />
   );
 }
 
