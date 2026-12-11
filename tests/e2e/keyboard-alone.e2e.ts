@@ -1,7 +1,7 @@
 // A day with the keyboard alone: j, k and the arrows reach the list from wherever the focus is
 // outside a field and a window, "Skip to the list" lands on a row, and a task's window closed by
 // Escape, its picker used and left, gives the focus back to its row. In a window the focus stays
-// near what the keys changed, and Escape in the top field ends a search, then goes to the list.
+// near what the keys changed, and every choice in a menu and the composer show where it is.
 // Made-up text.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
@@ -139,5 +139,35 @@ test.describe("[A7.keys.focus-kept.e2e] The focus stays where the keys leave it"
     await expect(search).toBeFocused();
     await page.keyboard.press("Escape");
     await expect.poll(() => focusedTitle(page)).toBe(first);
+  });
+});
+
+test.describe("[A7.keys.focus-mark.e2e] Where the keys are is drawn", () => {
+  test("a choice in a menu and the composer's field carry the focus ring", async ({
+    page,
+    world,
+  }) => {
+    const added = (await world.op(world.mira.id, "task.add", {
+      tasks: [{ title: `Sweep the porch (${test.info().project.name})`, inbox: true }],
+    })) as { tasks: { ref: string }[] };
+    const ref = added.tasks[0]?.ref ?? "";
+    await signIn(page, world, `/s/${world.mira.id}/task/${ref}`);
+    await showsSpace(page, world.mira.name);
+    const window = taskWindow(page, ref);
+    await expect(window).toBeVisible({ timeout: SLOW_MS });
+    const ring = (selector: string) =>
+      page.evaluate((s) => {
+        const element = document.querySelector(s);
+        return element === null ? "missing" : getComputedStyle(element).outlineStyle;
+      }, selector);
+
+    await window.locator('[data-part="window-menu"]').focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("menuitem").first()).toBeFocused();
+    expect(await ring('[role="menuitem"]:focus')).toBe("solid");
+    await page.keyboard.press("Escape");
+
+    await window.locator('[data-part="prompt-bar"] [contenteditable]').focus();
+    expect(await ring('[data-window] [data-part="prompt-bar"]')).toBe("solid");
   });
 });
