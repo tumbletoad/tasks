@@ -1,5 +1,6 @@
 // The windows as one family: a task's, a routine's and a project's brief read alike, at a desk and on
-// a phone. Made-up text only.
+// a phone; a new task's, a new routine's and a new project's Add show the key that adds. Made-up
+// text only.
 import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import { signIn } from "./page.ts";
@@ -117,5 +118,38 @@ test.describe("[A7.windows.e2e.family] The windows are one family", () => {
         if (width === 390) expect(brief.lines, where).toBeGreaterThan(1);
       }
     }
+  });
+
+  test("a new task's, a new routine's and a new project's Add show Enter, and Enter adds", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = treeOf(world);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signIn(page, world, `/s/${tree.id}/routines`);
+    const window = windowOf(page);
+    const add = window.locator('[data-part$="-add"][data-default]');
+
+    await page.locator('[data-part="top-new"]').click();
+    await expect(add).toHaveText(/^Add task\s*Enter$/u);
+    await page.keyboard.press("Escape");
+
+    await page.locator('main [data-part="routine-new"]').click();
+    await expect(add).toHaveText(/^Add routine\s*Enter$/u, {
+      timeout: SLOW_MS,
+    });
+    await page.keyboard.press("Escape");
+
+    await page
+      .getByRole("navigation", { name: "Views and projects" })
+      .getByRole("button", { name: "New project", exact: true })
+      .click();
+    await expect(add).toHaveText(/^Add project\s*Enter$/u);
+    const name = window.getByRole("textbox", { name: "Name" });
+    await name.fill("Shed");
+    await name.press("Enter");
+    await expect(
+      page.getByRole("navigation", { name: "Views and projects" }),
+    ).toContainText("Shed", { timeout: SLOW_MS });
   });
 });
