@@ -379,6 +379,33 @@ const SCRIPT_VERBS: Readonly<Record<string, string>> = {
   "note.add": "added a note to",
 };
 
+/**
+ * What an undo did, by the kind of the change it took back, as the page's Undo names it: an undone
+ * check-off reopens its tasks. A change not named here is "your change".
+ */
+const UNDID: Readonly<Record<string, (tasks: string) => string>> = {
+  "task.complete": (tasks) => `Reopened ${tasks}`,
+  "task.archive": (tasks) => `Reopened ${tasks}`,
+  "task.wrap_up": (tasks) => `Reopened ${tasks}`,
+  "task.reopen": (tasks) => `Checked off ${tasks} again`,
+  "task.delete": (tasks) => `Brought ${tasks} back from the Trash`,
+  "task.restore": (tasks) => `Moved ${tasks} to the Trash again`,
+  "task.patch": (tasks) => `Undid your edit of ${tasks}`,
+  "task.move": (tasks) => `Moved ${tasks} back`,
+};
+
+/** What a redo did, by the kind of the change it made again. */
+const REDID: Readonly<Record<string, (tasks: string) => string>> = {
+  "task.complete": (tasks) => `Checked off ${tasks} again`,
+  "task.archive": (tasks) => `Dropped ${tasks} again`,
+  "task.wrap_up": (tasks) => `Checked off ${tasks} again`,
+  "task.reopen": (tasks) => `Reopened ${tasks}`,
+  "task.delete": (tasks) => `Moved ${tasks} to the Trash again`,
+  "task.restore": (tasks) => `Brought ${tasks} back from the Trash`,
+  "task.patch": (tasks) => `Redid your edit of ${tasks}`,
+  "task.move": (tasks) => `Moved ${tasks} again`,
+};
+
 /** What the command asked that a command it prints must ask again. */
 export interface Asked {
   /** `--space` as given. */
@@ -446,7 +473,12 @@ export function render(entry: string, result: Result, space: string, asked: Aske
         );
         break;
       }
-      lines.push(`${redo ? "Redid" : "Undid"} your change${which} in ${space}${replay(result)}`);
+      const named = (redo ? REDID : UNDID)[str(result["change"])];
+      lines.push(
+        named === undefined || tasks.length === 0
+          ? `${redo ? "Redid" : "Undid"} your change${which} in ${space}${replay(result)}`
+          : `${named(`${tasks.join(", ")}${more}`)} in ${space}${replay(result)}`,
+      );
       // A newer change by a script of the same person, which no undo reaches.
       const scripted = result["script_change"] as Result | undefined;
       if (scripted !== undefined) {
