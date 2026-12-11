@@ -483,6 +483,8 @@ lists only what is built; each section ends with its limits.
 - A press in a list of tasks acts on the task you aimed at, or on none: the rows hold still while
   you press, and a press that comes just after an agent's change put another task under it does
   nothing, once.
+- A picture a text places has its room from the moment the text shows: nothing under it moves while
+  it loads, or when it cannot be shown.
 - Pressing Note or Run again after its answer was lost makes one note or one run, in that browser
   (for Run, within a day).
 - A title you are typing comes back after a reload or a crash of the tab, and is saved only when you
@@ -506,6 +508,8 @@ lists only what is built; each section ends with its limits.
   it: that press does nothing, or acts on what moved there.
 - A file the space lost shows as not available; one that is not a picture says so only once you
   press it.
+- A picture attached by an earlier version, or one whose file does not say its size for sure, stands
+  fitted in a frame of one size.
 - The side panel holds tasks, routines, projects, pages, Activity, Agents, the Library and the
   files attached to notes: a task list or a project's screen you open from it opens in the main
   view. Its tabs, their order and its width are kept in this browser, so another browser starts

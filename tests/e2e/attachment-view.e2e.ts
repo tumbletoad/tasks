@@ -214,12 +214,12 @@ test.describe("[A1.5.attachments.view.e2e] A note's files show in a task's updat
       try {
         const shot = await context.newPage();
         const window = await opened(shot, world, ref);
-        // A picture drawn above a file moves the file down: press it once they stand.
-        await drawn(noteWith(window, "The sketch"));
-        await drawn(noteWith(window, "The board as it is today"));
+        // Pressed at once: the pictures above the file stand in their boxes before they arrive.
         const lost = noteWith(window, "And the log from Tuesday.");
         await lost.getByRole("button", { name: /^Save app\.log/ }).click();
         await expect(lost.locator("[data-lost]")).toHaveCount(1);
+        await drawn(noteWith(window, "The sketch"));
+        await drawn(noteWith(window, "The board as it is today"));
         await picture(shot, `files-${theme}-1440.png`);
         expect(await axeFound(shot), `axe in ${theme}`).toEqual([]);
         await noteWith(window, "The sketch").locator('[data-part="placed"]').click();

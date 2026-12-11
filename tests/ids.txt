@@ -31,6 +31,8 @@ A1.5.attachments.clients
 A1.5.attachments.doctor
 A1.5.attachments.export
 A1.5.attachments.lost
+A1.5.attachments.measure
+A1.5.attachments.place.e2e
 A1.5.attachments.rows
 A1.5.attachments.run
 A1.5.attachments.run-brief

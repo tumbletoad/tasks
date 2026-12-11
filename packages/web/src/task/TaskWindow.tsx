@@ -48,6 +48,7 @@ import css from "./Task.module.css";
 import priorityCss from "../row/priority.module.css";
 import { Facts } from "./Facts.tsx";
 import { FileStrip } from "../files/Files.tsx";
+import type { EntryFile } from "../files/files.ts";
 import { FolderChip, folderHere } from "./FolderChip.tsx";
 import { AreaPicker } from "./AreaPicker.tsx";
 import { moverOf, PathEnd, WindowPath } from "./WindowPath.tsx";
@@ -506,6 +507,7 @@ const rewritten = (changes: Detail["changes"]): boolean =>
 export function Description({
   task,
   text: read,
+  files,
   base,
   onAsk,
   write,
@@ -515,6 +517,8 @@ export function Description({
 }: {
   readonly task: Pick<TaskRow, "id" | "ref" | "title">;
   readonly text: string;
+  /** The files the description places, read with it. */
+  readonly files: readonly EntryFile[];
   /** Where the feed was when the description was read: a correction is made from it. */
   readonly base: string | undefined;
   readonly onAsk: ((event: MouseEvent<HTMLElement>) => void) | undefined;
@@ -622,7 +626,7 @@ export function Description({
         <div className={styles.description} data-part="context" {...asks(onAsk, t("ask.tip"))}>
           <div className={styles.penned}>
             <div {...fold.box} data-fact="">
-              <Markdown text={text} />
+              <Markdown text={text} files={files} />
             </div>
             {earlier === false ? null : <VersionsPen versions={versions} />}
             {write === undefined ? null : (
@@ -1333,6 +1337,7 @@ export function TaskWindow({
                 <Description
                   task={task}
                   text={detail.description}
+                  files={detail.descriptionFiles}
                   base={base}
                   onAsk={writes?.ask("description")}
                   // Only an open task's description changes, as its brief and title: the service

@@ -10,6 +10,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent as KeyEvent,
   type MouseEvent,
   type ReactNode,
@@ -438,7 +439,19 @@ export function PlacedPicture({
     },
     useSave(file),
   );
-  if (read.state === "lost") return <Lost file={file} />;
+  const box =
+    file.width === undefined || file.height === undefined
+      ? undefined
+      : ({ "--w": file.width, "--h": file.height } as CSSProperties);
+  if (read.state === "lost") {
+    return (
+      <span className={styles.placed} style={box} data-part="placed" data-lost="">
+        <span className={styles.caption} dir="auto">
+          {t("attached.named", { name: file.name, size: t("attached.lost") })}
+        </span>
+      </span>
+    );
+  }
   const drawn = read.state === "read" && !broken;
   return (
     <>
@@ -446,6 +459,7 @@ export function PlacedPicture({
         ref={button}
         type="button"
         className={styles.placed}
+        style={box}
         data-part="placed"
         data-file={file.id}
         data-drawn={drawn ? "" : undefined}

@@ -48,10 +48,13 @@ describe("[A3.5.registry.json-schema] generated JSON Schema and registry metadat
       "outcome",
       "history",
     ]);
-    // A section's payload, and for the context the part a page holds of it (`description_slice`).
-    const payloads = Object.keys(TaskSections.shape).filter((key) => key !== "description_slice");
+    // A section's payload, and for the context the part a page holds of it (`description_slice`)
+    // and the files it places (`description_files`).
+    const extra = new Set(["description_slice", "description_files"]);
+    const payloads = Object.keys(TaskSections.shape).filter((key) => !extra.has(key));
     expect(payloads.sort()).toEqual([...offered].sort());
     expect(TaskSections.shape.description_slice).toBeDefined();
+    expect(TaskSections.shape.description_files).toBeDefined();
     const shown = new Set<string>();
     const views = new Set<string>();
     for (const example of taskGet.examples) {

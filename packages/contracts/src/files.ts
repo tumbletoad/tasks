@@ -10,6 +10,12 @@ export const FileId = z.string().max(29).regex(idPattern("at")).describe("A file
 
 const Bytes = z.int().min(0).max(ATTACHMENT_MAX_BYTES);
 
+/** A side of a picture in pixels. */
+const Side = z
+  .int()
+  .min(1)
+  .max(2 ** 31 - 1);
+
 /** An attached file as an entry lists it. */
 export const AttachedFile = z.strictObject({
   id: FileId,
@@ -19,6 +25,8 @@ export const AttachedFile = z.strictObject({
     .max(100)
     .describe("A picture's image/png, jpeg, gif or webp; else application/octet-stream"),
   size: Bytes.describe("Its size in bytes"),
+  width: Side.describe("A picture's width as shown, when known").optional(),
+  height: Side.describe("A picture's height as shown, when known").optional(),
 });
 
 /** The files an entry carries, as a read lists them. */
@@ -26,6 +34,12 @@ export const EntryFiles = z
   .array(AttachedFile)
   .max(FILES_PER_CALL)
   .describe("Files attached: get_file reads one");
+
+/** The files a text places, as a read gives them with the text. */
+export const PlacedFiles = z
+  .array(AttachedFile)
+  .max(FILES_PER_CALL)
+  .describe("The files the text places: get_file reads one");
 
 /** Files to attach, by their paths on the caller's computer. */
 export const AttachPaths = z

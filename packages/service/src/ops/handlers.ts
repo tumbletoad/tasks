@@ -171,7 +171,15 @@ import {
   type Face,
   type PathOf,
 } from "./errors.ts";
-import { handOut, listAttached, readAttached, readPaths, type Upload } from "./files.ts";
+import {
+  handOut,
+  listAttached,
+  listedOf,
+  placedIn,
+  readAttached,
+  readPaths,
+  type Upload,
+} from "./files.ts";
 import type { FolderMarkers } from "./marker.ts";
 import { repoName } from "./repo.ts";
 import { SearchCursors } from "../search/cursors.ts";
@@ -446,6 +454,17 @@ interface TreeCommands {
 /** The commands a request sends: one, or the list. */
 const commandsOf = (sent: TreeCommand | TreeCommands): readonly TreeCommand[] =>
   "commands" in sent ? sent.commands : [sent];
+
+/** A read with the files its text places under `key`, so the page draws each in place at once. */
+async function withPlaced(
+  reader: WorkerConnection,
+  view: Record<string, unknown>,
+  text: string,
+  key: "files" | "description_files",
+): Promise<Record<string, unknown>> {
+  const files = await placedIn(reader, text);
+  return files === undefined ? view : { ...view, [key]: files };
+}
 
 /** The command whose slots hold slot `at`, by what each stands for. */
 function commandAt(sent: TreeCommand | TreeCommands, at: number): TreeCommand | undefined {
@@ -4170,9 +4189,14 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const target = await targetIn(call, String(input["target"]), space.refPrefix, "target");
     const cursor = typeof input["cursor"] === "string" ? input["cursor"] : undefined;
     if ("node" in target) {
-      return cursor !== undefined && PART_CURSOR.test(cursor)
-        ? nodePartView(reader, target.node, cursor)
-        : nodeView(reader, target.node, cursor);
+      if (cursor !== undefined && PART_CURSOR.test(cursor)) {
+        const part = await nodePartView(reader, target.node, cursor);
+        return part["note"] === undefined
+          ? withPlaced(reader, part, String(part["text"]), "files")
+          : part;
+      }
+      const node = await nodeView(reader, target.node, cursor);
+      return withPlaced(reader, node, String(node["description"]), "description_files");
     }
     const section = typeof input["section"] === "string" ? input["section"] : undefined;
     // The comments come with the page's first part, and read on by a cursor of their own (`c`),
@@ -4206,7 +4230,11 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       };
     }
     const owner = await ownerOf(reader, read, row);
-    const view = pageView(read, row, owner, section, from === undefined ? cursor : undefined);
+    const shown = pageView(read, row, owner, section, from === undefined ? cursor : undefined);
+    const view =
+      from === undefined && typeof shown["body"] === "string"
+        ? await withPlaced(reader, shown, shown["body"], "files")
+        : shown;
     if (alone) return view;
     const said = comments ?? { notes: [], total: 0 };
     const older = said.total - (from ?? 0) - said.notes.length;
@@ -4719,13 +4747,17 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     } else {
       const logLimit = typeof input["log_limit"] === "number" ? input["log_limit"] : 20;
       const page = sectionsOf(read, pagePlan(sections, input["before"], logLimit));
+      const description = page.sections["description"];
       answer = {
         view: "sections",
         as_of: read.space.asOf,
         bound,
         ...(request === undefined ? {} : { request }),
         task: taskRow(read.row, read.space.refPrefix),
-        sections: page.sections,
+        sections:
+          typeof description === "string"
+            ? await withPlaced(reader, page.sections, description, "description_files")
+            : page.sections,
         ...(page.before === undefined ? {} : { before: page.before }),
         ...stepOf,
         pages: library.pages,
@@ -5074,7 +5106,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     }
     const now = (host.now ?? Date.now)();
     const path = handOut(space.folder, file, host.filesFolder, now);
-    return { id: file.id, name: file.name, type: file.type, size: file.size, path };
+    return { ...listedOf(file), path };
   },
 
   "note.remove": async (call) => {

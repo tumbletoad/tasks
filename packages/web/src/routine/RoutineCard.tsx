@@ -54,6 +54,7 @@ import {
 import { routineDay, runOf, whenOf, whoOf } from "./model.ts";
 import { AreaPicker } from "../task/AreaPicker.tsx";
 import { NoteComposer } from "../task/Composer.tsx";
+import type { EntryFile } from "../files/files.ts";
 import type { DetailNote } from "../task/detail.ts";
 import { Description } from "../task/TaskWindow.tsx";
 import { moverOf, PathEnd, WindowPath } from "../task/WindowPath.tsx";
@@ -111,6 +112,8 @@ export type RoutineEntryView = Extract<
 /** What the card reads of a routine: its description, its notes and its times done. */
 export interface RoutineRead {
   readonly description: string;
+  /** The files its description places. */
+  readonly descriptionFiles: readonly EntryFile[];
   /** Its notes, those to agents too. */
   readonly notes: readonly DetailNote[];
   /** Its newest times done or skipped, newest first. */
@@ -415,6 +418,7 @@ export function RoutineCard({
                 <Description
                   task={routine}
                   text={read.description}
+                  files={read.descriptionFiles}
                   base={base}
                   onAsk={undefined}
                   write={
@@ -652,6 +656,7 @@ function useRoutineRead(routine: RoutineRow): {
             if (!current || mine !== newest || got.view !== "routine") return;
             setRead({
               description: got.routine.description ?? "",
+              descriptionFiles: got.sections?.description_files ?? [],
               notes: notesOf(got.sections ?? {}),
               entries: got.history,
               base,

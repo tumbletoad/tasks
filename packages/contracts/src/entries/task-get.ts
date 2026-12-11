@@ -12,7 +12,7 @@ import {
   TRAIL_LEVELS,
   TrailLevel,
 } from "../pages.ts";
-import { EntryFiles } from "../files.ts";
+import { EntryFiles, PlacedFiles } from "../files.ts";
 import { TreeMap } from "../tree-map.ts";
 import { NodeReadView } from "./page-read.ts";
 import {
@@ -287,6 +287,7 @@ export const TaskSections = z.strictObject({
     .optional(),
   description: z.string().describe("Markdown").optional(),
   description_slice: Slice.optional(),
+  description_files: PlacedFiles.optional(),
   notes: z.array(NoteOutput).describe("Other notes, newest first").optional(),
   log: z.array(LogOutput).describe("Log entries, newest first, up to log_limit").optional(),
   sources: z.array(SourceOutput).describe("Linked sources").optional(),

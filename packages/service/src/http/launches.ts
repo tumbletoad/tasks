@@ -55,7 +55,7 @@ import {
 import { leftOutOf, type LeftOut } from "../launch/open.ts";
 import { copyGone, findSpace, isAmbiguity } from "../ops/copies.ts";
 import { launchError } from "../ops/handlers.ts";
-import { runFiles } from "../ops/files.ts";
+import { listedOf, runFiles, type EntryFile } from "../ops/files.ts";
 import { readOnly, type OpsHost, type ServedSpace } from "../ops/index.ts";
 import { readLaunchTask, readProjectFolderAll, type TaskFolder } from "../ops/read.ts";
 import { workOn } from "../runs/agent.ts";
@@ -232,16 +232,14 @@ export interface UiRun {
   /** On a project or the space: its question still waits for the person (`NODE_RUN_WAITS`). */
   readonly waits?: true;
   /** The files the person attached to the request, which `asked` may name by their IDs. */
-  readonly files?: readonly { id: string; name: string; type: string; size: number }[];
+  readonly files?: readonly EntryFile[];
 }
 
 /** A run's files as the page lists them, none when it has none. */
 async function filesOfRun(space: ServedSpace, run: string): Promise<Pick<UiRun, "files">> {
   if (space.reader === undefined) return {};
   const files = await runFiles(space.reader, run);
-  return files.length === 0
-    ? {}
-    : { files: files.map(({ id, name, type, size }) => ({ id, name, type, size })) };
+  return files.length === 0 ? {} : { files: files.map(listedOf) };
 }
 
 /**

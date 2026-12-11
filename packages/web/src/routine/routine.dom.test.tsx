@@ -284,7 +284,13 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
               read={
                 entries === undefined
                   ? undefined
-                  : { entries, description: context, notes: [], base: undefined }
+                  : {
+                      entries,
+                      description: context,
+                      descriptionFiles: [],
+                      notes: [],
+                      base: undefined,
+                    }
               }
               failed={false}
               clock={CLOCK}
@@ -560,6 +566,7 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
               read={{
                 entries: [],
                 description: "",
+                descriptionFiles: [],
                 notes: [
                   {
                     kind: "note",

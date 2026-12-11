@@ -23,6 +23,7 @@ import {
   TRAIL_LEVELS,
   TrailLevel,
 } from "../pages.ts";
+import { PlacedFiles } from "../files.ts";
 import { AsOf, SOURCE_KINDS } from "../schemas.ts";
 import { AS_OF, SPACE_ID } from "./fixture.ts";
 
@@ -84,6 +85,7 @@ export const NodeReadView = z.strictObject({
     .string()
     .describe("Markdown, or its first part: cursor b and slice.to read on; none on later pages"),
   slice: Slice.optional(),
+  description_files: PlacedFiles.optional(),
   last: LastChange.describe("The last change of its description").optional(),
   version: Version.describe("Its texts' version: the base to set them").optional(),
   above: z.array(TrailLevel).max(TRAIL_LEVELS).describe("The levels above it, nearest first"),
@@ -130,6 +132,7 @@ export const PageReadResult = z.union([
     version: Version,
     body: z.string().describe("Markdown, or the part of it this answer holds").optional(),
     slice: Slice.optional(),
+    files: PlacedFiles.optional(),
     section: z.string().describe("The heading whose part body holds").optional(),
     headings: z
       .array(z.string())
@@ -163,6 +166,7 @@ export const PageReadResult = z.union([
       .optional(),
     text: z.string().describe("This answer's part of the text"),
     slice: Slice,
+    files: PlacedFiles.optional(),
     changed: z
       .literal(true)
       .describe("The text is shorter than the cursor: it changed since; read it from its start")

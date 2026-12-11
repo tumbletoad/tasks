@@ -51,6 +51,7 @@ import {
   removeQuietly,
   temporaryTag,
 } from "../files.ts";
+import { measure, type Pixels } from "./measure.ts";
 
 /** The store's folder in its root. */
 const STORE_FOLDER = "attachments";
@@ -258,13 +259,14 @@ export const servedType = (type: string): string =>
   PICTURES.some((p) => p.type === type) ? type : FILE_TYPE;
 
 /**
- * A file in the store of `root` as a row would name it: its size and its type by its first bytes,
- * or undefined when no regular file is there. For the space's writer, in the request that names it.
+ * A file in the store of `root` as a row would name it: its size, its type by its first bytes and
+ * a picture's size as shown when its header says it, or undefined when no regular file is there.
+ * For the space's writer, in the request that names it.
  */
 export function storedFile(
   root: string,
   sha256: string,
-): { size: number; type: string } | undefined {
+): { size: number; type: string; pixels?: Pixels } | undefined {
   let fd: number;
   try {
     fd = openSync(storedPath(root, sha256), constants.O_RDONLY | NO_FOLLOW);
@@ -276,9 +278,16 @@ export function storedFile(
   try {
     const stats = fstatSync(fd);
     if (!stats.isFile()) return undefined;
-    const head = new Uint8Array(16);
-    const read = fsCall(() => readSync(fd, head, 0, head.length, 0));
-    return { size: stats.size, type: typeOf(head.subarray(0, read)) };
+    const readAt = (at: number, length: number): Uint8Array => {
+      const bytes = new Uint8Array(length);
+      return bytes.subarray(
+        0,
+        fsCall(() => readSync(fd, bytes, 0, length, at)),
+      );
+    };
+    const type = typeOf(readAt(0, 16));
+    const pixels = measure(type, readAt);
+    return { size: stats.size, type, ...(pixels === undefined ? {} : { pixels }) };
   } finally {
     closeQuietly(fd);
   }

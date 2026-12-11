@@ -4,6 +4,7 @@
 import { AppError } from "@ttasks/contracts";
 import { UNDER_PATH } from "@ttasks/storage";
 import { byOf as changedBy, way, type Face } from "./errors.ts";
+import { placedIn } from "./files.ts";
 import { repeatWords } from "@ttasks/contracts/repeat";
 import { OPEN_RUN_STATES, routineChoiceOf, type RoutineChoice } from "@ttasks/contracts/runs";
 import { parseRule } from "@ttasks/contracts/schedule";
@@ -316,7 +317,11 @@ async function sectionsOf(
         text: String(e["body"]),
       }));
   }
-  if (asked.includes("description") && description !== "") out["description"] = description;
+  if (asked.includes("description") && description !== "") {
+    out["description"] = description;
+    const files = await placedIn(reader, description);
+    if (files !== undefined) out["description_files"] = files;
+  }
   return out;
 }
 

@@ -154,6 +154,8 @@ export const KEYS: Record<Entity, readonly string[]> = {
     "type",
     "size",
     "sha256",
+    "width",
+    "height",
     "created_at",
     "created_by",
   ],

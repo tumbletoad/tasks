@@ -15,6 +15,7 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState }
 import { classes } from "../app/css.ts";
 import { useTitle, useToast } from "../app/frame.ts";
 import { Session } from "../context.ts";
+import type { EntryFile } from "../files/files.ts";
 import { refusalText } from "../folder/FolderDialog.tsx";
 import { useT } from "../i18n/intl.tsx";
 import { useEdits } from "../edit/useEdits.ts";
@@ -76,6 +77,8 @@ const MAX_PARTS = 20;
 interface Read {
   readonly page: PageView;
   readonly body: string;
+  /** The files the body places. */
+  readonly files: readonly EntryFile[];
   readonly whole: boolean;
 }
 
@@ -96,14 +99,16 @@ async function readPage(calls: Client, ref: string): Promise<Read | "gone"> {
   const first = await calls.page.read({ target: ref });
   if (first.view !== "page") return "gone";
   let body = first.body ?? "";
+  const files = [...(first.files ?? [])];
   let cursor = first.cursor;
   for (let part = 0; cursor !== undefined && part < MAX_PARTS; part += 1) {
     const next = await calls.page.read({ target: ref, cursor });
     if (next.view !== "page") break;
     body += next.body ?? "";
+    files.push(...(next.files ?? []));
     cursor = next.cursor;
   }
-  return { page: first, body, whole: cursor === undefined };
+  return { page: first, body, files, whole: cursor === undefined };
 }
 
 /** The way back: where the person came from, in the history entry, or else what holds the page. */
@@ -522,7 +527,7 @@ export function PageView({
                 {text === "" ? (
                   <p className={styles.quiet}>{t("page.empty")}</p>
                 ) : (
-                  <Markdown text={text} className={styles.md} headings />
+                  <Markdown text={text} className={styles.md} headings files={read.files} />
                 )}
                 {pen}
               </div>

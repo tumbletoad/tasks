@@ -14,6 +14,9 @@ export interface EntryFile {
   /** A picture's image/png, jpeg, gif or webp; else application/octet-stream. */
   readonly type: string;
   readonly size: number;
+  /** A picture's size as shown, when the space knows it: its place is kept before it arrives. */
+  readonly width?: number | undefined;
+  readonly height?: number | undefined;
 }
 
 export const isPicture = (file: EntryFile): boolean => file.type.startsWith("image/");
