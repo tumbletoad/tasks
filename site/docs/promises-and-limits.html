@@ -91,14 +91,14 @@ turning a task into a routine or back, and a routine&#39;s pause, schedule and w
 else you change back by doing it again.</li>
 <li>Undo and Redo never write over a change made since, by anyone, you included: nothing changes, you
 are told who changed what, and that step leaves your history.</li>
-<li>A task&#39;s history (<code>ttasks show &lt;task&gt; --section history</code>) names each Undo and Redo, and the change
+<li>A task&#39;s history (<code><span>ttasks</span> <span>show</span> <span>&lt;task&gt;</span> <span>--section</span> <span>history</span></code>) names each Undo and Redo, and the change
 it took back or made again.</li>
 <li>A task&#39;s updates in its window start with who made it and when, and say who changed its title,
 brief or description, added a source or a page, or moved it to another project.</li>
 <li>Your undo history survives a restart and an upgrade of the data format, and is shared by your
 windows and the command line. In the page, Undo reaches only what that tab did since it opened
 and since your last change Undo does not cover, so it never takes back something you did not
-expect; <code>ttasks undo</code> reaches the rest.</li>
+expect; <code><span>ttasks</span> <span>undo</span></code> reaches the rest.</li>
 <li>One Undo opens again a task finished with its open subtasks, and all of them.</li>
 <li>Wrapping up a task keeps its description, notes, activity and sources. Reopening keeps the earlier
 outcome and what was learned.</li>
@@ -169,7 +169,7 @@ work. Seven daily and four weekly backups are kept; those you make, and the one 
 stay until you remove them.</li>
 <li>Backups sit beside the TTasks home, not in it, so removing the home leaves them.</li>
 <li>A backup called verified has passed a trial restore, as has every backup made with
-<code>ttasks space backup</code>. When the daily backup fails or the newest does not restore, <code>ttasks doctor</code>
+<code><span>ttasks</span> <span>space</span> <span>backup</span></code>. When the daily backup fails or the newest does not restore, <code><span>ttasks</span> <span>doctor</span></code>
 and the space switcher say so until one succeeds.</li>
 <li>Clean-up never removes the newest backup, nor the newest one that restores, and one copy&#39;s backups
 never decide which of another copy&#39;s are kept.</li>
@@ -178,10 +178,10 @@ missing: nothing goes elsewhere, nothing is cleaned up, and an upgrade waits for
 <li>Making a backup or an export never overwrites an existing file.</li>
 <li>A restore checks the backup first and never leaves a space half restored. Restoring over a space
 keeps what was there before, and takes only a backup of that space.</li>
-<li>When the backups folder holds none of this copy&#39;s, <code>ttasks space restore latest</code> takes another
+<li>When the backups folder holds none of this copy&#39;s, <code><span>ttasks</span> <span>space</span> <span>restore</span> <span>latest</span></code> takes another
 copy&#39;s newest and says which, so name a backup to choose it yourself. When the disk is full or
 fails, it says so and restores no older one in its place.</li>
-<li><code>ttasks space rescue</code> writes every readable row saved before it began, also while the space is in
+<li><code><span>ttasks</span> <span>space</span> <span>rescue</span></code> writes every readable row saved before it began, also while the space is in
 use, and copies each readable attached file beside them.</li>
 <li>A restored copy cannot be edited until you make it the current copy, and says which backup it came
 from. A restore never resumes a run or an agent session the backup held open, and an agent opened
@@ -196,7 +196,7 @@ each file that a backup or the space still holds whole comes with it, and the re
 files none held. Restoring over a space asks before it goes on without one. A damaged file inside
 an export holds back only itself.</li>
 <li>A file the space lost that its backups still hold is not lost: a restore brings it back. A file
-neither holds is named by the backup you make, by its restore and by <code>ttasks doctor</code>.</li>
+neither holds is named by the backup you make, by its restore and by <code><span>ttasks</span> <span>doctor</span></code>.</li>
 <li>An export that holds text shaped like a secret, such as an access token, is still written, and
 says what kind and where without printing it.</li>
 <li>Apart from the clean-up of scheduled backups, TTasks never deletes your data or a backup as a side
@@ -216,10 +216,10 @@ Its existing backups still list and restore.</li>
 <ul>
 <li>A space you open stays on the list and opens again after a restart; one you close stays closed.
 TTasks never takes a space off its list by itself. Closing a space, from the space menu or with
-<code>ttasks space close</code>, changes nothing in its folder.</li>
+<code><span>ttasks</span> <span>space</span> <span>close</span></code>, changes nothing in its folder.</li>
 <li>One copy of a space is open at a time: opening another is refused, saying what is open and how to
 switch.</li>
-<li>A space another computer used last says so. Use it on this computer (<code>ttasks space claim</code>) backs
+<li>A space another computer used last says so. Use it on this computer (<code><span>ttasks</span> <span>space</span> <span>claim</span></code>) backs
 it up first and changes nothing when it cannot; a readable file you edited on the other computer
 is moved to <code>rescued/</code>, never lost.</li>
 <li>A space that did not open says why and offers the fix: Try again, Try the upgrade again, or
@@ -309,7 +309,7 @@ question is also cleared by a later run that gets to work. A question logged on 
 page does not wait there.</li>
 <li>Your skills, the files in <code>skills/</code> of TTasks&#39;s folder, are your instructions to every agent. No
 agent tool changes one; one that cannot be used, such as a file over 16 KB, is left out and the
-agent is told why. <code>ttasks skills copy</code> never replaces a copy you edited.</li>
+agent is told why. <code><span>ttasks</span> <span>skills</span> <span>copy</span></code> never replaces a copy you edited.</li>
 <li>Agents are told to change a task&#39;s priority, due date or star only when you ask: an instruction,
 not a lock.</li>
 </ul>
@@ -335,14 +335,14 @@ Chinese, it can be too large for some.</li>
 <li>Open uses the folder that was set, or says that it is not there. It never picks another.</li>
 <li>Open and a background run start nothing in a folder that is not the one this computer marked, such
 as a fresh clone at the same path: Open asks first. A marker removed from the same folder, as by
-<code>git clean -x</code>, is put back without asking.</li>
+<code><span>git</span> <span>clean</span> <span>-x</span></code>, is put back without asking.</li>
 <li>Open puts the brief in the agent&#39;s prompt box and waits for you to send it, except in the Codex
 CLI and a Claude Code that is older than 2.1.332 or whose version cannot be read, where Open says
 it sent it.</li>
 <li>The brief holds the task&#39;s reference and title, never its notes. The title can stand on the
 agent&#39;s command line and in its session history, never in a link. Words too long for a copied
 brief are kept as a note, never cut.</li>
-<li>A request given with Open, as <code>ttasks brief --text</code> gives one, never goes on a command line or in
+<li>A request given with Open, as <code><span>ttasks</span> <span>brief</span> <span>--text</span></code> gives one, never goes on a command line or in
 a link. It is saved on the task before anything starts, so a failed launch does not lose it.</li>
 <li>Pressing Open again after it got no answer, in that browser within a day, opens the agent once.</li>
 <li>A Claude Code instance with a home of its own gets none of your environment&#39;s account variables
@@ -367,10 +367,10 @@ tokens.</li>
 <li>A cloud provider&#39;s own credentials (<code>AWS_*</code>, <code>GOOGLE_*</code>) stay in every instance&#39;s environment, and
 a federation profile shared by all homes can outrank a home&#39;s own sign-in.</li>
 <li>On Linux an agent outlives a restart only where systemd gives it a scope of its own;
-<code>ttasks doctor</code> warns where it cannot.</li>
+<code><span>ttasks</span> <span>doctor</span></code> warns where it cannot.</li>
 <li>On macOS, Open finds Terminal, and Ghostty in <code>/Applications</code> or <code>~/Applications</code>. A Ghostty
 kept elsewhere is reached with its program as <code>path</code> under <code>[terminal]</code> in <code>machine.toml</code>;
-another terminal app needs <code>app = &quot;custom&quot;</code> there, with a <code>custom</code> command that takes <code>{shim}</code>
+another terminal app needs <code><span>app</span> <span>=</span> <span>&quot;custom&quot;</span></code> there, with a <code>custom</code> command that takes <code>{shim}</code>
 as separate arguments.</li>
 <li>On macOS, Open in a folder in Documents, Desktop or Downloads may make macOS ask whether your
 terminal or TTasks may use that folder; the agent starts once you allow it. When Open said the
@@ -424,7 +424,7 @@ conversation, as it keeps any session.</li>
 <ul>
 <li>Where the system gives a run no process group, a program the agent started may outlive Stop.</li>
 <li>A crash during a run keeps its answer as of the agent&#39;s last finished message.</li>
-<li>A run from <code>ttasks run</code> without <code>--access</code> has full access and the app&#39;s own options; on an
+<li>A run from <code><span>ttasks</span> <span>run</span></code> without <code>--access</code> has full access and the app&#39;s own options; on an
 agent&#39;s routine it has the routine&#39;s.</li>
 <li>A read-only or edits-only run still uses the other MCP servers of your own setup as that setup
 allows; one of them that writes can change a file.</li>
@@ -503,7 +503,7 @@ that a task names by its path opens in its own program.</li>
 <li>On a layout that types a character on Ctrl+Alt+B or Ctrl+Alt+E (US-International types é on
 Ctrl+Alt+E), that key shows or maximises the panel only outside a text field: in one, it types.
 The panel&#39;s buttons work everywhere.</li>
-<li>After <code>ttasks open --no-sandbox</code>, until <code>ttasks open --sandbox</code>, a fault in the page could reach
+<li>After <code><span>ttasks</span> <span>open</span> <span>--no-sandbox</span></code>, until <code><span>ttasks</span> <span>open</span> <span>--sandbox</span></code>, a fault in the page could reach
 your files.</li>
 <li>On a computer that several people sign in to, another person could serve a page at TTasks&#39;s
 address while TTasks is stopped.</li>
@@ -569,14 +569,14 @@ entry, never a command.</li>
 changed.</li>
 <li>An update tries the new version on each space open for changes first: when one does not pass,
 nothing changes. A failed update returns to the version before, one that was cut off is finished
-or undone by the next, and <code>ttasks update --rollback</code> always goes back.</li>
+or undone by the next, and <code><span>ttasks</span> <span>update</span> <span>--rollback</span></code> always goes back.</li>
 <li>Every update ends by checking how each space opened. When one is not usable, it names it and how
 to go back, and exits with code 8; it never rolls back by itself.</li>
 <li>An update or an install never ends a background run or restarts the service unasked.</li>
 <li>Updating leaves your spaces and settings alone, though a new version may upgrade a space. Old
 versions are deleted, but never the one <code>--rollback</code> goes back to, one still running, or one
 holding a file TTasks did not put there.</li>
-<li><code>ttasks uninstall</code> names what it removes before it changes anything, and removes only what the
+<li><code><span>ttasks</span> <span>uninstall</span></code> names what it removes before it changes anything, and removes only what the
 installer placed: your data, your backups, your files and entries you changed in an agent app
 stay. On Windows it ends only TTasks&#39;s own programs, once your work is saved. On macOS it removes
 the app in <code>~/Applications</code> only while it is exactly the one the install put there, and from
@@ -595,10 +595,10 @@ installer.</li>
 <li>TTasks&#39;s Mac app is not signed by an Apple developer or notarised: what the one-line install
 puts there opens, but macOS refuses a copy downloaded in a browser or received by AirDrop.</li>
 <li>On macOS, an app you changed or put at <code>~/Applications/TTasks.app</code> yourself is left as it is,
-and <code>ttasks open</code> opens the app in TTasks&#39;s program folder instead. One TTasks put there that
+and <code><span>ttasks</span> <span>open</span></code> opens the app in TTasks&#39;s program folder instead. One TTasks put there that
 you changed by hand still opens until the next update.</li>
 <li>On a Windows account whose programs always run as administrator (User Account Control off, or the
-built-in Administrator), the service refuses to run and <code>ttasks uninstall</code> stops at its service
+built-in Administrator), the service refuses to run and <code><span>ttasks</span> <span>uninstall</span></code> stops at its service
 step: TTasks neither runs nor uninstalls there.</li>
 <li>Codex and Claude Desktop take no lock TTasks can wait for: a save they make in the instant agent
 setup puts their file in place is lost.</li>
@@ -627,8 +627,8 @@ reads.</li>
       <p>
         TTasks is source-available under the Sustainable Use License 1.0: use it and change it for
         your own work, but do not sell it or offer it as a paid service.
-        <a href="https://github.com/tumbletoad/tasks/blob/main/LICENSE">The licence</a> ·
-        <a href="https://github.com/tumbletoad/tasks">The source</a>
+        <span class="links"><a href="https://github.com/tumbletoad/tasks/blob/main/LICENSE">The licence</a> ·
+        <a href="https://github.com/tumbletoad/tasks">The source</a></span>
       </p>
     </footer>
   </body>
