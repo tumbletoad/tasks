@@ -548,7 +548,6 @@ function Frame({ space }: { readonly space: string }) {
   );
 }
 
-/** The page's build is no longer the service's: what brings it in line, as About says it too. */
 /** How long a restart for an update may keep the service away before the page calls it not running. */
 const RESTART_MS = 120_000;
 
@@ -596,6 +595,7 @@ function OfflineBar() {
   );
 }
 
+/** The page's build is no longer the service's: what brings it in line, as About says it too. */
 function StaleBar() {
   const way = staleWay(useT());
   return (

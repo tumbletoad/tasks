@@ -153,7 +153,7 @@ test.describe("[A2.3.12.6.update.page-e2e] Settings > About's updates and the si
         await world.restart(async () => {
           const bar = page.locator('[data-part="restarting"]');
           await expect(bar).toHaveText(
-            "TTasks restarts for its update. This page reconnects on its own.",
+            "TTasks is restarting for its update. This page reconnects on its own.",
             { timeout: SLOW_MS },
           );
           await expect(bar).not.toHaveAttribute("data-tone", "late");
