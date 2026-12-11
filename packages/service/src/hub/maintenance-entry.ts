@@ -107,5 +107,10 @@ try {
 } catch (error) {
   // Only the code crosses: the message can name a path.
   const code = (error as { code?: unknown } | null)?.code;
-  reply({ ok: false, ...(typeof code === "string" ? { code } : {}) });
+  const causeCode = (error as { causeCode?: unknown } | null)?.causeCode;
+  reply({
+    ok: false,
+    ...(typeof code === "string" ? { code } : {}),
+    ...(typeof causeCode === "string" ? { causeCode } : {}),
+  });
 }

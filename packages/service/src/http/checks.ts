@@ -72,6 +72,8 @@ const SPACE_ACTIONS: readonly string[] = [
   "claim",
   "again",
   "recover",
+  "restore_offer",
+  "restore",
   "close",
   "tutorial",
 ];

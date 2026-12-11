@@ -1001,6 +1001,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
             spaceManager().backedUp(entry, at, lost);
           },
           incarnationOf: (entry: number) => spaceManager().incarnationOf(entry),
+          checkDamaged: (entry: number) => spaceManager().checkDamaged(entry),
           shown: (path: string) => spaceManager().shown(path),
         },
       },
@@ -1294,6 +1295,8 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
           claim: (input) => pageSpaces.claim(input, "ui"),
           again: (input) => pageSpaces.again(input, "ui"),
           recover: (input) => pageSpaces.recover(input, "ui"),
+          restoreOffer: (input) => pageSpaces.restoreOffer(input, "ui"),
+          restore: (input) => pageSpaces.restore(input, "ui"),
           close: (input) => pageSpaces.close(input, "ui"),
           tutorial: (input) => pageSpaces.tutorial(input, "ui"),
         },

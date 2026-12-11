@@ -51,6 +51,7 @@ async function run(job: AdminJob): Promise<AdminResult> {
       const record = await provenBackup(checked, job.folder, {
         kind: "manual",
         backupDir: job.backupDir,
+        ...(job.rebuild === true ? { rebuild: true } : {}),
       });
       const { sidecar } = record;
       return {
@@ -65,6 +66,7 @@ async function run(job: AdminJob): Promise<AdminResult> {
           compressed_size: sidecar.compressed_size,
         },
         ...(record.searchIndexRemade === true ? { searchIndexDamaged: true as const } : {}),
+        ...(record.rebuilt === true ? { rebuilt: true as const } : {}),
         ...missingNames(record.lostFiles ?? []),
       };
     }
@@ -148,10 +150,12 @@ try {
   const code = (error as { code?: unknown } | null)?.code;
   const backup = error instanceof StorageError ? error.backup : undefined;
   const limit = error instanceof StorageError ? error.limit : undefined;
+  const causeCode = error instanceof StorageError ? error.causeCode : undefined;
   reply({
     ok: false,
     ...(typeof code === "string" ? { code } : {}),
     ...(backup === undefined ? {} : { backup }),
     ...(limit === undefined ? {} : { limit }),
+    ...(causeCode === undefined ? {} : { causeCode }),
   });
 }

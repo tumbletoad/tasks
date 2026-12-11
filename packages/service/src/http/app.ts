@@ -22,6 +22,7 @@
 //   POST /api/v1/space/refresh  Settings: the readable files refreshed (`ttasks view rebuild`)
 //   POST /api/v1/space/again    Try again, or Try the upgrade again, of a space not open
 //   POST /api/v1/space/recover  Recover a space a crash left with an unfinished change
+//   POST /api/v1/space/restore_offer, /restore  A damaged space: the backup Restore takes, then it
 //   POST /api/v1/space/close    Close a space (`ttasks space close`): its folder stays as it is
 //   POST /api/v1/machine/pref    Settings: set or reset a machine preference of the page's
 //   POST /api/v1/machine/terminal  Settings: Open's terminal, and with `app` the choice of one
@@ -209,6 +210,9 @@ export interface UiSpaces {
   readonly again: UiVerb;
   /** Recover: `space/recover` of the folder the page shows. */
   readonly recover: UiVerb;
+  /** Restore of a damaged space: the backup it would take, then that backup in place. */
+  readonly restoreOffer: UiVerb;
+  readonly restore: UiVerb;
   /** Close: `space/close` of the copy the page shows. */
   readonly close: UiVerb;
   /** The tutorial: its space opened, or made and filled. */
@@ -1121,6 +1125,8 @@ export class HttpApp {
         action === "claim" ||
         action === "again" ||
         action === "recover" ||
+        action === "restore_offer" ||
+        action === "restore" ||
         action === "close" ||
         action === "tutorial"
       ) {
@@ -1132,9 +1138,10 @@ export class HttpApp {
             data: { reason: "ui_unavailable", retryable: false },
           });
         }
-        const result = await verbs[action](input);
-        // A space opened, claimed, recovered or closed: tabs of it look again.
-        if (["create", "open", "claim", "again", "recover", "close", "tutorial"].includes(action)) {
+        const result = await verbs[action === "restore_offer" ? "restoreOffer" : action](input);
+        // A space opened, claimed, recovered, restored or closed: tabs of it look again.
+        const changes = ["create", "open", "claim", "again", "recover", "restore", "close"];
+        if (changes.includes(action) || action === "tutorial") {
           this.feed.poke();
         }
         this.#json(res, port, 200, { result });

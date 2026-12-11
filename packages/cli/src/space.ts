@@ -14,6 +14,7 @@
 //   ttasks space restore <backup> --in-place [<space>]
 //                                                    <backup> is a backup or an export bundle
 //   ttasks space restore latest [<space>] --to <folder>
+//   ttasks space restore latest --in-place [<space>]
 //   ttasks space rescue [<space>]                     the readable rows into exchange/rescued
 //   ttasks space claim [<space>]
 //   ttasks space recover [<space>]
@@ -69,6 +70,9 @@ export const SPACE_HELP = `Usage: ${CLI_NAME} space <command> [arguments] [--jso
       or --space must be of that space
   restore latest [<space>] --to <folder>
       Restore the space's newest backup that verifies
+  restore latest --in-place [<space>]
+      Replace the space with its newest backup that restores, keeping the old
+      folder. A damaged space first gets a new backup of all it still holds
   restore <backup> --in-place [<space>]
       Replace the space with the backup, keeping the old folder. Name the space
       when several are open: this one does not take the default
@@ -255,29 +259,18 @@ const absolute = (io: Io, path: string): string =>
 const defaultFolder = (io: Io, name: string): string =>
   defaultSpaceFolder(resolveLayout(hostFacts(io.env, io.platform)), name);
 
-/** The two actions for a database that failed its check, as the person runs them. */
-const CHECK_FAILED_WAY = [
-  "Restore the newest backup that verifies into a new local folder, or keep the rows that can still be read:",
-  `  ${CLI_NAME} space restore latest <folder> --to <new folder>`,
-  `  ${CLI_NAME} space rescue <folder>`,
-  "<new folder> must not exist yet. The rescue writes a file into <folder>/exchange/rescued. The old folder keeps all its files.",
-];
-
 const EXCLUDED = `If this folder is excluded from sync, open it for writing: ${CLI_NAME} space open <folder> --excluded`;
 
 /**
  * The ways out of a space that is read-only for its folder, as the person
  * runs them: confirm a synced folder is excluded from sync, or restore a backup into a new local
- * folder and claim the copy, which leaves the old folder where it is. A database that failed its
- * check gets its two actions instead, and never a new backup of it: restore the newest backup
- * that verifies into a new folder, or rescue the rows that can still be read. A space in a synced
- * folder that waits for its upgrade makes no backup, so the confirmation is its one way out.
+ * folder and claim the copy, which leaves the old folder where it is. A space in a synced folder
+ * that waits for its upgrade makes no backup, so the confirmation is its one way out. A damaged
+ * space's way out is in the service's own words.
  */
 export function wayOut(row: Pick<SpaceRow, "state" | "reason"> & Partial<SpaceRow>): string[] {
   if (row.state === "unavailable" && row.reason === "synced_folder") return [EXCLUDED];
   if (row.state !== "read_only") return [];
-  // The two actions for a failed check: never a new backup of the damaged database.
-  if (row.reason === "check_failed") return CHECK_FAILED_WAY;
   if (row.reason !== "synced_folder" && row.reason !== "network_filesystem") return [];
   const backup = [
     "To move the space, restore a backup into a new local folder and claim the copy:",
@@ -595,6 +588,11 @@ export async function spaceCommand(
             io.stdout(
               `Backed up to ${String(backup["name"])} (seq ${String(backup["seq"])})${typeof backup["folder"] === "string" ? ` in ${shownFolder(io)(backup["folder"])}` : ""}\n`,
             );
+            if (result["rebuilt"] === true) {
+              io.stdout(
+                "The space's database file is damaged: this backup holds every row it still has, with its indexes made again.\n",
+              );
+            }
             printMissing(io, result["missing"], "The backup leaves out");
           } else if (sub === "recover" && result["recovered"] === false) {
             const row = result["space"] as SpaceRow;
@@ -749,6 +747,23 @@ export async function spaceCommand(
           ...(o.set.has("--without-missing-files") ? { without_missing_files: true } : {}),
         });
         out(result, () => {
+          // In place: the backup it came from, and whether everything came with it.
+          if (typeof result["whole"] === "boolean") {
+            printSpace(io, result["space"] as SpaceRow, "Restored ");
+            const backup = str(result["backup"]);
+            io.stdout(
+              result["whole"]
+                ? `  From a new backup of everything its database still held (${backup}): nothing was lost.\n`
+                : `  From the backup of ${local(str(result["made_at"]))} (${backup}). Changes made after it are not in it.\n`,
+            );
+            const skipped = (result["skipped"] ?? []) as string[];
+            if (skipped.length > 0) {
+              io.stdout(`  Newer backups that do not restore, kept: ${skipped.join(", ")}\n`);
+            }
+            printMissing(io, result["missing"], "Restored without");
+            printNotRemembered(io, result);
+            return;
+          }
           if (typeof result["backup"] === "string") {
             const history = result["history"] as History | undefined;
             const others = (result["other_histories"] ?? []) as History[];

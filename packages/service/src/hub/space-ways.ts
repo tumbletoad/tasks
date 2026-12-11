@@ -1,7 +1,7 @@
 // What a person reads for a space that is not open for writing: what happened, in a few words,
 // and the way out. One cause, two endings: the command line's names the command, the page's names
 // the button beside it (`pageWayOf`) when there is one. A state whose open wrote its own message (a
-// synced or network folder, a failed check or migration) keeps that one. `<folder>` stands for the
+// synced or network folder, a failed migration) keeps that one. `<folder>` stands for the
 // space's folder, which `ttasks space list` shows beside it and the page puts in its place: the
 // message names no path, so it can go where paths do not.
 import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
@@ -10,6 +10,28 @@ import { OLDER_FORMAT } from "./space-errors.ts";
 
 const AGAIN = `${CLI_NAME} space open <folder>`;
 const LATEST = `${CLI_NAME} space restore latest <folder> --to <new folder>`;
+const RESCUE = `${CLI_NAME} space rescue <folder>`;
+
+const DAMAGED =
+  "This space's database file is damaged, so nothing more is written into it. Its existing " +
+  "backups are kept.";
+
+/**
+ * The way out of a damaged space whose folder may not be written (a synced folder not confirmed,
+ * a network drive): a restore into a folder of this computer.
+ */
+export const DAMAGED_ELSEWHERE =
+  `${DAMAGED} Its folder is not one a new database is written into, so bring it back into a ` +
+  `folder on this computer: ${LATEST}. Changes made after that backup are not in it: to write ` +
+  `out what can still be read of them, run ${RESCUE} first.`;
+
+/**
+ * What a write to a damaged space is refused with: one short line, for an agent and the phone. The
+ * computer's own places say the whole way back.
+ */
+export const DAMAGED_REFUSAL =
+  "This space's database file is damaged, so nothing more is saved in it. It is restored on " +
+  `the computer that holds it: ${CLI_NAME} space list says how.`;
 
 /** Who reads the words: the command line, or the page, which has a button for some states. */
 export type Reader = "cli" | "page";
@@ -24,6 +46,15 @@ interface Way {
 }
 
 const WAYS: Partial<Record<SpaceReason, Way>> = {
+  damaged: {
+    cause: DAMAGED,
+    command:
+      `Bring it back with: ${CLI_NAME} space restore latest --in-place <folder>. It first tries ` +
+      "a new backup of all the file still holds, else takes the newest backup that restores, " +
+      "and keeps the damaged folder beside the space. Changes made after an older backup are " +
+      `not in it: to write out what can still be read of them, run ${RESCUE} first.`,
+    page: "Restore brings it back, and says first what it takes.",
+  },
   needs_recovery: {
     cause: "A crash left an unfinished change beside this space's database, so it was not opened.",
     command: `Recover it with: ${CLI_NAME} space recover <folder>. The folder as it was is kept beside it.`,
@@ -109,12 +140,14 @@ export function wayOutOf(
 
 /**
  * The button the page offers for a space that is not open, where one press gets it out: Try again
- * (`space/open` of its folder), Try the upgrade again (the same with the retry) or Recover
- * (`space/recover`). The page route takes it only while the space is still in that state.
+ * (`space/open` of its folder), Try the upgrade again (the same with the retry), Recover
+ * (`space/recover`) or Restore (a damaged space's newest backup in its place, asked first). The
+ * page route takes it only while the space is still in that state.
  */
-export type PageWay = "again" | "upgrade" | "recover";
+export type PageWay = "again" | "upgrade" | "recover" | "restore";
 
 export function pageWayOf(state: string, reason: string | undefined): PageWay | undefined {
+  if (reason === "damaged" && (state === "read_only" || state === "unavailable")) return "restore";
   if (state === "unavailable") {
     if (reason === "missing" || reason === "locked_elsewhere" || reason === "open_failed") {
       return "again";

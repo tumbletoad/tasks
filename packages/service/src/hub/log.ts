@@ -121,8 +121,8 @@ export const SPACE_REASONS = [
   "other_space",
   /** In a synced folder the person has not confirmed is excluded from sync. */
   "synced_folder",
-  /** A sync signal was found and PRAGMA quick_check failed: never written. */
-  "check_failed",
+  /** The space's database failed its check: served by its reader, never written. */
+  "damaged",
   /** Another folder on this machine serves the same space: one copy is served at a time. */
   "other_copy_open",
 ] as const;
@@ -399,6 +399,13 @@ export const EVENTS = {
   },
   // The search index failed its check (at a writer's open, or in a backup's copy): made again
   // from the tasks, or still damaged.
+  // A check of a space's live database answered something other than ok: when it ran (at the
+  // open, or after an error in use or in a backup that named damage). Read-only from then on.
+  "space.damaged": {
+    lvl: "error",
+    c: "space",
+    fields: { entry: "int", space: "space", check: ["quick_check", "integrity_check"] },
+  },
   "space.search_index": {
     lvl: "warn",
     c: "space",

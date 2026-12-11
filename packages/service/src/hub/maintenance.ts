@@ -62,7 +62,7 @@ export interface MaintenanceReport {
 
 export type MaintenanceReply =
   | { readonly ok: true; readonly report: MaintenanceReport }
-  | { readonly ok: false; readonly code?: string };
+  | { readonly ok: false; readonly code?: string; readonly causeCode?: string };
 
 /** A failed run: only its code, which the log takes from a closed list. */
 export class MaintenanceFailed extends Error {
@@ -70,10 +70,13 @@ export class MaintenanceFailed extends Error {
   readonly code: string | undefined;
   /** The runner was stopped (the service drains): not a failure of the space. */
   readonly stopped: boolean;
-  constructor(code: string | undefined, stopped = false) {
+  /** What a BACKUP_FAILED wraps: STORAGE_CORRUPT has the live database checked. */
+  readonly causeCode: string | undefined;
+  constructor(code: string | undefined, stopped = false, causeCode?: string) {
     super("The space's maintenance failed");
     this.code = code;
     this.stopped = stopped;
+    this.causeCode = causeCode;
   }
 }
 
@@ -104,7 +107,7 @@ export class Maintenance {
       worker.once("message", (reply: MaintenanceReply) => {
         settle();
         if (reply.ok) resolve(reply.report);
-        else reject(new MaintenanceFailed(reply.code));
+        else reject(new MaintenanceFailed(reply.code, false, reply.causeCode));
         void worker.terminate();
       });
       worker.once("error", () => {
