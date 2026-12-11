@@ -188,7 +188,9 @@ async function main(
       checkRehearsalFiles(resolve(values.dist ?? ""), values.version ?? "");
       const { checkFeed } = await import("./feed.ts");
       checkFeed(resolve(values.dist ?? ""), values.version ?? "");
-      log("check-files: exactly the files a release holds, and an update feed that names its version");
+      log(
+        "check-files: exactly the files a release holds, and an update feed that names its version",
+      );
       return 0;
     }
     case "plan": {

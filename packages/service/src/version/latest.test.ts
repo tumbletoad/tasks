@@ -135,10 +135,22 @@ describe("[A2.3.12.6.update.latest] ttasks update finds the newest release by it
         { "/updates/latest.json": { to: "/elsewhere" }, "/elsewhere": { status: 404 } },
         "Could not check for updates (HTTP 404).",
       ],
-      [feed("<!doctype html><title>TTasks</title>"), "Could not check for updates: the answer was not an update feed."],
-      [feed('{"tag_name":"v0.4.0"}'), "Could not check for updates: the answer was not an update feed."],
-      [feed('{"version":"../0.4.0"}'), "Could not check for updates: the answer was not an update feed."],
-      [feed('{"version":"latest"}'), "Could not check for updates: the answer was not an update feed."],
+      [
+        feed("<!doctype html><title>TTasks</title>"),
+        "Could not check for updates: the answer was not an update feed.",
+      ],
+      [
+        feed('{"tag_name":"v0.4.0"}'),
+        "Could not check for updates: the answer was not an update feed.",
+      ],
+      [
+        feed('{"version":"../0.4.0"}'),
+        "Could not check for updates: the answer was not an update feed.",
+      ],
+      [
+        feed('{"version":"latest"}'),
+        "Could not check for updates: the answer was not an update feed.",
+      ],
     ];
     for (const [answers, words] of cases) {
       const served = await serve(answers);

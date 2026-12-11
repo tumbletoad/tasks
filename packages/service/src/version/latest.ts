@@ -121,7 +121,8 @@ export async function downloadRelease(
     rmSync(part, { force: true });
     // A slow line may take a while for the archive; the bound is for a request that hangs.
     const answer = await request(`${origin}${downloadPath(version, name)}`, 30 * 60_000);
-    if (answer === "timeout") throw new LatestError(`${name} could not be downloaded: it timed out.`);
+    if (answer === "timeout")
+      throw new LatestError(`${name} could not be downloaded: it timed out.`);
     if (answer === "none") {
       throw new LatestError(`${name} could not be downloaded: nothing answered.`);
     }

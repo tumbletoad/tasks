@@ -162,8 +162,7 @@ async function runUpdate(
     const newer = latest.newer;
     if (parsed.verb === "check" || (newer === undefined && !latest.interrupted)) {
       if (globals.json) {
-        const found =
-          newer === undefined ? null : { version: newer.version, page: newer.page };
+        const found = newer === undefined ? null : { version: newer.version, page: newer.page };
         io.stdout(
           `${JSON.stringify({ ok: true, installed: latest.installed, newer: found, interrupted: latest.interrupted })}\n`,
         );

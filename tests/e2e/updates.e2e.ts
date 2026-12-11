@@ -140,11 +140,7 @@ test.describe("[A2.3.12.6.update.page-e2e] Settings > About's updates and the si
     world,
   }) => {
     const answers: [name: string, status: Record<string, unknown>, words: RegExp][] = [
-      [
-        "current",
-        { ...NEWER, newer: null },
-        /No newer version is out\. Looked on .+\./u,
-      ],
+      ["current", { ...NEWER, newer: null }, /No newer version is out\. Looked on .+\./u],
       ["available", NEWER, /Looked for a newer version on .+: TTasks 0\.4\.0 is available\./u],
       [
         "failed",

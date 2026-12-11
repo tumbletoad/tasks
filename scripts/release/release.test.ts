@@ -113,8 +113,7 @@ afterAll(() => {
 });
 /** An answer of TTasks's own origin in a test: a redirect, or a status with bytes. */
 type DomainAnswer =
-  | { readonly to: string }
-  | { readonly status: number; readonly body?: Buffer | undefined };
+  { readonly to: string } | { readonly status: number; readonly body?: Buffer | undefined };
 
 /** TTasks's own origin served on this machine, answering each path as `answer` says. */
 async function domain(answer: (path: string) => DomainAnswer): Promise<string> {
@@ -145,7 +144,6 @@ const rules =
     const to = new Map(routes(repo, version)).get(path);
     return to === undefined || except.includes(path) ? { status: 404 } : { to };
   };
-
 
 /**
  * A release archive whose updater trusts `trusts` (key lines written in its lib/, as a build
@@ -1118,7 +1116,9 @@ describe("[A2.3.12.8.build.release-tag] a version tag starts a release only when
       `v0.2.0 is not published: not every one of TTasks's own addresses leads to it.\n${missing}${feedRoute[0]}: expected a redirect to ${feedRoute[1]}, came HTTP 404.`,
     );
     const elsewhere = await domain((path) =>
-      path === sumsRoute[0] ? { to: "https://github.com/o/old/releases/download/v0.2.0/SHA256SUMS" } : rules("o/r", "0.2.0")(path),
+      path === sumsRoute[0]
+        ? { to: "https://github.com/o/old/releases/download/v0.2.0/SHA256SUMS" }
+        : rules("o/r", "0.2.0")(path),
     );
     await expect(publish(unrouted.gh, elsewhere)).rejects.toThrow(
       `${elsewhere}${sumsRoute[0]}: expected a redirect to ${sumsRoute[1]}, came a redirect to https://github.com/o/old/releases/download/v0.2.0/SHA256SUMS.`,
@@ -1134,22 +1134,24 @@ describe("[A2.3.12.8.build.release-tag] a version tag starts a release only when
       "install.ps1": Buffer.from("bootstrap ps1"),
     };
     const names = Object.keys(files);
-    const gh = (latest: string): Gh => (args) => {
-      const path = args.find((arg) => arg.startsWith("repos/")) ?? "";
-      if (path === "repos/o/r/releases/latest") return Buffer.from(`${latest}\n`);
-      if (path === "repos/o/r/releases") {
-        return Buffer.from(
-          JSON.stringify({
-            id: 9,
-            draft: false,
-            assets: names.map((name, id) => ({ id, name })),
-          }),
-        );
-      }
-      const asset = /\/releases\/assets\/(\d+)$/.exec(path)?.[1];
-      if (asset !== undefined) return files[names[Number(asset)] ?? ""] ?? Buffer.alloc(0);
-      throw new Error(`the fake has no answer for ${args.join(" ")}`);
-    };
+    const gh =
+      (latest: string): Gh =>
+      (args) => {
+        const path = args.find((arg) => arg.startsWith("repos/")) ?? "";
+        if (path === "repos/o/r/releases/latest") return Buffer.from(`${latest}\n`);
+        if (path === "repos/o/r/releases") {
+          return Buffer.from(
+            JSON.stringify({
+              id: 9,
+              draft: false,
+              assets: names.map((name, id) => ({ id, name })),
+            }),
+          );
+        }
+        const asset = /\/releases\/assets\/(\d+)$/.exec(path)?.[1];
+        if (asset !== undefined) return files[names[Number(asset)] ?? ""] ?? Buffer.alloc(0);
+        throw new Error(`the fake has no answer for ${args.join(" ")}`);
+      };
     /** The domain serving each address's file, with `over` in place of some. */
     const serving = (over: Record<string, DomainAnswer> = {}) =>
       domain(

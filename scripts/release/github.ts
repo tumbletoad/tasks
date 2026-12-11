@@ -542,10 +542,13 @@ export async function checkDomain(options: {
   const { repo, version, log, gh = runGh, origin = PUBLIC_ORIGIN } = options;
   const tag = releaseTag(version);
   const release = releasesFor(gh, repo, tag).find((found) => !found.draft);
-  if (release === undefined) throw new Refusal(`${tag} is not published: there is nothing to check.`);
+  if (release === undefined)
+    throw new Refusal(`${tag} is not published: there is nothing to check.`);
   let latest: string | undefined;
   try {
-    latest = gh(["api", `repos/${repo}/releases/latest`, "--jq", ".tag_name"]).toString().trim();
+    latest = gh(["api", `repos/${repo}/releases/latest`, "--jq", ".tag_name"])
+      .toString()
+      .trim();
   } catch (error) {
     if (!notFound(error)) throw error;
   }
@@ -572,7 +575,9 @@ export async function checkDomain(options: {
       holds: (came) => {
         const named = readFeed(came.toString("utf8"));
         if (named === version) return undefined;
-        return named === undefined ? "an answer that is not an update feed" : `a feed that names ${named}`;
+        return named === undefined
+          ? "an answer that is not an update feed"
+          : `a feed that names ${named}`;
       },
     });
     for (const kind of ["sh", "ps1"] as const) same(bootstrapFile(kind), bootstrapPath(kind));

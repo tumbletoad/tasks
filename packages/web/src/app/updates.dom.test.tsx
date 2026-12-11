@@ -194,7 +194,9 @@ describe("[A2.3.12.6.update.page] Settings > About's updates", () => {
       attempt: { state: "updated", id: "a1", from: "0.2.0", to: "0.3.0", attention: 0 },
     };
     await render();
-    expect(container.textContent).toContain("Could not check for updates (HTTP 404). Last tried on");
+    expect(container.textContent).toContain(
+      "Could not check for updates (HTTP 404). Last tried on",
+    );
     expect(container.textContent).toContain("Updated to 0.3.0.");
   });
 

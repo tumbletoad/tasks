@@ -1708,7 +1708,9 @@ describe("[A2.3.12.6.update.latest] ttasks update without an archive installs th
   test("with no feed to read, as before a first release, the check could not be made: it never says up to date", async () => {
     const w = await world("latest-none");
     const none = await serveRelease(join(w.dir, "no-release"));
-    const failed = await checkLatest({ facts: w.options.facts }, none).catch((error: unknown) => error);
+    const failed = await checkLatest({ facts: w.options.facts }, none).catch(
+      (error: unknown) => error,
+    );
     expect(failed).toBeInstanceOf(LatestError);
     expect((failed as LatestError).message).toBe("Could not check for updates (HTTP 404).");
     expect(w.said).toEqual([]);
@@ -1842,9 +1844,7 @@ describe("[A2.3.12.6.update.latest] ttasks update without an archive installs th
     // The archive is not the one SHA256SUMS lists.
     writeFileSync(r2.archive, Buffer.concat([readFileSync(r2.archive), Buffer.from("x")]));
     const source = await serveRelease(r2.dist);
-    const failed = await refusal(
-      updateToLatest(w.options, { version: "0.2.0", page: "" }, source),
-    );
+    const failed = await refusal(updateToLatest(w.options, { version: "0.2.0", page: "" }, source));
     expect(failed.exitCode).toBe(5);
     expect(currentOf(w.root, os)).toBe("0.1.0");
     // Nothing changed but the attempt's own record, which says why in the updater's words.
@@ -1864,9 +1864,10 @@ describe("[A2.3.12.6.update.latest] ttasks update without an archive installs th
     const older = await serveRelease(old.dist);
     expect((await checkLatest({ facts: w.options.facts }, older)).newer).toBeUndefined();
     // Looked at again under the lock: nothing older is downloaded or installed.
-    expect(
-      await updateToLatest(w.options, { version: "0.0.9", page: "" }, older),
-    ).toMatchObject({ outcome: "current", version: "0.1.0" });
+    expect(await updateToLatest(w.options, { version: "0.0.9", page: "" }, older)).toMatchObject({
+      outcome: "current",
+      version: "0.1.0",
+    });
     expect(currentOf(w.root, os)).toBe("0.1.0");
     expect(existsSync(join(w.state, "downloads"))).toBe(false);
     // An archive of an older version given to the online path is refused under the lock too.
