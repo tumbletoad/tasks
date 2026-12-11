@@ -98,6 +98,7 @@ export function FolderDialog({
   onClose,
   onChoose,
   onClear,
+  clearLabel,
   owner,
 }: {
   readonly title: string;
@@ -116,6 +117,8 @@ export function FolderDialog({
   readonly owner?: string;
   /** Clears the folder with `base`, where one of its own is set: No folder. As `onChoose`. */
   readonly onClear?: ((base: string | undefined) => Promise<void>) | undefined;
+  /** What clearing is called where it is not No folder. */
+  readonly clearLabel?: string;
 }) {
   const t = useT();
   const { api, live } = useContext(Session);
@@ -218,7 +221,7 @@ export function FolderDialog({
                     write(onClear(base), true);
                   }}
                 >
-                  {t("folder.noFolder")}
+                  {clearLabel ?? t("folder.noFolder")}
                 </Button>
               )}
             </div>

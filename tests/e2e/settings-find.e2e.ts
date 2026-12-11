@@ -219,12 +219,12 @@ test.describe("[A7.3.12.settings.e2e.restore] Restore puts a changed page back, 
     }
   });
 
-  test("agent apps, phones, effort levels and readable files never offer it", async ({
+  test("agent apps, phones, effort levels, readable files and backups never offer it", async ({
     page,
     world,
   }) => {
     await open(page, world, "apps");
-    for (const name of ["Agent apps", "Phones", "Effort levels", "Readable files"]) {
+    for (const name of ["Agent apps", "Phones", "Effort levels", "Readable files", "Backups"]) {
       await settings(page).getByRole("link", { name }).click();
       await expect(where(page)).toHaveText(name);
       await expect(settings(page).locator('[data-part="window-main"]')).not.toBeEmpty();

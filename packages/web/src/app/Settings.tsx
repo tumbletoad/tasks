@@ -29,6 +29,7 @@ import { DEFAULT_THEME } from "../theme/preference.ts";
 import { WindowFrame, WindowOverlay } from "../window/Window.tsx";
 import { About } from "./About.tsx";
 import { AgentApps } from "./AgentApps.tsx";
+import { Backups } from "./Backups.tsx";
 import { EffortLevels } from "./EffortLevels.tsx";
 import { useToast } from "./frame.ts";
 import { RestoreIcon, SectionIcon } from "./Icons.tsx";
@@ -85,6 +86,7 @@ const VIEWS: Readonly<Record<Section, () => ReactNode>> = {
   phones: () => <PhonesHere />,
   levels: () => <EffortLevels />,
   files: () => <FilesHere />,
+  backups: () => <Backups />,
   about: () => <About />,
 };
 
