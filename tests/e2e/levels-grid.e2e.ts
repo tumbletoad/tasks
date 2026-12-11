@@ -111,6 +111,11 @@ test.describe("[A5.3.7.e2e.levels-grid] a space's effort levels changed in Setti
           `They belong to the space ${keyboard.name} and travel with its backups.`,
         );
         await whole(page);
+        // A unit is the page's own field with its chevron in every browser, not the engine's select.
+        await expect(level(page, "XS").locator('[data-part="level-unit"]')).toHaveCSS(
+          "appearance",
+          "none",
+        );
         await shots(page, world, "levels-1440");
 
         // Add: the new level's name has the focus; Enter saves it.
@@ -185,6 +190,13 @@ test.describe("[A5.3.7.e2e.levels-grid] a space's effort levels changed in Setti
         await opened(page, world, mouse, 390);
         await expect(names(page)).toHaveCount(5, { timeout: SLOW_MS });
         await whole(page);
+        // Narrow, where the head is hidden, each level names its fields.
+        for (const name of ["Name", "Typical time", "What belongs here"]) {
+          await expect(level(page, "XS").getByText(name, { exact: true })).toBeVisible();
+        }
+        await expect(
+          section(page).getByText("Name", { exact: true }).filter({ visible: true }),
+        ).toHaveCount(5);
         await shots(page, world, "levels-390");
         const heading = page.getByRole("heading", { name: "Effort levels" });
 
