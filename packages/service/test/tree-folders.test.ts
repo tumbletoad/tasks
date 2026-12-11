@@ -96,7 +96,7 @@ describe("[S2.tree.folders] a task opens in the nearest folder above it on this 
     expect(place("measure")).toEqual({ state: "here" });
     // Open's Copy points to it, and the searches by folder and machine find it.
     expect(await copied("measure")).toContain(join(basename(work), "home"));
-    for (const q of ["has:folder", "on:this-machine", `folder:"${folder("home")}"`]) {
+    for (const q of ["has:folder", "on:this-computer", `folder:"${folder("home")}"`]) {
       expect(await found(q), q).toContain(refs["measure"]);
     }
   });
@@ -146,7 +146,7 @@ describe("[S2.tree.folders] a task opens in the nearest folder above it on this 
     expect(place("essay")).toEqual({ state: "elsewhere", machine: "laptop" });
     expect(await copied("essay")).toContain("laptop");
     expect(await found("on:laptop")).toContain(refs["essay"]);
-    expect(await found("on:this-machine")).not.toContain(refs["essay"]);
+    expect(await found("on:this-computer")).not.toContain(refs["essay"]);
     await manage({ action: "set", project: ids["essays"], folder: folder("essays") });
     expect(await opens("essay")).toEqual({
       path: stored("essays"),

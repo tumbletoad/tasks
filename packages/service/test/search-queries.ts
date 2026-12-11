@@ -64,7 +64,7 @@ const QUERY_FRAGMENTS = [
   "created>-24h",
   "updated>=today",
   "completed<2026-11-01",
-  "on:this-machine",
+  "on:this-computer",
   "on:cwd",
   "on:mira-desktop",
   "id:M-1",
