@@ -6950,7 +6950,8 @@ function hereHint(
 /** The pages a finish says it updated, as given: references, or "nothing reusable". */
 function libraryOf(given: unknown): readonly string[] | typeof NOTHING_REUSABLE | undefined {
   if (given === NOTHING_REUSABLE) return NOTHING_REUSABLE;
-  return Array.isArray(given) ? [...new Set(given as string[])] : undefined;
+  if (!Array.isArray(given)) return undefined;
+  return given[0] === NOTHING_REUSABLE ? NOTHING_REUSABLE : [...new Set(given as string[])];
 }
 
 /**
@@ -6975,7 +6976,8 @@ async function checkLibrary(call: Call): Promise<string[]> {
   if (library === undefined) {
     return call.principal.audience === "agent" ? [NO_LIBRARY] : [];
   }
-  if (!Array.isArray(library)) return [];
+  const given = libraryOf(library);
+  if (given === undefined || given === NOTHING_REUSABLE) return [];
   const reader = readerOf(call.space);
   for (const [i, ref] of (library as string[]).entries()) {
     const { row } = await readPageRow(reader, ref);

@@ -267,8 +267,14 @@ export const CompactPage = z.strictObject({
 
 /** What `complete_task` takes in place of learnings: the pages updated, or that there were none. */
 export const NOTHING_REUSABLE = "nothing reusable";
+// "nothing reusable" in the list means the same as alone: most agents send it so.
+const LibraryItem = z
+  .string()
+  .max(20)
+  .regex(new RegExp(`^(?:${patterns.taskRef.source.slice(1, -1)}|${NOTHING_REUSABLE})$`, "u"))
+  .describe("Page reference, such as M-180");
 export const FinishLibrary = z
-  .union([z.array(PageRef).min(1).max(10), z.literal(NOTHING_REUSABLE)])
+  .union([z.array(LibraryItem).min(1).max(10), z.literal(NOTHING_REUSABLE)])
   .describe(`The pages you updated, or "${NOTHING_REUSABLE}"`);
 
 /** A page that matched a search in scope `library`. */

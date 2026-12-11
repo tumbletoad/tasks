@@ -464,7 +464,7 @@
                 "items": {
                   "description": "Page reference, such as M-180",
                   "maxLength": 20,
-                  "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
+                  "pattern": "^(?:[A-Z]{1,6}-[1-9][0-9]{0,9}|nothing reusable)$",
                   "type": "string"
                 },
                 "maxItems": 10,
