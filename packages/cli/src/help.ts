@@ -390,14 +390,16 @@ export function verbHelp(verb: VerbSpec): string {
     ...(verb.keyValue === undefined ? [] : ["[key=value ...]"]),
     "[options]",
   ].join(" ");
+  // What an argument takes, with the values it is one of when the contract names them.
+  const said = (a: { readonly help: string; readonly values?: readonly unknown[] }) =>
+    a.values === undefined ? a.help : `${a.help} (${a.values.map(String).join(", ")})`;
   const rows: [string, string][] = [];
-  for (const p of verb.positionals) rows.push([`<${p.name}>`, p.help]);
-  for (const k of verb.keyValue?.keys ?? []) rows.push([`${k.key}=`, k.help]);
+  for (const p of verb.positionals) rows.push([`<${p.name}>`, said(p)]);
+  for (const k of verb.keyValue?.keys ?? []) rows.push([`${k.key}=`, said(k)]);
   for (const f of verb.flags) {
-    const values = f.values === undefined ? "" : ` (${f.values.map(String).join(", ")})`;
     rows.push([
       `${f.short === undefined ? "" : `${f.short}, `}${withValue(f)}${f.repeat ? " (repeatable)" : ""}`,
-      `${f.help}${values}${f.required ? " (required)" : ""}`,
+      `${said(f)}${f.required ? " (required)" : ""}`,
     ]);
   }
   // `ttasks brief --copy` is the CLI's own: the OS's clipboard tool, else the text printed.
@@ -428,8 +430,11 @@ export function verbHelp(verb: VerbSpec): string {
       "Undo your newest change also when a script changed something after it, without asking",
     ]);
   }
+  // A field no argument can carry, such as set's description, goes only in the input.
+  const only =
+    verb.inputOnly.length === 0 ? "" : `; the one way to give ${verb.inputOnly.join(", ")}`;
   rows.push(
-    ["--input <file or ->", "The whole input as JSON"],
+    ["--input <file or ->", `The whole input as JSON${only}`],
     ["--json", "Print the result as JSON"],
   );
   const lines = [`Usage: ${usage}`, "", verb.summary, "", ...table(rows)];
