@@ -216,7 +216,7 @@ describe("[A2.cli.uninstall.message] what an uninstall says before and after", (
     };
     const plan = uninstallPlanMessage(facts, [], PLAIN_STYLE);
     expect(plan).toContain(`the TTasks app, in ${app}\n`);
-    expect(plan).toContain("the PATH line it added to ~/.zprofile\n");
+    expect(plan).toContain("the PATH line it added, in ~/.zprofile\n");
     const done = uninstalledMessage(
       facts,
       {
@@ -228,7 +228,7 @@ describe("[A2.cli.uninstall.message] what an uninstall says before and after", (
       PLAIN_STYLE,
     );
     expect(done).toContain(`the TTasks app, in ${app}\n`);
-    expect(done).toContain("the PATH line it added to ~/.zprofile\n");
+    expect(done).toContain("the PATH line it added, in ~/.zprofile\n");
 
     const foreign = { ...facts, mac: { app, own: false, present: true, pathLine: false } };
     const kept = uninstallPlanMessage(foreign, [], PLAIN_STYLE);

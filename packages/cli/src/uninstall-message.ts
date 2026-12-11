@@ -168,11 +168,15 @@ const macLines = (
   style: TerminalStyle,
 ): string[] => [
   ...(mac !== undefined && app ? [`the ${PRODUCT_NAME} app, in ${style.dim(mac.app)}`] : []),
-  ...(pathLine ? ["the PATH line it added to ~/.zprofile"] : []),
+  ...(pathLine ? [`the PATH line it added, in ${style.dim("~/.zprofile")}`] : []),
 ];
 
 const backupsLines = (facts: UninstallFacts, style: TerminalStyle): string[] =>
   facts.backups === undefined ? [] : [`the backups of your spaces, in ${style.dim(facts.backups)}`];
+
+/** Whether the data folder stays whole: no deletion, or one that is not this install's to make. */
+const keepsData = (facts: UninstallFacts): boolean =>
+  facts.deletion === undefined || !facts.deletion.own;
 
 /** What stays of the person's: the data and the backups, or what a deletion keeps. */
 function keptLines(facts: UninstallFacts, style: TerminalStyle): string[] {
@@ -413,7 +417,10 @@ export function uninstalledMessage(
   ];
   const kept = [
     ...keptLines(facts, style),
-    ...done.kept.map((path) => `${style.dim(path)}, which holds files the install did not place`),
+    ...done.kept
+      // A separate install's root is its data folder: the row above names it already.
+      .filter((path) => !(path === facts.data && keepsData(facts)))
+      .map((path) => `${style.dim(path)}, which holds files the install did not place`),
     ...done.windowsEntries.kept,
     ...done.agents.kept.map((k) => `${k.what}, in ${style.dim(k.file)}: ${k.why}`),
   ];

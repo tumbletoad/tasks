@@ -223,8 +223,15 @@ describe.skipIf(process.platform === "win32")(
       expect(addPathLine(home, bin, { ...zsh, PATH: `/usr/bin:${bin}` })).toBe("on_path");
       expect(existsSync(zprofilePath(home))).toBe(false);
       expect(addPathLine(home, bin, { ...zsh, SHELL: "/bin/bash" })).toBe("not_added");
-      expect(addPathLine(home, bin, zsh)).toBe("added");
+      // Made by the install under its private umask, it is still a profile like the person's own.
+      const umask = process.umask(0o077);
+      try {
+        expect(addPathLine(home, bin, zsh)).toBe("added");
+      } finally {
+        process.umask(umask);
+      }
       expect(readFileSync(zprofilePath(home), "utf8")).toBe(`${PATH_LINE}\n`);
+      expect(statSync(zprofilePath(home)).mode & 0o777).toBe(0o644);
       expect(addPathLine(home, bin, zsh)).toBe("present");
       expect(readFileSync(zprofilePath(home), "utf8")).toBe(`${PATH_LINE}\n`);
 
@@ -253,6 +260,13 @@ describe.skipIf(process.platform === "win32")(
       expect(readFileSync(zprofilePath(home), "utf8")).toBe("eval mine\nexport EDITOR=vi\n");
       expect(statSync(zprofilePath(home)).mode & 0o777).toBe(0o640);
       expect(removePathLine(home)).toBe(false);
+    });
+
+    test("a ~/.zprofile that held only the line stays, empty", () => {
+      const home = scratch();
+      expect(addPathLine(home, bin, zsh)).toBe("added");
+      expect(removePathLine(home)).toBe(true);
+      expect(readFileSync(zprofilePath(home), "utf8")).toBe("");
     });
   },
 );

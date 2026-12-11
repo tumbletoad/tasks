@@ -42,6 +42,11 @@ fail() {
   exit 1
 }
 
+# tell <words>: a step that takes a while, on stderr, ending in an ellipsis.
+tell() {
+  printf '%s \342\200\246\n' "$1" >&2
+}
+
 # fetch <name>: the release file into the private folder, or the install stops.
 fetch() {
   if [ -n "$source_dir" ]; then
@@ -99,6 +104,7 @@ main() {
   trap 'rm -rf -- "$work"' EXIT
   trap 'rm -rf -- "$work"; exit 130' INT TERM HUP
 
+  [ -n "$source_dir" ] || tell "Downloading $PRODUCT_NAME $VERSION"
   fetch "$INSTALLER"
   if command -v sha256sum > /dev/null 2>&1; then
     digest=$(sha256sum < "$work/$INSTALLER")

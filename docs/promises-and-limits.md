@@ -625,6 +625,8 @@ lists only what is built; each section ends with its limits.
 - On macOS, an app you changed or put at `~/Applications/TTasks.app` yourself is left as it is,
   and `ttasks open` opens the app in TTasks's program folder instead. One TTasks put there that
   you changed by hand still opens until the next update.
+- On macOS, `ttasks uninstall` keeps `~/.zprofile`, also when it is left empty because the install
+  made it for its one line.
 - On a Windows account whose programs always run as administrator (User Account Control off, or the
   built-in Administrator), the service refuses to run and `ttasks uninstall` stops at its service
   step: TTasks neither runs nor uninstalls there.

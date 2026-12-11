@@ -675,6 +675,8 @@ puts there opens, but macOS refuses a copy downloaded in a browser or received b
 <li>On macOS, an app you changed or put at <code>~/Applications/TTasks.app</code> yourself is left as it is,
 and <code><span>ttasks</span> <span>open</span></code> opens the app in TTasks&#39;s program folder instead. One TTasks put there that
 you changed by hand still opens until the next update.</li>
+<li>On macOS, <code><span>ttasks</span> <span>uninstall</span></code> keeps <code>~/.zprofile</code>, also when it is left empty because the install
+made it for its one line.</li>
 <li>On a Windows account whose programs always run as administrator (User Account Control off, or the
 built-in Administrator), the service refuses to run and <code><span>ttasks</span> <span>uninstall</span></code> stops at its service
 step: TTasks neither runs nor uninstalls there.</li>

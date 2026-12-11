@@ -289,6 +289,8 @@ export async function runMain(
     home: string;
     cwd?: string;
     tty?: boolean | { stdin: boolean; stdout: boolean; stderr: boolean };
+    /** The terminal's width; by default as wide as the text. */
+    columns?: number;
     env?: Record<string, string>;
     stdin?: string;
     main?: MainOptions;
@@ -313,8 +315,7 @@ export async function runMain(
             stdout: options.tty === true,
             stderr: options.tty === true,
           },
-    // A terminal as wide as the text: how a person's lines wrap is the message tests' to read.
-    columns: Infinity,
+    columns: options.columns ?? Infinity,
     pid: process.pid,
     stdout: (text) => {
       stdout += text;

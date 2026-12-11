@@ -425,6 +425,8 @@ try {
   $target = Join-Path $versions $Version
 
   # ---- 1. A private copy of the release files: what is verified is what gets unpacked ----------
+  # The checks, the unpacking and the self-test take some seconds: the person hears so first.
+  [Console]::Error.WriteLine("Installing $ProductName $Version ...")
   if (-not [System.IO.Directory]::Exists($Source)) { throw (New-VerifyError "the folder $Source does not exist") }
   if (-not [System.IO.Directory]::Exists($versions)) {
     [void][System.IO.Directory]::CreateDirectory($versions)

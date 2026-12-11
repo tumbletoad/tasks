@@ -2,11 +2,12 @@
 // there by itself. It goes into `~/.zprofile`, which a new Terminal window reads, once, and only
 // when that file is absent or an ordinary file: a profile that is a link is someone's own setup,
 // and another shell's profile is left alone. Then the install names the command by its full path.
-// `ttasks uninstall` removes exactly this line.
-import { appendFileSync, lstatSync, readFileSync } from "node:fs";
+// `ttasks uninstall` removes exactly this line and keeps the file, even when it is left empty: the
+// install keeps no record of whether it made the file or the person did.
+import { lstatSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { PRODUCT_NAME } from "@ttasks/brand";
-import { atomicWrite } from "@ttasks/files";
+import { appendPrivate, atomicWrite } from "@ttasks/files";
 
 /** The line, as it is written and as the uninstall finds it. */
 export const PATH_LINE = `export PATH="$HOME/.local/bin:$PATH" # added by ${PRODUCT_NAME}`;
@@ -46,9 +47,8 @@ export function addPathLine(
   }
   if (text.split("\n").includes(PATH_LINE)) return "present";
   try {
-    appendFileSync(file, `${text === "" || text.endsWith("\n") ? "" : "\n"}${PATH_LINE}\n`, {
-      mode: 0o644,
-    });
+    // A profile made here reads like one the person made: theirs, readable by them and others.
+    appendPrivate(file, `${text === "" || text.endsWith("\n") ? "" : "\n"}${PATH_LINE}\n`, 0o644);
   } catch {
     return "not_added";
   }
