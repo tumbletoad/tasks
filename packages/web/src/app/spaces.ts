@@ -8,7 +8,7 @@ import type { Api } from "../api.ts";
 import { SPACE_ID } from "../route.ts";
 
 /** The button that gets a space out of a state that is not open (WayOut.tsx). */
-export type PageWay = "again" | "upgrade" | "recover";
+export type PageWay = "again" | "upgrade" | "recover" | "restore";
 
 export interface SpaceItem {
   readonly id: string;
@@ -63,8 +63,17 @@ export interface SpaceList {
 const REASON = /^[a-z_]{1,40}$/u;
 
 const isWay = (value: unknown): value is PageWay =>
-  value === "again" || value === "upgrade" || value === "recover";
+  value === "again" || value === "upgrade" || value === "recover" || value === "restore";
 const COPY = /^[0-9a-f]{24}$/u;
+
+/**
+ * The space as a command names it: its name, which means the one folder that serves it, quoted when
+ * a shell would split it; its ID when no quoting is safe.
+ */
+export function commandWord(name: string, id: string): string {
+  if (/^[\p{L}\p{N}._-]+$/u.test(name)) return name;
+  return /^[\p{L}\p{N} ._-]+$/u.test(name) ? `"${name}"` : id;
+}
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
@@ -94,24 +103,26 @@ export interface NotOpen {
   readonly message?: string;
 }
 
+/** What to tell the person of `s`, which they cannot open or see now. */
+export const noteOf = (s: SpaceItem | UnopenedSpace): NotOpen => ({
+  why: s.state === "opening" ? "opening" : (s.reason ?? "other"),
+  ...(s.message === undefined ? {} : { message: s.message }),
+  ...(s.id === undefined ? {} : { id: s.id }),
+  ...(s.folder === undefined ? {} : { folder: s.folder }),
+  ...(s.action === undefined ? {} : { action: s.action }),
+});
+
 /** The spaces of `list` that are not open now, named ones first. */
 export function notOpen(list: SpaceList): NotOpen[] {
-  const of = (s: SpaceItem | UnopenedSpace) => ({
-    why: s.state === "opening" ? "opening" : (s.reason ?? "other"),
-    ...(s.message === undefined ? {} : { message: s.message }),
-    ...(s.id === undefined ? {} : { id: s.id }),
-    ...(s.folder === undefined ? {} : { folder: s.folder }),
-    ...(s.action === undefined ? {} : { action: s.action }),
-  });
   return [
     ...list.spaces
       .filter((s) => !isServed(s))
       .map((s) => ({
         ...(s.name === "" ? {} : { name: s.name }),
         ...(s.copy !== undefined && usableHere(s, undefined) ? { usable: s.copy } : {}),
-        ...of(s),
+        ...noteOf(s),
       })),
-    ...list.unopened.filter((s) => !isServed(s)).map(of),
+    ...list.unopened.filter((s) => !isServed(s)).map(noteOf),
   ];
 }
 

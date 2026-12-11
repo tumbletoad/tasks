@@ -20,7 +20,7 @@ import { defaultRefPrefix } from "@ttasks/storage";
 import type { ConnectionClass } from "../local/index.ts";
 import { defaultSpaceFolder, shownPath, type Layout } from "./paths.ts";
 import { spaceVerbs, type SpaceVerbsHost } from "./space-verbs.ts";
-import { pageWayOf, type PageWay } from "./space-ways.ts";
+import type { PageWay } from "./space-ways.ts";
 import { standardSpace } from "./standard-space.ts";
 import type { OpsHost } from "../ops/index.ts";
 import type { DefaultSpace } from "./default-space.ts";
@@ -196,7 +196,7 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
     for (const view of host.spaces.manager.list()) {
       if ((view.id ?? view.registered) !== space) continue;
       if (shownPath(platform, host.userHome, entryFolder(view.entry)) !== folder) continue;
-      const way = pageWayOf(view.state, view.reason);
+      const way = host.spaces.manager.pageWay(view.entry);
       if (way !== undefined && way === action && ways.includes(way)) {
         return { space, entry: view.entry, way };
       }

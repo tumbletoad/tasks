@@ -62,7 +62,6 @@ import { hasControl } from "@ttasks/launch";
 import { WebSocketServer } from "ws";
 import { shownPath } from "../hub/paths.ts";
 import { errorCode, errorType } from "../hub/crash.ts";
-import { pageWayOf } from "../hub/space-ways.ts";
 import { standardSpace } from "../hub/standard-space.ts";
 import { copyOf } from "../ops/copies.ts";
 import { opCall, type OpsHost } from "../ops/index.ts";
@@ -1044,13 +1043,14 @@ export class HttpApp {
           readonly state: string;
           readonly reason?: string;
           readonly pageMessage?: string;
+          readonly pageWay?: string;
           readonly folder?: string;
         }) => {
           const folder =
             s.folder === undefined
               ? undefined
               : shownPath(platform ?? process.platform, home, s.folder);
-          const action = pageWayOf(s.state, s.reason);
+          const action = s.pageWay;
           return {
             ...(s.reason === undefined ? {} : { reason: s.reason }),
             ...(s.pageMessage === undefined

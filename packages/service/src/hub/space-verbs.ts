@@ -110,6 +110,7 @@ export interface SpaceVerbsHost {
     | "backedUp"
     | "incarnationOf"
     | "checkDamaged"
+    | "pageWay"
     | "shown"
   >;
   readonly machine: MachineInfo;

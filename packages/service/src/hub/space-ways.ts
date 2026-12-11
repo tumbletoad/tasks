@@ -146,8 +146,15 @@ export function wayOutOf(
  */
 export type PageWay = "again" | "upgrade" | "recover" | "restore";
 
-export function pageWayOf(state: string, reason: string | undefined): PageWay | undefined {
-  if (reason === "damaged" && (state === "read_only" || state === "unavailable")) return "restore";
+export function pageWayOf(
+  state: string,
+  reason: string | undefined,
+  /** The space's folder takes a new database: false where its own words name a new folder. */
+  inPlace = true,
+): PageWay | undefined {
+  if (reason === "damaged" && (state === "read_only" || state === "unavailable")) {
+    return inPlace ? "restore" : undefined;
+  }
   if (state === "unavailable") {
     if (reason === "missing" || reason === "locked_elsewhere" || reason === "open_failed") {
       return "again";

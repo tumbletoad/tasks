@@ -1002,6 +1002,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
           },
           incarnationOf: (entry: number) => spaceManager().incarnationOf(entry),
           checkDamaged: (entry: number) => spaceManager().checkDamaged(entry),
+          pageWay: (entry: number) => spaceManager().pageWay(entry),
           shown: (path: string) => spaceManager().shown(path),
         },
       },

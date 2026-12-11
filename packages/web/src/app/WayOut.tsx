@@ -1,13 +1,15 @@
 // The one button that gets a space out of a state that is not open, where one press does: Try
-// again, Try the upgrade again or Recover, bound to the space's ID and its folder as the list shows
-// it. While it works it says so; a refusal says why in the service's words. And the service's
-// words with the folders in them marked, wherever the page shows them.
+// again, Try the upgrade again, Recover, or Restore, which asks first (Restore.tsx), bound to the
+// space's ID and its folder as the list shows it. While it works it says so; a refusal says why in
+// the service's words. And the service's words with the folders in them marked, wherever the page
+// shows them.
 import { useState, type ReactNode } from "react";
 import { Button } from "react-aria-components";
-import type { WayOutAnswer } from "../api.ts";
+import type { RestoreOffer, WayOutAnswer } from "../api.ts";
 import { useT } from "../i18n/intl.tsx";
 import { classes } from "./css.ts";
 import { useFailure } from "./failure.ts";
+import { RestoreDialog } from "./Restore.tsx";
 import { useMachineApi } from "./session.tsx";
 import setup from "./Setup.module.css";
 import { listSpaces, type PageWay } from "./spaces.ts";
@@ -24,6 +26,7 @@ export function WayOut({
   primary = false,
   onDone,
   onChanged,
+  onOffered,
 }: {
   readonly space: string;
   /** The folder as the list shows it: the entry the button is for. */
@@ -36,18 +39,35 @@ export function WayOut({
   readonly onDone: (answer: WayOutAnswer) => void;
   /** The space may be in another state than the place shows: it reads the space again. */
   readonly onChanged: () => void;
+  /** Restore's question is asked by the place, where the restore does not take it away. */
+  readonly onOffered?: (offer: RestoreOffer) => void;
 }) {
   const t = useT();
   const api = useMachineApi();
   const failure = useFailure();
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | undefined>();
+  const [offer, setOffer] = useState<RestoreOffer | undefined>();
   const named = name ?? t("wayOut.theSpace");
 
   const press = () => {
     if (working) return;
     setWorking(true);
     setError(undefined);
+    if (action === "restore") {
+      api.restoreOffer(space, folder).then(
+        (offered) => {
+          setWorking(false);
+          if (onOffered === undefined) setOffer(offered);
+          else onOffered(offered);
+        },
+        (failed: unknown) => {
+          setWorking(false);
+          setError(failure(failed, t("wayOut.failed")));
+        },
+      );
+      return;
+    }
     api.wayOut(action, space, folder).then(
       (answer) => {
         if (answer.state === "open" || answer.state === "read_only") {
@@ -97,6 +117,18 @@ export function WayOut({
         <p className={styles.error} role="alert" dir="auto">
           {withFolders(error)}
         </p>
+      )}
+      {offer === undefined ? null : (
+        <RestoreDialog
+          space={space}
+          folder={folder}
+          name={name}
+          offer={offer}
+          onDone={onDone}
+          onClose={() => {
+            setOffer(undefined);
+          }}
+        />
       )}
     </div>
   );

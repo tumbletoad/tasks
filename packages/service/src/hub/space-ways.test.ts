@@ -57,6 +57,8 @@ describe("[A2.3.1.hub.space-way-out] every space that is not open for writing na
     // A damaged space, served or not, has its one way back: the page's Restore, which asks first.
     expect(pageWayOf("read_only", "damaged")).toBe("restore");
     expect(pageWayOf("unavailable", "damaged")).toBe("restore");
+    // Where its folder takes no new database (synced, not confirmed), its words name a new folder.
+    expect(pageWayOf("read_only", "damaged", false)).toBeUndefined();
     expect(wayOutOf("read_only", "damaged")).toContain(
       `${CLI_NAME} space restore latest --in-place <folder>`,
     );

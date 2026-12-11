@@ -147,7 +147,9 @@ import {
   claimable,
   DAMAGED_ELSEWHERE,
   DAMAGED_REFUSAL,
+  pageWayOf,
   wayOutOf,
+  type PageWay,
   type Reader,
 } from "./space-ways.ts";
 import { realSyncHost } from "./sync-host.ts";
@@ -620,6 +622,11 @@ class Hosted {
     return `${this.message}${this.triedAgain ? AFTER_UPDATE : ""}${TRY_NOW[reader]}`;
   }
 
+  /** The page's button for the state: none where its own words name a way the page lacks. */
+  pageWay(): PageWay | undefined {
+    return pageWayOf(this.state, this.reason, this.message === undefined);
+  }
+
   view(): SpaceView {
     const check = this.check;
     const message = this.shown();
@@ -781,6 +788,7 @@ export class SpaceManager {
         // A write to a damaged space is refused in one short line (agents, the phone).
         const message = space.reason === "damaged" ? DAMAGED_REFUSAL : space.shown();
         const pageMessage = space.shown("page");
+        const pageWay = space.pageWay();
         const backup = space.view().backup;
         return {
           id: space.id,
@@ -791,6 +799,7 @@ export class SpaceManager {
           ...(space.reason === undefined ? {} : { reason: space.reason }),
           ...(message === undefined ? {} : { message }),
           ...(pageMessage === undefined ? {} : { pageMessage }),
+          ...(pageWay === undefined ? {} : { pageWay }),
           ...(backup === undefined ? {} : { backup: backup.why }),
           writer: space.state === "open" ? space.writer : undefined,
           reader:
@@ -818,6 +827,11 @@ export class SpaceManager {
    * The incarnation of the copy in the entry's folder, whose backups are its history: as served,
    * else as its space.json names it when that names the entry's space. Undefined when neither says.
    */
+  /** The page's button for the entry's space now (space-ways.ts). */
+  pageWay(entry: number): PageWay | undefined {
+    return this.#space(entry).pageWay();
+  }
+
   incarnationOf(entry: number): Id<"ai"> | undefined {
     const space = this.#space(entry);
     if (space.incarnation !== undefined) return space.incarnation;
