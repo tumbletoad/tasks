@@ -21,7 +21,7 @@ export interface TutorialChapter {
 
 /** A page of the docs (`docs/user/<page>.md`), at a heading when `at` names one. */
 const docLink = (title: string, page: string, at?: string): string =>
-  `[${title}](https://${WEBSITE}/docs/${page}.html${at === undefined ? "" : `#${at}`})`;
+  `[${title}](https://${WEBSITE}/docs/${page}${at === undefined ? "" : `#${at}`})`;
 
 /** The words that start a step done on the page behind its window. */
 const closeFirst = "Close this window with Esc. Then";
