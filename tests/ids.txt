@@ -145,6 +145,7 @@ A2.3.10.5.copies.e2e-recorded
 A2.3.10.5.copies.feed
 A2.3.10.5.copies.feed-settles
 A2.3.10.5.copies.first-load
+A2.3.10.5.copies.flags
 A2.3.10.5.copies.gone
 A2.3.10.5.copies.history
 A2.3.10.5.copies.launch
@@ -260,6 +261,7 @@ A2.3.2.4.hub.spaces
 A2.3.2.data-folder.kept
 A2.3.2.hub.install-id
 A2.3.2.hub.paths
+A2.3.2.hub.shown-paths
 A2.3.3.2.launcher-win.handover
 A2.3.3.2.launcher-win.supervisor
 A2.3.3.2.service-install.no-trace-registry
@@ -467,6 +469,7 @@ A3.5.search.some-words
 A3.5.search.steps
 A3.answers.absent
 A3.answers.as-of
+A3.answers.conflict-words
 A3.answers.delete-base
 A3.answers.earlier-version
 A3.answers.groups
@@ -478,6 +481,7 @@ A3.answers.replay
 A3.answers.replay-meanwhile
 A3.answers.retry-first
 A3.answers.source-date
+A3.answers.tree-cwd
 A3.answers.unknown-field
 A3.answers.what-the-writer-did
 A3.bulk.dates
@@ -489,17 +493,21 @@ A3.bulk.shared-key
 A3.bulk.small
 A3.cli.service-text
 A3.digest.blocked-on
+A3.digest.more
 A3.entry.correct
 A3.note.retract
 A3.note.retract.cli
 A3.note.retract.question
 A3.note.retract.request
+A3.page.on-space
 A3.pages.budget
 A3.pages.contract
 A3.pages.render
 A3.pages.service
 A3.pages.trail
 A3.pages.trail-sections
+A3.routine.clock
+A3.rows.finished
 A3.source.detach
 A3.task.changes
 A3.trash
@@ -1013,10 +1021,13 @@ A7.3.13.web.own-links
 A7.3.14.m6-11.e2e.pack
 A7.3.18.6.accept.parts
 A7.3.18.6.manifest-check
+A7.3.2.brand.ask
 A7.3.2.brand.names
 A7.3.2.brand.sun
 A7.3.2.brand.terminal
 A7.3.2.brand.wordmark
+A7.3.2.brand.wrap
+A7.3.2.cli.laid-out
 A7.3.2.dependency-rules
 A7.3.3.bisect.narrow
 A7.3.3.bisect.replay

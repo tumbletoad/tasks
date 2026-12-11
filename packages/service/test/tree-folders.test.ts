@@ -84,7 +84,7 @@ const manage = async (input: Json) => {
   expect(await w.problems()).toEqual([]);
 };
 
-describe("[S2.tree.folders] a task opens in the nearest folder above it on this machine", () => {
+describe("[S2.tree.folders] a task opens in the nearest folder above it on this computer", () => {
   test("a project at the top takes a folder, and a task four levels down opens in it", async () => {
     expect(await opens("measure")).toBeUndefined();
     await manage({ action: "set", project: ids["home"], folder: folder("home") });
@@ -96,7 +96,7 @@ describe("[S2.tree.folders] a task opens in the nearest folder above it on this 
     expect(place("measure")).toEqual({ state: "here" });
     // Open's Copy points to it, and the searches by folder and machine find it.
     expect(await copied("measure")).toContain(join(basename(work), "home"));
-    for (const q of ["has:folder", "on:this-machine", `folder:"${folder("home")}"`]) {
+    for (const q of ["has:folder", "on:this-computer", `folder:"${folder("home")}"`]) {
       expect(await found(q), q).toContain(refs["measure"]);
     }
   });
@@ -122,7 +122,7 @@ describe("[S2.tree.folders] a task opens in the nearest folder above it on this 
     expect(await hints("measure")).toEqual([{ path: stored("home"), level: "Home" }]);
     // What an agent reads: the hints in fixed words, the folders and their levels as data.
     const text = renderResult("task.get", await w.call("task.get", { task: refs["measure"] }));
-    expect(text).toContain("Folder: its own folder on this machine; folders above it are hints");
+    expect(text).toContain("Folder: its own folder on this computer; folders above it are hints");
     expect(text).toMatch(/Above: \S*home \(from Home\)/u);
     for (const level of ["worktop", "kitchen", "renovation"]) {
       await manage({ action: "set", project: ids[level], folder: folder(level) });
@@ -146,7 +146,7 @@ describe("[S2.tree.folders] a task opens in the nearest folder above it on this 
     expect(place("essay")).toEqual({ state: "elsewhere", machine: "laptop" });
     expect(await copied("essay")).toContain("laptop");
     expect(await found("on:laptop")).toContain(refs["essay"]);
-    expect(await found("on:this-machine")).not.toContain(refs["essay"]);
+    expect(await found("on:this-computer")).not.toContain(refs["essay"]);
     await manage({ action: "set", project: ids["essays"], folder: folder("essays") });
     expect(await opens("essay")).toEqual({
       path: stored("essays"),

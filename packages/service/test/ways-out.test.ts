@@ -93,9 +93,10 @@ describe("[A2.3.1.hub.ways-out] the page gets a space out of a state that is not
       const cli = (await (await w.user()).call("space/list", {}, CALL)) as { spaces: Row[] };
       expect(cli.spaces[0]?.message).toContain(`${CLI_NAME} space open <folder>`);
 
-      // Still away: nothing opens, and the answer says so in the service's words.
+      // Still away: nothing opens, and the answer names the folder, the home as ~.
       const still = await page.call("again", { space: id, folder: away.folder, action: "again" });
-      expect(still.error?.message).toBe("No space folder is there.");
+      expect(still.error?.message).toBe(`No folder is at ${away.folder ?? "-"}.`);
+      expect(away.folder).toBe(join("~", "s", "studio"));
       // A folder the page did not show is not acted on.
       const other = await page.call("again", {
         space: id,

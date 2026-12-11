@@ -102,9 +102,10 @@ describe("[A2.3.1.default-space] Make default and the machine's default space", 
         CLAUDECODE: "1",
       });
       try {
-        expect(errorOf(await addUnbound(agent, 3).catch((e: unknown) => e)).code).toBe(
-          "invalid_input",
-        );
+        // With two open it names neither by default, and says how to name each.
+        const unnamed = errorOf(await addUnbound(agent, 3).catch((e: unknown) => e));
+        expect(unnamed.code).toBe("invalid_input");
+        expect(unnamed.hint).toBe("Pass one of: --space Mira, --space Studio.");
         // Only the user changes the default.
         const refused = await agent.call("space/use", { space: mira }).catch((e: unknown) => e);
         expect(errorOf(refused).code).toBe("forbidden");

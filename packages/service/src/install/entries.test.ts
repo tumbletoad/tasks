@@ -233,7 +233,7 @@ describe("[A2.3.3.5.service-install.commands] ttasks service install, uninstall,
     expect(registry.writes).toEqual([]);
   });
 
-  test("status shows the UI's listener: its address, a moved port's line, a blocked port's message", async () => {
+  test("status shows the UI's listener: its address, a moved port's line, a blocked port's message; and the home as ~", async () => {
     expect(await run("install", { yes: true }, captureIO())).toBe(0);
     const statusOf = async (http: typeof fake.service.http) => {
       fake.service.http = http;
@@ -245,14 +245,25 @@ describe("[A2.3.3.5.service-install.commands] ttasks service install, uninstall,
     };
     const base = { host: "127.0.0.1", persisted: 7713, moved: false, blocked: null } as const;
     const served = await statusOf({ ...base, port: 7713 });
-    expect(served.text).toContain("  UI:       http://127.0.0.1:7713");
+    expect(served.text).toContain("  Page:      http://127.0.0.1:7713");
     expect(served.json.service).toMatchObject({ http: { port: 7713, blocked: null } });
     const moved = await statusOf({ ...base, port: 41385, moved: true });
-    expect(moved.text).toContain(`  UI:       ${movedMessage(7713, 41385)}`);
+    expect(moved.text).toContain(`  Page:      ${movedMessage(7713, 41385)}`);
     const blocked = await statusOf({ ...base, port: 7713, blocked: "foreign_port_holder" });
-    expect(blocked.text).toContain(`  UI:       ${blockedMessage(7713)}`);
+    expect(blocked.text).toContain(`  Page:      ${blockedMessage(7713)}`);
     expect(blocked.json.service).toMatchObject({ http: { blocked: "foreign_port_holder" } });
-    expect((await statusOf(null)).text).toContain("  UI:       no listener");
+    expect((await statusOf(null)).text).toContain("  Page:      no listener");
+    // A path below the home shows it as `~`, as everywhere a person reads one.
+    if (fake.ctx.platform !== "win32") {
+      expect(served.text).toMatch(/^ {2}Entry: +~\//mu);
+      expect(served.text).not.toContain(fake.ctx.home);
+    }
+    // Every label's text starts in one column, Autostart's included.
+    const starts = served.text
+      .split("\n")
+      .flatMap((line) => /^ {2}[A-Za-z]+: +/.exec(line)?.[0].length ?? []);
+    expect(starts.length).toBeGreaterThan(3);
+    expect(new Set(starts).size).toBe(1);
   });
 
   test("Task Manager's off choice is reported by status, kept by install, and removed with the entry by uninstall", async () => {

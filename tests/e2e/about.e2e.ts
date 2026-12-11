@@ -1,7 +1,7 @@
 // Settings > About, end to end in Chromium and Firefox against the real service, which runs from
 // source here: each part's version, the platform, the places, the terms, and Copy details, wide and
-// at 390 px, in both themes. After an update, in the order a person meets it: the window (a
-// stand-in for its bridge) offers to start again, never Reload; a browser tab offers Reload; the
+// at 390 px, in both themes. After an update, in the order a person meets it, said once: the window
+// (a stand-in for its bridge) offers to start again, never Reload; a browser tab offers Reload; the
 // window started again runs the service's build and asks nothing. A service that does not answer
 // is said, with Try again; a search for "licence" leads to the terms.
 import { expect, type BrowserContext, type Page } from "@playwright/test";
@@ -174,10 +174,11 @@ test.describe("[A7.3.12.settings.e2e.about] Settings > About names what runs her
       await context.addInitScript(inWindow);
       return context;
     };
-    const bar = (page: Page) => page.locator('[data-part="stale"]').first();
+    // Said once on the screen: in About, where the person looks, and no bar behind it.
+    const said = (page: Page) => page.locator('[data-part="stale"]');
     await eachTheme(world, async (theme) => {
       for (const width of [1440, 390]) {
-        // The window is the old build: the bar and About name the one way out, starting again.
+        // The window is the old build: About names the one way out, starting again.
         await inContext(windowContext, async (page) => {
           await updated(page);
           await signIn(page, world, ADDRESS(world));
@@ -188,9 +189,9 @@ test.describe("[A7.3.12.settings.e2e.about] Settings > About names what runs her
           await expect(fact(page, "This window")).toHaveText(
             (await fact(page, "This page").textContent()) ?? "",
           );
-          await expect(bar(page)).toContainText("This window still runs the old version.");
+          await expect(said(page)).toHaveCount(1);
           await expect(about(page).locator('[data-part="stale"]')).toHaveText(
-            (await bar(page).locator("span").textContent()) ?? "",
+            "TTasks was updated. This window still runs the old version.",
           );
           await expect(page.getByRole("button", { name: "Reload" })).toHaveCount(0);
           await picture(page, `stale-window-${theme}-${String(width)}.png`);
@@ -211,7 +212,10 @@ test.describe("[A7.3.12.settings.e2e.about] Settings > About names what runs her
             await expect(fact(page, "TTasks")).toHaveText("9.9.9, build newer", {
               timeout: SLOW_MS,
             });
-            await expect(bar(page)).toContainText("This page still runs the old version.");
+            await expect(said(page)).toHaveCount(1);
+            await expect(about(page).locator('[data-part="stale"]')).toContainText(
+              "This page still runs the old version.",
+            );
             await expect(about(page).getByRole("button", { name: "Reload" })).toBeVisible();
             await expect(page.getByRole("button", { name: "Start TTasks again" })).toHaveCount(0);
             await picture(page, `stale-browser-${theme}-${String(width)}.png`);

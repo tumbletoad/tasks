@@ -326,9 +326,10 @@ describe("[A3.3.6.skills.shell-commands] every command a shell is taught or told
       }
       const order = (line: string) => (line.startsWith("ttasks project rename") ? 1 : 0);
       for (const line of based.sort((a, b) => order(a) - order(b))) await written(line);
-      // The cold start says how to find a space, which no space can carry.
+      // The cold start names each open space as --space takes it: this one by its ID.
       const cold = await run(["status"]);
-      expect(cold.stderr).toContain("ttasks space list");
+      expect(cold.stderr).toContain(`--space ${space}`);
+      expect(cold.stderr).not.toContain(NAME);
     },
     LONG,
   );

@@ -62,7 +62,7 @@ const WAYS: Partial<Record<SpaceReason, Way>> = {
   },
   other_space: {
     cause:
-      "This folder holds another space than the one this machine opened there, so it is not " +
+      "This folder holds another space than the one this computer opened there, so it is not " +
       "opened. Put the original folder back, or change the space's entry in machine.toml.",
   },
   not_authority: {
@@ -83,7 +83,7 @@ const WAYS: Partial<Record<SpaceReason, Way>> = {
   },
   other_copy_open: {
     cause:
-      "Another copy of this space is open on this machine, and two copies of one space are " +
+      "Another copy of this space is open on this computer, and two copies of one space are " +
       "never open together.",
     command: `Close that one first (${CLI_NAME} space close <its folder>), then run: ${AGAIN}.`,
   },

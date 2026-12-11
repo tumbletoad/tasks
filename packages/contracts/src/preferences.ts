@@ -175,13 +175,13 @@ export const PREFERENCES: readonly PreferenceSpec[] = [
     scope: "machine",
     shape: { type: "enum", values: ["sumi", "washi", "system"] },
     default: "system",
-    summary: "The page's theme on this machine: Sumi (dark), Washi (light) or the system's",
+    summary: "The page's theme on this computer: Sumi (dark), Washi (light) or the system's",
   }),
   pref("ui.single_keys", {
     scope: "machine",
     shape: { type: "boolean" },
     default: true,
-    summary: "Keys without Ctrl or Alt, such as n and /, on this machine",
+    summary: "Keys without Ctrl or Alt, such as n and /, on this computer",
   }),
   // A hide list, so a model an agent app lists for the first time is offered.
   pref("agents.hidden_models", {
@@ -585,7 +585,7 @@ export function checkPreferences(list: readonly PreferenceSpec[] = PREFERENCES):
       problems.push(`${key}: the human must be a writer`);
     }
     if (spec.scope === "machine" && spec.writers.includes("agent")) {
-      problems.push(`${key}: a machine preference is the user's`);
+      problems.push(`${key}: a computer preference is the user's`);
     }
     if (!Number.isSafeInteger(spec.schemaVer) || spec.schemaVer < 1) {
       problems.push(`${key}: the schema version is a whole number from 1`);

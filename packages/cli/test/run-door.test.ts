@@ -24,7 +24,7 @@ import { newId, type Id } from "@ttasks/storage";
 import { seedMira } from "@ttasks/sample";
 import { afterAll, beforeAll, describe, expect, onTestFinished, test, vi } from "vitest";
 import { callTools, type ToolCall } from "../../runs/test/codex-server.ts";
-import { runLine } from "../src/runs.ts";
+import { runLine, runListText } from "../src/runs.ts";
 import { BIN, commandLines, fileTexts, runMain, WHOLE_RUN_MS } from "./cli-harness.ts";
 
 const windows = process.platform === "win32";
@@ -165,18 +165,25 @@ const user = (argv: string[], stdin?: string) =>
   runMain(argv, { home, tty: true, ...(stdin === undefined ? {} : { stdin }) });
 
 describe("[A4.3.11.run.door] ttasks run: a person starts a background run of a task, and reads its answer", () => {
-  test("a run's line says how many of its agent's requests were refused, in the list as in show", () => {
+  test("a run's line says when it started and how many of its agent's requests were refused, in the list as in show", () => {
     const run = {
       id: "ru_00r5mfcw5rfzxb9enb2vg50z3g",
       task: "M-14",
       instance: "claude-work",
       state: "succeeded",
       reason: null,
+      started_at: Date.UTC(2026, 11, 11, 8, 5),
     };
-    expect(runLine({ ...run, refused: 2 })).toBe(
-      "ru_00r5mfcw5rfzxb9enb2vg50z3g  M-14  claude-work  succeeded (2 refused)",
+    expect(runLine({ ...run, refused: 2 })).toMatch(
+      /^ru_00r5mfcw5rfzxb9enb2vg50z3g {2}2026-12-11 \d\d:05 {2}M-14 {2}claude-work {2}succeeded \(2 refused\)$/u,
     );
     expect(runLine(run)).not.toContain("refused");
+    // In the list, each run's state starts in one column, however long its instance and model.
+    const listed = runListText([
+      run,
+      { ...run, task: null, instance: "codex", model: "orbit-5", effort: "medium" },
+    ]).split("\n");
+    expect(listed[0]?.indexOf("succeeded")).toBe(listed[1]?.indexOf("succeeded"));
   });
 
   test(
@@ -218,6 +225,8 @@ describe("[A4.3.11.run.door] ttasks run: a person starts a background run of a t
 
       const shown = await user(["run", "show", id, "--json"]);
       expect(JSON.parse(shown.stdout)).toMatchObject({ answer: ANSWER_MARK, answer_final: true });
+      // A run ID that is mistyped points to the list.
+      expect((await user(["run", "show", "nope"])).stderr).toContain("Run: ttasks run list");
 
       // The agent's calls of TTasks's own tools as the run's session: it wrote as the run, read its
       // own task as its session without naming it, and read another task by naming it.

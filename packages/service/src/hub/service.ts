@@ -1014,6 +1014,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
             spaceManager().backedUp(entry, at, lost);
           },
           incarnationOf: (entry: number) => spaceManager().incarnationOf(entry),
+          shown: (path: string) => spaceManager().shown(path),
         },
       },
     };

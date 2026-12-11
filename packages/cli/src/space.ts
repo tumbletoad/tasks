@@ -16,7 +16,7 @@
 //   ttasks space restore latest [<space>] --to <folder>
 //   ttasks space rescue [<space>]                     the readable rows into exchange/rescued
 //   ttasks space claim [<space>]
-//   ttasks space recover [<space>]                    also as `ttasks recover [<space>]`
+//   ttasks space recover [<space>]
 //   ttasks space use <space>                          the machine's default space
 //
 // <space> is an ID, a name or a folder; without one, --space, else the one space the service has.
@@ -31,81 +31,68 @@ import { CLI_NAME } from "@ttasks/brand";
 import { AppError, type ErrorBody } from "@ttasks/contracts";
 import { findSpace, onlySpace } from "@ttasks/service/copies";
 import { claimable } from "@ttasks/service/space-ways";
-import {
-  defaultSpaceFolder,
-  homeFolder,
-  hostFacts,
-  resolveLayout,
-  shownPath,
-} from "@ttasks/service/paths";
+import { defaultSpaceFolder, hostFacts, resolveLayout } from "@ttasks/service/paths";
 import { UsageError, type Globals } from "./args.ts";
 import { connectService, type ConnectOptions, type Session } from "./connect.ts";
-import { currentFolder, type Io } from "./io.ts";
+import { currentFolder, shownFolder, type Io } from "./io.ts";
 import { local, migratedLine, type Migrated } from "./migrations.ts";
-import { bodyOf, printError, printUsage, str } from "./output.ts";
+import { bodyOf, columns, printError, printUsage, str } from "./output.ts";
 import { asAppError } from "./verbs.ts";
 
 /** `ttasks space --help` and `ttasks help space`. */
 export const SPACE_HELP = `Usage: ${CLI_NAME} space <command> [arguments] [--json]
 
-  list                                     The spaces of the service, with their state and folder
+  list
+      The spaces of the service, with their state and folder
   create <name> [--path <folder>] [--prefix <P>]
-  open <folder> [--excluded]               Serve a space folder; --excluded: its synced folder
-       [--retry-migration]                 is excluded from sync, so it opens for writing;
-                                           --retry-migration: try a migration that failed again
-  close [<space>]                          Close a space while the service keeps running
-  forget <space>                           Take a closed space off the list. Its folder and files
-                                           stay; space open <folder> lists it again
-  backup [<space>]                         Take a backup now
-  backups [list] [<space>]                 The backups of a space, newest first
-  backups --all                            The backups of every space, also of spaces no longer
-                                           listed
-  export [<space>] [--mode backup|fork]    Write an export bundle into the space's exports folder,
-         [--with-jsonl]                    the copy to keep off this computer; --with-jsonl adds
-                                           every table as JSON lines
-  restore <backup> [<space>] --to <folder> Restore a backup or a bundle into a new folder: a
-                                           read-only copy. A <backup> given by its name is one of
-                                           <space>'s; a file named with <space> or --space must be
-                                           of that space
-  restore latest [<space>] --to <folder>   Restore the space's newest backup that verifies
-  restore <backup> --in-place [<space>]    Replace the space with the backup, keeping the old
-                                           folder. Name the space when several are open: this
-                                           one does not take the default
-  rescue [<space>]                         Write the rows that can still be read into the space's
-                                           exchange/rescued folder
-  claim [<space>]                          Make a restored copy, or a space another computer
-                                           used last, this computer's where it is, behind a
-                                           backup
-  recover [<space>]                        Play back a space's rollback journal (also: ${CLI_NAME} recover)
-  use <space>                              Make it the default: what a new tab and a command
-                                           without --space open
+  open <folder> [--excluded] [--retry-migration]
+      Serve a space folder; --excluded: its synced folder is excluded from
+      sync, so it opens for writing; --retry-migration: try a migration that
+      failed again
+  close [<space>]
+      Close a space while the service keeps running
+  forget <space>
+      Take a closed space off the list. Its folder and files stay; space open
+      <folder> lists it again
+  backup [<space>]
+      Take a backup now
+  backups [list] [<space>]
+      The backups of a space, newest first
+  backups --all
+      The backups of every space, also of spaces no longer listed
+  export [<space>] [--mode backup|fork] [--with-jsonl]
+      Write an export bundle into the space's exports folder, the copy to keep
+      off this computer; --with-jsonl adds every table as JSON lines
+  restore <backup> [<space>] --to <folder>
+      Restore a backup or a bundle into a new folder: a read-only copy. A
+      <backup> given by its name is one of <space>'s; a file named with <space>
+      or --space must be of that space
+  restore latest [<space>] --to <folder>
+      Restore the space's newest backup that verifies
+  restore <backup> --in-place [<space>]
+      Replace the space with the backup, keeping the old folder. Name the space
+      when several are open: this one does not take the default
+  rescue [<space>]
+      Write the rows that can still be read into the space's exchange/rescued
+      folder
+  claim [<space>]
+      Make a restored copy, or a space another computer used last, this
+      computer's where it is, behind a backup
+  recover [<space>]
+      Play back a space's rollback journal
+  use <space>
+      Make it the default: what a new tab and a command without --space open
 
-<space> is an ID, a name or a folder. Without one: --space, TTASKS_SPACE, the default space
-(${CLI_NAME} space use), else the one space the service serves; recover takes the space that
-needs it, and claim the restored copy or the space another computer used last. One copy of a
-space is open at a time: an ID or a name means the folder that serves it, and a closed copy is
-named by its folder. <backup> is a file, or a name ${CLI_NAME} space backups prints. A space stays
-open or closed as you left it, also after a restart: the service records it in machine.toml.
-Only the user can run these, from a terminal; list and backups work everywhere.
+<space> is an ID, a name or a folder. Without one: --space, TTASKS_SPACE, the
+default space (${CLI_NAME} space use), else the one space the service serves;
+recover takes the space that needs it, and claim the restored copy or the space
+another computer used last. One copy of a space is open at a time: an ID or a
+name means the folder that serves it, and a closed copy is named by its folder.
+<backup> is a file, or a name ${CLI_NAME} space backups prints. A space stays open
+or closed as you left it, also after a restart: the service records it in
+machine.toml. Only the user can run these, from a terminal; list and backups
+work everywhere.
 `;
-
-/**
- * Rows as aligned columns, two spaces apart: each column as wide as its widest cell, the columns
- * in `right` aligned to the right. The last column is not padded.
- */
-function columns(rows: readonly (readonly string[])[], right: ReadonlySet<number>): string[] {
-  const widths = (rows[0] ?? []).map((_, i) => Math.max(...rows.map((r) => (r[i] ?? "").length)));
-  return rows.map((row) =>
-    row
-      .map((cell, i) => {
-        const width = widths[i] ?? 0;
-        if (right.has(i)) return cell.padStart(width);
-        return i === row.length - 1 ? cell : cell.padEnd(width);
-      })
-      .join("  ")
-      .trimEnd(),
-  );
-}
 
 /** A size in the unit that fits it: 950 B, 9.5 kB, 312 kB, 3.1 MB. */
 function sizeText(bytes: number): string {
@@ -349,12 +336,13 @@ function spaceNotes(row: SpaceRow): string[] {
 
 function printSpace(io: Io, row: SpaceRow, verb: string): void {
   const id = row.id ?? row.registered;
+  const shown = shownFolder(io);
   io.stdout(
-    `${verb}${nameOf(row)}${row.ref_prefix === undefined ? "" : ` (${row.ref_prefix})`}  ${stateOf(row, false)}${id === undefined ? "" : `  ${id}`}${row.folder === undefined ? "" : `  ${row.folder}`}\n`,
+    `${verb}${nameOf(row)}${row.ref_prefix === undefined ? "" : ` (${row.ref_prefix})`}  ${stateOf(row, false)}${id === undefined ? "" : `  ${id}`}${row.folder === undefined ? "" : `  ${shown(row.folder)}`}\n`,
   );
   const notes = [
     ...spaceNotes(row),
-    ...(row.backups_folder === undefined ? [] : [`Backups: ${row.backups_folder}`]),
+    ...(row.backups_folder === undefined ? [] : [`Backups: ${shown(row.backups_folder)}`]),
   ];
   for (const line of notes) io.stdout(`  ${line}\n`);
 }
@@ -381,17 +369,6 @@ function printSpaces(io: Io, spaces: readonly SpaceRow[], isDefault: (row: Space
     for (const line of [...spaceNotes(row), ...(row.leftovers ?? []).map((l) => `Leftover: ${l}`)])
       io.stdout(`  ${line}\n`);
   });
-}
-
-/** A folder as the person reads it: the home folder as `~`. */
-function shownFolder(io: Io): (folder: string) => string {
-  let home: string | undefined;
-  try {
-    home = homeFolder(hostFacts(io.env, io.platform));
-  } catch {
-    home = undefined;
-  }
-  return (folder) => shownPath(io.platform, home, folder);
 }
 
 /**
@@ -455,7 +432,7 @@ export function noSuchSpace(
     message: isAbsolute(named)
       ? "The service has no space in that folder."
       : "The service has no space by that ID or name.",
-    hint: `${CLI_NAME} space list also shows the closed ones.`,
+    hint: `Run ${CLI_NAME} space list.`,
   };
 }
 
@@ -616,7 +593,7 @@ export async function spaceCommand(
           if (sub === "backup") {
             const backup = result["backup"] as Record<string, unknown>;
             io.stdout(
-              `Backed up to ${String(backup["name"])} (seq ${String(backup["seq"])})${typeof backup["folder"] === "string" ? ` in ${backup["folder"]}` : ""}\n`,
+              `Backed up to ${String(backup["name"])} (seq ${String(backup["seq"])})${typeof backup["folder"] === "string" ? ` in ${shownFolder(io)(backup["folder"])}` : ""}\n`,
             );
             printMissing(io, result["missing"], "The backup leaves out");
           } else if (sub === "recover" && result["recovered"] === false) {
@@ -647,7 +624,7 @@ export async function spaceCommand(
         out(result, () => {
           const row = result["space"] as SpaceRow;
           io.stdout(
-            `Forgot ${row.name ?? "the space"}${row.folder === undefined ? "" : ` in ${row.folder}`}. Its folder and files are kept: ${CLI_NAME} space open <folder> lists it again.\n`,
+            `Forgot ${row.name ?? "the space"}${row.folder === undefined ? "" : ` in ${shownFolder(io)(row.folder)}`}. Its folder and files are kept: ${CLI_NAME} space open <folder> lists it again.\n`,
           );
         });
         return 0;
@@ -713,7 +690,7 @@ export async function spaceCommand(
         out(result, () => {
           const bundle = result["export"] as Record<string, unknown>;
           io.stdout(
-            `Exported to ${str(bundle["file"])} (seq ${str(bundle["seq"])}, ${str(bundle["size"])} bytes)\n`,
+            `Exported to ${shownFolder(io)(str(bundle["file"]))} (seq ${str(bundle["seq"])}, ${sizeText(Number(bundle["size"]))})\n`,
           );
           // The export screen says that a bundle is plaintext.
           io.stdout(
@@ -785,13 +762,15 @@ export async function spaceCommand(
               const copies =
                 others.length === 1 ? "another copy" : `${String(others.length)} other copies`;
               io.stdout(
-                `The folder also holds backups of ${copies} of this space, claimed on another machine or replaced by a restore (${others.map(reach).join("; ")}). ${CLI_NAME} space backups lists them; restore one by its name: ${CLI_NAME} space restore <name> <space> --to <folder>\n`,
+                `The folder also holds backups of ${copies} of this space, claimed on another computer or replaced by a restore (${others.map(reach).join("; ")}). ${CLI_NAME} space backups lists them; restore one by its name: ${CLI_NAME} space restore <name> <space> --to <folder>\n`,
               );
             }
           }
           // Another folder serves the space: the copy is made, and not opened beside it.
           if (typeof result["not_opened"] === "string") {
-            io.stdout(`Restored into ${str(result["folder"])}\n${result["not_opened"]}\n`);
+            io.stdout(
+              `Restored into ${shownFolder(io)(str(result["folder"]))}\n${result["not_opened"]}\n`,
+            );
             printMissing(io, result["missing"], "Restored without");
             return;
           }
@@ -853,7 +832,9 @@ export async function spaceCommand(
         if (new Set(chosen.map((row) => row.id)).size > 1)
           throw new UsageError("Several spaces match: name it by its folder");
         const id = chosen[0]?.id;
-        if (id === undefined) throw new UsageError("No space of the service matches");
+        if (id === undefined) {
+          return printError(io, globals.json, noSuchSpace(io, globals, wanted, folder ?? wanted));
+        }
         const result = await call("space/use", { space: id });
         out(result, () => {
           io.stdout(`New tabs and commands without --space now use ${chosen[0]?.name ?? id}.\n`);
@@ -866,7 +847,7 @@ export async function spaceCommand(
         );
     }
   } catch (error) {
-    if (error instanceof UsageError) return printUsage(io, globals.json, error.message);
+    if (error instanceof UsageError) return printUsage(io, globals.json, error.message, "space");
     return printError(io, globals.json, bodyOf(asAppError(error)));
   } finally {
     session?.close();

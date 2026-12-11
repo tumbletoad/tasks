@@ -63,10 +63,11 @@ describe("[A3.3.5.error-map] storage's codes map onto the registry's, with stora
     expect(a1Mapping("STORAGE_WORKER_FAILED")).toMatchObject({ reason: "restarting" });
   });
 
-  test("the conflict family: stale bases, a missing base and a reused request ID", () => {
-    for (const cause of ["VERSION_CONFLICT", "BASE_REQUIRED", "EPOCH_CHANGED"]) {
+  test("the conflict family: stale bases and a reused request ID; a missing base is the input's", () => {
+    for (const cause of ["VERSION_CONFLICT", "EPOCH_CHANGED"]) {
       expect(a1Mapping(cause).code, cause).toBe("conflict");
     }
+    expect(a1Mapping("BASE_REQUIRED").code).toBe("invalid_input");
     expect(a1Mapping("REQUEST_ID_REUSED").code).toBe("request_id_conflict");
     expect(ERROR_CODES.request_id_conflict.class).toBe("conflict");
     // Another space's prefix is not_found, never a task elsewhere.

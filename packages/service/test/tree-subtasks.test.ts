@@ -155,6 +155,12 @@ describe("[S2.tree.subtasks.service] a task with subtasks on a tree space", () =
     expect(mixed.data["issues"]).toEqual([
       { path: "tasks.0.due", message: "A subtask is added without due" },
     ]);
+    expect(mixed.hint).toBe("Change it after with update_task.");
+    // A log entry is no field update_task changes.
+    const logged = await w.refused("task.add", {
+      tasks: [{ title: "Sand the door", under: refs["paint"], log: "Sanded it" }],
+    });
+    expect(logged.hint).toBe("Log it after with add_entry.");
   });
 
   test("its project counts each task once, and the Trash takes a task with its steps; one Undo brings them back", async () => {

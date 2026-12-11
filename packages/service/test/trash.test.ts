@@ -306,7 +306,10 @@ describe("[A3.trash] the Trash through real requests", () => {
     );
     expect(write).toMatchObject({ code: "not_found", data: { reason: "in_trash", task: a } });
     expect(write.message).toMatch(
-      new RegExp(`^${a} is in the Trash: agent:claude-code moved it there at `, "u"),
+      new RegExp(
+        `^${a} is in the Trash: agent:claude-code moved it there on \\d{4}-\\d{2}-\\d{2}\\.`,
+        "u",
+      ),
     );
     // The person takes the whole change back in one call.
     const back = await call("task.delete", {
@@ -337,7 +340,7 @@ describe("[A3.trash] the Trash through real requests", () => {
     );
     expect(write).toMatchObject({ code: "not_found", data: { reason: "in_trash", task: a } });
     expect(write.message).toMatch(
-      new RegExp(`^${a} is in the Trash: the user moved it there at `, "u"),
+      new RegExp(`^${a} is in the Trash: the user moved it there on \\d{4}-\\d{2}-\\d{2}\\.`, "u"),
     );
     expect(write.hint).toBe(
       `Tell the user. Do not add it again. Restore it only when the user asks: delete_tasks with restore true (ttasks restore ${a}).`,

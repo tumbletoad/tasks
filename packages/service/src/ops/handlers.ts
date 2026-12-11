@@ -114,6 +114,7 @@ import {
   isAmbiguity,
   onlySpace,
   sessionReplaced,
+  spaceFlags,
   type Copy,
 } from "./copies.ts";
 import {
@@ -1004,23 +1005,13 @@ function pickByRule(host: OpsHost, caller: Caller, named: string | undefined): U
     if (isAmbiguity(found)) throw ambiguousError();
     return answerFor(live, found, wanted);
   }
-  if (caller.class === "cli-agent") {
-    throw invalid(
-      "space",
-      "Name the space",
-      "Pass --space with an ID or a name from ttasks space list, or set TTASKS_SPACE.",
-    );
-  }
-  const defaultId = host.defaultSpace?.();
+  // An agent's shell that TTasks did not start never takes the default: M-14 is in every space,
+  // and a command in the wrong one changes the wrong task. With one space open there is no other.
+  const defaultId = caller.class === "cli-agent" ? undefined : host.defaultSpace?.();
   if (defaultId !== undefined) return answerFor(live, copyOf(live, defaultId), defaultId);
   const only = onlySpace(live);
-  if (only === undefined) return answerFor(live, undefined, undefined);
   if (only === "several") {
-    throw invalid(
-      "space",
-      "Name the space",
-      "Pass --space with an ID, a name or a folder from ttasks space list.",
-    );
+    throw invalid("space", "Name the space", `Pass one of: ${spaceFlags(live)}.`);
   }
   return answerFor(live, only, undefined);
 }
@@ -1284,7 +1275,7 @@ async function inTrash(
   // A write to a task whose creation was undone stays plain not_found: it is in no Trash.
   if (removal.undone) return undefined;
   const who = removal.by === "user" ? "the user" : removal.by;
-  const at = new Date(removal.at).toISOString();
+  const at = new Date(removal.at).toISOString().slice(0, 10);
   const face = faceOf(call);
   const restore = typeof face === "object" ? act(face, "", ["restore", ref]) : undefined;
   const hint =
@@ -1299,7 +1290,7 @@ async function inTrash(
           : "Restore it first.";
   return new AppError({
     ...failure.toBody(),
-    message: `${ref} is in the Trash: ${who} moved it there at ${at}.`,
+    message: `${ref} is in the Trash: ${who} moved it there on ${at}.`,
     hint,
     data: { ...failure.data, reason: "in_trash", task: ref },
   });
@@ -1641,7 +1632,9 @@ async function taskOf(call: Call, place = false): Promise<string> {
     code: "unbound",
     message: place
       ? "Name where it goes: this call is not bound to a task."
-      : "Name the task: this call is not bound to one.",
+      : typeof face === "object"
+        ? "Name the task, such as M-14."
+        : "Name the task: this call is not bound to one.",
     hint: place
       ? forFace(
           face,
@@ -1650,7 +1643,7 @@ async function taskOf(call: Call, place = false): Promise<string> {
             "Run it again with --on <project> for what other tasks reuse, or --on <task> for that task's own page.",
         )
       : typeof face === "object"
-        ? `Name the task, such as M-14. ${String(way(face, "space.status", ""))} lists the tasks for your folder.`
+        ? `Run ${String(way(face, "space.status", ""))} for the tasks of your folder.`
         : "Pass task, such as M-14. status with your cwd lists the tasks for your folder.",
     ...(candidates.length === 0 ? {} : { data: { candidates } }),
   });
@@ -2830,14 +2823,21 @@ async function addSubtasks(call: Call): Promise<Record<string, unknown>> {
       (key) => !SUBTASK_FIELDS.includes(key) && !(key === "inbox" && draft[key] === false),
     );
     if (other !== undefined) {
+      // A log entry is written with its own call; every other field is a change of the task.
       throw invalid(
         `${at}.${other}`,
         `A subtask is added without ${other}`,
-        forFace(
-          faceOf(call),
-          "Change it after with update_task.",
-          (s) => `Change it after with ${act(s, "", ["set", "<task>", "<field>=<value>"])}.`,
-        ),
+        other === "log"
+          ? forFace(
+              faceOf(call),
+              "Log it after with add_entry.",
+              (s) => `Log it after with ${act(s, "", ["log", "<task>", "<text>"])}.`,
+            )
+          : forFace(
+              faceOf(call),
+              "Change it after with update_task.",
+              (s) => `Change it after with ${act(s, "", ["set", "<task>", "<field>=<value>"])}.`,
+            ),
       );
     }
     const given = (key: string, as = key) => (draft[key] === undefined ? {} : { [as]: draft[key] });
@@ -4131,6 +4131,32 @@ async function projectsListed(
   });
 }
 
+/** A reference that names no page: a task's points to the task's own read. */
+async function notAPage(
+  reader: WorkerConnection,
+  prefix: string,
+  given: string,
+  call: Call,
+): Promise<AppError> {
+  const ref = parseTaskRef(given);
+  const task =
+    ref === undefined || ref.prefix !== prefix
+      ? undefined
+      : await reader.get("SELECT id FROM main.tasks WHERE ref = $ref", { ref: ref.ref });
+  if (ref === undefined || task === undefined) return noPage("target");
+  const shown = `${prefix}-${String(ref.ref)}`;
+  return new AppError({
+    code: "not_found",
+    message: `${shown} is a task, not a page.`,
+    hint: forFace(
+      faceOf(call),
+      `Read it with ${String(way("mcp", "task.get", ""))}.`,
+      (face) => `Run ${String(way(face, "task.get", shown))}.`,
+    ),
+    data: { field: "target" },
+  });
+}
+
 const HANDLERS: Readonly<Record<string, Handler>> = {
   "page.read": async (call) => {
     const { input } = call;
@@ -4158,7 +4184,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     // references, so a reference that names no page may name one.
     if (row?.["shown"] !== 1 || row["deleted_at"] !== null) {
       const source = await readSource(reader, read.refPrefix, target.page);
-      if (source === undefined) throw noPage("target");
+      if (source === undefined) throw await notAPage(reader, read.refPrefix, target.page, call);
       return {
         view: "source",
         as_of: read.asOf,
@@ -5213,7 +5239,12 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       throw invalid("tasks", "Pass tasks or change, not both");
     }
     if (change === undefined && named.length === 0) {
-      throw invalid("tasks", "Name the tasks", restore ? "Pass tasks, or change." : "Pass tasks.");
+      throw typeof faceOf(call) === "object"
+        ? invalid(
+            "tasks",
+            `Name the tasks, such as M-14${restore ? ", or a change with --change" : ""}`,
+          )
+        : invalid("tasks", "Name the tasks", restore ? "Pass tasks, or change." : "Pass tasks.");
     }
     let commands: TreeCommand[];
     if (change === undefined) {
@@ -5260,7 +5291,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const hints =
       face === "mcp"
         ? {
-            BASE_REQUIRED: `Send base: the as_of of the ${String(way(face, "task.get", ""))} or ${String(way(face, "task.search", ""))} that showed the tasks.`,
+            BASE_REQUIRED: `Send base: the as_of of the ${String(way(face, "task.get", ""))} or ${String(way(face, "tree.list", ""))} that showed the tasks.`,
           }
         : undefined;
     return answerOf(
@@ -6802,9 +6833,12 @@ export function launchError(error: unknown): unknown {
     const said = (() => {
       switch (error.reason) {
         case "not_set_up":
-          return { message: "This instance is not set up on this machine." };
+          return {
+            message: "This instance is not set up on this computer.",
+            hint: `Run ${CLI_NAME} setup instances for the ones you can add.`,
+          };
         case "other_machine":
-          return { message: "This task's folder is on another machine." };
+          return { message: "This task's folder is on another computer." };
         case "not_for_space":
           return {
             message: NOT_FOR_SPACE,
@@ -6845,12 +6879,12 @@ export function launchError(error: unknown): unknown {
       code: "invalid_input",
       message:
         reason === "path_missing"
-          ? "Folder not found on this machine."
+          ? "Folder not found on this computer."
           : reason === "not_a_directory"
-            ? "The task's folder is a file on this machine, not a folder."
+            ? "The task's folder is a file on this computer, not a folder."
             : reason === "not_answering"
               ? "The task's folder did not answer in time."
-              : "This task's folder cannot be used on this machine.",
+              : "This task's folder cannot be used on this computer.",
       ...(folder === undefined
         ? {}
         : {
@@ -6943,7 +6977,8 @@ function hereHint(
 /** The pages a finish says it updated, as given: references, or "nothing reusable". */
 function libraryOf(given: unknown): readonly string[] | typeof NOTHING_REUSABLE | undefined {
   if (given === NOTHING_REUSABLE) return NOTHING_REUSABLE;
-  return Array.isArray(given) ? [...new Set(given as string[])] : undefined;
+  if (!Array.isArray(given)) return undefined;
+  return given[0] === NOTHING_REUSABLE ? NOTHING_REUSABLE : [...new Set(given as string[])];
 }
 
 /**
@@ -6968,7 +7003,8 @@ async function checkLibrary(call: Call): Promise<string[]> {
   if (library === undefined) {
     return call.principal.audience === "agent" ? [NO_LIBRARY] : [];
   }
-  if (!Array.isArray(library)) return [];
+  const given = libraryOf(library);
+  if (given === undefined || given === NOTHING_REUSABLE) return [];
   const reader = readerOf(call.space);
   for (const [i, ref] of (library as string[]).entries()) {
     const { row } = await readPageRow(reader, ref);

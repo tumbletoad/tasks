@@ -491,7 +491,7 @@ describe("[A2.3.10.5.copies.service] one copy of a space is served at a time", (
         [copyFolder, "closed", "other_copy_open"],
         [mira.folder, "open", undefined],
       ]);
-      expect(rows[0]?.message).toContain("Another copy of this space is open on this machine");
+      expect(rows[0]?.message).toContain("Another copy of this space is open on this computer");
       expect((await add(again, "Into the space", "both-enabled-add-0001")).tasks[0]?.ref).toBe(
         "M-1",
       );
@@ -520,7 +520,7 @@ describe("[A2.3.10.5.copies.service] one copy of a space is served at a time", (
         remembered: true,
       });
       expect(CLAIM_WARNING).toBe(
-        "If another machine still has this space, its later changes will not appear here.",
+        "If another computer still has this space, its later changes will not appear here.",
       );
       expect(recorded(w)).toEqual([
         { id: mira.id, path: mira.folder, enabled: false },

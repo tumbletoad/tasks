@@ -42,8 +42,8 @@ export const A1_ERRORS = {
   SPACE_MISMATCH: { code: "not_found" },
   AMBIGUOUS_REFERENCE: { code: "ambiguous" },
   VERSION_CONFLICT: { code: "conflict" },
-  /** A missing base where one is required is a conflict. */
-  BASE_REQUIRED: { code: "conflict" },
+  /** A missing base where one is required: the input lacks it, nothing changed meanwhile. */
+  BASE_REQUIRED: { code: "invalid_input" },
   /** No read returned that as_of: copy it verbatim. */
   BASE_FROM_FUTURE: { code: "invalid_input" },
   /** The space has a new authority since the read: read again. */

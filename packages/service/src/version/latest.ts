@@ -61,15 +61,20 @@ async function request(
   }
 }
 
-/** Asks for the newest stable release: its version, once every file a release holds is there. */
-export async function findLatest(source: ReleaseSource = GITHUB): Promise<LatestRelease> {
+/**
+ * Asks for the newest stable release: its version, once every file a release holds is there.
+ * Undefined while none is published: nothing is newer then.
+ */
+export async function findLatest(
+  source: ReleaseSource = GITHUB,
+): Promise<LatestRelease | undefined> {
   const answer = await request(source.latest, RELEASE_QUESTION);
   if (answer.status === 403 || answer.status === 429) {
     throw new LatestError(
       "GitHub limits how often one address may ask for releases. Try again in an hour.",
     );
   }
-  if (answer.status === 404) throw new LatestError("No release has been published yet.");
+  if (answer.status === 404) return undefined;
   if (!answer.ok) throw new LatestError(`GitHub answered ${String(answer.status)}.`);
   let body: unknown;
   try {

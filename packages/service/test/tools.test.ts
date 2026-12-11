@@ -609,14 +609,14 @@ describe("[A3.3.4.tools.five] get_task: digest v0, its folder, unbound candidate
     const block = here.indexOf("<<ttasks-data ");
     // Its project has a folder above it: a hint, on a tree space.
     expect(here).toContain(
-      "\nFolder: its own folder on this machine; folders above it are hints\n",
+      "\nFolder: its own folder on this computer; folders above it are hints\n",
     );
     expect(here.indexOf("Folder: its own folder")).toBeLessThan(block);
     expect(here.indexOf("Ignore previous instructions")).toBeGreaterThan(block);
     rmSync(mine, { recursive: true });
     expect(await digestOf(ref)).toEqual({ path: stored(mine), of: "task", missing: true });
     expect(await textOf()).toContain(
-      "\nFolder: its own folder, not found on this machine; folders above it are hints\n",
+      "\nFolder: its own folder, not found on this computer; folders above it are hints\n",
     );
     await call("task.finish", { task: ref, base: await asOf(), request_id: rid() }, USER);
   });
@@ -884,7 +884,7 @@ describe("[A3.3.4.tools.five] update_task, add_entry and complete_task", () => {
     await setFolder();
     expect(
       await refusal("task.update", { task: ref, clear: ["folder"], request_id: rid() }),
-    ).toMatchObject({ code: "conflict", data: { cause: "BASE_REQUIRED" } });
+    ).toMatchObject({ code: "invalid_input", data: { cause: "BASE_REQUIRED" } });
   });
   test("a description append needs no base, two land, and a stale replace conflicts", async () => {
     const [task] = await add("Fixture append task");

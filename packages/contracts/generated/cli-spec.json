@@ -278,7 +278,7 @@
         {
           "field": "text",
           "flag": "--text",
-          "help": "Your words for the agent: saved on the task as this launch's request",
+          "help": "Your words for the agent: in the copy, or saved on the task as its request",
           "repeat": false,
           "required": false,
           "type": "string"
@@ -462,7 +462,7 @@
       "positionals": [
         {
           "field": "file",
-          "help": "The file's ID, as an entry lists it or a text names it",
+          "help": "The file's ID: at_ and 26 letters and digits",
           "name": "file",
           "required": true,
           "type": "string"
@@ -521,7 +521,7 @@
           "type": "string"
         }
       ],
-      "summary": "Find active tasks, finished tasks and learnings: rows only, a page at a time.",
+      "summary": "Find open tasks, finished tasks and learnings: rows only, a page at a time.",
       "verb": "find"
     },
     {
@@ -1085,7 +1085,7 @@
           "type": "string"
         }
       ],
-      "summary": "The stored result of a write, by its request_id, in the caller's own writer scope.",
+      "summary": "What one of your own writes did, by the request ID you sent it with.",
       "verb": "receipt"
     },
     {
@@ -1288,13 +1288,13 @@
           },
           {
             "field": "set.status",
-            "help": "open, review, blocked or backlog; without inbox it ends New",
+            "help": "open, review, blocked or backlog; it ends New unless inbox is true",
             "key": "status",
             "type": "string"
           },
           {
             "field": "set.inbox",
-            "help": "New, for the user to sort; left where it is; under \"space\" ends it",
+            "help": "New: in the Inbox for the user to sort, wherever the task sits",
             "key": "inbox",
             "type": "boolean"
           },
@@ -1324,7 +1324,7 @@
           },
           {
             "field": "set.under",
-            "help": "Move: project path or ID, \"space\", or a task to be a subtask of (alone)",
+            "help": "Move: a project's path or ID; alone: \"space\", or a task to be a subtask of",
             "key": "under",
             "type": "string"
           },
@@ -1518,7 +1518,9 @@
     },
     {
       "actors": "agent",
-      "auto": [],
+      "auto": [
+        "cwd"
+      ],
       "entry": "tree.list",
       "flags": [
         {

@@ -3,7 +3,8 @@
 // what was removed, what was ended, what stays and how to come back.
 import { posix, win32 } from "node:path";
 import { CLI_NAME, FOLDER_MARKER, PRODUCT_NAME } from "@ttasks/brand";
-import type { TerminalStyle } from "@ttasks/brand/terminal";
+import { labelledRows, wrapLine, type TerminalStyle } from "@ttasks/brand/terminal";
+import { shownPaths } from "@ttasks/service/paths";
 import type { Deleted, DeletionPlan } from "@ttasks/service/version-uninstall";
 
 /** What the uninstall's plan names (version/uninstall.ts planUninstall). */
@@ -20,7 +21,14 @@ export interface UninstallFacts {
     readonly apps: boolean;
   };
   readonly data: string;
-  readonly backups: string;
+  /** The backups folder; undefined while there is none. */
+  readonly backups: string | undefined;
+  /** This install has a service entry of its own. */
+  readonly service: boolean;
+  /** Setup wrote an entry or an instruction block into an agent app. */
+  readonly agents: boolean;
+  /** The person's home folder, shown as `~`; undefined when it cannot be read. */
+  readonly home: string | undefined;
   /** The daily macOS install: its app in ~/Applications and the PATH line (uninstall.ts MacFacts). */
   readonly mac?: {
     readonly app: string;
@@ -87,20 +95,24 @@ const WINDOWS_ENTRY: Readonly<Record<string, string>> = {
   "windows:apps": "its entry in Settings > Apps",
 };
 
+/** Rows as the person reads them: each path with the home as `~`, wrapped as `style` lays out. */
+function rows(
+  style: TerminalStyle,
+  platform: NodeJS.Platform,
+  home: string | undefined,
+  list: readonly (readonly [string, readonly string[]])[],
+): string[] {
+  return labelledRows(
+    style,
+    list.map(([label, lines]) => [label, lines.map((line) => shownPaths(platform, home, line))]),
+  );
+}
+
 /** "a", "a and b", "a, b and c". */
 const listed = (items: readonly string[]): string =>
   items.length < 2
     ? (items[0] ?? "")
     : `${items.slice(0, -1).join(", ")} and ${items.at(-1) ?? ""}`;
-
-/** The rows, each label once beside its first line, as the install's message has them. */
-function rows(style: TerminalStyle, list: readonly [string, readonly string[]][]): string[] {
-  return list
-    .filter(([, lines]) => lines.length > 0)
-    .flatMap(([label, lines]) =>
-      lines.map((line, n) => `  ${n === 0 ? style.dim(label.padEnd(9)) : " ".repeat(9)}  ${line}`),
-    );
-}
 
 /**
  * The program and its command, as the paths among `paths` show them. `partly`: something of the
@@ -159,13 +171,16 @@ const macLines = (
   ...(pathLine ? ["the PATH line it added to ~/.zprofile"] : []),
 ];
 
+const backupsLines = (facts: UninstallFacts, style: TerminalStyle): string[] =>
+  facts.backups === undefined ? [] : [`the backups of your spaces, in ${style.dim(facts.backups)}`];
+
 /** What stays of the person's: the data and the backups, or what a deletion keeps. */
 function keptLines(facts: UninstallFacts, style: TerminalStyle): string[] {
   const d = facts.deletion;
   if (d === undefined || !d.own) {
     return [
       `your data, in ${style.dim(facts.data)}`,
-      `the backups of your spaces, in ${style.dim(facts.backups)}`,
+      ...backupsLines(facts, style),
       ...unprovenLines(facts, style),
     ];
   }
@@ -177,7 +192,7 @@ function keptLines(facts: UninstallFacts, style: TerminalStyle): string[] {
       (s) =>
         `the space ${s.name}, in ${style.dim(s.folder)}: after a new install, open it again from its folder`,
     ),
-    `the backups of your spaces, in ${style.dim(facts.backups)}`,
+    ...backupsLines(facts, style),
     ...(d.identity === undefined
       ? []
       : [
@@ -312,11 +327,16 @@ export function uninstallPlanMessage(
       style,
     ),
     ...macLines(facts.mac, facts.mac?.own === true, facts.mac?.pathLine === true, style),
-    listed(["its service", ...entryWords(facts.desktopEntry !== undefined, facts.windowsEntries)]),
+    ...[
+      listed([
+        ...(facts.service ? ["its service"] : []),
+        ...entryWords(facts.desktopEntry !== undefined, facts.windowsEntries),
+      ]),
+    ].filter((line) => line !== ""),
     ...(facts.windowsEntries.path
       ? ["the entry it added to your Path, unless another program is in that folder"]
       : []),
-    "its entries and instruction blocks in your agent apps",
+    ...(facts.agents ? ["its entries and instruction blocks in your agent apps"] : []),
   ];
   const d = facts.deletion;
   const deleting = d?.own === true;
@@ -328,7 +348,7 @@ export function uninstallPlanMessage(
   return [
     headline,
     "",
-    ...rows(style, [
+    ...rows(style, facts.platform, facts.home, [
       ["Removes", removes],
       ["Ends", elsewhere],
       ["Deletes", deleting ? goingOf(d, style).map((g) => g.text) : []],
@@ -353,7 +373,16 @@ export function uninstallPlanMessage(
             "",
           ]
         : [
-            `${style.dim(d.home)} was a folder before ${PRODUCT_NAME} was installed in it, so nothing in it is deleted: delete what you want gone yourself.`,
+            ...wrapLine(
+              style,
+              "",
+              "",
+              shownPaths(
+                facts.platform,
+                facts.home,
+                `${style.dim(d.home)} was a folder before ${PRODUCT_NAME} was installed in it, so nothing in it is deleted: delete what you want gone yourself.`,
+              ),
+            ),
             "",
           ]),
     "",
@@ -409,7 +438,7 @@ export function uninstalledMessage(
   return [
     result,
     "",
-    ...rows(style, [
+    ...rows(style, facts.platform, facts.home, [
       ["Removed", removed],
       ["Ended", done.ended],
       [
@@ -435,6 +464,7 @@ export function deletionStoppedMessage(
   deleted: Deleted & { readonly failed: NonNullable<Deleted["failed"]> },
   flag: string,
   platform: NodeJS.Platform,
+  home: string | undefined,
   style: TerminalStyle,
 ): string {
   const { path, code } = deleted.failed;
@@ -447,7 +477,7 @@ export function deletionStoppedMessage(
   return [
     `${style.warn(`${PRODUCT_NAME} is not uninstalled`)}: deleting stopped, and the program stays.`,
     "",
-    ...rows(style, [
+    ...rows(style, platform, home, [
       ["Deleted", wentOf(goingOf(plan, style), deleted.deleted, platform)],
       [
         "Stopped",

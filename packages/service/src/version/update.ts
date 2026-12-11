@@ -1412,8 +1412,8 @@ async function tryCandidate(
 }
 
 /**
- * `ttasks update` without an archive: the newest stable release (`checkLatest`'s), installed as
- * `--from` installs an archive. All of it holds the update lock: an update that was cut off is
+ * `ttasks update` without an archive: the newest stable release (`checkLatest`'s; none while none
+ * is published), installed as `--from` installs an archive. All of it holds the update lock: an update that was cut off is
  * finished or rolled back first, the installed version is looked at again, and only a newer
  * release is downloaded into `<state>/downloads/<version>/`, where the downloads of other versions
  * go. The download goes once the update completes; after a failure it stays for the next try,
@@ -1421,13 +1421,13 @@ async function tryCandidate(
  */
 export async function updateToLatest(
   options: UpdateOptions,
-  latest: LatestRelease,
+  latest: LatestRelease | undefined,
   source: ReleaseSource = GITHUB,
 ): Promise<UpdateResult> {
   const install = openInstall(options.facts);
   const platform = hostPlatform(install.platform);
   if (platform === undefined)
-    throw new InstallError(`${PRODUCT_NAME} has no build for this machine.`, 1);
+    throw new InstallError(`${PRODUCT_NAME} has no build for this computer.`, 1);
   const lock = await lockForUpdate(install, options);
   const decision: Decision = {};
   try {
@@ -1435,7 +1435,7 @@ export async function updateToLatest(
     const repaired = await repairFirst(install, options, false, decision);
     sayRepair(options, repaired.repair);
     const from = currentInstalled(install);
-    if (!isNewer(latest.version, from)) {
+    if (latest === undefined || !isNewer(latest.version, from)) {
       say(options, `${PRODUCT_NAME} ${from} is up to date.`);
       const spaces = await checkSpaces(install, options, from, undefined, repaired.seen);
       return { outcome: "current", version: from, ...(spaces === undefined ? {} : { spaces }) };
@@ -1537,7 +1537,7 @@ export async function updateFromArchive(
   const install = openInstall(options.facts);
   const platform = hostPlatform(install.platform);
   if (platform === undefined)
-    throw new InstallError(`${PRODUCT_NAME} has no build for this machine.`, 1);
+    throw new InstallError(`${PRODUCT_NAME} has no build for this computer.`, 1);
   const lock = await lockForUpdate(install, options);
   const decision: Decision = {};
   try {
@@ -1644,7 +1644,7 @@ async function installArchive(
       if (place(staging, target)) placed = target;
       writeJournal(install.state, { ...journal, staging: null });
       await at(options, "placed");
-      say(options, `Self-test of ${release.version} through its own launcher:`);
+      say(options, `Running the self-test of ${release.version} …`);
       const tested = await options.selfTest(target);
       if (!tested.ok) {
         throw new InstallError(
@@ -1695,7 +1695,7 @@ export async function rollbackUpdate(options: UpdateOptions): Promise<UpdateResu
         1,
       );
     }
-    say(options, `Self-test of ${previous} through its own launcher:`);
+    say(options, `Running the self-test of ${previous} …`);
     const tested = await options.selfTest(target);
     if (!tested.ok) {
       throw new InstallError(

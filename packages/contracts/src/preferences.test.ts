@@ -49,7 +49,7 @@ describe("[A1.3.16.prefs.registry] every preference is declared once, with a sha
       [{ key: "Sample" }, "not a preference name"],
       [{ default: "yes" }, "the default does not fit"],
       [{ writers: ["agent"] }, "the human must be a writer"],
-      [{ scope: "machine", writers: ["human", "agent"] }, "a machine preference"],
+      [{ scope: "machine", writers: ["human", "agent"] }, "a computer preference"],
       [{ schemaVer: 0 }, "the schema version"],
       [{ summary: "two\nlines" }, "the summary"],
     ];

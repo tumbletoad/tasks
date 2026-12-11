@@ -164,7 +164,7 @@ function failureOf(error: unknown): PairFailure {
 
 const PAIR_TEXT: Record<PairFailure, { message: string; hint?: string }> = {
   t3_not_running: {
-    message: "T3 Code is not running on this machine.",
+    message: "T3 Code is not running on this computer.",
     hint: `Start T3 Code, then run ${CLI_NAME} setup t3 again.`,
   },
   denied: { message: "T3 Code refused the pairing." },

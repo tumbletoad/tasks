@@ -32,6 +32,14 @@ const MESSAGES: Readonly<Record<string, string>> = {
   STORAGE_MISUSE: "The space is not in a state for this.",
 };
 
+/** The way on where it is the same for every verb that meets the failure. */
+const HINTS: Readonly<Record<string, string>> = {
+  // A create's or a restore's new folder: another backup or space would meet the same folder.
+  SPACE_EXISTS: "Name a folder that is not there yet.",
+  // No other backup of this build's helps: the way is the older version.
+  SPACE_VERSION_UNKNOWN: `Use the version of ${PRODUCT_NAME} that made it.`,
+};
+
 /**
  * A sound backup this version could not bring to its format, by its file name when the failure
  * names it. A restore of the latest stops at it: an older one would lose the work after it.
@@ -80,8 +88,6 @@ export function storageFailureBody(
     MESSAGES[cause] ??
     `The space's storage failed (${cause}).`;
   const body = a1ErrorBody(cause, message);
-  // No other backup of this build's helps: the way is the older version.
-  return cause === "SPACE_VERSION_UNKNOWN"
-    ? { ...body, hint: `Use the version of ${PRODUCT_NAME} that made it.` }
-    : body;
+  const hint = HINTS[cause];
+  return hint === undefined ? body : { ...body, hint };
 }

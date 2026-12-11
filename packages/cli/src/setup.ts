@@ -27,42 +27,50 @@ import { asAppError } from "./verbs.ts";
 /** `ttasks setup --help` and `ttasks help setup`. */
 export const SETUP_HELP = `Usage: ${CLI_NAME} setup <app> [options] [--json]
 
-  agents [--preview]  What registering ${CLI_NAME} in each agent home would change (Claude Code,
-                      Codex and the Codex app, the homes T3 Code uses, Claude Desktop): the exact
-                      command or entry and the diff per home, and the apply command. Writes nothing
+  agents [--preview]
+      What registering ${CLI_NAME} in each agent home would change (Claude Code,
+      Codex and the Codex app, the homes T3 Code uses, Claude Desktop): the
+      exact command or entry and the diff per home, and the apply command.
+      Writes nothing
   agents --apply --plan <token>
-                      Carry out that preview: register ${PRODUCT_NAME}'s MCP server in each home that
-                      has no entry yet, or change nothing when the homes changed since
-  agents --remove     Take out every entry setup wrote that is still exactly as it wrote it
-  agents --status     Each home: registered or not, and its access in the service
-    [--app claude-code,codex,claude-desktop,codex-app,t3] [--instance <id>] [--home <folder>]
-    [--parts mcp,approve-tools,block] [--space <id or name>]
+      Carry out that preview: register ${PRODUCT_NAME}'s MCP server in each home that
+      has no entry yet, or change nothing when the homes changed since
+  agents --remove
+      Take out every entry setup wrote that is still exactly as it wrote it
+  agents --status
+      Each home: registered or not, and its access in the service
+    [--app claude-code,codex,claude-desktop,codex-app,t3] [--instance <id>]
+    [--home <folder>] [--parts mcp,approve-tools,block] [--space <id or name>]
   agents print --app <name>
-                      The entry and the file it belongs in, to add by hand (also cursor, gemini,
-                      opencode, zed, vscode). Writes nothing
+      The entry and the file it belongs in, to add by hand (also cursor,
+      gemini, opencode, zed, vscode). Writes nothing
   agents print-block --for claude|agents
-                      The optional instruction block and the file it belongs in, to add by hand.
-                      Writes nothing
+      The optional instruction block and the file it belongs in, to add by
+      hand. Writes nothing
   instances [--preview]
-                      The agent apps Open can start a task in here: what was found (each agent
-                      command with its version, each home) and the machine.toml entries to add.
-                      Writes nothing
+      The agent apps Open can start a task in here: what was found (each agent
+      command with its version, each home) and the machine.toml entries to
+      add. Writes nothing
   instances --apply --plan <token>
-                      Add exactly those entries; Open offers them at once
-  instances --remove  Take out every entry it added that is still exactly as it wrote it
-    [--instance <id>]
-  t3 [--no-browser]   Pair with T3 Code: approve ${PRODUCT_NAME} on T3's page in your browser
-  t3 --status         Whether T3 Code can be used: paired, running, or to pair again
+      Add exactly those entries; Open offers them at once
+  instances --remove [--instance <id>]
+      Take out every entry it added that is still exactly as it wrote it
+  t3 [--no-browser]
+      Pair with T3 Code: approve ${PRODUCT_NAME} on T3's page in your browser
+  t3 --status
+      Whether T3 Code can be used: paired, running, or to pair again
 
-Setup changes only ${PRODUCT_NAME}'s own entry, never trust, approval or other servers' settings:
---parts approve-tools shows the approval change for you to make by hand. T3 Code's own settings are
-only read. --parts block adds the optional instruction block to Claude Code's CLAUDE.md and Codex's
-AGENTS.md, changing nothing else in them; --remove --parts block takes it out again.
-setup instances makes an agent home a place Open starts the agent in; setup agents registers
-${PRODUCT_NAME}'s tools in it, so the agent can read and update tasks. Run both.
---apply, --remove and pairing run only from an interactive terminal. --no-browser prints the page
-to open instead of opening it. Pairing again replaces the earlier pairing: a T3 launch still
-waiting on the earlier one is then shown as unknown, never repeated.
+Setup changes only ${PRODUCT_NAME}'s own entry, never trust, approval or other
+servers' settings: --parts approve-tools shows the approval change for you to
+make by hand. T3 Code's own settings are only read. --parts block adds the
+optional instruction block to Claude Code's CLAUDE.md and Codex's AGENTS.md,
+changing nothing else in them; --remove --parts block takes it out again.
+setup instances makes an agent home a place Open starts the agent in; setup
+agents registers ${PRODUCT_NAME}'s tools in it, so the agent can read and update
+tasks. Run both. --apply, --remove and pairing run only from an interactive
+terminal. --no-browser prints the page to open instead of opening it. Pairing
+again replaces the earlier pairing: a T3 launch still waiting on the earlier one
+is then shown as unknown, never repeated.
 `;
 
 /** How long the CLI waits beyond the attempt's own deadline for the service's answer. */
@@ -194,7 +202,7 @@ export async function setupCommand(
     }
     return 0;
   } catch (error) {
-    if (error instanceof UsageError) return printUsage(io, globals.json, error.message);
+    if (error instanceof UsageError) return printUsage(io, globals.json, error.message, "setup");
     return printError(io, globals.json, bodyOf(asAppError(error)));
   } finally {
     session?.close();

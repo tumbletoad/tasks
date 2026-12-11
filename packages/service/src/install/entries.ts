@@ -6,9 +6,8 @@
 // `--yes` applies without asking and says only what was done: a plan nobody is asked about reads
 // as something still to do. `--dry-run` shows the preview and changes nothing. A run that cannot
 // ask (no terminal, or `--json`) and has neither flag changes nothing and exits 2.
-import { createInterface } from "node:readline/promises";
 import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
-import { PLAIN_STYLE, terminalStyle, type TerminalStyle } from "@ttasks/brand/terminal";
+import { askYesNo, PLAIN_STYLE, terminalStyle, type TerminalStyle } from "@ttasks/brand/terminal";
 import { blockedMessage, movedMessage, portUnsaved, unsavedMessage } from "../http/messages.ts";
 import {
   autostartLine,
@@ -33,6 +32,7 @@ import {
 import { defaultServiceContext, isTty, type ServiceContext } from "./context.ts";
 import { ServiceCommandError } from "./errors.ts";
 import { RegExportError, RegistryError } from "./registry.ts";
+import { shownPaths } from "../hub/paths.ts";
 
 export const SERVICE_VERBS = [
   "install",
@@ -121,19 +121,10 @@ export interface ServiceInstalled {
 export function processIO(): EntryIO {
   const interactive = isTty(process.stdin) && isTty(process.stdout);
   return {
-    style: terminalStyle(isTty(process.stdout), process.env),
+    style: terminalStyle(isTty(process.stdout), process.env, process.stdout.columns),
     out: (text) => process.stdout.write(text),
     err: (text) => process.stderr.write(text),
-    ask: interactive
-      ? async (question) => {
-          const rl = createInterface({ input: process.stdin, output: process.stdout });
-          try {
-            return /^(y|yes)$/i.test((await rl.question(question)).trim());
-          } finally {
-            rl.close();
-          }
-        }
-      : undefined,
+    ask: interactive ? (question) => askYesNo(question) : undefined,
   };
 }
 
@@ -250,7 +241,7 @@ function runningText(outcome: StartOutcome): string {
     outcome.outcome === "already_running"
       ? `${PRODUCT_NAME}'s service already runs`
       : `${PRODUCT_NAME}'s service runs`;
-  return `${head}: ${s.state}, PID ${String(s.pid)}, version ${s.version} (${s.build}), started by ${s.manager}.\n${portText(s)}`;
+  return `${head}: ${s.state}, PID ${String(s.pid)}, version ${s.version} (${s.build}), ${startedBy(s.manager)}.\n${portText(s)}`;
 }
 
 /** Where a person finds the entry that starts the service, as a sentence. */
@@ -334,12 +325,19 @@ function restartedText(outcome: RestartOutcome): string {
       : outcome.was !== null && outcome.was !== s.version
         ? `${PRODUCT_NAME}'s service restarted on version ${s.version} (it ran ${outcome.was} before)`
         : `${PRODUCT_NAME}'s service restarted on version ${s.version}`;
-  return `${head}: ${s.state}, PID ${String(s.pid)}, build ${s.build}, started by ${s.manager}.\n${portText(s)}`;
+  return `${head}: ${s.state}, PID ${String(s.pid)}, build ${s.build}, ${startedBy(s.manager)}.\n${portText(s)}`;
 }
+
+/** A line of `ttasks service status`: its label in a column as wide as the widest. */
+const field = (label: string, text: string): string => `  ${`${label}:`.padEnd(11)}${text}`;
+
+/** Who started the service, in words: a service manager by its name, else "by hand". */
+const startedBy = (manager: string): string =>
+  `started ${manager === "manual" ? "by hand" : `by ${manager}`}`;
 
 /** Status's line when the running service is not the version `current` names. */
 const installedLine = (installed: string): string =>
-  `  Installed: ${installed}, not yet running. To run it: ${CLI_NAME} service restart`;
+  field("Installed", `${installed}, not yet running. To run it: ${CLI_NAME} service restart`);
 
 function stoppedText(outcome: StopOutcome): string {
   return outcome.outcome === "not_running"
@@ -373,9 +371,9 @@ function spacesText(spaces: readonly { readonly state: string }[]): string {
 function runsText(runs: Extract<ServiceAnswer, { answers: true }>["runs"]): string | undefined {
   if (runs === null) return undefined;
   if (runs.available === null) return "not checked yet";
-  return runs.available
-    ? "each in a process group"
-    : `without a process group, so Stop ends what ${PRODUCT_NAME} can find. ${runs.message}`;
+  if (runs.available) return "each in a process group";
+  if (runs.reason === "unsupported_platform") return runs.message;
+  return `without a process group, so Stop ends what ${PRODUCT_NAME} can find. ${runs.message}`;
 }
 
 /**
@@ -406,30 +404,34 @@ function statusText(ctx: ServiceContext, report: StatusReport): string {
           : `installed, but not what install writes now: run ${CLI_NAME} service install to update it`;
   const lines = [
     `${PRODUCT_NAME} service, for ${whichInstall(ctx)}`,
-    `  Entry:    ${where}: ${state}`,
+    field("Entry", `${where}: ${state}`),
   ];
-  lines.push(`  Autostart: ${autostartLine(report.starts)}`);
+  lines.push(field("Autostart", autostartLine(report.starts)));
   const a = report.autostart;
   // The unit's own state, beside the answer: whether it runs now is not whether it starts.
   if (a.kind === "systemd" && a.user_manager && entry.state === "ours") {
-    lines.push(`  systemd:  ${a.enabled ?? "unknown"}, ${a.active ?? "unknown"}`);
+    lines.push(field("systemd", `${a.enabled ?? "unknown"}, ${a.active ?? "unknown"}`));
   }
   const s = report.service;
   lines.push(
     s.answers
-      ? `  Service:  ${s.state}, PID ${String(s.pid)}, version ${s.version} (${s.build}), up ${minutes(s.uptime_ms)}, started by ${s.manager}`
-      : `  Service:  ${REASONS[s.reason]}`,
+      ? field(
+          "Service",
+          `${s.state}, PID ${String(s.pid)}, version ${s.version} (${s.build}), up ${minutes(s.uptime_ms)}, ${startedBy(s.manager)}`,
+        )
+      : field("Service", REASONS[s.reason]),
   );
   if (s.answers && report.installed !== null && report.installed !== s.version) {
     lines.push(installedLine(report.installed));
   }
   if (s.answers) {
-    lines.push(`  Spaces:   ${spacesText(s.spaces)}`, `  UI:       ${uiText(s.http)}`);
+    lines.push(field("Spaces", spacesText(s.spaces)), field("Page", uiText(s.http)));
     const runs = runsText(s.runs);
-    if (runs !== undefined) lines.push(`  Runs:     ${runs}`);
+    if (runs !== undefined) lines.push(field("Runs", runs));
   }
-  if (!report.program_present) lines.push(`  Build:    missing at ${report.program}`);
-  return `${lines.join("\n")}\n`;
+  if (!report.program_present) lines.push(field("Build", `missing at ${report.program}`));
+  // The home as `~`, as everywhere a person reads a path.
+  return shownPaths(ctx.platform, ctx.home, `${lines.join("\n")}\n`);
 }
 
 // ---------------------------------------------------------------------------------------------

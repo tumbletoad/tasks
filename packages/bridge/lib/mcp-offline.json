@@ -515,7 +515,7 @@
                     "items": {
                       "description": "Page reference, such as M-180",
                       "maxLength": 20,
-                      "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
+                      "pattern": "^(?:[A-Z]{1,6}-[1-9][0-9]{0,9}|nothing reusable)$",
                       "type": "string"
                     },
                     "maxItems": 10,
@@ -640,7 +640,7 @@
             "additionalProperties": false,
             "properties": {
               "file": {
-                "description": "The file's ID, as an entry lists it or a text names it",
+                "description": "The file's ID: at_ and 26 letters and digits",
                 "maxLength": 29,
                 "pattern": "^at_[0-9a-hjkmnp-tv-z]{26}$",
                 "type": "string"
@@ -733,6 +733,11 @@
                 "description": "The last page's cursor; it keeps that page's depth",
                 "maxLength": 12,
                 "pattern": "^r[1-9][0-9]{0,6}d[1-9][0-9]?$",
+                "type": "string"
+              },
+              "cwd": {
+                "description": "Your working folder, as an absolute path",
+                "maxLength": 4096,
                 "type": "string"
               },
               "depth": {
@@ -1242,7 +1247,7 @@
                     "type": "string"
                   },
                   "inbox": {
-                    "description": "New, for the user to sort; left where it is; under \"space\" ends it",
+                    "description": "New: in the Inbox for the user to sort, wherever the task sits",
                     "type": "boolean"
                   },
                   "priority": {
@@ -1252,7 +1257,7 @@
                     "type": "integer"
                   },
                   "status": {
-                    "description": "open, review, blocked or backlog; without inbox it ends New",
+                    "description": "open, review, blocked or backlog; it ends New unless inbox is true",
                     "maxLength": 40,
                     "type": "string"
                   },
@@ -1262,7 +1267,7 @@
                     "type": "string"
                   },
                   "under": {
-                    "description": "Move: project path or ID, \"space\", or a task to be a subtask of (alone)",
+                    "description": "Move: a project's path or ID; alone: \"space\", or a task to be a subtask of",
                     "maxLength": 250,
                     "type": "string"
                   }
@@ -1911,7 +1916,7 @@
                     "items": {
                       "description": "Page reference, such as M-180",
                       "maxLength": 20,
-                      "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
+                      "pattern": "^(?:[A-Z]{1,6}-[1-9][0-9]{0,9}|nothing reusable)$",
                       "type": "string"
                     },
                     "maxItems": 10,
@@ -2036,7 +2041,7 @@
             "additionalProperties": false,
             "properties": {
               "file": {
-                "description": "The file's ID, as an entry lists it or a text names it",
+                "description": "The file's ID: at_ and 26 letters and digits",
                 "maxLength": 29,
                 "pattern": "^at_[0-9a-hjkmnp-tv-z]{26}$",
                 "type": "string"
@@ -2129,6 +2134,11 @@
                 "description": "The last page's cursor; it keeps that page's depth",
                 "maxLength": 12,
                 "pattern": "^r[1-9][0-9]{0,6}d[1-9][0-9]?$",
+                "type": "string"
+              },
+              "cwd": {
+                "description": "Your working folder, as an absolute path",
+                "maxLength": 4096,
                 "type": "string"
               },
               "depth": {
@@ -2638,7 +2648,7 @@
                     "type": "string"
                   },
                   "inbox": {
-                    "description": "New, for the user to sort; left where it is; under \"space\" ends it",
+                    "description": "New: in the Inbox for the user to sort, wherever the task sits",
                     "type": "boolean"
                   },
                   "priority": {
@@ -2648,7 +2658,7 @@
                     "type": "integer"
                   },
                   "status": {
-                    "description": "open, review, blocked or backlog; without inbox it ends New",
+                    "description": "open, review, blocked or backlog; it ends New unless inbox is true",
                     "maxLength": 40,
                     "type": "string"
                   },
@@ -2658,7 +2668,7 @@
                     "type": "string"
                   },
                   "under": {
-                    "description": "Move: project path or ID, \"space\", or a task to be a subtask of (alone)",
+                    "description": "Move: a project's path or ID; alone: \"space\", or a task to be a subtask of",
                     "maxLength": 250,
                     "type": "string"
                   }
@@ -2861,7 +2871,7 @@
     }
   },
   "texts": {
-    "service_down": "error service_unavailable (not_running): TTasks's service is not running on this machine. Nothing was saved. Ask the user to run `ttasks service start`, then retry.",
+    "service_down": "error service_unavailable (not_running): TTasks's service is not running on this computer. Nothing was saved. Ask the user to run `ttasks service start`, then retry.",
     "starting": "error service_unavailable (starting): TTasks's service is starting or restarting. Nothing was saved. Retry in a few seconds with the same request ID.",
     "unreachable": "error service_unavailable (unreachable): TTasks's service cannot be reached from where this agent runs, for example from inside a sandbox. Nothing was saved. Ask the user to run `ttasks doctor`.",
     "untrusted_endpoint": "error service_unavailable (untrusted_endpoint): Something other than TTasks is listening at TTasks's address. Nothing was sent to it. Ask the user to run `ttasks doctor`.",

@@ -2,7 +2,7 @@
 // tests. Output for people goes to stdout, diagnostics to stderr.
 import { isAgentMarker } from "@ttasks/bridge/protocol";
 import { AppError } from "@ttasks/contracts";
-import { homeFolder, hostFacts } from "@ttasks/service/paths";
+import { homeFolder, hostFacts, shownPath } from "@ttasks/service/paths";
 
 /** Whether this command runs in an agent's shell: an agent marker in the environment. */
 export const agentShell = (io: Pick<Io, "env">): boolean =>
@@ -27,6 +27,21 @@ export function currentFolder(io: Pick<Io, "cwd">): string {
   });
 }
 
+/** The person's home folder, or undefined when it cannot be read. */
+export function homeOf(io: Pick<Io, "env" | "platform">): string | undefined {
+  try {
+    return homeFolder(hostFacts(io.env, io.platform));
+  } catch {
+    return undefined;
+  }
+}
+
+/** A folder as the person reads it: the home folder as `~`. */
+export function shownFolder(io: Pick<Io, "env" | "platform">): (folder: string) => string {
+  const home = homeOf(io);
+  return (folder) => shownPath(io.platform, home, folder);
+}
+
 /** Where a helper program runs: the current folder, or the home folder once that is gone. */
 export const helperFolder = (io: Pick<Io, "cwd" | "env" | "platform">): string =>
   io.cwd ?? homeFolder(hostFacts(io.env, io.platform));
@@ -42,6 +57,8 @@ export interface Io {
    * person when any one is, so output piped or redirected still counts as theirs.
    */
   readonly tty: { readonly stdin: boolean; readonly stdout: boolean; readonly stderr: boolean };
+  /** How wide the person's terminal is, when it says: their lines wrap there. */
+  readonly columns?: number;
   readonly pid: number;
   stdout(text: string): void;
   stderr(text: string): void;

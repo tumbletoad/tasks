@@ -56,7 +56,7 @@ export interface BriefInput {
   readonly title?: string | undefined;
   /**
    * The space's ID: the command's fallback names it, since an agent's shell outside a launched
-   * terminal has no TTASKS_SPACE and an agent's command never takes the default space.
+   * terminal has no TTASKS_SPACE and an agent's command takes no space when several are open.
    */
   readonly space: string;
   /** The launch reference, such as `L7KQ21`, or REFERENCE_SLOT for the hash. */
@@ -153,7 +153,7 @@ export function folderLine(folder: BriefFolder): string {
     case "folder":
       return folder.found
         ? `Folder: ${sanitisePath(folder.path)}`
-        : `Folder: ${sanitisePath(folder.path)} (not found on this machine)`;
+        : `Folder: ${sanitisePath(folder.path)} (not found on this computer)`;
     case "work_folder":
       return folder.absolute === undefined
         ? `Folder: ${PRODUCT_NAME} work folder`

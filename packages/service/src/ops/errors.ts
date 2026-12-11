@@ -7,7 +7,9 @@ import {
   agentGivesBase,
   AppError,
   cliFaces,
+  coreOf,
   defOf,
+  descriptionOf,
   findEntry,
   userOnlyIn,
   ReceiptGetResult,
@@ -70,6 +72,7 @@ function valueAt(input: unknown, path: readonly PropertyKey[]): unknown {
 /** The form of a field whose pattern the caller cannot see in its name, by the field's name. */
 const FORMATS: Readonly<Record<string, string>> = {
   request_id: "16 to 64 characters from A-Z, a-z, 0-9, _ and -",
+  file: "A file's ID alone: at_ and 26 letters and digits",
 };
 
 /**
@@ -111,6 +114,39 @@ function fieldsAt(schema: Schema, path: readonly PropertyKey[]): string[] {
   if (path.length === 0) return Object.keys(shape);
   const next = shape[String(path[0])];
   return next === undefined ? [] : fieldsAt(next, path.slice(1));
+}
+
+/** The field at `path` of `schema`: in the first form of a union that has it. */
+function fieldAt(schema: Schema, path: readonly PropertyKey[]): Schema | undefined {
+  if (path.length === 0) return schema;
+  const def = defOf(schema);
+  const inner = (["innerType", "in", "element"] as const).find((k) => def[k] !== undefined);
+  if (def.type !== "object" && def.type !== "union" && inner !== undefined) {
+    return fieldAt(def[inner] as Schema, def.type === "array" ? path.slice(1) : path);
+  }
+  if (def.type === "union") {
+    for (const option of def["options"] as Schema[]) {
+      const found = fieldAt(option, path);
+      if (found !== undefined) return found;
+    }
+    return undefined;
+  }
+  if (def.type !== "object") return undefined;
+  const next = (def["shape"] as Record<string, Schema>)[String(path[0])];
+  return next === undefined ? undefined : fieldAt(next, path.slice(1));
+}
+
+/** A number out of its range, as its field says it: "From 1 to 4. 1 highest, 4 none". */
+function outOfRange(schema: Schema | undefined, path: readonly PropertyKey[]): string | undefined {
+  const field = schema === undefined ? undefined : fieldAt(schema, path);
+  if (field === undefined) return undefined;
+  const core = coreOf(field) as Schema & { minValue?: number | null; maxValue?: number | null };
+  if (defOf(core).type !== "number") return undefined;
+  const { minValue: min, maxValue: max } = core;
+  if (typeof min !== "number" || typeof max !== "number") return undefined;
+  if (!Number.isFinite(min) || !Number.isFinite(max)) return undefined;
+  const said = descriptionOf(field);
+  return `From ${String(min)} to ${String(max)}${said === undefined ? "" : `. ${said}`}`;
 }
 
 /** Edits from `a` to `b`: inserts, deletes and changes of one letter. */
@@ -206,16 +242,22 @@ export function schemaFailure(
     const path = issue.path.map(String).join(".");
     const value = valueAt(input, issue.path);
     const format = FORMATS[String(issue.path[issue.path.length - 1])];
+    const range =
+      (issue.code === "too_big" || issue.code === "too_small") && issue.origin === "number"
+        ? outOfRange(schema, issue.path)
+        : undefined;
     return {
       path,
       message:
         issue.code === "invalid_type" && value === undefined
           ? "Missing"
-          : issue.code === "too_big"
-            ? overLimit(issue.maximum, issue.origin, value)
-            : issue.code === "invalid_format" && format !== undefined
-              ? format
-              : (ISSUE[issue.code] ?? "Invalid"),
+          : range !== undefined
+            ? range
+            : issue.code === "too_big"
+              ? overLimit(issue.maximum, issue.origin, value)
+              : issue.code === "invalid_format" && format !== undefined
+                ? format
+                : (ISSUE[issue.code] ?? "Invalid"),
     };
   });
   const tooLarge = error.issues.every((issue) => issue.code === "too_big");
@@ -405,7 +447,7 @@ function hintOf(code: string, face: Face): string | undefined {
     case "UNDO_BEFORE_FLOOR":
       return "Changes from before the space's last format change stay as they are.";
     case "USER_ONLY":
-      return "Only the person can do this: tell them what you would do.";
+      return "Tell the person what you would do.";
     case "BASE_REQUIRED":
       return baseHint(face);
     default:
@@ -645,7 +687,7 @@ export function spaceUnavailable(
 export function readOnly(reason: string | undefined, message?: string): AppError {
   return new AppError({
     code: "read_only",
-    message: message ?? "The space is read-only on this machine.",
+    message: message ?? "The space is read-only on this computer.",
     data: { reason: reason ?? "read_only", retryable: false },
   });
 }

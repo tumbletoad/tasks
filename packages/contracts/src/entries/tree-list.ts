@@ -3,7 +3,7 @@
 // out. A row moved or added between two pages can shift the next page by one.
 import { z } from "zod";
 import { defineEntry } from "../define.ts";
-import { AsOf } from "../schemas.ts";
+import { AsOf, Cwd } from "../schemas.ts";
 import { TreeCounts, TreeHidden, TreeKey, TreeRow } from "../tree-map.ts";
 import { AS_OF, M14 } from "./fixture.ts";
 
@@ -27,6 +27,7 @@ const TreeListInput = z.strictObject({
     .regex(TREE_CURSOR)
     .describe("The last page's cursor; it keeps that page's depth")
     .optional(),
+  cwd: Cwd.optional(),
 });
 
 const TreeListResult = z.strictObject({

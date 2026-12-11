@@ -28,7 +28,7 @@ release's signature and every file, and what it put where:
 - TTasks's service, which starts each time you sign in;
 - your data in `~/.ttasks`, and its backups in `~/.ttasks-backups`.
 
-If a terminal cannot find `ttasks` yet, use the full path the installer prints. On Windows a new
+If a terminal cannot find `ttasks` yet, type the path the installer prints. On Windows a new
 terminal finds it, and on a Mac a new terminal with zsh, the Mac's own shell; on Linux, on most
 systems, your next sign-in does.
 

@@ -797,7 +797,7 @@ describe("[A4.5.routes.service] Open and Copy through the service: golden argv, 
   });
 
   test(
-    "refused before anything is recorded: an instance not set up, T3 Code that does not run, a folder not found on this machine",
+    "refused before anything is recorded: an instance not set up, T3 Code that does not run, a folder not found on this computer",
     { timeout: 300_000 },
     async () => {
       const r = await rig("refusals");
@@ -824,7 +824,7 @@ describe("[A4.5.routes.service] Open and Copy through the service: golden argv, 
       });
       expect(await refusal({ task: placed.ref, instance: "claude" })).toMatchObject({
         code: "invalid_input",
-        message: "Folder not found on this machine.",
+        message: "Folder not found on this computer.",
         hint: expect.stringContaining("give the task or its project another folder") as unknown,
         data: { field: "task", reason: "path_missing", folder: placed.folder },
       });
@@ -846,7 +846,7 @@ describe("[A4.5.routes.service] Open and Copy through the service: golden argv, 
       // Nothing was recorded for any of them; Copy still works and says the folder is not here.
       const copied = await open(r, { task: placed.ref });
       expect(copied.result.copy).toContain(
-        `Folder: ${placed.folder ?? ""} (not found on this machine)`,
+        `Folder: ${placed.folder ?? ""} (not found on this computer)`,
       );
       const launches: LaunchIntent | undefined = await r.lab.running.launches.read(
         r.lab.spaceId,
@@ -1278,7 +1278,7 @@ describe("[A4.5.routes.chosen] Open starts the agent as its instance is set up: 
 
 describe("[A4.5.routes.folders] a launch opens in the task's folder, else its project's, else on its machine, else in the work folder", () => {
   test(
-    "the terminal starts there, the link names it and Copy says it; a folder only on another machine opens nothing here",
+    "the terminal starts there, the link names it and Copy says it; a folder only on another computer opens nothing here",
     { timeout: 300_000 },
     async () => {
       opened.length = 0;
@@ -1288,7 +1288,7 @@ describe("[A4.5.routes.folders] a launch opens in the task's folder, else its pr
       const inProject = await addTask(r, "Fixture in the project", undefined, "Portal");
       const none = await addTask(r, "Fixture without a folder");
       // No session of its own: an Open of an app that runs a task here is that session.
-      const far = await addTask(r, "Fixture on another machine");
+      const far = await addTask(r, "Fixture on another computer");
       const real = (name: string) => realpathSync.native(join(r.lab.work, name));
       const work = () =>
         realpathSync.native(join(stateOf(r.lab.home), "workdirs", `space-${r.lab.spaceId}`));
@@ -1338,7 +1338,7 @@ describe("[A4.5.routes.folders] a launch opens in the task's folder, else its pr
           task: {
             id: far.id,
             ref: far.ref,
-            title: "Fixture on another machine",
+            title: "Fixture on another computer",
             version: 1,
             folder: { kind: "other_machine", machine: "mira-laptop" },
           },

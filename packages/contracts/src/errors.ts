@@ -42,7 +42,7 @@ export const ERROR_CODES = {
   conflict: {
     class: "conflict",
     http: 409,
-    when: "No base, one older than a touched field, or a state that refuses the change",
+    when: "A base older than a touched field, or a state that refuses the change",
   },
   wrong_tool: { class: "usage", http: 400, when: "Completing or reopening with the wrong tool" },
   forbidden: { class: "forbidden", http: 403, when: "User-only, grant or limit rule" },
@@ -56,7 +56,7 @@ export const ERROR_CODES = {
   cursor_expired: { class: "not_found", http: 404, when: "Search cursor no longer valid" },
   space_unavailable: { class: "space", http: 503, when: "The space cannot answer now" },
   service_unavailable: { class: "service", http: 503, when: "The service could not be reached" },
-  read_only: { class: "space", http: 503, when: "The space is read-only on this machine" },
+  read_only: { class: "space", http: 503, when: "The space is read-only on this computer" },
   op_unknown: { class: "version", http: 404, when: "The service does not know the entry" },
   internal: { class: "internal", http: 500, when: "A bug" },
 } as const satisfies Record<string, ErrorSpec>;

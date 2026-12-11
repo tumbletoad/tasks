@@ -55,7 +55,7 @@ describe("[A2.3.10.cli.space-use] ttasks space use: the machine's default space"
     const backups = await user(["space", "backups", "--json"]);
     expect(backups.code, backups.stdout + backups.stderr).toBe(0);
     expect(parsed(backups.stdout)["backups"]).toContainEqual(expect.objectContaining({ name }));
-    const recover = await user(["recover"]);
+    const recover = await user(["space", "recover"]);
     expect(recover.code, recover.stdout + recover.stderr).toBe(0);
     expect(recover.stdout).toBe("Life needs no recovery.\n");
     // A backup's name is the default space's, also into a new folder, which is made and not
@@ -69,13 +69,15 @@ describe("[A2.3.10.cli.space-use] ttasks space use: the machine's default space"
     expect((await user(["space", "use", "Mira"])).code).toBe(0);
   }, 180_000);
 
-  test("scripts and agents cannot change it; an unknown space is a usage error", async () => {
+  test("scripts and agents cannot change it; an unknown space is not found, as space close says it", async () => {
     for (const env of [{}, { CLAUDECODE: "1" }]) {
       const ran = await world.tasks(["space", "use", "Mira", "--json"], { env });
       expect(ran.code).toBe(5);
       expect(parsed(ran.stdout)).toMatchObject({ error: { code: "forbidden" } });
     }
-    expect((await user(["space", "use", "Nowhere", "--json"])).code).toBe(2);
+    const nowhere = await user(["space", "use", "Nowhere"]);
+    expect(nowhere.code).toBe(3);
+    expect(nowhere.stderr).toBe((await user(["space", "close", "Nowhere"])).stderr);
     expect((await user(["space", "use", "--json"])).code).toBe(2);
   }, 180_000);
 });

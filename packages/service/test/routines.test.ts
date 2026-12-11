@@ -759,7 +759,8 @@ describe("[S2.tree.routines.agent-rights] an agent's routine: who marks its time
       await call("task.get", { task: ref }, AGENT);
       const error = await refused("task.delete", { tasks: [ref], base: seen }, AGENT);
       expect(error.code).toBe("forbidden");
-      expect(error.hint).toMatch(/tell them/);
+      expect(error.message).toMatch(/^Only the person /u);
+      expect(error.hint).toBe("Tell the person what you would do.");
       const still = (await call("task.get", { task: ref })) as { routine: { state: string } };
       expect(still.routine.state).toBe("active");
     }
@@ -1203,7 +1204,7 @@ describe("[S2.tree.routines.run-start] an agent's routine: its run starts knowin
         },
       ],
     });
-    expect(failedTime).toContain("2027-02-26T06:00:00.000Z skipped because the run failed at");
+    expect(failedTime).toContain("2027-02-26 07:00 skipped because the run failed at");
     expect(failedTime).not.toContain("skipped by user");
 
     // Its start names the period, with no report before it, and the skills to read first.

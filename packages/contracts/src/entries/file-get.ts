@@ -6,7 +6,7 @@ import { defineEntry } from "../define.ts";
 import { AttachedFile, FileId } from "../files.ts";
 
 const FileGetInput = z.strictObject({
-  file: FileId.describe("The file's ID, as an entry lists it or a text names it"),
+  file: FileId.describe("The file's ID: at_ and 26 letters and digits"),
 });
 
 const FileGetResult = AttachedFile.extend({

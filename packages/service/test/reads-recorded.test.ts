@@ -198,7 +198,7 @@ const QUERIES: readonly Record<string, unknown>[] = [
     "has:questions",
     "source:fixture:tiles-1",
     "by:agent",
-    "on:this-machine",
+    "on:this-computer",
     "sort:-effort",
     "sort:effort",
   ].map((q) => ({ q })),

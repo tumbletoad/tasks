@@ -25,7 +25,7 @@ import { hostFacts, resolveLayout } from "@ttasks/service/paths";
 import type { SpaceNote, SpacesReport, UpdateResult } from "@ttasks/service/version-update";
 import type { Globals } from "./args.ts";
 import { currentFolder, type Io } from "./io.ts";
-import { printUsage } from "./output.ts";
+import { laidOut, printUsage } from "./output.ts";
 
 const UPDATE_USAGE = `${CLI_NAME} update [--yes] [--stop-runs], ${CLI_NAME} update --check, ${CLI_NAME} update --from <archive> [--yes] [--stop-runs], ${CLI_NAME} update --rollback [--yes] [--stop-runs] or ${CLI_NAME} update --repair [--yes] [--stop-runs]`;
 
@@ -86,7 +86,7 @@ export async function updateCommand(
   // (version/trial.ts holds the contract). Not for people, so not in the usage.
   if (args.length === 1 && args[0] === "--trial") return trialCommand(io);
   const parsed = parse(args);
-  if (parsed === undefined) return printUsage(io, globals.json, UPDATE_USAGE);
+  if (parsed === undefined) return printUsage(io, globals.json, UPDATE_USAGE, "update");
   if (parsed.verb === "latest" && parsed.attempt !== undefined) {
     // Started by the service's Update (hub/updates.ts), which recorded the attempt as accepted:
     // however this ends before the updater takes the attempt over (no network, nothing newer, a
@@ -130,6 +130,7 @@ async function runUpdate(
       io,
       globals.json,
       `${CLI_NAME} update runs in an installed version, through the install's own command. From source there is nothing to update.`,
+      "update",
     );
   }
   const install = await import("@ttasks/service/install");
@@ -137,7 +138,7 @@ async function runUpdate(
   const { UPDATE_KEYS } = await import("@ttasks/service/release-keys");
   const fail = (message: string, code: number): number => {
     if (globals.json) io.stdout(`${JSON.stringify({ ok: false, error: message })}\n`);
-    io.stderr(`${message}\n`);
+    io.stderr(laidOut(io, "stderr", `${message}\n`));
     return code;
   };
   // The newest release is asked for first: with nothing newer and no update cut off, there is
@@ -161,14 +162,21 @@ async function runUpdate(
           `${JSON.stringify({ ok: true, installed: latest.installed, newer: found, interrupted: latest.interrupted })}\n`,
         );
       } else if (latest.interrupted) {
-        io.stdout(`An update was cut off. To finish it: ${CLI_NAME} update\n`);
+        io.stdout(
+          laidOut(io, "stdout", `An update was cut off. To finish it: ${CLI_NAME} update\n`),
+        );
       } else if (newer === undefined) {
-        io.stdout(`${PRODUCT_NAME} ${latest.installed} is up to date.\n`);
+        io.stdout(laidOut(io, "stdout", `${PRODUCT_NAME} ${latest.installed} is up to date.\n`));
       } else {
         io.stdout(
-          `${PRODUCT_NAME} ${newer.version} is out (you have ${latest.installed}). To update: ${CLI_NAME} update\n`,
+          laidOut(
+            io,
+            "stdout",
+            `${PRODUCT_NAME} ${newer.version} is out (you have ${latest.installed}). To update: ${CLI_NAME} update\n`,
+          ),
         );
-        if (newer.page !== undefined) io.stdout(`What's new: ${newer.page}\n`);
+        if (newer.page !== undefined)
+          io.stdout(laidOut(io, "stdout", `What's new: ${newer.page}\n`));
       }
       return 0;
     }
@@ -217,7 +225,13 @@ async function runUpdate(
   const decide = async (): Promise<"stop" | "give_up"> => {
     if (parsed.stopRuns) return "stop";
     if (ask === undefined) {
-      io.stderr("Run it again when they finished, or with --stop-runs to stop them.\n");
+      io.stderr(
+        laidOut(
+          io,
+          "stderr",
+          "Run it again when they finished, or with --stop-runs to stop them.\n",
+        ),
+      );
       return "give_up";
     }
     const stop = await ask(
@@ -233,7 +247,7 @@ async function runUpdate(
     selfTest: update.launcherSelfTest(io.env, io.platform),
     trial: (await import("@ttasks/service/version-trial")).launcherTrial(io.env, io.platform),
     say: (line: string) => {
-      if (!globals.json) io.stdout(`${line}\n`);
+      if (!globals.json) io.stdout(laidOut(io, "stdout", `${line}\n`));
     },
     runs: { decide },
     agreeRestart,
@@ -274,19 +288,25 @@ async function runUpdate(
   }
   switch (result.outcome) {
     case "updated":
-      io.stdout(`${PRODUCT_NAME} ${result.to} is current (was ${result.from}).\n`);
+      io.stdout(
+        laidOut(io, "stdout", `${PRODUCT_NAME} ${result.to} is current (was ${result.from}).\n`),
+      );
       break;
     case "current":
       break;
     case "repaired":
       io.stdout(
-        result.repair.kind === "nothing"
-          ? `No update was interrupted. ${PRODUCT_NAME} ${result.current} is current.\n`
-          : `${PRODUCT_NAME} ${result.current} is current and complete.\n`,
+        laidOut(
+          io,
+          "stdout",
+          result.repair.kind === "nothing"
+            ? `No update was interrupted. ${PRODUCT_NAME} ${result.current} is current.\n`
+            : `${PRODUCT_NAME} ${result.current} is current and complete.\n`,
+        ),
       );
       break;
   }
-  for (const line of spaces?.lines ?? []) io.stdout(`${line}\n`);
+  for (const line of spaces?.lines ?? []) io.stdout(laidOut(io, "stdout", `${line}\n`));
   return code;
 }
 

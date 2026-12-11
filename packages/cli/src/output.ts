@@ -3,6 +3,7 @@
 // it, stdout holds plain text for a person and every write names its space. Diagnostics go to
 // stderr. The exit code follows the error's class.
 import { CLI_NAME } from "@ttasks/brand";
+import { terminalStyle, wrapLine } from "@ttasks/brand/terminal";
 import { RpcError } from "@ttasks/bridge/protocol";
 import { shellLine } from "@ttasks/launch";
 import {
@@ -87,6 +88,36 @@ function levelsReport(result: Result): string[] {
   ];
 }
 
+/**
+ * Rows as aligned columns, two spaces apart: each column as wide as its widest cell, the columns
+ * in `right` aligned to the right. The last column is not padded.
+ */
+export function columns(
+  rows: readonly (readonly string[])[],
+  right: ReadonlySet<number>,
+): string[] {
+  const widths = (rows[0] ?? []).map((_, i) => Math.max(...rows.map((r) => (r[i] ?? "").length)));
+  return rows.map((row) =>
+    row
+      .map((cell, i) => {
+        const width = widths[i] ?? 0;
+        if (right.has(i)) return cell.padStart(width);
+        return i === row.length - 1 ? cell : cell.padEnd(width);
+      })
+      .join("  ")
+      .trimEnd(),
+  );
+}
+
+/** Text for a person on `stream`: each line wrapped at words at a terminal, whole in a pipe. */
+export function laidOut(io: Io, stream: "stdout" | "stderr", text: string): string {
+  const style = terminalStyle(io.tty[stream], io.env, io.columns);
+  return text
+    .split("\n")
+    .map((line) => wrapLine(style, "", "", line).join("\n"))
+    .join("\n");
+}
+
 /** Any failure as the TTasks error body. A JSON-RPC protocol error is the service's `internal`. */
 export function bodyOf(error: unknown): ErrorBody {
   if (error instanceof AppError) return error.toBody();
@@ -125,10 +156,16 @@ export function printError(io: Io, json: boolean, body: ErrorBody): number {
     );
   } else if (typeof body.data?.["text"] === "string" && newerOf(body.data) === undefined) {
     // The service's refusal as an agent's tools read it. An undo's explanation is the command's.
-    io.stderr(`${body.data["text"]}\n`);
+    io.stderr(laidOut(io, "stderr", `${body.data["text"]}\n`));
   } else {
     // The text form: error <code>: <one sentence>. <hint>
-    io.stderr(`error ${body.code}: ${messageWithHint(body.message, body.hint, CLI_NAME)}\n`);
+    io.stderr(
+      laidOut(
+        io,
+        "stderr",
+        `error ${body.code}: ${messageWithHint(body.message, body.hint, CLI_NAME)}\n`,
+      ),
+    );
     const issues = body.data?.["issues"];
     if (Array.isArray(issues)) {
       for (const issue of issues.slice(0, 5) as { path?: unknown; message?: unknown }[]) {
@@ -176,17 +213,22 @@ function newerOf(data: Readonly<Record<string, unknown>> | undefined): string | 
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 /**
- * A usage error (exit 2): the message names options and verbs, never a value. `verb`: the
- * command whose help it points to.
+ * A usage error (exit 2): the message names options and verbs, never a value. `command`: the
+ * command whose help says what it takes, undefined only when no command was recognised.
  */
-export function printUsage(io: Io, json: boolean, message: string, verb?: string): number {
+export function printUsage(
+  io: Io,
+  json: boolean,
+  message: string,
+  command: string | undefined,
+): number {
   return printError(io, json, {
     code: "invalid_input",
     message,
     hint:
-      verb === undefined
+      command === undefined
         ? `Run ${CLI_NAME} help for the commands.`
-        : `Run ${CLI_NAME} help ${verb} for what it takes.`,
+        : `Run ${CLI_NAME} help ${command} for what it takes.`,
   });
 }
 
