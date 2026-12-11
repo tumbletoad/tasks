@@ -98,7 +98,7 @@ export async function checkLatest(
   source: ReleaseSource = GITHUB,
 ): Promise<{
   readonly installed: string;
-  readonly latest: LatestRelease;
+  readonly latest: LatestRelease | undefined;
   readonly newer: LatestRelease | undefined;
   readonly interrupted: boolean;
 }> {
@@ -108,12 +108,12 @@ export async function checkLatest(
   return {
     installed,
     latest,
-    newer: isNewer(latest.version, installed) ? latest : undefined,
+    newer: latest !== undefined && isNewer(latest.version, installed) ? latest : undefined,
     interrupted: readJournal(install.state).kind !== "none",
   };
 }
 
-async function askLatest(source: ReleaseSource): Promise<LatestRelease> {
+async function askLatest(source: ReleaseSource): Promise<LatestRelease | undefined> {
   try {
     return await findLatest(source);
   } catch (error) {

@@ -1705,6 +1705,21 @@ describe("[A2.3.12.6.update.latest] ttasks update without an archive installs th
     return served.source;
   }
 
+  test("while no release is published, nothing is newer: the check and the update say it is up to date", async () => {
+    const w = await world("latest-none");
+    const served = await serveOver(w.dir, "0.9.9");
+    cleanups.push(served.close);
+    // The release question is answered 404, as GitHub answers it before a first release.
+    const none = { ...served.source, latest: `${served.source.downloads}/none` };
+    const looked = await checkLatest({ facts: w.options.facts }, none);
+    expect(looked).toMatchObject({ installed: "0.1.0", latest: undefined, newer: undefined });
+    expect(await updateToLatest(w.options, looked.latest, none)).toMatchObject({
+      outcome: "current",
+      version: "0.1.0",
+    });
+    expect(w.said).toContain("TTasks 0.1.0 is up to date.");
+  });
+
   test("a newer release is downloaded, installed as from an archive, and its download goes; then it is up to date", async () => {
     const w = await world("latest");
     const r2 = fixtureRelease(join(w.dir, "r2"), "0.2.0", os, key, { launcher: "two" });
