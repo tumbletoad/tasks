@@ -4,11 +4,8 @@
 // entry; without one it is what holds the page. In the panel, the frame's header above it says
 // where it is (panel/kinds.tsx).
 //
-// The versions list opens under the line of the last change, a part at a time. Show puts one
-// version's words in place of the body, read-only, under a line with Restore and the way back to
-// the current words. Restore writes that version back as a new edit from the body on screen: when
-// someone changed the body since, nothing is written, the page reads again and Restore is there on
-// the newest words.
+// The versions list (Versions.tsx) opens under the line of the last change; a version shown stands
+// in place of the body.
 //
 // The feed never moves the reader's words: someone else's newer change shows a line with the way to
 // the newest words, and an open pen keeps what the person typed. The person's own change, an Undo
@@ -20,21 +17,19 @@ import { useTitle, useToast } from "../app/frame.ts";
 import { Session } from "../context.ts";
 import { refusalText } from "../folder/FolderDialog.tsx";
 import { useT } from "../i18n/intl.tsx";
-import { formatWhen } from "@ttasks/client/today";
 import { useEdits } from "../edit/useEdits.ts";
-import { useClock } from "../row/useClock.ts";
 import { useLive } from "../store/hooks.ts";
 import { trail, type PageRow } from "@ttasks/client/store";
 import { Markdown } from "../task/markdown.tsx";
 import { TEXT_MAX } from "../unsent.ts";
 import type { Client } from "@ttasks/contracts/generated/client.ts";
-import type { PageView, TrashedPage, Version } from "./calls.ts";
+import type { PageView, TrashedPage } from "./calls.ts";
 import { PanelFocus } from "../panel/context.ts";
 import { LibraryLink } from "./Library.tsx";
 import css from "./Library.module.css";
 import { Notes } from "./Notes.tsx";
-import { actorName, IN_TEXT } from "../actor.ts";
 import { Penned, useChanged } from "./parts.tsx";
+import { useVersions } from "./Versions.tsx";
 import { useLibraryWrites } from "./writes.ts";
 
 const styles = classes(css, [
@@ -181,151 +176,6 @@ function Crumb({ page, row }: { readonly page: PageView; readonly row: PageRow |
   );
 }
 
-/** The versions of the body, newest first, a part at a time; each with Show and Restore. */
-function Versions({
-  page,
-  round,
-  shown,
-  onShow,
-  onRestore,
-}: {
-  readonly page: string;
-  /** Grows when the versions may have changed: they are read again. */
-  readonly round: number;
-  readonly shown: number | undefined;
-  readonly onShow: (version: Version) => void;
-  readonly onRestore: (version: Version) => void;
-}) {
-  const t = useT();
-  const { api, live } = useContext(Session);
-  const clock = useClock(true);
-  const { instances } = useLive();
-  const [list, setList] = useState<{ versions: Version[]; cursor?: string | undefined }>();
-  const [failed, setFailed] = useState(false);
-  const [again, setAgain] = useState(0);
-  useEffect(() => {
-    let current = true;
-    api.client.page.history({ target: page }).then(
-      (answer) => {
-        if (!current || answer.view !== "versions") return;
-        setFailed(false);
-        setList({ versions: answer.versions, cursor: answer.cursor });
-      },
-      (error: unknown) => {
-        if (current && !live.failed(error)) setFailed(true);
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [api, live, page, round, again]);
-  const older = () => {
-    const cursor = list?.cursor;
-    if (cursor === undefined) return;
-    api.client.page.history({ target: page, cursor }).then(
-      (answer) => {
-        if (answer.view !== "versions") return;
-        setList((now) => ({
-          versions: [...(now?.versions ?? []), ...answer.versions],
-          cursor: answer.cursor,
-        }));
-      },
-      (error: unknown) => {
-        if (!live.failed(error)) setFailed(true);
-      },
-    );
-  };
-  if (failed) {
-    return (
-      <p className={styles.quiet} role="status">
-        {t("page.versionsFailed")}
-        <button
-          type="button"
-          className={styles.act}
-          onClick={() => {
-            setAgain((n) => n + 1);
-          }}
-        >
-          {t("edit.tryAgain")}
-        </button>
-      </p>
-    );
-  }
-  if (list === undefined) return null;
-  // Versions saved in the same minute are told apart by their seconds.
-  const minutes = list.versions.map((v) => formatWhen(Date.parse(v.at), clock));
-  const shared = new Set(minutes.filter((when, i) => minutes.indexOf(when) !== i));
-  const whenOf = (version: Version) => {
-    const at = Date.parse(version.at);
-    const when = formatWhen(at, clock);
-    return shared.has(when) ? formatWhen(at, clock, true) : when;
-  };
-  const whyOf = (version: Version): string => {
-    if (version.why !== undefined) return version.why;
-    if (version.restored_from === undefined) return "";
-    const of = list.versions.find((v) => v.seq === version.restored_from);
-    return of === undefined
-      ? t("page.restoredEarlier")
-      : t("page.restoredOf", { when: whenOf(of) });
-  };
-  return (
-    <div className={styles.versions} data-part="versions">
-      <ol aria-label={t("page.versions")}>
-        {list.versions.map((version, i) => (
-          <li
-            key={version.seq}
-            className={styles.version}
-            data-part="version"
-            data-shown={shown === version.seq || undefined}
-          >
-            <span className={styles.when}>{whenOf(version)}</span>
-            <span className={styles.who}>{actorName(version.by, instances, t, IN_TEXT)}</span>
-            <span className={styles.why} dir="auto">
-              {whyOf(version)}
-            </span>
-            <span className={styles.acts}>
-              {i === 0 ? (
-                <span className={styles.current}>{t("page.current")}</span>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    className={styles.act}
-                    data-part="version-show"
-                    aria-label={t("page.showLabel", { when: whenOf(version) })}
-                    aria-pressed={shown === version.seq}
-                    onClick={() => {
-                      onShow(version);
-                    }}
-                  >
-                    {t("page.show")}
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.act}
-                    data-part="version-restore"
-                    aria-label={t("page.restoreLabel", { when: whenOf(version) })}
-                    onClick={() => {
-                      onRestore(version);
-                    }}
-                  >
-                    {t("page.restore")}
-                  </button>
-                </>
-              )}
-            </span>
-          </li>
-        ))}
-      </ol>
-      {list.cursor === undefined ? null : (
-        <button type="button" className={styles.more} onClick={older}>
-          {t("page.older")}
-        </button>
-      )}
-    </div>
-  );
-}
-
 /** The page on its screen: a page the person just made opens with its body's pen, once. */
 export function PageScreen({ page }: { readonly page: string }) {
   const fresh = useRouterState({ select: (s) => s.location.state.pen === "body" });
@@ -351,18 +201,14 @@ export function PageView({
   const writes = useLibraryWrites();
   const edits = useEdits();
   const changed = useChanged();
-  const clock = useClock(true);
   const [read, setRead] = useState<Read | { inTrash: TrashedPage } | "gone" | "failed">();
   /** The page's version the person's own newest change made: read again, never offered. */
   const [mine, setMine] = useState(0);
   const [round, setRound] = useState(0);
   const [history, setHistory] = useState(0);
-  const [open, setOpen] = useState(false);
-  const [shown, setShown] = useState<{ readonly version: Version; readonly text: string }>();
   // In the Trash: the page itself (its Restore brings it back), or what holds it (a task in the
   // Trash hides its pages without writing them, and only that task's Restore brings them back).
   const [trashed, setTrashed] = useState<"page" | "owner" | undefined>(undefined);
-  const banner = useRef<HTMLParagraphElement>(null);
   const [opening, setOpening] = useState(fresh);
   const again = useCallback(() => {
     setRound((n) => n + 1);
@@ -422,9 +268,23 @@ export function PageView({
       }),
     [live, id, edits, again],
   );
-  useEffect(() => {
-    if (shown !== undefined) banner.current?.focus({ preventScroll: false });
-  }, [shown]);
+  // After a Restore, the words it brought back have the focus.
+  const focusWords = useRef(false);
+  const editable = state.space?.read_only === undefined && trashed === undefined;
+  const versions = useVersions({
+    target: ref,
+    round: history,
+    name: ref,
+    restore:
+      page === undefined || !editable
+        ? undefined
+        : (version, _words, when) => writes.restore(ref, version.seq, when, page.as_of),
+    onRead: (restored) => {
+      if (restored !== undefined) focusWords.current = true;
+      again();
+    },
+    draw: (text) => <Markdown text={text} className={styles.md} headings />,
+  });
   // The reader's place: a line that comes or goes above the words (a newer change, the Trash) while
   // the reader is down the page leaves the words where they were on the screen.
   const words = useRef<HTMLDivElement>(null);
@@ -432,8 +292,6 @@ export function PageView({
   const behind = (seen: PageView) =>
     row !== undefined && row.version > Math.max(seen.version, mine) ? row : undefined;
   const notices = `${String(page !== undefined && behind(page) !== undefined)}|${String(trashed)}`;
-  // After a Restore, the words it brought back have the focus.
-  const focusWords = useRef(false);
   const shownNotices = useRef(notices);
   const place = useRef<number | undefined>(undefined);
   if (notices !== shownNotices.current) {
@@ -496,41 +354,7 @@ export function PageView({
   }
   const { page: view, body, whole } = read;
   const newer = behind(view);
-  const editable = state.space?.read_only === undefined && trashed === undefined;
   const base = view.as_of;
-  const whenOf = (version: Version) => formatWhen(Date.parse(version.at), clock);
-  const show = (version: Version) => {
-    api.client.page.history({ target: view.ref, seq: version.seq }).then(
-      (answer) => {
-        if (answer.view === "version") setShown({ version, text: answer.text });
-      },
-      (error: unknown) => {
-        if (!live.failed(error)) say(t("page.versionsFailed"));
-      },
-    );
-  };
-  const restore = (version: Version) => {
-    writes.restore(view.ref, version.seq, whenOf(version), base).then(
-      () => {
-        setShown(undefined);
-        focusWords.current = true;
-        again();
-      },
-      (error: unknown) => {
-        if (live.failed(error)) return;
-        // Someone changed the body since: back to the current words, read anew, so the person sees
-        // them before a Restore over them can be pressed again.
-        const conflict = codeOf(error) === "conflict";
-        say(
-          conflict
-            ? t("page.conflict", { ref: view.ref })
-            : refusalText(error, t("page.restoreFailed")),
-        );
-        if (conflict) setShown(undefined);
-        again();
-      },
-    );
-  };
   const last = view.last;
   const meta = changed(last.by, Date.parse(last.at));
   return (
@@ -601,12 +425,12 @@ export function PageView({
             type="button"
             className={styles.fold}
             data-part="versions-toggle"
-            aria-expanded={open}
+            aria-expanded={versions.open}
             onClick={() => {
-              setOpen(!open);
+              versions.setOpen(!versions.open);
             }}
           >
-            {t("page.versions")}
+            {t("versions.title")}
           </button>
           {editable ? (
             <button
@@ -629,15 +453,7 @@ export function PageView({
           ) : null}
         </div>
       </header>
-      {open ? (
-        <Versions
-          page={view.ref}
-          round={history}
-          shown={shown?.version.seq}
-          onShow={show}
-          onRestore={restore}
-        />
-      ) : null}
+      {versions.list}
       {trashed === "owner" ? (
         <p className={styles.notice} role="status" data-part="page-trashed">
           {t("page.ownerInTrash")}
@@ -672,7 +488,7 @@ export function PageView({
         </p>
       )}
       <div ref={words} className={styles.words} tabIndex={-1} data-part="page-words">
-        {shown === undefined ? (
+        {versions.shown === undefined ? (
           <Penned
             owner={view.id}
             part="body"
@@ -714,35 +530,7 @@ export function PageView({
           />
         ) : (
           <div className={styles.body} data-part="page-version">
-            <p ref={banner} tabIndex={-1} className={styles.shown}>
-              {t("page.versionOf", {
-                when: whenOf(shown.version),
-                who: actorName(shown.version.by, state.instances, t, IN_TEXT),
-              })}
-              {editable ? (
-                <button
-                  type="button"
-                  className={styles.act}
-                  data-part="restore-shown"
-                  onClick={() => {
-                    restore(shown.version);
-                  }}
-                >
-                  {t("page.restoreThis")}
-                </button>
-              ) : null}
-              <button
-                type="button"
-                className={styles.act}
-                data-part="back-to-current"
-                onClick={() => {
-                  setShown(undefined);
-                }}
-              >
-                {t("page.backToCurrent")}
-              </button>
-            </p>
-            <Markdown text={shown.text} className={styles.md} headings />
+            {versions.shown}
           </div>
         )}
       </div>
