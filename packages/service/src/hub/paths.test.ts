@@ -249,22 +249,22 @@ describe("[A2.3.2.hub.install-id] the install ID", () => {
 
 describe("[A2.3.2.hub.shown-paths] the home as ~ in a line a person reads", () => {
   test("each path below the home and the home itself, and nothing that only starts like it", () => {
-    const home = "/Users/pat";
+    const home = "/home/runner";
     expect(
       shownPaths(
-        "darwin",
+        "linux",
         home,
-        "Removed /Users/pat/.local/share/ttasks, kept /Users/pat, and /Users/patricia/x.",
+        "Removed /home/runner/.local/share/ttasks, kept /home/runner, and /home/runneradmin/x.",
       ),
-    ).toBe("Removed ~/.local/share/ttasks, kept ~, and /Users/patricia/x.");
-    expect(shownPaths("darwin", home, "\u001b[2m/Users/pat\u001b[22m: home")).toBe(
+    ).toBe("Removed ~/.local/share/ttasks, kept ~, and /home/runneradmin/x.");
+    expect(shownPaths("linux", home, "\u001b[2m/home/runner\u001b[22m: home")).toBe(
       "\u001b[2m~\u001b[22m: home",
     );
-    expect(shownPaths("darwin", home, "/Users/pat.old stays")).toBe("/Users/pat.old stays");
+    expect(shownPaths("linux", home, "/home/runner.old stays")).toBe("/home/runner.old stays");
     expect(shownPaths("linux", "/", "/etc/x")).toBe("/etc/x");
     expect(shownPaths("linux", undefined, "/home/x")).toBe("/home/x");
-    expect(shownPaths("win32", String.raw`C:\Users\Pat`, String.raw`in c:\users\pat\.ttasks`)).toBe(
-      String.raw`in ~\.ttasks`,
-    );
+    expect(
+      shownPaths("win32", String.raw`C:\Users\Mira`, String.raw`in c:\users\mira\.ttasks`),
+    ).toBe(String.raw`in ~\.ttasks`);
   });
 });
