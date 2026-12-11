@@ -17,6 +17,14 @@ export const PencilIcon = () => (
   </Icon>
 );
 
+/** A clock whose rim turns back: the words as they were before. */
+export const VersionsIcon = () => (
+  <Icon>
+    <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3" />
+    <path d="M4.5 4v4h4M12 8v4l2.5 2" />
+  </Icon>
+);
+
 /** An eye: the words as they will read. */
 export const EyeIcon = () => (
   <Icon>

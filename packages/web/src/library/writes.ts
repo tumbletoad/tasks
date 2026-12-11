@@ -1,5 +1,5 @@
 // The person's writes to the library: a page's title, brief or body, a version written back, the
-// Trash and back, and a node's brief, description and text for agents. Each goes in turn with the
+// Trash and back, and a node's brief, description (a version of it too) and text for agents. Each goes in turn with the
 // page's other edits, from the base the screen read. A page's words, its Trash and a node's texts
 // are Undo's kinds, as a task's words are: their toasts offer Undo. A new page offers none.
 import { useContext, useMemo } from "react";
@@ -40,6 +40,17 @@ export interface LibraryWrites {
       readonly uploads?: readonly UploadedFile[];
     },
     base: string | undefined,
+  ) => Promise<unknown>;
+  /**
+   * A version of the space's, an area's or a project's description written back whole, as a new
+   * edit over the words read at `base`; its toast names `name` and the version's `when`.
+   */
+  readonly restoreDescription: (
+    target: string,
+    words: string,
+    name: string,
+    when: string,
+    base: string,
   ) => Promise<unknown>;
   /** The person's text for agents on the space, an area or a project, whole; empty takes it away. */
   readonly instruct: (target: string, text: string, base: string | undefined) => Promise<unknown>;
@@ -92,7 +103,7 @@ export function useLibraryWrites(): LibraryWrites {
               base: sent ?? base,
               request_id: request,
             }),
-          { id: "toast.pageRestored", values: { ref, when } },
+          { id: "toast.versionRestored", values: { name: ref, when } },
           base,
         ),
       trash: (ref) =>
@@ -119,6 +130,19 @@ export function useLibraryWrites(): LibraryWrites {
           { id: set.brief === undefined ? "toast.description" : "toast.brief" },
           base,
           true,
+        ),
+      restoreDescription: (target, words, name, when, base) =>
+        write(
+          (request, sent) =>
+            calls.page.write({
+              action: "set",
+              target,
+              description: words,
+              base: sent ?? base,
+              request_id: request,
+            }),
+          { id: "toast.versionRestored", values: { name, when } },
+          base,
         ),
       instruct: (target, text, base) =>
         write(

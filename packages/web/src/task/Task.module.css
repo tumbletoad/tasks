@@ -823,6 +823,13 @@ a + .muted,
   min-width: 0;
 }
 
+/* A version of the description, shown in its place under its line (Versions.tsx). */
+.shownVersion {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 /* The check box before the title, as a row's. */
 /* The window's check: an 18 px circle in a 24 px target, drawn as a border so forced colours keep
    its weight; its priority is the ring's colour, fill and weight, as on a row

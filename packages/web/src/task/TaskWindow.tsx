@@ -84,6 +84,7 @@ import { Thread } from "./Thread.tsx";
 import { useDetail } from "./useDetail.ts";
 import { useLive, useServes } from "../store/hooks.ts";
 import { Knowledge } from "../library/Knowledge.tsx";
+import { useVersions, VersionsPen } from "../library/Versions.tsx";
 import { Steps } from "./Steps.tsx";
 import { surfaceMotion } from "../theme/motion.ts";
 import { FilesOf, usePanelClick } from "../panel/context.ts";
@@ -101,6 +102,7 @@ const styles = classes(css, [
   "outcome",
   "description",
   "penned",
+  "shownVersion",
   "links",
   "link",
   "icon",
@@ -489,8 +491,9 @@ function asks(
 
 /**
  * The description, folded at ten lines with More when it is longer, with its pen at its end: the
- * person corrects it in place, whoever wrote it. A task or a routine without one has its Add where
- * it would stand.
+ * person corrects it in place, whoever wrote it. Beside the pen, once it was rewritten, its
+ * versions (Versions.tsx) open above it, and one shown stands in its place. A task or a routine
+ * without one has its Add where it would stand.
  */
 export function Description({
   task,
@@ -498,6 +501,7 @@ export function Description({
   base,
   onAsk,
   write,
+  restore,
   partial,
 }: {
   readonly task: Pick<TaskRow, "id" | "ref" | "title">;
@@ -507,6 +511,8 @@ export function Description({
   readonly onAsk: ((event: MouseEvent<HTMLElement>) => void) | undefined;
   /** How the description is corrected: none in a card that only reads. */
   readonly write: TextWrites["description"] | undefined;
+  /** How a version is written back: none where the description is only read. */
+  readonly restore: TextWrites["restore"] | undefined;
   /** The card holds only part of the description: it is not corrected from here. */
   readonly partial: boolean;
 }) {
@@ -524,6 +530,20 @@ export function Description({
     write !== undefined && !partial,
   );
   const [text, saved] = useSaved(read, base);
+  const versions = useVersions({
+    target: task.ref,
+    round: text,
+    name: task.title,
+    restore:
+      restore === undefined || base === undefined
+        ? undefined
+        : (_, words, when) => restore(task, words, when, base),
+    onRead: (restored) => {
+      if (restored !== undefined) saved(restored);
+    },
+    draw: (words) => <Markdown text={words} />,
+    probe: text.trim() !== "",
+  });
   // The person's refused words, kept in sight while the box is open again to put them in.
   const notSaved =
     write === undefined ? null : (
@@ -576,24 +596,37 @@ export function Description({
   }
   return (
     <>
-      <div className={styles.description} data-part="context" {...asks(onAsk, t("ask.tip"))}>
-        <div className={styles.penned}>
-          <div {...fold.box} data-fact="">
-            <Markdown text={text} />
+      {versions.list}
+      {versions.shown === undefined ? (
+        <div className={styles.description} data-part="context" {...asks(onAsk, t("ask.tip"))}>
+          <div className={styles.penned}>
+            <div {...fold.box} data-fact="">
+              <Markdown text={text} />
+            </div>
+            <VersionsPen versions={versions} />
+            {write === undefined ? null : (
+              <Pen
+                label={t("text.editDescription")}
+                why={partial ? t("text.partial") : undefined}
+                opens={opens}
+                onPress={() => {
+                  setEditing(true);
+                }}
+              />
+            )}
           </div>
-          {write === undefined ? null : (
-            <Pen
-              label={t("text.editDescription")}
-              why={partial ? t("text.partial") : undefined}
-              opens={opens}
-              onPress={() => {
-                setEditing(true);
-              }}
-            />
-          )}
+          {fold.more}
         </div>
-        {fold.more}
-      </div>
+      ) : (
+        <div className={styles.description} data-part="version-shown">
+          <div className={styles.penned}>
+            <div className={styles.shownVersion} data-fact="">
+              {versions.shown}
+            </div>
+            <VersionsPen versions={versions} />
+          </div>
+        </div>
+      )}
       {notSaved}
     </>
   );
@@ -1284,6 +1317,7 @@ export function TaskWindow({
                   // Only an open task's description changes, as its brief and title: the service
                   // refuses a finished one's.
                   write={active ? writes?.text.description : undefined}
+                  restore={active ? writes?.text.restore : undefined}
                   partial={detail.descriptionPartial === true}
                 />
                 <Steps

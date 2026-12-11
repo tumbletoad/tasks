@@ -37,6 +37,7 @@ import { Known } from "./Known.tsx";
 import { Notes } from "./Notes.tsx";
 import { NewPage } from "./NewPage.tsx";
 import { PageList, Penned, useChanged, useFocusReturn } from "./parts.tsx";
+import { useVersions, VersionsPen } from "./Versions.tsx";
 import { useLibraryWrites } from "./writes.ts";
 
 const styles = classes(css, [
@@ -62,6 +63,7 @@ const styles = classes(css, [
   "notice",
   "act",
   "md",
+  "shownVersion",
 ]);
 
 /** The description shows this many lines until the person asks for all of it. */
@@ -130,12 +132,24 @@ function Texts({
 }) {
   const t = useT();
   const intl = useIntl();
-  const { space } = useLive();
+  const { space, nodes } = useLive();
   const writes = useLibraryWrites();
   const changed = useChanged();
   const editable = space?.read_only === undefined;
   const { key, target } = idsOf(node, space?.id ?? "");
   const base = read.as_of;
+  const name = (node.kind === "space" ? space?.name : nodes.get(node.id)?.title) ?? "";
+  const versions = useVersions({
+    target,
+    round: read.description,
+    name,
+    restore: editable
+      ? (_, words, when) => writes.restoreDescription(target, words, name, when, base)
+      : undefined,
+    onRead: onDone,
+    draw: (words) => <Markdown text={words} className={styles.md} headings />,
+    probe: read.description !== "",
+  });
   const waiting = {
     brief: useWaiting(space?.id ?? "", key, "brief"),
     for_agents: useWaiting(space?.id ?? "", key, "for_agents"),
@@ -292,34 +306,44 @@ function Texts({
                   }
                   onDone={onDone}
                   view={(text, pen) => (
-                    <div className={styles.penned}>
-                      {text === "" ? (
-                        <span className={styles.quiet}>{t("library.descriptionNone")}</span>
-                      ) : (
-                        <div>
-                          <div
-                            ref={description}
-                            className={all ? styles.md : `${styles.md} ${styles.clamped}`}
-                            style={{ "--lines": DESCRIPTION_LINES } as CSSProperties}
-                          >
-                            <Markdown text={text} headings />
+                    <>
+                      {versions.list}
+                      <div className={styles.penned}>
+                        {versions.shown === undefined ? (
+                          text === "" ? (
+                            <span className={styles.quiet}>{t("library.descriptionNone")}</span>
+                          ) : (
+                            <div>
+                              <div
+                                ref={description}
+                                className={all ? styles.md : `${styles.md} ${styles.clamped}`}
+                                style={{ "--lines": DESCRIPTION_LINES } as CSSProperties}
+                              >
+                                <Markdown text={text} headings />
+                              </div>
+                              {long || all ? (
+                                <button
+                                  type="button"
+                                  className={styles.more}
+                                  aria-expanded={all}
+                                  onClick={() => {
+                                    setAll(!all);
+                                  }}
+                                >
+                                  {t(all ? "library.showLess" : "library.showAll")}
+                                </button>
+                              ) : null}
+                            </div>
+                          )
+                        ) : (
+                          <div className={styles.shownVersion} data-part="version-shown">
+                            {versions.shown}
                           </div>
-                          {long || all ? (
-                            <button
-                              type="button"
-                              className={styles.more}
-                              aria-expanded={all}
-                              onClick={() => {
-                                setAll(!all);
-                              }}
-                            >
-                              {t(all ? "library.showLess" : "library.showAll")}
-                            </button>
-                          ) : null}
-                        </div>
-                      )}
-                      {pen}
-                    </div>
+                        )}
+                        <VersionsPen versions={versions} />
+                        {versions.shown === undefined ? pen : null}
+                      </div>
+                    </>
                   )}
                 />
               </dd>

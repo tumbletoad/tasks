@@ -826,6 +826,7 @@ A5.pages.web.store
 A5.pages.web.tidy
 A5.pages.web.today
 A5.pages.web.trash
+A5.pages.web.versions
 A5.place.picker.down.e2e
 A5.routines.capture
 A5.routines.e2e

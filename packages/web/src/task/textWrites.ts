@@ -1,5 +1,5 @@
 // The person's corrections of a task's text: its brief and its description through task.update (an
-// emptied one taken away), a note's or a log entry's words through entry.edit. Each goes as the
+// emptied one taken away, an earlier version written back), a note's or a log entry's words through entry.edit. Each goes as the
 // person, in turn with the page's other edits, from the base the editor opened at, and its toast's
 // Undo or Ctrl+Z puts the words before back: words are a nuisance to type again.
 import { useContext, useMemo } from "react";
@@ -27,6 +27,11 @@ export interface TextWrites {
     base: string | undefined,
     uploads?: readonly UploadedFile[],
   ) => Promise<unknown>;
+  /**
+   * A version of the description written back whole, as a new edit over the words read at `base`:
+   * refused words are not kept, the version is still there to restore.
+   */
+  readonly restore: (task: Task, words: string, when: string, base: string) => Promise<unknown>;
   /** A note's or a log entry's words, by its reference (n3, l4). */
   readonly entry: (task: Task, entry: string, words: string, base: string) => Promise<unknown>;
 }
@@ -62,6 +67,18 @@ function textWrites(client: Client, edits: Pick<Edits, "write">): TextWrites {
           }),
         { id: "toast.taskDescription", values: { thing: task.title } },
         base,
+      ),
+    restore: (task, words, when, base) =>
+      edits.write(
+        (request, sent) =>
+          client.task.update({
+            task: task.ref,
+            description: { mode: "replace", text: words },
+            base: sent ?? base,
+            request_id: request,
+          }),
+        () => ({ id: "toast.versionRestored", values: { name: task.title, when } }),
+        { base, undo: true },
       ),
     entry: (task, entry, words, base) =>
       write(
