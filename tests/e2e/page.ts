@@ -423,6 +423,28 @@ export async function stopClock(page: Page): Promise<void> {
 }
 
 /**
+ * The facts on the page whose dot leads a line (`facts` in base.css), by their text. A fact's dot
+ * is drawn where its box starts, so its box must start on the line where the fact before it ends,
+ * holding more there than a space: a dot that moved down leaves at most a space behind.
+ */
+export async function ledByDots(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const led: string[] = [];
+    for (const line of document.querySelectorAll(".facts")) {
+      const facts = [...line.children];
+      for (let i = 1; i < facts.length; i += 1) {
+        const before = [...(facts[i - 1]?.getClientRects() ?? [])].at(-1);
+        const [first, next] = [...(facts[i]?.getClientRects() ?? [])];
+        if (before === undefined || first === undefined) continue;
+        const below = first.top >= before.bottom - 2;
+        if (below || (next !== undefined && first.width < 6)) led.push(facts[i]?.textContent ?? "");
+      }
+    }
+    return led;
+  });
+}
+
+/**
  * Saves `name` in the test's results for review, in the browser that takes pictures. The pictures
  * go to a public pull request, so they hide this machine: what the page marks `data-machine` (its
  * folders, drives and files, and machine names), and any text naming the home folder.

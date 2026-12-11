@@ -13,6 +13,7 @@ import {
   chip,
   choose,
   eachTheme,
+  ledByDots,
   pathOf,
   picture,
   promptField,
@@ -562,7 +563,10 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
           await picture(page, name("page"), { fullPage: true });
           expect(await sideways(page)).toBe(0);
           expect(await axeFound(page, ["main"])).toEqual([]);
-          if (width === 390) expect(await splitDates(page)).toEqual([]);
+          if (width === 390) {
+            expect(await splitDates(page)).toEqual([]);
+            expect(await ledByDots(page)).toEqual([]);
+          }
           const opened = await card(page);
           await expect(opened.locator('[data-part="routine-entry"]')).toHaveCount(2);
           await picture(page, name("card"), { fullPage: true });
