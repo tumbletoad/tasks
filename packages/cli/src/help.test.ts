@@ -143,6 +143,20 @@ describe("[A2.3.10.cli.help] help for every command", () => {
     expect(lines.find((line) => line.startsWith("  --reason"))).toMatch(/ \(required\)$/);
   });
 
+  test("a verb's help names what every argument takes: an argument's choices, and the fields only --input carries", () => {
+    const flat = (verb: string) => {
+      const found = CLI_SPEC.verbs.find((v) => v.verb === verb);
+      if (found === undefined) throw new Error(`ttasks ${verb} is a verb`);
+      return verbHelp(found).replace(/\n {3,}/gu, " ");
+    };
+    expect(flat("page")).toMatch(
+      /<action> +restore: back from the Trash \(create, edit, append, set, move, trash, restore, link, unlink\)/u,
+    );
+    expect(flat("set")).toMatch(
+      /--input <file or -> +The whole input as JSON; the one way to give description, add_sources/u,
+    );
+  });
+
   test("every help fits a terminal 80 columns wide, so no line breaks in the middle of a word", async () => {
     for (const topic of [undefined, ...COMMANDS]) {
       const help = await helpOf(topic === undefined ? ["help"] : ["help", topic]);

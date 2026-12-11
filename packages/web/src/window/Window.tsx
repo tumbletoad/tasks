@@ -1,4 +1,4 @@
-// A window over the page: one at a time, centered over the view, which stays mounted and dimmed
+// A window over the page: one at a time, centred in the whole page, which stays mounted and dimmed
 // behind it, so its scroll, its rows and its focus are where they were when the window closes.
 // Its width is the person's (WindowEdges.tsx), but for Settings. Below 720 px of room the window
 // takes all of it.
@@ -6,8 +6,9 @@
 // `WindowOverlay` is the overlay; `WindowFrame` the layout inside it, one column: a header with the
 // path, the window's tools and Close, a heading with what stands with it (a brief, the facts as
 // chips), the main column over the window's width, and a foot fixed under it. A window with parts
-// of its own (Settings) has a navigation column on the left; on a phone it shows either that column
-// or the main one. The frame does not know it sits in an overlay, but that it takes the focus.
+// of its own (Settings) has a navigation column on the left, and its heading, the part shown, is
+// the path's end; on a phone it shows either that column or the main one. The frame does not know
+// it sits in an overlay, but that it takes the focus.
 import {
   createContext,
   useCallback,
@@ -188,12 +189,8 @@ export function WindowOverlay({
       isOpen
       isDismissable
       isKeyboardDismissDisabled
-      // A click on the dim, or beside it on the side panel: under the modal the panel is inert, so
-      // the click lands on what holds it.
       shouldCloseOnInteractOutside={(element) =>
-        (element.classList.contains(styles.overlay) ||
-          element.contains(document.querySelector("aside[data-panel]"))) &&
-        !typedAtPress.current
+        element.classList.contains(styles.overlay) && !typedAtPress.current
       }
       onOpenChange={(open) => {
         if (!open) onClose();
@@ -240,11 +237,12 @@ export interface WindowFrameProps {
   /** The heading: in a window, focus starts on it, and again when `id` changes. */
   readonly heading: ReactNode;
   /** What stands with the heading: a brief, the facts. */
-  readonly title: ReactNode;
+  readonly title?: ReactNode;
   /** Key of what the window shows: focus goes to the heading when it changes. */
   readonly id: string;
   readonly main: ReactNode;
-  /** The window's parts, one column on the left; one shows in the main column. */
+  /** The window's parts, one column on the left; one shows in the main column, and the heading
+   * names it at the path's end. */
   readonly nav?: ReactNode;
   /** On a phone, the navigation shows in place of the main column. */
   readonly listing?: boolean;
@@ -364,6 +362,11 @@ export function WindowFrame({
     heading?.focus({ preventScroll: true });
     return undefined;
   }, [id, start, takesFocus, inPanel]);
+  const named = (
+    <h2 ref={head} tabIndex={-1} data-part="window-heading" aria-label={headingLabel}>
+      {heading}
+    </h2>
+  );
   return (
     <>
       {nav === undefined ? null : (
@@ -372,20 +375,30 @@ export function WindowFrame({
         </div>
       )}
       <FrameHead
-        path={path}
+        path={
+          nav === undefined ? (
+            path
+          ) : (
+            <>
+              {path}
+              <span data-sep="" aria-hidden="true" />
+              {named}
+            </>
+          )
+        }
         pathRef={pathOf}
         back={back}
         menu={menu}
         move={move}
         onClose={onClose}
       />
-      <div className={styles.title}>
-        {lead === undefined || lead === null ? null : <span data-lead="">{lead}</span>}
-        <h2 ref={head} tabIndex={-1} data-part="window-heading" aria-label={headingLabel}>
-          {heading}
-        </h2>
-        {title}
-      </div>
+      {nav === undefined ? (
+        <div className={styles.title}>
+          {lead === undefined || lead === null ? null : <span data-lead="">{lead}</span>}
+          {named}
+          {title}
+        </div>
+      ) : null}
       <div className={styles.main} data-part="window-main">
         {main}
       </div>

@@ -45,9 +45,9 @@ day you want a backup of your own, or want to go back.</p>
 <p>Backups and restores run from a terminal, in your own session: an agent cannot run them.</p>
 <h2 id="where-backups-are">Where backups are</h2>
 <p>Backups go to <code>~/.ttasks-backups</code>, beside TTasks&#39;s own folder, in a folder for each space.
-<code>ttasks doctor</code> says when the last backup failed.</p>
-<p><code>ttasks space backups</code> lists a space&#39;s backups in their folder, newest first: when each was made,
-its kind, the size of its file, its state and its name. <code>ttasks space backups --all</code> lists every
+<code><span>ttasks</span> <span>doctor</span></code> says when the last backup failed.</p>
+<p><code><span>ttasks</span> <span>space</span> <span>backups</span></code> lists a space&#39;s backups in their folder, newest first: when each was made,
+its kind, the size of its file, its state and its name. <code><span>ttasks</span> <span>space</span> <span>backups</span> <span>--all</span></code> lists every
 space&#39;s, also those of a space you removed, under its name or, once TTasks no longer knows the
 name, its ID.</p>
 <h2 id="make-a-backup-now">Make a backup now</h2>
@@ -55,25 +55,30 @@ name, its ID.</p>
 </code></pre>
 <p>It makes a backup of your space and tries a restore of it. Do this before a change you are
 unsure about, such as letting an agent reorganise a whole project.</p>
-<p>To keep a copy off this computer, run <code>ttasks space export</code>. It writes one file into the space&#39;s
+<p>To keep a copy off this computer, run <code><span>ttasks</span> <span>space</span> <span>export</span></code>. It writes one file into the space&#39;s
 <code>exports/</code> folder: copy that file to a drive or a place you trust. Backups keep the files attached
 to notes in their folder beside the backup files, so to carry backups elsewhere, copy the space&#39;s
 backups folder as a whole.</p>
+<h2 id="use-an-export-on-another-computer">Use an export on another computer</h2>
+<p>With TTasks installed there, restore the file into a new folder, and claim the copy to work in it:</p>
+<pre><code class="language-sh">ttasks space restore &lt;file&gt; --to ~/.ttasks/spaces/&lt;name&gt;
+ttasks space claim ~/.ttasks/spaces/&lt;name&gt;
+</code></pre>
 <h2 id="look-inside-an-older-backup">Look inside an older backup</h2>
 <pre><code class="language-sh">ttasks space restore latest --to restored-space
 </code></pre>
 <p>This restores the newest backup that restores well into a new folder, <code>restored-space</code> in the
 folder you are in, as a read-only copy; your space is not touched. Give a backup&#39;s name from
-<code>ttasks space backups</code> instead of <code>latest</code> to choose an older one.</p>
+<code><span>ttasks</span> <span>space</span> <span>backups</span></code> instead of <code>latest</code> to choose an older one.</p>
 <p>Only one copy of a space is open at a time, so the copy stays closed while your space is open.
 To look inside it, run the two commands the restore prints: the first closes your space, the
-second opens the copy. To go back, choose <strong>Close</strong> beside the copy in the space menu, then
-<strong>Open folder</strong>, which offers your space by name when it is in <code>~/.ttasks/spaces/</code>. From the
-command line:</p>
+second opens the copy. To go back, choose <strong>Close</strong> beside the copy in the space menu: the page
+then offers your space under <strong>Found on this computer</strong> when it is in <code>~/.ttasks/spaces/</code>, and
+<strong>I already have a space</strong> opens it from any other folder. From the command line:</p>
 <pre><code class="language-sh">ttasks space close ./restored-space
 ttasks space open &lt;your space&#39;s folder&gt;
 </code></pre>
-<p><code>ttasks space list</code> shows your space&#39;s folder.</p>
+<p><code><span>ttasks</span> <span>space</span> <span>list</span></code> shows your space&#39;s folder.</p>
 <h2 id="go-back-to-a-backup">Go back to a backup</h2>
 <pre><code class="language-sh">ttasks space restore &lt;backup&gt; --in-place
 </code></pre>
@@ -82,7 +87,7 @@ folder. When neither the backup nor your space holds a file a note attaches, the
 and stops; add <code>--without-missing-files</code> to restore every task and note without those files.</p>
 <h2 id="when-a-space-does-not-open">When a space does not open</h2>
 <p>The page says why, and what to do. When nothing else works,
-<code>ttasks space rescue</code> writes every row it can still read into the space&#39;s <code>exchange/rescued/</code>
+<code><span>ttasks</span> <span>space</span> <span>rescue</span></code> writes every row it can still read into the space&#39;s <code>exchange/rescued/</code>
 folder, with the attached files it can still read in a folder beside them, and names each file it
 could not copy.</p>
 <p>What is kept and for how long, and where the protection of a backup stops, is under
@@ -98,8 +103,8 @@ could not copy.</p>
       <p>
         TTasks is source-available under the Sustainable Use License 1.0: use it and change it for
         your own work, but do not sell it or offer it as a paid service.
-        <a href="https://github.com/tumbletoad/tasks/blob/main/LICENSE">The licence</a> ·
-        <a href="https://github.com/tumbletoad/tasks">The source</a>
+        <span class="links"><a href="https://github.com/tumbletoad/tasks/blob/main/LICENSE">The licence</a> ·
+        <a href="https://github.com/tumbletoad/tasks">The source</a></span>
       </p>
     </footer>
   </body>

@@ -21,7 +21,7 @@ import {
   type Unshown,
 } from "./between.ts";
 import css from "./Between.module.css";
-import { closedLine, OpenAgain } from "./closed.tsx";
+import { closedLine, closedValues, OpenAgain } from "./closed.tsx";
 import { classes } from "./css.ts";
 import { NotOpenLead } from "./FirstOpening.tsx";
 import first from "./FirstOpening.module.css";
@@ -329,7 +329,7 @@ function LeadWords({
       return (
         <>
           <h1 id={titleId} className={look.title} dir="auto">
-            {t("space.closedHere", { name: lead.closed.name })}
+            {t("space.closedHere", closedValues(lead.closed))}
           </h1>
           <p className={look.lead}>{closedLine(t("space.closedLead"), lead.closed)}</p>
           <OpenAgain closed={lead.closed} primary onOpened={onOpened} />

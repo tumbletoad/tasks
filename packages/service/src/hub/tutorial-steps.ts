@@ -66,7 +66,7 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
       },
       {
         title: "Work in a task's window",
-        brief: "Give this task a date, a subtask and a note, and find each under Updates.",
+        brief: "Give this task a date, a subtask and a note, each from its window.",
         description: [
           "You are reading this in the task's window. Try what it holds:",
           [
@@ -74,7 +74,8 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
             "2. Press **Subtask** and add `A smaller step`. A subtask is checked off by itself.",
             "3. Type `My first note` in **Add a note or ask an agent** at the foot of the window and press Enter. Agents that work on a task read your notes.",
           ].join("\n"),
-          `Notice **Updates**: each change has its line there, saying who made it and when. ${docLink("Work on a task", "tasks", "what-a-task-holds")}`,
+          `Notice your note under **Updates**, with who wrote it and when: what is said on a task stands there, yours and what agents log. ${docLink("Work on a task", "tasks", "what-a-task-holds")}`,
+          "When you check off this step, it asks about its open subtask: **This task and all its subtasks** finishes both.",
         ].join("\n\n"),
       },
       {
@@ -165,7 +166,7 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
         description: [
           `${closeFirst} open **Settings** at the foot of the side menu and choose **Effort levels**. Rename the smallest level, XS, to \`Quick\`, and close Settings. You and your agents size tasks with these levels.`,
           "Give a task that size: in the quick add, type `Reply to the plumber effort:quick` and press Enter. A search for `sort:effort` puts quick work first.",
-          docLink("Add a task", "add-tasks", "shortcuts"),
+          docLink("Effort levels", "tasks", "effort-levels"),
         ].join("\n\n"),
       },
     ],
@@ -179,9 +180,9 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
         brief: "Run hands this task to an agent that works alone and finishes it.",
         description: [
           `These steps need Claude Code or Codex, turned on in **Settings**, **Agent apps**. Without one, the page *How agents work with ${PRODUCT_NAME}*, in the **Library** of this space, explains what they do.`,
-          "Under **Updates** stands a note from you *to agents*: what an agent on this task should do. An agent takes your notes to agents as its instructions, and the words you type before **Run** as well.",
-          `**What you do:** at the foot of this window, click the chip that names your agent app, press **Full access** and choose **Read only**: the agent then changes no file on this computer, and still works in ${PRODUCT_NAME} through its tools. Leave the field empty and press **Run**, the round button at the end.`,
-          "**What you notice:** the agent works while you do something else: **Agents**, in the side menu, shows it. When it is done, its answer is under **Updates** here, the page *Picnic checklist* is in the **Library** of this project, and this step has left the list: the agent finished it with its outcome, and **Completed** holds it.",
+          "Under **Updates** stands a note from you *to agents*: an agent takes it as its instructions, with any words you type before **Run**.",
+          `**What you do:** click the chip that names your agent app, at the foot of this window, press **Full access** and choose **Read only**: the agent then changes no file on this computer, but still works in ${PRODUCT_NAME}. Leave the field empty and press **Run**, the round button at the end.`,
+          "**What you notice:** **Agents**, in the side menu, shows the agent at work while you do something else. When it is done, its answer is under **Updates** here, the page *Picnic checklist* is in this project's **Library**, and the agent has finished this step: **Completed** holds it.",
           docLink("Let an agent work in the background", "background-runs"),
         ].join("\n\n"),
         toAgents:
@@ -214,7 +215,7 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
         brief: "Every change an agent makes shows, with who made it and when.",
         description: [
           `${closeFirst} go to **Activity** in the side menu: one line for each change an agent made here, newest first, each naming the agent. Then open a step an agent finished, from **Completed** under **More**, and read its **Updates**: the run, what the agent logged, and its outcome.`,
-          "Notice what you did not have to do: approve anything before the agent wrote it. You see every change instead, and can take one back: Undo, or a page's **Versions**.",
+          "Notice what you did not have to do: approve anything before the agent wrote it. You see every change instead, and put back what was wrong: a page's **Versions** keeps each earlier text.",
           docLink("See what agents do", "agents-at-work"),
         ].join("\n\n"),
       },

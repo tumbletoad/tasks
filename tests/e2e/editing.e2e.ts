@@ -129,7 +129,7 @@ async function openArea(page: Page, world: World, name: string): Promise<void> {
 }
 
 test.describe("[A7.3.12.m5-08.e2e.flow] Edit due, priority and effort, check off, undo and redo, by keyboard alone", () => {
-  test("the facts change at once with no toast, the check-off leaves at once, F6, Undo and Redo side by side, Ctrl+Z and Ctrl+Shift+Z, and a priority after a check-off leaves Ctrl+Z nothing to undo", async ({
+  test("the facts change at once with no toast, the check-off leaves at once, F6, Undo and Redo side by side, Ctrl+Z and Ctrl+Shift+Z, and after a priority Ctrl+Z says where Undo stopped and undoes nothing", async ({
     page,
     world,
   }) => {
@@ -267,7 +267,7 @@ test.describe("[A7.3.12.m5-08.e2e.flow] Edit due, priority and effort, check off
     await expect(rowOf(page, ref)).toHaveCount(0, { timeout: SLOW_MS });
 
     // A priority chosen after a check-off takes the check-off's Undo away: Ctrl+Z then takes back
-    // neither, and the person is told there is nothing to undo.
+    // neither, and the person is told where Undo stopped.
     const other = rowOf(page, next);
     await other.locator('[data-part="check"]').click();
     await expect(toast(page)).toHaveText("Checked off");
@@ -287,7 +287,7 @@ test.describe("[A7.3.12.m5-08.e2e.flow] Edit due, priority and effort, check off
     await expect(taskWindow(page, third)).toBeHidden();
     await page.locator("main").focus();
     await page.keyboard.press("ControlOrMeta+z");
-    await expect(toast(page)).toHaveText("Nothing to undo");
+    await expect(toast(page)).toContainText("Undo stops at a change it does not cover");
     expect((await read(world, next)).task.lifecycle).toBe("completed");
     expect((await read(world, third)).task.priority).toBe(1);
     expect(await violations(page)).toEqual([]);

@@ -48,10 +48,22 @@
         <h2 id="looks" class="column">What it looks like</h2>
         <figure>
           <picture>
+            <source
+              media="(max-width: 760px) and (prefers-color-scheme: dark)"
+              srcset="pictures/today-sumi-390.png"
+              width="390"
+              height="844"
+            />
+            <source
+              media="(max-width: 760px)"
+              srcset="pictures/today-washi-390.png"
+              width="390"
+              height="844"
+            />
             <source media="(prefers-color-scheme: dark)" srcset="pictures/today-sumi.png" />
             <img
               src="pictures/today-washi.png"
-              alt="Today: an agent's question at the top, then the tasks in focus, the next ones and those agents changed."
+              alt="Today: an agent's question at the top, then the routines due today and the tasks in focus."
               width="1440"
               height="900"
             />
@@ -62,10 +74,22 @@
         </figure>
         <figure>
           <picture>
+            <source
+              media="(max-width: 760px) and (prefers-color-scheme: dark)"
+              srcset="pictures/task-sumi-390.png"
+              width="390"
+              height="844"
+            />
+            <source
+              media="(max-width: 760px)"
+              srcset="pictures/task-washi-390.png"
+              width="390"
+              height="844"
+            />
             <source media="(prefers-color-scheme: dark)" srcset="pictures/task-sumi.png" />
             <img
               src="pictures/task-washi.png"
-              alt="A task's window: its brief, description and subtasks, a session in Claude Code and a background run of Codex in its thread, its status, priority, effort and project, and the buttons Open in Claude Code and Run."
+              alt="A task's window: in its updates a note with a screenshot and a background run of Codex with its answer, the button that opens the task in Claude Code at the top, and Run at the foot."
               width="1440"
               height="900"
               loading="lazy"
@@ -77,6 +101,18 @@
         </figure>
         <figure>
           <picture>
+            <source
+              media="(max-width: 760px) and (prefers-color-scheme: dark)"
+              srcset="pictures/activity-sumi-390.png"
+              width="390"
+              height="844"
+            />
+            <source
+              media="(max-width: 760px)"
+              srcset="pictures/activity-washi-390.png"
+              width="390"
+              height="844"
+            />
             <source media="(prefers-color-scheme: dark)" srcset="pictures/activity-sumi.png" />
             <img
               src="pictures/activity-washi.png"
@@ -120,17 +156,22 @@
 
       <section class="column" aria-labelledby="agents">
         <h2 id="agents">With your agents</h2>
+        <p>
+          TTasks works with the agent apps you already use: Claude Code, Codex and the Codex app,
+          Claude Desktop, and T3 Code.
+        </p>
         <dl>
           <dt>Tools</dt>
           <dd>
-            <code>ttasks setup agents</code> gives Claude Code and Codex the TTasks tools. With them
-            an agent reads a task and what is known above it, logs what it found, adds the follow-up
-            it discovered, and finishes the task with its outcome.
+            Turn your agent apps on at the first opening, or later in Settings &gt; Agent apps, and
+            they get the TTasks tools. With them an agent reads a task and what is known above it,
+            logs what it found, adds the follow-up it discovered, and finishes the task with its
+            outcome.
           </dd>
           <dt>Open</dt>
           <dd>
-            Open a task in Claude Code, Codex or T3 Code, in the task's folder. The conversation is
-            yours to continue.
+            Open a task in your agent app, in the task's folder. The conversation is yours to
+            continue.
           </dd>
           <dt>Run</dt>
           <dd>
@@ -149,8 +190,10 @@
       <p>
         TTasks is source-available under the Sustainable Use License 1.0: use it and change it for
         your own work, but do not sell it or offer it as a paid service.
-        <a href="https://github.com/tumbletoad/tasks/blob/main/LICENSE">The licence</a> ·
-        <a href="https://github.com/tumbletoad/tasks">The source</a>
+        <span class="links"
+          ><a href="https://github.com/tumbletoad/tasks/blob/main/LICENSE">The licence</a> ·
+          <a href="https://github.com/tumbletoad/tasks">The source</a></span
+        >
       </p>
     </footer>
   </body>

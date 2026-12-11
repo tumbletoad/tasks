@@ -1,10 +1,10 @@
 /*
- * The window over the page. It stands over the page but for the room the shell keeps beside it at
- * the end (--k-aside), and each width below is that room's or the frame's own, not the screen's.
- * From 720 px: the person's width (--k-window-width, which WindowEdges.tsx keeps) within the room, a
+ * The window over the page: centred in the whole of it, over the side menu and the side panel alike,
+ * and each width below is the page's or the frame's own.
+ * From 720 px: the person's width (--k-window-width, which WindowEdges.tsx keeps) within the page, a
  * fixed height, one column, the header across the top, the heading, the main column and the foot
  * fixed under it. Only the main column scrolls, so nothing that grows moves what is being read.
- * Below 720 px: the whole room, one scrolling column, the header stuck to the top and the foot to
+ * Below 720 px: the whole page, one scrolling column, the header stuck to the top and the foot to
  * the bottom. A window with a navigation column has it on the left, and on a phone shows either it
  * or the main column, with Back to the list in the header. A frame narrower than 720 px, whatever
  * holds it, has the narrow paddings. A frame that sets --k-inset (the side panel) keeps that much
@@ -14,8 +14,7 @@
 .overlay {
   container: over / inline-size;
   position: fixed;
-  inset-block: 0;
-  inset-inline: 0 var(--k-aside, 0px);
+  inset: 0;
   /* Over the page, under the toast and the dialogs a window opens. */
   z-index: 25;
   display: grid;
@@ -111,11 +110,6 @@
   background: var(--k-sunken);
 }
 
-/* No check box before the heading: the heading and the main column start where the path does. */
-.frame:has(> .nav) .title > h2 {
-  grid-column: 1 / -1;
-}
-
 .frame:has(> .nav) .main {
   padding-inline-start: 20px;
 }
@@ -170,6 +164,17 @@
 /* Where the window is now, at the path's end. */
 .path > [aria-current="page"] {
   color: var(--k-text);
+}
+
+/* A window with parts names the part shown at the path's end, in the weight of the other windows'
+   ends (task/Chips.module.css), the path's gap on each side of the separator before it. */
+.path > h2 {
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--k-text);
+  outline: none;
 }
 
 .path a,
@@ -290,7 +295,7 @@
   outline: none;
 }
 
-.title > h2[data-focus-ring]:focus-visible {
+:is(.title, .path) > h2[data-focus-ring]:focus-visible {
   border-radius: 4px;
   box-shadow: 0 0 0 2px var(--k-focus);
 }
@@ -404,14 +409,19 @@
     padding-inline-start: 16px;
   }
 
-  /* Back names the list: the path would say it again. */
+  /* Back to the list is the path's first part: the path goes on from it. */
   .frame:has(> .nav) .back {
     display: inline-flex;
-    margin-inline-end: auto;
   }
 
-  .frame:has(> .nav:not([data-listing])) .path {
+  .frame:has(> .nav:not([data-listing])) .path > :not([data-sep], [data-sep] ~ *) {
     display: none;
+  }
+
+  /* The separator after Back stands the path's gap from it, as from the name: the header's gap
+     less 2px, and the 3px of room the path keeps for focus rings. */
+  .frame:has(> .nav:not([data-listing])) .path {
+    margin-inline-start: -5px;
   }
 
   /* The list of a window's parts names only the window: the part after it is not shown. */
