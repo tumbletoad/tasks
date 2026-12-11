@@ -6833,7 +6833,10 @@ export function launchError(error: unknown): unknown {
     const said = (() => {
       switch (error.reason) {
         case "not_set_up":
-          return { message: "This instance is not set up on this computer." };
+          return {
+            message: "This instance is not set up on this computer.",
+            hint: `Run ${CLI_NAME} setup instances for the ones you can add.`,
+          };
         case "other_machine":
           return { message: "This task's folder is on another computer." };
         case "not_for_space":

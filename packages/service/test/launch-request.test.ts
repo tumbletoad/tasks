@@ -848,7 +848,9 @@ describe("[A4.5.routes.request-task] the request is task data from the click: wh
         errorOf(
           await open(r, { task: task.ref, text: "Fix it", ...input }).catch((e: unknown) => e),
         );
+      // An instance this computer has not set up names the command that sets one up.
       expect(await refusedWith({ instance: "not-here" })).toMatchObject({
+        hint: expect.stringContaining("ttasks setup instances") as unknown,
         data: { reason: "not_set_up" },
       });
       // The folder's checkout is moved aside: a terminal and a link find no folder.
