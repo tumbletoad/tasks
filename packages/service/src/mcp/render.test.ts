@@ -942,3 +942,17 @@ describe("[A3.rows.finished] a finished task's row shows no status", () => {
     expect(line).toMatch(/^ {2}M-10 · completed · P1 · /u);
   });
 });
+
+describe("[A3.page.on-space] a page on the space says so once", () => {
+  test("its first line names the space, not its kind and its key", () => {
+    const page = entry("page.read")
+      .examples.map((e) => e.output as Json)
+      .find((o) => o["view"] === "page");
+    if (page === undefined) throw new Error("no page example");
+    const read = structuredClone(page);
+    read["owner"] = { ...(read["owner"] as Json), kind: "space", read: "space" };
+    expect(renderResult("page.read", read).split("\n")[0]).toMatch(
+      /^M-\d+ · page on the space · as_of /u,
+    );
+  });
+});

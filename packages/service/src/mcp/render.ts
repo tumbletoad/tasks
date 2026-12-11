@@ -85,6 +85,10 @@ function dueText(due: RowLike["due"]): string | undefined {
   return typeof due === "string" ? withWeekday(due) : `${due.at} ${due.tz}`;
 }
 
+/** A level by its kind and key, as a header names it: the space has no key to show. */
+const levelWords = (kind: string, key: string): string =>
+  kind === "space" ? "the space" : `${kind} ${key}`;
+
 const join = (...parts: (string | false | undefined)[]): string =>
   parts.filter((part): part is string => typeof part === "string" && part !== "").join(" · ");
 
@@ -2145,7 +2149,7 @@ function pageRendered(result: PageView, calls: Calls): Rendered {
   return {
     parts: [
       fixed(
-        `${result.ref} · page on ${result.owner.kind} ${result.owner.read} · as_of ${result.as_of}`,
+        `${result.ref} · page on ${levelWords(result.owner.kind, result.owner.read)} · as_of ${result.as_of}`,
       ),
       {
         data: true,
@@ -2189,7 +2193,7 @@ function sourceRendered(result: SourceView, calls: Calls): Rendered {
   return {
     parts: [
       fixed(
-        `${result.ref} · ${result.kind} source on ${owner.kind} ${owner.read} · as_of ${result.as_of}`,
+        `${result.ref} · ${result.kind} source on ${levelWords(owner.kind, owner.read)} · as_of ${result.as_of}`,
       ),
       {
         data: true,
@@ -2577,7 +2581,7 @@ function partRendered(result: PartView, calls: Calls): Rendered {
   const range = `chars ${String(from + 1)}-${String(to)} of ${String(of)}`;
   const what = note === undefined ? "the description" : `note ${note.ref}`;
   const head = fixed(
-    `${note === undefined ? "Description" : `${note.ref} · note`} of ${result.kind === "space" ? "the space" : `${result.kind} ${target}`} · as_of ${result.as_of}`,
+    `${note === undefined ? "Description" : `${note.ref} · note`} of ${levelWords(result.kind, target)} · as_of ${result.as_of}`,
   );
   if (result.changed === true) {
     return {
@@ -2702,7 +2706,7 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
     const rendered: Rendered = {
       parts: [
         fixed(
-          `Tree of ${root.kind === "space" ? "the space" : `${root.kind} ${root.key}`}: ${countsLine(result.counts, word)}${hiddenText(result.hidden, root.key)} · as_of ${result.as_of}`,
+          `Tree of ${levelWords(root.kind, root.key)}: ${countsLine(result.counts, word)}${hiddenText(result.hidden, root.key)} · as_of ${result.as_of}`,
         ),
         {
           data: true,
