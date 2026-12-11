@@ -130,14 +130,15 @@ export function replaceFile(
   bytes: File,
   tooLarge: (name: string) => void,
 ): void {
-  if (readFile(space, owner, id) === undefined || !fits(bytes, tooLarge)) return;
+  const was = readFile(space, owner, id);
+  if (was === undefined || !fits(bytes, tooLarge)) return;
+  // The file stands in its place at once, as what sends a waiting note reads it right after.
+  const next = fileOf(bytes, was.slot, was.inline, undefined);
+  held.delete(id);
+  changeFile(space, owner, id, () => next);
+  start(api, space, owner, next.id, bytes);
   void pictureSize(bytes).then((pixels) => {
-    const was = readFile(space, owner, id);
-    if (was === undefined) return;
-    const next = fileOf(bytes, was.slot, was.inline, pixels);
-    held.delete(id);
-    changeFile(space, owner, id, () => next);
-    start(api, space, owner, next.id, bytes);
+    if (pixels !== undefined) changeFile(space, owner, next.id, (file) => ({ ...file, ...pixels }));
   });
 }
 
