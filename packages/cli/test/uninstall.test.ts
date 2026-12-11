@@ -41,9 +41,17 @@ import { runMain } from "./cli-harness.ts";
 
 const ANSI = new RegExp(String.raw`\u001b\[[0-9;]*m`, "g");
 
-/** `ttasks <argv>` at a terminal, read for its words: how they look is uninstall-message.test.ts. */
-async function run(...args: Parameters<typeof runMain>) {
-  const ran = await runMain(...args);
+/**
+ * `ttasks <argv>` read for its words: how they look, colour and wrap at 80 columns included, is
+ * uninstall-message.test.ts. A person's terminal is its input, so it still asks.
+ */
+async function run(argv: Parameters<typeof runMain>[0], options: Parameters<typeof runMain>[1]) {
+  const ran = await runMain(
+    argv,
+    options.tty === true
+      ? { ...options, tty: { stdin: true, stdout: false, stderr: false } }
+      : options,
+  );
   return { ...ran, stdout: ran.stdout.replace(ANSI, ""), stderr: ran.stderr.replace(ANSI, "") };
 }
 

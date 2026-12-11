@@ -1,6 +1,13 @@
 import { PassThrough } from "node:stream";
 import { describe, expect, test } from "vitest";
-import { askYesNo, PLAIN_STYLE, showsColor, terminalStyle } from "./terminal.ts";
+import {
+  askYesNo,
+  labelledRows,
+  PLAIN_STYLE,
+  showsColor,
+  terminalStyle,
+  wrapLine,
+} from "./terminal.ts";
 
 const ANSI = new RegExp(String.raw`\u001b\[[0-9;]*m`, "g");
 
@@ -44,5 +51,31 @@ describe("[A7.3.2.brand.ask] a yes-or-no question", () => {
     expect(await asked("\n")).toBe(false);
     expect(await asked("n\n")).toBe(false);
     expect(await asked(undefined)).toBe(false);
+  });
+});
+
+describe("[A7.3.2.brand.wrap] a terminal's lines fit 80 columns", () => {
+  const long = `when you sign in. To turn that off: ${"x".repeat(20)} service uninstall, said at length`;
+
+  test("a terminal wraps a row under its column, a long word stands whole, and a pipe keeps it whole", () => {
+    for (const style of [terminalStyle(true, {}), terminalStyle(true, { NO_COLOR: "1" })]) {
+      const lines = labelledRows(style, [
+        ["Starts", [long]],
+        ["Empty", []],
+      ]).map((line) => line.replace(ANSI, ""));
+      expect(lines.length).toBeGreaterThan(1);
+      expect(lines[0]).toMatch(/^ {2}Starts {5}when/);
+      for (const line of lines.slice(1)) expect(line).toMatch(/^ {13}\S/);
+      expect(lines.filter((line) => line.length > 80)).toEqual([]);
+      expect(lines.join(" ").replace(/ +/g, " ")).toBe(`Starts ${long}`.replace(/^/, " "));
+    }
+    expect(wrapLine(terminalStyle(true, {}), "", "", `a ${"y".repeat(90)} b`)).toEqual([
+      "a",
+      "y".repeat(90),
+      "b",
+    ]);
+    expect(labelledRows(terminalStyle(false, {}), [["Starts", [long]]])).toEqual([
+      `  Starts     ${long}`,
+    ]);
   });
 });

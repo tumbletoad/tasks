@@ -26,7 +26,7 @@
 import { existsSync, readdirSync, rmdirSync } from "node:fs";
 import { join } from "node:path";
 import { CLI_NAME, DEMO_FOLDER, PRODUCT_NAME, SAMPLE_FOLDER } from "@ttasks/brand";
-import { terminalStyle, type TerminalStyle } from "@ttasks/brand/terminal";
+import { labelledRows, terminalStyle, wrapLine, type TerminalStyle } from "@ttasks/brand/terminal";
 import { makeDir } from "@ttasks/files";
 import { shellLine } from "@ttasks/launch";
 import type { ServiceInstalled } from "@ttasks/service/install";
@@ -395,13 +395,23 @@ export function installedMessage(facts: InstalledFacts, style: TerminalStyle): s
   ];
   return [
     "",
-    `${style.done(`${PRODUCT_NAME} ${facts.version} is installed`)} ${style.dim(`in ${facts.root}`)}.`,
-    "",
-    ...rows.flatMap(([label, lines]) =>
-      lines.map((line, n) => `  ${n === 0 ? style.dim(label.padEnd(9)) : " ".repeat(9)}  ${line}`),
+    ...wrapLine(
+      style,
+      "",
+      "",
+      `${style.done(`${PRODUCT_NAME} ${facts.version} is installed`)} ${style.dim(`in ${facts.root}`)}.`,
     ),
     "",
-    `  ${style.dim(`Checked: the release's signature, every file and a self-test. Build ${facts.build}.`)}`,
+    ...labelledRows(style, rows),
+    "",
+    ...wrapLine(
+      style,
+      "  ",
+      "  ",
+      style.dim(
+        `Checked: the release's signature, every file and a self-test. Build ${facts.build}.`,
+      ),
+    ),
     "",
     "",
   ].join("\n");
@@ -455,7 +465,8 @@ function startsText(
           style.dim("Turn it on there to have it start by itself."),
         ]
       : [
-          `${starts === "boot" ? "at boot" : "when you sign in"}${now}. To turn that off: ${typed("service uninstall")}`,
+          `${starts === "boot" ? "at boot" : "when you sign in"}${now}.`,
+          `To turn that off: ${typed("service uninstall")}`,
         ];
   return note === "" ? lines : [...lines, style.warn(note.trimEnd())];
 }

@@ -223,8 +223,9 @@ describe("[A2.cli.uninstall.message] what an uninstall says before and after", (
     expect(plan).toMatch(ANSI);
     expect(result).toContain("\u001b[32mTTasks's program is uninstalled\u001b[39m");
     expect(result).toContain(`\u001b[2m${daily.data}`);
-    expect(plan.replace(ANSI, "")).toBe(uninstallPlanMessage(daily, [], PLAIN_STYLE));
-    expect(result.replace(ANSI, "")).toBe(uninstalledMessage(daily, clean, PLAIN_STYLE));
+    const words = terminalStyle(true, { NO_COLOR: "1" });
+    expect(plan.replace(ANSI, "")).toBe(uninstallPlanMessage(daily, [], words));
+    expect(result.replace(ANSI, "")).toBe(uninstalledMessage(daily, clean, words));
     expect(terminalStyle(false, {})).toBe(PLAIN_STYLE);
   });
 });

@@ -1024,6 +1024,7 @@ A7.3.2.brand.names
 A7.3.2.brand.sun
 A7.3.2.brand.terminal
 A7.3.2.brand.wordmark
+A7.3.2.brand.wrap
 A7.3.2.dependency-rules
 A7.3.3.bisect.narrow
 A7.3.3.bisect.replay

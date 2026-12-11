@@ -3,7 +3,7 @@
 // what was removed, what was ended, what stays and how to come back.
 import { posix, win32 } from "node:path";
 import { CLI_NAME, FOLDER_MARKER, PRODUCT_NAME } from "@ttasks/brand";
-import type { TerminalStyle } from "@ttasks/brand/terminal";
+import { labelledRows, wrapLine, type TerminalStyle } from "@ttasks/brand/terminal";
 import type { Deleted, DeletionPlan } from "@ttasks/service/version-uninstall";
 
 /** What the uninstall's plan names (version/uninstall.ts planUninstall). */
@@ -92,15 +92,6 @@ const listed = (items: readonly string[]): string =>
   items.length < 2
     ? (items[0] ?? "")
     : `${items.slice(0, -1).join(", ")} and ${items.at(-1) ?? ""}`;
-
-/** The rows, each label once beside its first line, as the install's message has them. */
-function rows(style: TerminalStyle, list: readonly [string, readonly string[]][]): string[] {
-  return list
-    .filter(([, lines]) => lines.length > 0)
-    .flatMap(([label, lines]) =>
-      lines.map((line, n) => `  ${n === 0 ? style.dim(label.padEnd(9)) : " ".repeat(9)}  ${line}`),
-    );
-}
 
 /**
  * The program and its command, as the paths among `paths` show them. `partly`: something of the
@@ -328,7 +319,7 @@ export function uninstallPlanMessage(
   return [
     headline,
     "",
-    ...rows(style, [
+    ...labelledRows(style, [
       ["Removes", removes],
       ["Ends", elsewhere],
       ["Deletes", deleting ? goingOf(d, style).map((g) => g.text) : []],
@@ -353,7 +344,12 @@ export function uninstallPlanMessage(
             "",
           ]
         : [
-            `${style.dim(d.home)} was a folder before ${PRODUCT_NAME} was installed in it, so nothing in it is deleted: delete what you want gone yourself.`,
+            ...wrapLine(
+              style,
+              "",
+              "",
+              `${style.dim(d.home)} was a folder before ${PRODUCT_NAME} was installed in it, so nothing in it is deleted: delete what you want gone yourself.`,
+            ),
             "",
           ]),
     "",
@@ -409,7 +405,7 @@ export function uninstalledMessage(
   return [
     result,
     "",
-    ...rows(style, [
+    ...labelledRows(style, [
       ["Removed", removed],
       ["Ended", done.ended],
       [
@@ -447,7 +443,7 @@ export function deletionStoppedMessage(
   return [
     `${style.warn(`${PRODUCT_NAME} is not uninstalled`)}: deleting stopped, and the program stays.`,
     "",
-    ...rows(style, [
+    ...labelledRows(style, [
       ["Deleted", wentOf(goingOf(plan, style), deleted.deleted, platform)],
       [
         "Stopped",
