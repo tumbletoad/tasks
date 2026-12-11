@@ -418,9 +418,12 @@ lists only what is built; each section ends with its limits.
 - The Agent Monitor, TTAM Core, is part of TTasks: every install carries it, and an update, a
   rollback or an uninstall takes it along with the rest of the program. Opening the Agents page or
   Plan usage starts it, and it ends ten minutes after the page last asked.
-- It reads the agent apps' own session files on this computer. Each time it looks, it also opens
-  their sign-in files, only to tell accounts apart and to ask for plan usage, and keeps no secret
-  from them.
+- It reads the agent apps' own session files on this computer: in every Claude Code and Codex home
+  that Settings > Agent apps lists, each account under the name its home has there, and in the
+  homes it finds itself in your home folder or because an app runs from one, under its own name for
+  each. Each time it looks, it also opens their sign-in
+  files, only to tell accounts apart and to ask the apps' usage services with them, and keeps no
+  secret from them.
 - To show how much of a plan is left, it asks the app's usage service for each account at most
   once a minute while the page is in front, and again at once when that account signs in anew, or
   starts the app's own program briefly; that may renew the app's sign-in, but starts no model turn.
@@ -434,10 +437,11 @@ lists only what is built; each section ends with its limits.
 
 - On macOS it does not read the sign-ins an app keeps in the login keychain: such an account shows
   no plan usage, or, for Claude Code, is asked by starting the app briefly.
-- An app's home that it finds only because the app runs from it, one outside your home folder or
-  not named after the app (`~/.codex-work` is found), never gets the app's program started: a Codex
-  account there shows no plan usage, and neither does a Claude Code account once its sign-in
-  expires.
+- A home that Settings does not list and that it finds only because the app runs from it never
+  gets the app's program started: a Codex account there shows only the plan usage its saved
+  sessions hold, and a Claude Code account's usage is not read anew once its sign-in expires.
+- Of one app it reads at most 32 homes, the first that Settings lists, and the plan usage of at
+  most 16.
 
 ## The page
 

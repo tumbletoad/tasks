@@ -83,6 +83,7 @@ const session = (n: number, space = SPACE, started: "run" | "terminal" = "run"):
   app: "codex",
   appName: "Codex",
   account: "work",
+  known: false,
   title: "Fixture conversation",
   folder: null,
   activity: "idle",

@@ -77,16 +77,18 @@ const provider = (value: unknown): MonitorProvider => word(MONITOR_PROVIDERS, va
 const ageOf = (captured: number, at: number | null): number | null =>
   at === null ? null : Math.max(0, captured - at);
 
-function home(value: unknown): MonitorHome {
+function home(value: unknown, names: ReadonlyMap<string, string>): MonitorHome {
   const h = obj(value);
+  const label = str(h["label"]);
   return {
     id: str(h["id"]),
     provider: provider(h["provider"]),
     providerName: str(h["provider"]),
-    label: str(h["label"]),
+    label,
     path: str(h["path"]),
     // null: TTAM could not look at it.
     present: h["present"] === null ? false : bool(h["present"]),
+    name: names.get(`${str(h["provider"])}:${label}`) ?? null,
   };
 }
 
@@ -147,8 +149,15 @@ function account(captured: number, value: unknown): MonitorAccount {
   };
 }
 
-/** A snapshot line's `snapshot`, with the line's own `settling` and `usage`. */
-export function readSnapshot(line: Obj, schemaVersion: number): MonitorSnapshot {
+/**
+ * A snapshot line's `snapshot`, with the line's own `settling` and `usage`, and the name of each
+ * home TTasks gave by its `<provider>:<label>` (homes.ts).
+ */
+export function readSnapshot(
+  line: Obj,
+  schemaVersion: number,
+  names: ReadonlyMap<string, string> = new Map(),
+): MonitorSnapshot {
   const s = obj(line["snapshot"]);
   if (s["schema_version"] !== schemaVersion) throw new ShapeError();
   const captured = int(s["captured_at_ms"]);
@@ -157,7 +166,7 @@ export function readSnapshot(line: Obj, schemaVersion: number): MonitorSnapshot 
     usage: word(MONITOR_USAGE, line["usage"]),
     generation: int(s["generation"]),
     collectionMs: int(s["collection_ms"]),
-    homes: list(s["homes"]).map(home),
+    homes: list(s["homes"]).map((h) => home(h, names)),
     agents: list(s["agents"]).map((a) => agent(captured, a)),
     accounts: list(s["account_usage"]).map((a) => account(captured, a)),
   };

@@ -68,6 +68,7 @@ function session(n: number, fields: Partial<AgentsSession> = {}): AgentsSession 
     app: "claude",
     appName: "claude",
     account: "work",
+    known: false,
     title: `Session ${String(n)}`,
     folder: "/home/mira/projects/portal",
     activity: "idle",
@@ -84,6 +85,7 @@ function account(fields: Partial<AgentsAccount> = {}): AgentsAccount {
     app: "claude",
     appName: "claude",
     account: "work",
+    known: false,
     plan: "Max",
     windows: [
       {
@@ -427,6 +429,33 @@ describe("[A5.agents.web-page] the Agents page shows the monitor's every state i
       "work",
       "Started 10 min ago",
     ]);
+  });
+
+  test("an account in a home Settings lists stands under the name Settings gives it", async () => {
+    await mount();
+    show({
+      picture: picture(
+        [session(1, { account: "Claude Code · work", known: true })],
+        [
+          account({ account: "Claude Code · work", known: true }),
+          account({
+            key: "a2",
+            account: "Claude Code · spare",
+            known: true,
+            sameAs: "Claude Code · work",
+          }),
+        ],
+      ),
+      trouble: null,
+    });
+    const meta = document.querySelector('[data-part="session"] [class*="meta"]');
+    expect(facts(meta)).toEqual(["Claude Code · work", "portal", "Started 10 min ago"]);
+    const accounts = [...document.querySelectorAll('[data-part="account"]')];
+    expect(accounts.map((a) => a.querySelector('[class*="title"]')?.textContent)).toEqual([
+      "Claude Code · workMax",
+      "Claude Code · spareMax",
+    ]);
+    expect(accounts[1]?.textContent).toContain("Same account as Claude Code · work");
   });
 
   test("plan usage per account: each limit, a limit reached, and an account without a reading", async () => {

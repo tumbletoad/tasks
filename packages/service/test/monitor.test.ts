@@ -17,6 +17,7 @@ import {
   type MonitorCommand,
   type MonitorTimes,
 } from "../src/monitor/index.ts";
+import type { KnownHome } from "../src/monitor/homes.ts";
 
 /** Long enough never to fire in a test that does not wait for it, however loaded the machine. */
 const NEVER: Partial<MonitorTimes> = {
@@ -69,6 +70,10 @@ interface Setup {
   readonly gets: () => { get: number; usage: string }[];
   /** Per fake, in the order they started: whether it got --live-usage. */
   readonly liveUsage: () => boolean[];
+  /** Per fake, in the order they started: the homes it got, as `ID:LABEL=PATH`. */
+  readonly homes: () => string[][];
+  /** The fake's mode from now on (--control). */
+  readonly mode: (mode: string) => void;
 }
 
 function setup(
@@ -78,14 +83,17 @@ function setup(
     times?: Partial<MonitorTimes>;
     command?: MonitorCommand;
     onChange?: (monitor: Monitor) => void;
+    homes?: () => Promise<readonly KnownHome[]>;
   } = {},
 ): Setup {
   const dir = mkdtempSync(join(tmpdir(), "ttasks-monitor-"));
   dirs.push(dir);
   const log = join(dir, "fake.log");
+  const control = join(dir, "mode.txt");
+  writeFileSync(control, options.mode ?? "");
   const fake = fakeTtam({
     log,
-    ...(options.mode === undefined ? {} : { mode: options.mode }),
+    control,
     ...(options.conversation === undefined ? {} : { conversation: options.conversation }),
   });
   const events: Setup["events"] = [];
@@ -103,10 +111,17 @@ function setup(
     times: { ...NEVER, ...options.times },
     log: (event, fields) => events.push([event, fields]),
     onChange: () => options.onChange?.(monitor),
+    ...(options.homes === undefined ? {} : { homes: options.homes }),
   });
   monitors.push(monitor);
   const lines = () =>
-    readJsonLines(log) as { pid: number; liveUsage?: boolean; get?: number; usage?: string }[];
+    readJsonLines(log) as {
+      pid: number;
+      liveUsage?: boolean;
+      homes?: string[];
+      get?: number;
+      usage?: string;
+    }[];
   return {
     monitor,
     dir,
@@ -118,6 +133,10 @@ function setup(
       ),
     liveUsage: () =>
       lines().flatMap((line) => (line.liveUsage === undefined ? [] : [line.liveUsage])),
+    homes: () => lines().flatMap((line) => (line.homes === undefined ? [] : [line.homes])),
+    mode: (mode) => {
+      writeFileSync(control, mode);
+    },
   };
 }
 
@@ -547,7 +566,9 @@ describe("[A3.3.14.doctor.monitor] which monitor the service starts, and whether
       fits: true,
       build: { version: "0.1.0", build: "0123456789ab" },
     });
-    expect(readJsonLines(log)).toEqual([{ pid: expect.any(Number) as unknown, liveUsage: false }]);
+    expect(readJsonLines(log)).toEqual([
+      { pid: expect.any(Number) as unknown, liveUsage: false, homes: [] },
+    ]);
     expect(await monitor.probe(command("version=9,2"))).toMatchObject({
       fits: false,
       problem: { kind: "does_not_fit" },
@@ -589,5 +610,98 @@ describe("[A3.3.14.doctor.monitor] which monitor the service starts, and whether
     expect(await probed).toEqual({ fits: false, problem: { kind: "failed", reason: "closed" } });
     for (const pid of pids()) expect(alive(pid)).toBe(false);
     expect(await monitor.probe(command())).toMatchObject({ problem: { reason: "closed" } });
+  });
+});
+
+describe("[A5.agents.homes] the agent homes TTasks knows go to TTAM Core, under the names Settings gives them", () => {
+  const work: KnownHome = {
+    app: "claude-code",
+    path: "/fixture/claude-work",
+    name: "Claude Code · work",
+  };
+  // The recording's own Codex home at this path, which TTAM found by its name.
+  const spare: KnownHome = { app: "codex", path: "/home/mira/.codex-spare", name: "Codex · spare" };
+  const names = (answer: MonitorAnswer) =>
+    snapshotOf(answer)
+      .homes.filter((h) => h.name !== null)
+      .map((h) => [h.provider, h.name]);
+
+  test("each home is given with a label of TTasks's own, and comes back with its name", async () => {
+    const { monitor, homes } = setup({ homes: () => Promise.resolve([work, spare]) });
+    expect(names(await monitor.ask())).toEqual([
+      ["codex", "Codex · spare"],
+      ["claude", "Claude Code · work"],
+    ]);
+    expect(homes()).toEqual([
+      ["claude:ttasks-1=/fixture/claude-work", "codex:ttasks-1=/home/mira/.codex-spare"],
+    ]);
+  });
+
+  test("more than 32 homes of one app are cut to the first 32", async () => {
+    const many = Array.from({ length: 34 }, (_, i): KnownHome => ({
+      app: "codex",
+      path: `/fixture/codex-${String(i)}`,
+      name: `Codex · ${String(i)}`,
+    }));
+    const { monitor, homes } = setup({ homes: () => Promise.resolve([...many, work]) });
+    snapshotOf(await monitor.ask());
+    expect(homes()[0]).toHaveLength(33);
+    expect(homes()[0]).toContain("claude:ttasks-1=/fixture/claude-work");
+    expect(homes()[0]).not.toContain("codex:ttasks-33=/fixture/codex-32");
+  });
+
+  test("when the homes change, a request out on the child goes again on a new one with them; the same homes keep it", async () => {
+    const { monitor, homes, pids, gets, mode } = setup({
+      homes: () => Promise.resolve([spare]),
+    });
+    snapshotOf(await monitor.ask());
+    monitor.homes([spare]);
+    // Held before its answer: the request is out on the first child.
+    mode("hold");
+    const asked = monitor.ask();
+    await until(() => gets().length === 2);
+    monitor.homes([spare, work]);
+    mode("");
+    expect(names(await asked)).toEqual([
+      ["codex", "Codex · spare"],
+      ["claude", "Claude Code · work"],
+    ]);
+    const [first] = pids();
+    expect(pids()).toHaveLength(2);
+    await until(() => first !== undefined && !alive(first));
+    expect(homes()).toEqual([
+      ["codex:ttasks-1=/home/mira/.codex-spare"],
+      ["codex:ttasks-1=/home/mira/.codex-spare", "claude:ttasks-1=/fixture/claude-work"],
+    ]);
+  });
+
+  test("a home renamed in Settings comes back under its new name from the same child", async () => {
+    const { monitor, pids } = setup({ homes: () => Promise.resolve([work]) });
+    snapshotOf(await monitor.ask());
+    monitor.homes([{ ...work, name: "Claude Code · day job" }]);
+    expect(names(await monitor.ask())).toEqual([["claude", "Claude Code · day job"]]);
+    expect(pids()).toHaveLength(1);
+  });
+
+  test("homes told while no child runs are not lost: the next child starts with the newest", async () => {
+    const third: KnownHome = {
+      app: "claude-code",
+      path: "/fixture/claude-third",
+      name: "Claude Code · third",
+    };
+    const { monitor, homes } = setup({ homes: () => Promise.resolve([spare]) });
+    snapshotOf(await monitor.ask());
+    monitor.homes([spare, work]);
+    monitor.homes([spare, work, third]);
+    expect(names(await monitor.ask())).toEqual([
+      ["codex", "Codex · spare"],
+      ["claude", "Claude Code · work"],
+      ["claude", "Claude Code · third"],
+    ]);
+    expect(homes()[1]).toEqual([
+      "codex:ttasks-1=/home/mira/.codex-spare",
+      "claude:ttasks-1=/fixture/claude-work",
+      "claude:ttasks-2=/fixture/claude-third",
+    ]);
   });
 });

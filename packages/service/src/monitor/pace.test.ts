@@ -40,6 +40,7 @@ const snapshot = (settling: boolean, generation = 1, present = true): MonitorSna
       label: "claude",
       path: HOME,
       present,
+      name: null,
     },
   ],
   agents: [],
@@ -167,6 +168,20 @@ describe("[A5.agents.pace] the pace's follow-ups", () => {
       trouble: { kind: "missing" },
       threads: [],
     });
+  });
+
+  test("an Agents page that opens again is told the monitor is missing at once, and looks again", async () => {
+    const s = setup();
+    s.asks.at(-1)?.resolve({ ok: false, problem: { kind: "missing" } });
+    await new Promise((resolve) => setImmediate(resolve));
+    s.pace.leave(s.watcher);
+    const again = s.tab();
+    s.pace.watch(again, LOOKED);
+    expect(again.views).toEqual([{ picture: null, trouble: { kind: "missing" }, threads: [] }]);
+    expect(s.asks).toHaveLength(2);
+    s.asks.at(-1)?.resolve({ ok: false, problem: { kind: "missing" } });
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(again.views.map((v) => v.trouble?.kind)).toEqual(["missing", "missing"]);
   });
 
   test("a launch while nobody watches asks nothing", async () => {

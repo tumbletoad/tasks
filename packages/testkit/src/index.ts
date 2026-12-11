@@ -19,6 +19,7 @@ export {
   TTAM_CONVERSATIONS,
   ttamAgent,
   ttamHome,
+  ttamHomeId,
   ttamPath,
   type CliAgentReport,
   type InteractiveAgentReport,

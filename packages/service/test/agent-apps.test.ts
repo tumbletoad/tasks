@@ -23,10 +23,14 @@ import {
 import { FixedEnvironment } from "@ttasks/launch";
 import {
   agentAppVerbs,
+  knownHomes,
   personBase,
   type AgentAppsHost,
   type AppsView,
 } from "../src/hub/agent-apps.ts";
+import { Logger } from "../src/hub/log.ts";
+import { MemoryGrants } from "../src/local/index.ts";
+import type { KnownHome } from "../src/monitor/homes.ts";
 import { startService, type RunningService } from "../src/hub/service.ts";
 import { configOf, removeRuntimeDir, serviceEnv, stateOf, tempRoot } from "./harness.ts";
 import { post } from "./http-client.ts";
@@ -949,4 +953,79 @@ describe("[A7.3.12.m5-12.page-ready] Each Claude Code and Codex row says whether
     },
     SLOW,
   );
+});
+
+describe("[A5.agents.known-homes] The homes the Agent Monitor gets are the ones Settings lists, read without starting a program", () => {
+  let temp: ReturnType<typeof tempRoot>;
+  let user: string;
+  let fakes: ReturnType<typeof installFakeAgents>;
+  /** A host as the service makes one; `base` is when each look gets the person's environment. */
+  const hostOf = (base: () => Promise<void>, told: KnownHome[][]): AgentAppsHost => {
+    const log = new Logger({ dir: join(temp.root, "logs"), stderr: false });
+    return {
+      platform: process.platform,
+      configDir: join(temp.root, "config"),
+      stateDir: join(temp.root, "state"),
+      tasks: join(temp.root, "bin", CLI_NAME),
+      userHome: user,
+      base: async () => {
+        await base();
+        return { kind: "user", env: fakes.env };
+      },
+      homes: { log, grants: () => new MemoryGrants(), platform: process.platform },
+      instances: {
+        configDir: join(temp.root, "config"),
+        stateDir: join(temp.root, "state"),
+        platform: process.platform,
+        log,
+        set: () => undefined,
+      },
+      onHomes: (homes) => told.push([...homes]),
+    };
+  };
+  beforeAll(() => {
+    temp = tempRoot("known-homes");
+    user = join(temp.root, "u");
+    mkdirSync(join(user, ".claude"), { recursive: true });
+    mkdirSync(join(user, ".claude-work"), { recursive: true });
+    mkdirSync(join(user, ".codex"), { recursive: true });
+    fakes = installFakeAgents(join(temp.root, "fakes"), user);
+  });
+  afterAll(() => {
+    temp.cleanup();
+  });
+
+  it("gives each home under the name Settings shows, and starts no agent app", async () => {
+    const told: KnownHome[][] = [];
+    const host = hostOf(() => Promise.resolve(), told);
+    const homes = await knownHomes(host);
+    expect(fakes.calls()).toEqual([]);
+    const view = await agentAppVerbs(host).view({}, "ui");
+    expect(fakes.calls().length).toBeGreaterThan(0);
+    const listed = (view as AppsView).rows
+      .filter((r) => r.app === "claude-code" || r.app === "codex")
+      .map((r) => r.label);
+    expect(homes.map((h) => h.name)).toEqual(listed);
+    expect(homes.map((h) => [h.app, h.path])).toEqual([
+      ["claude-code", join(user, ".claude")],
+      ["claude-code", join(user, ".claude-work")],
+      ["codex", join(user, ".codex")],
+    ]);
+    expect(told).toEqual([homes, homes]);
+  });
+
+  it("an older look that ends last does not tell its homes over a newer one", async () => {
+    const told: KnownHome[][] = [];
+    let release = (): void => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let looks = 0;
+    const host = hostOf(() => (++looks === 1 ? held : Promise.resolve()), told);
+    const older = knownHomes(host);
+    const newer = await knownHomes(host);
+    release();
+    await older;
+    expect(told).toEqual([newer]);
+  });
 });

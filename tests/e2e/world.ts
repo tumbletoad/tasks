@@ -132,6 +132,8 @@ export interface World {
   monitorAgents(more: { homes: unknown[]; agents: unknown[] } | null): void;
   /** The agent home the fake agent's instance starts it on: the one the monitor reports it in. */
   readonly agentHome: string;
+  /** The folder Settings > Agent apps finds the agent apps' homes in (serve-entry.ts). */
+  readonly appsHome: string;
   /** The session IDs the held fake agents of this task were started with, oldest first. */
   agentSessions(ref: string): string[];
   /** The cases the next runs of the task `ref` play, in order (a world with runs). */
@@ -616,6 +618,7 @@ export async function startWorld(
         atomicWrite(`${monitor}.agents`, more === null ? "" : JSON.stringify(more));
       },
       agentHome: agentHomeHere,
+      appsHome: join(home, "agent-home"),
       agentSessions: (ref) => {
         try {
           return readFileSync(join(holds, `${ref}.sessions`), "utf8")

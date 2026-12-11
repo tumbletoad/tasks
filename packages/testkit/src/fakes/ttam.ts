@@ -40,10 +40,15 @@
 // shape (ttamAgent builds an agent): read again for each request, and added to the recording's
 // homes and agents, so a test makes an agent whose session TTasks started appear and go.
 //
+// --home=ID:LABEL=PATH, repeated, adds a home as TTAM Core does: a home of the snapshot at the same
+// path takes the label, and its agents and account with it; another is added under the ID
+// ttamHomeId gives, with an account that reads as the provider's first one in the recording.
+//
 // --log=<file> gets a JSON line at the start with its PID, so a test can see that it is gone, and
-// whether it got --live-usage; and one with each `get`'s ID and usage. Fixture data only. No fake
-// outlives its test: it ends after --max-ms (default 120 s) whatever it does.
+// whether it got --live-usage and which homes; and one with each `get`'s ID and usage. Fixture data
+// only. No fake outlives its test: it ends after --max-ms (default 120 s) whatever it does.
 import { appendFileSync, readFileSync } from "node:fs";
+import { ttamHomeId } from "./ttam-home.ts";
 
 const options = new Map(
   process.argv
@@ -67,8 +72,23 @@ function modeNow(): string {
 }
 const log = options.get("log");
 const liveUsage = options.has("live-usage");
+/** The homes given with --home, as TTAM reads them: the ID before the first colon. */
+const given = process.argv
+  .slice(2)
+  .filter((arg) => arg.startsWith("--home="))
+  .map((arg) => {
+    const value = arg.slice("--home=".length);
+    const colon = value.indexOf(":");
+    const equals = value.indexOf("=", colon);
+    return {
+      provider: value.slice(0, colon),
+      label: value.slice(colon + 1, equals),
+      path: value.slice(equals + 1),
+    };
+  });
 if (log !== undefined) {
-  appendFileSync(log, `${JSON.stringify({ pid: process.pid, liveUsage })}\n`);
+  const homes = given.map((h) => `${h.provider}:${h.label}=${h.path}`);
+  appendFileSync(log, `${JSON.stringify({ pid: process.pid, liveUsage, homes })}\n`);
 }
 setTimeout(() => process.exit(3), Number(options.get("max-ms") ?? "120000")).unref();
 
@@ -175,6 +195,7 @@ function answer(id: number, usage: "cached" | "live", now = mode): Record<string
       agents: [...snapshot.agents, ...more.agents],
     };
   }
+  if (given.length > 0) line["snapshot"] = withGiven(line["snapshot"] as Record<string, unknown>);
   if (now === "bad_shape") {
     line["snapshot"] = { ...(line["snapshot"] as object), agents: {} };
   } else if (now === "no_agents") {
@@ -185,6 +206,38 @@ function answer(id: number, usage: "cached" | "live", now = mode): Record<string
     line["snapshot"] = withReasons(line["snapshot"] as Record<string, unknown>);
   }
   return line;
+}
+
+/** The snapshot with the homes given (--home), as TTAM Core lists them. */
+function withGiven(snapshot: Record<string, unknown>): Record<string, unknown> {
+  type Row = Record<string, unknown>;
+  const homes = [...(snapshot["homes"] as Row[])];
+  const accounts = [...(snapshot["account_usage"] as Row[])];
+  const labels = new Map<unknown, string>();
+  for (const home of given) {
+    const found = homes.findIndex((h) => h["path"] === home.path);
+    if (found !== -1) {
+      const id = homes[found]?.["id"];
+      homes[found] = { ...homes[found], label: home.label };
+      labels.set(id, home.label);
+      continue;
+    }
+    const id = ttamHomeId(home.provider, home.path);
+    homes.push({ id, provider: home.provider, label: home.label, path: home.path, present: true });
+    labels.set(id, home.label);
+    const like = accounts.find((a) => a["provider"] === home.provider);
+    if (like !== undefined) accounts.push({ ...like, home_id: id, same_account: null });
+  }
+  const relabel = (row: Row): Row => {
+    const label = labels.get(row["home_id"]);
+    return label === undefined ? row : { ...row, profile: label };
+  };
+  return {
+    ...snapshot,
+    homes,
+    agents: (snapshot["agents"] as Row[]).map(relabel),
+    account_usage: accounts.map(relabel),
+  };
 }
 
 /** `reasons`: the snapshot with the reasons its mode names. */

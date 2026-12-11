@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 
 export type { InteractiveAgentReport } from "./agent.ts";
 export type { CliAgentReport } from "./cli-agent.ts";
+export { ttamHomeId } from "./ttam-home.ts";
 
 const here = (name: string): string => fileURLToPath(new URL(`./${name}`, import.meta.url));
 
