@@ -57,11 +57,14 @@ async function request(url: string, timeoutMs: number): Promise<Response | "time
   }
 }
 
+/** What a check says when its time runs out, before the answer or within it. */
+const TIMED_OUT = "The update check timed out.";
+
 /**
- * The text of `answer`'s body when it is at most `max` bytes, "timeout" when the request's time
- * ran out on it, or undefined when it is larger or breaks off.
+ * The text of `answer`'s body when it is at most `max` bytes, or undefined when it is larger or
+ * breaks off. The request's time bound holds for the body too.
  */
-async function readText(answer: Response, max: number): Promise<string | "timeout" | undefined> {
+async function readText(answer: Response, max: number): Promise<string | undefined> {
   const chunks: Uint8Array[] = [];
   let size = 0;
   try {
@@ -72,7 +75,8 @@ async function readText(answer: Response, max: number): Promise<string | "timeou
       chunks.push(chunk);
     }
   } catch (error) {
-    return (error as Error).name === "TimeoutError" ? "timeout" : undefined;
+    if ((error as Error).name === "TimeoutError") throw new LatestError(TIMED_OUT);
+    return undefined;
   }
   return Buffer.concat(chunks).toString("utf8");
 }
@@ -104,15 +108,13 @@ export async function findLatest(
   timeoutMs = REQUEST_MS,
 ): Promise<LatestRelease> {
   const answer = await request(`${origin}${FEED_PATH}`, timeoutMs);
-  if (answer === "timeout") throw new LatestError("The update check timed out.");
+  if (answer === "timeout") throw new LatestError(TIMED_OUT);
   if (answer === "none") throw new LatestError("Could not check for updates: nothing answered.");
   if (!answer.ok) {
     await answer.body?.cancel();
     throw new LatestError(`Could not check for updates (HTTP ${String(answer.status)}).`);
   }
-  // The request's time bound holds for its body too.
   const text = await readText(answer, MAX_FEED_BYTES);
-  if (text === "timeout") throw new LatestError("The update check timed out.");
   const version = text === undefined ? undefined : readFeed(text);
   if (version === undefined) {
     throw new LatestError("Could not check for updates: the answer was not an update feed.");
