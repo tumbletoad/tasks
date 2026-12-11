@@ -55,7 +55,7 @@ describe("[A2.3.10.cli.space-use] ttasks space use: the machine's default space"
     const backups = await user(["space", "backups", "--json"]);
     expect(backups.code, backups.stdout + backups.stderr).toBe(0);
     expect(parsed(backups.stdout)["backups"]).toContainEqual(expect.objectContaining({ name }));
-    const recover = await user(["recover"]);
+    const recover = await user(["space", "recover"]);
     expect(recover.code, recover.stdout + recover.stderr).toBe(0);
     expect(recover.stdout).toBe("Life needs no recovery.\n");
     // A backup's name is the default space's, also into a new folder, which is made and not

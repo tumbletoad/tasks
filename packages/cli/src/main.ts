@@ -138,9 +138,6 @@ export async function main(io: Io, options: MainOptions = {}): Promise<number> {
       }
       case "space":
         return await spaceCommand(io, globals, args, options);
-      // `ttasks recover <space>` is `ttasks space recover <space>` under a second name.
-      case "recover":
-        return await spaceCommand(io, globals, ["recover", ...args], options);
       case "view":
         return await viewCommand(io, globals, args, options);
       case "run":

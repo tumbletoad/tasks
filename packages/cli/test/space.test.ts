@@ -804,29 +804,21 @@ describe("[A2.3.10.cli.space-words] what ttasks space says, and the ways it name
     expect((await user(["space", "close", folder])).code).toBe(0);
   }, 240_000);
 
-  test("a create where a space is names ttasks space open; ttasks recover is ttasks space recover; a record machine.toml cannot take is said on stderr", async () => {
+  test("a create where a space is names ttasks space open; a recover of a space that needs none says so; a record machine.toml cannot take is said on stderr", async () => {
     const there = await user(["space", "create", "Mira", "--path", world.spaceFolder]);
     expect(there.code).toBe(2);
     expect(there.stderr).toContain("A space is already in that folder. Open it with: ");
     expect(there.stderr).toContain(`${CLI_NAME} space open `);
 
-    // `ttasks recover` is the same command: a space that needs none is said so, and is no error.
-    for (const argv of [
-      ["recover", world.spaceFolder],
-      ["space", "recover", world.spaceFolder],
-    ]) {
-      const ran = await user(argv);
-      expect(ran.code, argv.join(" ")).toBe(0);
-      expect(ran.stdout).toMatch(/^\S+ needs no recovery\.\n$/u);
-    }
-    expect(parsed((await user(["recover", world.spaceFolder, "--json"])).stdout)).toMatchObject({
-      recovered: false,
-    });
-    expect((await user(["help", "recover"])).stdout).toMatch(
-      new RegExp(`^Usage: ${CLI_NAME} recover \\[<space>\\]\\n[\\s\\S]*${CLI_NAME} space recover`),
-    );
-    // Only the user recovers a space, under either name.
-    expect((await world.tasks(["recover", world.spaceFolder, "--json"])).code).toBe(5);
+    // A space that needs no recovery is said so, and is no error.
+    const ran = await user(["space", "recover", world.spaceFolder]);
+    expect(ran.code).toBe(0);
+    expect(ran.stdout).toMatch(/^\S+ needs no recovery\.\n$/u);
+    expect(
+      parsed((await user(["space", "recover", world.spaceFolder, "--json"])).stdout),
+    ).toMatchObject({ recovered: false });
+    // Only the user recovers a space.
+    expect((await world.tasks(["space", "recover", world.spaceFolder, "--json"])).code).toBe(5);
 
     // machine.toml with a syntax error from a hand edit: the space is created for this run, and
     // stderr says a restart will not keep it.

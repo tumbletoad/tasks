@@ -16,7 +16,7 @@
 //   ttasks space restore latest [<space>] --to <folder>
 //   ttasks space rescue [<space>]                     the readable rows into exchange/rescued
 //   ttasks space claim [<space>]
-//   ttasks space recover [<space>]                    also as `ttasks recover [<space>]`
+//   ttasks space recover [<space>]
 //   ttasks space use <space>                          the machine's default space
 //
 // <space> is an ID, a name or a folder; without one, --space, else the one space the service has.
@@ -79,7 +79,7 @@ export const SPACE_HELP = `Usage: ${CLI_NAME} space <command> [arguments] [--jso
       Make a restored copy, or a space another computer used last, this
       computer's where it is, behind a backup
   recover [<space>]
-      Play back a space's rollback journal (also: ${CLI_NAME} recover)
+      Play back a space's rollback journal
   use <space>
       Make it the default: what a new tab and a command without --space open
 
