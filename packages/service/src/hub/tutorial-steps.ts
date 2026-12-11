@@ -166,7 +166,7 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
         description: [
           `${closeFirst} open **Settings** at the foot of the side menu and choose **Effort levels**. Rename the smallest level, XS, to \`Quick\`, and close Settings. You and your agents size tasks with these levels.`,
           "Give a task that size: in the quick add, type `Reply to the plumber effort:quick` and press Enter. A search for `sort:effort` puts quick work first.",
-          docLink("Add a task", "add-tasks", "shortcuts"),
+          docLink("Effort levels", "tasks", "effort-levels"),
         ].join("\n\n"),
       },
     ],
