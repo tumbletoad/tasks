@@ -1205,11 +1205,15 @@ export class Edits {
         // The undo or redo before it said what happened.
         if (decision.error instanceof NothingLeft) return;
         if (named !== undefined && at >= 0 && era === this.#era) {
-          // A newer change of the person's comes first: the step stays, in the place the
-          // service gives it once that change has answered.
-          const newer = problemOf(decision.error)?.cause === "INVALID_TRANSITION";
-          if (newer || this.#retryable(decision.error)) this.#undoable.splice(at, 0, named);
-          if (newer) this.#inOrder(named);
+          if (this.#retryable(decision.error)) this.#undoable.splice(at, 0, named);
+          else if (problemOf(decision.error)?.cause === "INVALID_TRANSITION") {
+            // Not the step the service takes now. The undo went out after the tab's earlier
+            // writes answered, so each has its place: one the service made later comes first
+            // and the step waits below it; with none, the service never takes it, and it goes.
+            this.#undoable.splice(at, 0, named);
+            this.#inOrder(named);
+            if (this.#undoable.at(-1) === named) this.#undoable.pop();
+          }
         }
         if (decision.error instanceof UnknownCommit) {
           say({ kind: "info", text: { id: "toast.undoUnknown" } });

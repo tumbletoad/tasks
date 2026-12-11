@@ -1780,6 +1780,20 @@ describe("[A5.3.12.web.undo-steps] Undo for the steps worth it, and Redo beside 
     ]);
   });
 
+  test("a step the service never takes, such as one undone from the command line, is refused once and passed over: the next Ctrl+Z reaches the step before it", async () => {
+    const w = new World([task(1), task(2)]);
+    await checkedOff(w, 1, 11);
+    await checkedOff(w, 2, 12);
+    w.answer("history.undo", () => {
+      throw appError("conflict", { cause: "INVALID_TRANSITION" });
+    });
+    await w.edits.undo();
+    expect(w.lastToast()?.text).toEqual({ id: "toast.newerFirst" });
+    w.answer("history.undo", undone(w, commitAt(11), 13));
+    await w.edits.undo();
+    expect(history(w).map((c) => c.input["commit"])).toEqual([commitAt(12), commitAt(11)]);
+  });
+
   test("an Undo toast keeps its button while the feed brings changes of every kind, and its Undo goes to the service, which may refuse it with its reason", async () => {
     const w = new World([task(1), task(2)]);
     await checkedOff(w, 1, 11);
