@@ -59,6 +59,7 @@ Press `g`, then:
 | Key | Does |
 |---|---|
 | `j`, `k` | The next task in the list, the previous task |
+| `c` | Write a note or ask an agent: the field at the window's foot, also in a routine's window |
 | Shift+F10 or Menu | On a chip under the title, open its menu |
 
 ## In the side panel's tabs
@@ -80,7 +81,7 @@ Press `g`, then:
 | ↓ | Go to the search's results |
 | ↑ and ↓ | Mark another project in the suggestions |
 | Tab | Take the marked project in the suggestions, or the first |
-| Esc | Close the suggestions; back to search from the quick add |
+| Esc | Close the suggestions; back to search from the quick add; from an empty field, to the list |
 
 The new task's title takes Enter, the arrows, Tab and Esc the same way while it shows suggestions.
 

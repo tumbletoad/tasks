@@ -674,12 +674,6 @@ a + .muted,
 .agent[data-focused] {
   background: var(--k-hover);
   color: var(--k-text);
-  outline: none;
-}
-
-.agent[data-focus-visible] {
-  outline: 2px solid var(--k-focus);
-  outline-offset: -2px;
 }
 
 /* The button's own agent, also where its models open beside it. */
@@ -1038,12 +1032,6 @@ a + .muted,
 .menuItem[data-focused] {
   background: var(--k-hover);
   color: var(--k-text);
-  outline: none;
-}
-
-.menuItem[data-focus-visible] {
-  outline: 2px solid var(--k-focus);
-  outline-offset: -2px;
 }
 
 /* A reference in a text, such as M-14, reads as one word: it never breaks at its hyphen. */

@@ -49,6 +49,7 @@ import { useClock } from "../row/useClock.ts";
 import { useLive } from "../store/hooks.ts";
 import { actionOf, ariaKeys, isMac, keysOf } from "../keys/keymap.ts";
 import { useKeyLabel } from "../keys/labels.ts";
+import { arrive } from "../list/reach.ts";
 import { onFieldRequest, wantResults } from "./field.ts";
 import { useToast } from "./frame.ts";
 import { useMachine } from "./machine.ts";
@@ -616,7 +617,14 @@ export function TopBar({
             const action = actionOf(event.nativeEvent, "field", singleKeys);
             const close = actionOf(event.nativeEvent, "page", singleKeys) === "close";
             if (!adds) {
-              if (!searching) return;
+              // With no search to end, Escape leaves the field for the list, where j and k work.
+              if (!searching) {
+                if (close) {
+                  event.preventDefault();
+                  arrive();
+                }
+                return;
+              }
               if (close) {
                 event.preventDefault();
                 endSearch();

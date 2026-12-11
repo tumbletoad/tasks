@@ -136,6 +136,8 @@ interface Around {
    * is not this one.
    */
   readonly walked?: true;
+  /** What had the focus outside every window when the first one opened: the last place to go. */
+  readonly outside?: HTMLElement | undefined;
 }
 
 /**
@@ -416,11 +418,16 @@ function TaskWindowHost({ task: wantedRef, onExpand = nowhere, page, children }:
   // The window closed (Close, Escape, Back): focus goes back to the row it was opened from, or the
   // nearest row that is left, unless it already went somewhere in the page. After the overlay gave
   // focus back, which it does as it goes.
-  // A window a link or a reload opened has no row it came from: its own row, if the list has it.
+  // A window a link, a reload or an add opened has no row it came from: its own row, if the list has
+  // it, or else where the add began.
   // A row on its way out after a check-off leaves first: a focused row holds its place, so focus
   // put in the list sooner would keep a row where it no longer belongs, to move under the next click.
   const shownBefore = useRef<string | undefined>(undefined);
   const returning = useRef<Around | undefined>(undefined);
+  const outside = useRef<HTMLElement | undefined>(undefined);
+  const handedBack = useCallback((from: HTMLElement | undefined) => {
+    outside.current = from;
+  }, []);
   useEffect(() => {
     if (showing !== undefined) {
       shownBefore.current = showing;
@@ -431,7 +438,10 @@ function TaskWindowHost({ task: wantedRef, onExpand = nowhere, page, children }:
     if (shown !== undefined) {
       const here = shownOver.current === pageNow.current && !docked.current;
       docked.current = false;
-      returning.current = here ? (opener.current ?? rowsAround(shown)) : undefined;
+      returning.current = here
+        ? { ...(opener.current ?? rowsAround(shown)), outside: outside.current }
+        : undefined;
+      outside.current = undefined;
       opener.current = undefined;
       shownBefore.current = undefined;
       setRenaming(undefined);
@@ -445,6 +455,9 @@ function TaskWindowHost({ task: wantedRef, onExpand = nowhere, page, children }:
         active !== null && active !== document.body && active.closest("[data-list]") !== null;
       if (inList && from.walked !== true) return;
       focusNear(from);
+      const now = document.activeElement;
+      const lost = now === null || now === document.body;
+      if (lost && from.outside?.isConnected === true) from.outside.focus();
     });
     return () => {
       cancelAnimationFrame(frame);
@@ -799,6 +812,7 @@ function TaskWindowHost({ task: wantedRef, onExpand = nowhere, page, children }:
             id={showingRow.id}
             name={showingRow.ref}
             onClose={closeWindow}
+            giveBack={handedBack}
           >
             <FollowedTaskWindow
               key={showingRow.id}

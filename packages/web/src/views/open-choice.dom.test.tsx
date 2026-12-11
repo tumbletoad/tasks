@@ -628,10 +628,7 @@ describe("[M6.page.open-choice] Open and Run each name one agent, with every oth
     await showWith(FIVE.map((i) => (i.key === "claude" ? { ...i, models } : i)));
     click(part("agent"));
     await settle();
-    const accounts = document.querySelector<HTMLElement>('[data-part="agent-accounts"]');
-    act(() => {
-      accounts?.focus();
-    });
+    // The menu opens on the chosen agent.
     expect(document.activeElement?.getAttribute("data-key")).toBe("claude");
     press(document.activeElement, "ArrowDown");
     expect(document.activeElement?.getAttribute("data-key")).toBe("claude-work");

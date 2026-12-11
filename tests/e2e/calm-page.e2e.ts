@@ -98,7 +98,7 @@ test.describe("[A7.calm.page.e2e] The page does not move under the person", () =
     await next.focus();
     await page.keyboard.press("ControlOrMeta+z");
     await expect.poll(() => order(page), { timeout: SLOW_MS }).toEqual(before);
-    await expect(next).toBeFocused();
+    await expect(dentist.locator('[data-part="title"]')).toBeFocused();
   });
 
   test("Archive keeps the project's heading where it stood: the way back stands where its actions were", async ({
