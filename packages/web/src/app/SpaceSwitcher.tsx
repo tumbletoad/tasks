@@ -7,7 +7,9 @@
 //
 // Close is `ttasks space close`: the space leaves the list and its folder stays as it is, and a
 // toast offers to open it again (closed.tsx). A tab that showed it goes where a new tab goes. With
-// background runs of the space working, Close asks first, since closing stops them.
+// background runs of the space working, Close asks first, since closing stops them. A space that
+// is not open has Forget, `ttasks space forget`; its question, and Restore's for a damaged space,
+// is asked over the closed popover, which would otherwise stand in front of it.
 //
 // A space whose backups are not working (its daily backup failed, or the newest one does not
 // restore) has a quiet mark on the trigger and a note in the popover that says what to run. The
@@ -28,7 +30,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { Button, Dialog, DialogTrigger, Modal, ModalOverlay, Popover } from "react-aria-components";
 import { TUTORIAL_SPACE } from "@ttasks/brand";
-import { SignedOut } from "../api.ts";
+import { SignedOut, type WayOutAnswer } from "../api.ts";
 import { useT } from "../i18n/intl.tsx";
 import { moveAmongLinks } from "../keys/links.ts";
 import { keepClosed, useSayClosed } from "./closed.tsx";
@@ -36,7 +38,9 @@ import { useFailure } from "./failure.ts";
 import { useToast } from "./frame.ts";
 import { CheckIcon, ChevronIcon } from "./Icons.tsx";
 import { useAuth, useMachineApi } from "./session.tsx";
-import { NotOpenNotes } from "./NotOpen.tsx";
+import { ForgetDialog } from "./Forget.tsx";
+import { NotOpenNotes, type NotOpenQuestion } from "./NotOpen.tsx";
+import { RestoreDialog } from "./Restore.tsx";
 import { openedFor } from "./opened.ts";
 import { useFoundSpaces } from "./FoundSpaces.tsx";
 import { SpaceForm, type SpaceFormMode } from "./SpaceForm.tsx";
@@ -120,6 +124,7 @@ export function SpaceSwitcher({
   const [adding, setAdding] = useState<SpaceFormMode | undefined>(undefined);
   const tutorial = useTutorial(say);
   const [asking, setAsking] = useState<{ item: SpaceItem; runs: number } | undefined>(undefined);
+  const [asked, setAsked] = useState<NotOpenQuestion | undefined>(undefined);
   const navigate = useNavigate();
 
   const failed = useCallback(
@@ -181,6 +186,17 @@ export function SpaceSwitcher({
       .finally(() => {
         setBusy(undefined);
       });
+  };
+
+  /** A space a way out got open: the tab goes to it. */
+  const opened = (answer: WayOutAnswer) => {
+    openedFor(answer.id, answer.copy);
+    // The tab's own space opened again: the tab loads it afresh.
+    if (answer.id === space) {
+      location.assign(`/s/${encodeURIComponent(answer.id)}/${LANDING}`);
+      return;
+    }
+    void navigate({ to: "/s/$space/$view", params: { space: answer.id, view: LANDING } });
   };
 
   const closeSpace = (item: SpaceItem, stop = false) => {
@@ -327,18 +343,13 @@ export function SpaceSwitcher({
                       className={styles.note}
                       onOpened={(answer) => {
                         close();
-                        openedFor(answer.id, answer.copy);
-                        // The tab's own space opened again: the tab loads it afresh.
-                        if (answer.id === space) {
-                          location.assign(`/s/${encodeURIComponent(answer.id)}/${LANDING}`);
-                          return;
-                        }
-                        void navigate({
-                          to: "/s/$space/$view",
-                          params: { space: answer.id, view: LANDING },
-                        });
+                        opened(answer);
                       }}
                       onChanged={load}
+                      onAsk={(question) => {
+                        close();
+                        setAsked(question);
+                      }}
                     />
                   )}
                   {troubles.map((trouble) => (
@@ -385,6 +396,34 @@ export function SpaceSwitcher({
         </Popover>
       </DialogTrigger>
       <AddSpace mode={adding} onMode={setAdding} here={space} />
+      {asked?.kind === "forget" ? (
+        <ForgetDialog
+          entry={asked.entry}
+          onForgotten={load}
+          onClose={() => {
+            setAsked(undefined);
+          }}
+        />
+      ) : null}
+      {asked?.kind === "restore" ? (
+        <RestoreDialog
+          space={asked.entry.space}
+          folder={asked.entry.folder}
+          name={asked.entry.name}
+          offer={asked.offer}
+          onDone={(answer) => {
+            setAsked(undefined);
+            opened(answer);
+          }}
+          onChanged={() => {
+            setAsked(undefined);
+            load();
+          }}
+          onClose={() => {
+            setAsked(undefined);
+          }}
+        />
+      ) : null}
       {asking === undefined ? null : (
         <ModalOverlay
           ref={dimMotion}

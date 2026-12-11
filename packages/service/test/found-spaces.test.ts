@@ -7,12 +7,14 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  renameSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { post } from "./http-client.ts";
+import { parseMachineConfig } from "../src/config/machine-toml.ts";
 import { configOf } from "./harness.ts";
 import { httpWorld, signIn, type HttpWorld } from "./http-world.ts";
 
@@ -218,6 +220,78 @@ describe("[A7.3.12.page.close] The page's Close is space close: the space leaves
         );
       } finally {
         writeFileSync(file, good);
+      }
+    },
+    SLOW,
+  );
+});
+
+describe("[A7.3.12.page.forget] The page's Forget is space forget of an entry that is not open: it leaves the list and machine.toml, and no file is touched", () => {
+  test(
+    "a moved space opened where it is now: its old entry is forgotten, the space stays open from its new folder, and a restart does not bring the entry back",
+    async () => {
+      const w = await httpWorld("page-forget");
+      try {
+        const moved = join(w.root, "s", "mira-moved");
+        await w.stop();
+        renameSync(join(w.root, "s", "mira"), moved);
+        await w.restart();
+        await w.service.spacesSettled;
+        const { token } = await signIn(w);
+        const page = async (path: string, body: unknown) =>
+          JSON.parse((await post(w.port(), path, body, { token })).body) as {
+            result?: unknown;
+            error?: { code?: string };
+          };
+        interface Listed {
+          readonly spaces: readonly { id: string; state: string; folder?: string }[];
+          readonly unopened: readonly { id?: string; reason?: string; folder?: string }[];
+        }
+        const listed = async () => (await page("/api/v1/space/list", {})).result as Listed;
+        const opened = (await page("/api/v1/space/open", { folder: moved })).result as {
+          id: string;
+        };
+        const [old] = (await listed()).unopened;
+        expect(old).toMatchObject({ id: opened.id, reason: "missing" });
+        const open = (await listed()).spaces[0];
+
+        // Only an entry the page shows not open: never the open copy, nor a folder it did not show.
+        const refusals = [
+          { space: opened.id, folder: open?.folder },
+          { space: opened.id, folder: `${old?.folder ?? ""}-other` },
+        ];
+        for (const asked of refusals) {
+          expect((await page("/api/v1/space/forget", asked)).error?.code).toBe("space_unavailable");
+        }
+
+        const recorded = () =>
+          parseMachineConfig(
+            readFileSync(join(configOf(w.home), "machine.toml"), "utf8"),
+            process.platform,
+          ).config.spaces.map((s) => s.path);
+        const before = join(w.root, "s", "mira");
+        expect(recorded()).toEqual([before, moved]);
+        const forgot = await page("/api/v1/space/forget", {
+          space: opened.id,
+          folder: old?.folder,
+        });
+        expect(forgot.result).toEqual({ id: opened.id, folder: old?.folder });
+        expect(await listed()).toMatchObject({
+          spaces: [{ id: opened.id, state: "open", folder: open?.folder }],
+          unopened: [],
+        });
+        expect(recorded()).toEqual([moved]);
+        expect(existsSync(join(moved, "space.json"))).toBe(true);
+
+        await w.restart();
+        await w.service.spacesSettled;
+        const user = await w.user();
+        const after = (await user.call("space/list", {}, CALL)) as {
+          spaces: { state: string; folder: string }[];
+        };
+        expect(after.spaces.map((s) => [s.state, s.folder])).toEqual([["open", moved]]);
+      } finally {
+        await w.close();
       }
     },
     SLOW,

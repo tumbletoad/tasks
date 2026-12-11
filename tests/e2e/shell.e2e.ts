@@ -4,7 +4,8 @@
 // Verify line: No style is blocked under the strict CSP. Switching space in one tab leaves another
 // tab on its space, and a new tab opens the default space. (The contrast and the lint are unit
 // tests: packages/web/src/theme/contrast.test.ts, scripts/lint-rules.test.ts.)
-import { expect, type Page, type Route, type WebSocketRoute } from "@playwright/test";
+import { dirname } from "node:path";
+import { expect, type Locator, type Page, type Route, type WebSocketRoute } from "@playwright/test";
 import { CLI_NAME, PRODUCT_ID, PRODUCT_NAME } from "../../packages/brand/src/index.ts";
 import { SUMI, WASHI } from "../../packages/web/src/theme/themes.ts";
 import { test } from "./fixture.ts";
@@ -673,8 +674,30 @@ const notOpenRow = (row: Row, why: Row): Row => ({
   ...why,
 });
 
+/** Whether `dialog` stands in front of the page: every point of it shows the dialog itself. */
+const inFront = (dialog: Locator) =>
+  dialog.evaluate((element) => {
+    // A modal question makes the rest of the page inert, and hit testing skips what is inert:
+    // lift it while sampling, so what is painted over the question is found.
+    const inert = [...document.querySelectorAll("[inert]")];
+    for (const each of inert) each.removeAttribute("inert");
+    const box = element.getBoundingClientRect();
+    const steps = [0.05, 0.25, 0.5, 0.75, 0.95];
+    const front = steps.every((x) =>
+      steps.every((y) => {
+        const at = document.elementFromPoint(box.left + box.width * x, box.top + box.height * y);
+        return at !== null && element.contains(at);
+      }),
+    );
+    for (const each of inert) each.setAttribute("inert", "");
+    return front;
+  });
+
 /** The page's presses of `way`, each held until the test answers it. */
-async function presses(page: Page, way: "again" | "recover"): Promise<Route[]> {
+async function presses(
+  page: Page,
+  way: "again" | "recover" | "forget" | "restore_offer",
+): Promise<Route[]> {
   const held: Route[] = [];
   await page.route(`**/api/v1/space/${way}`, (route) => {
     held.push(route);
@@ -1010,6 +1033,134 @@ test.describe("[A5.3.3.e2e.ways-out] The page's own way out of a space that is n
     closed = false;
     await held[0]?.fulfill({ json: { result: { id: world.quiet.id, state: "open", copy } } });
     await showsSpace(page, world.quiet.name);
+  });
+
+  test("an entry of a space open from another folder offers only Forget, which asks first, in front, and forgets that entry @one-browser", async ({
+    page,
+    world,
+  }) => {
+    // The space's folder before the person moved it; the space is open from where it is now. The
+    // pictures show the world's folder as the home: no folder of this machine.
+    const before = "~/Documents/mira";
+    const home = dirname(world.home);
+    let old = true;
+    await listAs(page, (listed) =>
+      old
+        ? {
+            ...listed,
+            unopened: [
+              ...listed.unopened,
+              {
+                id: world.mira.id,
+                state: "unavailable",
+                reason: "missing",
+                message: MISSING(before),
+                folder: before,
+                action: "again",
+              },
+            ],
+          }
+        : undefined,
+    );
+    const held = await presses(page, "forget");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const dialog = spaces(page);
+    const note = dialog.locator('[data-part="not-open"]');
+    const asking = page.getByRole("alertdialog");
+    const open = async (width: number) => {
+      await page.reload();
+      await expect(field(page)).toBeEditable({ timeout: SLOW_MS });
+      if (width < 600) await page.getByRole("button", { name: "Menu" }).click();
+      await spaceSwitcher(page, world.mira.name).click();
+      await expect(note).toHaveCount(1);
+    };
+    await signIn(page, world, `/s/${world.mira.id}/inbox`);
+    await showsSpace(page, world.mira.name);
+    await eachTheme(world, async (theme) => {
+      for (const [width, height] of [
+        [1440, 900],
+        [390, 844],
+      ] as const) {
+        await page.setViewportSize({ width, height });
+        await open(width);
+        await expect(note).toContainText(`${world.mira.name} is open from `);
+        await expect(note).toContainText(`Its entry for ${before} is still on`);
+        await expect(note.getByRole("button")).toHaveText(["Forget"]);
+        await picture(page, `forget-note-${theme}-${String(width)}.png`, { home });
+        await note.getByRole("button", { name: `Forget ${world.mira.name} in ${before}` }).click();
+        // The menu closes, so nothing stands over the question.
+        await expect(dialog).toHaveCount(0);
+        await expect(asking).toContainText(
+          `Take ${world.mira.name} in ${before} off this computer's list of spaces?The folder, its files and its backups stay as they are.`,
+        );
+        expect(await inFront(asking)).toBe(true);
+        await picture(page, `forget-ask-${theme}-${String(width)}.png`, { home });
+        await asking.getByRole("button", { name: "Cancel" }).click();
+        await expect(asking).toHaveCount(0);
+      }
+    });
+    expect(held).toEqual([]);
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(1440);
+    await note.getByRole("button", { name: /^Forget/u }).click();
+    await asking.getByRole("button", { name: "Forget" }).click();
+    await expect.poll(() => held.length).toBe(1);
+    expect(held[0]?.request().postDataJSON()).toEqual({ space: world.mira.id, folder: before });
+    old = false;
+    await held[0]?.fulfill({ json: { result: { id: world.mira.id, folder: before } } });
+    await expect(asking).toHaveCount(0);
+    await spaceSwitcher(page, world.mira.name).click();
+    await expect(dialog.getByRole("link", { name: world.mira.name })).toBeVisible();
+    await expect(note).toHaveCount(0);
+  });
+
+  test("Restore on a damaged space in the space menu asks its question in front of the page @one-browser", async ({
+    page,
+    world,
+  }) => {
+    await listAs(page, (listed) => ({
+      ...listed,
+      spaces: listed.spaces.map((s) =>
+        s["id"] === world.quiet.id
+          ? notOpenRow(s, {
+              state: "unavailable",
+              reason: "damaged",
+              message: "This space's database file is damaged. Restore brings it back.",
+              folder: "~/spaces/quiet",
+              action: "restore",
+            })
+          : s,
+      ),
+    }));
+    const held = await presses(page, "restore_offer");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await signIn(page, world, `/s/${world.mira.id}/inbox`);
+    await showsSpace(page, world.mira.name);
+    // A phone's width, where the menu and the question share the screen.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("button", { name: "Menu" }).click();
+    await spaceSwitcher(page, world.mira.name).click();
+    const note = spaces(page).locator('[data-part="not-open"]');
+    await note.getByRole("button", { name: "Restore" }).click();
+    await expect.poll(() => held.length).toBe(1);
+    await held[0]?.fulfill({
+      json: {
+        result: {
+          backup: "daily-20261210T031500.000Z-e1-s40",
+          made_at: "2026-12-10T03:15:00.000Z",
+          whole: false,
+        },
+      },
+    });
+    const asking = page.getByRole("alertdialog", { name: `Restore ${world.quiet.name}` });
+    await expect(asking).toBeVisible();
+    await expect(spaces(page)).toHaveCount(0);
+    expect(await inFront(asking)).toBe(true);
+    await picture(page, "restore-ask-390.png");
+    await asking.getByRole("button", { name: "Cancel" }).click();
+    await expect(asking).toHaveCount(0);
+    await page.setViewportSize({ width: 1440, height: 900 });
   });
 });
 

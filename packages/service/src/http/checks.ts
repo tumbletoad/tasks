@@ -56,8 +56,8 @@ const LAUNCH_ACTIONS: readonly string[] = [
   "t3_open",
 ];
 /**
- * The page's space switcher: this machine's spaces, Make default, Close, and New space (a name's
- * proposal, then the space) and Open folder. Settings: a space's readable files and their refresh.
+ * The page's space switcher: this machine's spaces, Make default, Close, Forget, and New space (a
+ * name's proposal, then the space) and Open folder. Settings: a space's readable files and their refresh.
  */
 export const SPACE_PREFIX = "/api/v1/space/";
 const SPACE_ACTIONS: readonly string[] = [
@@ -75,6 +75,7 @@ const SPACE_ACTIONS: readonly string[] = [
   "restore_offer",
   "restore",
   "close",
+  "forget",
   "tutorial",
 ];
 /**

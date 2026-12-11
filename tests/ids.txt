@@ -738,6 +738,7 @@ A5.3.3.e2e.top-row
 A5.3.3.e2e.ways-out
 A5.3.3.web.damaged
 A5.3.3.web.folds
+A5.3.3.web.forget
 A5.3.3.web.landing
 A5.3.3.web.restore
 A5.3.3.web.route
@@ -1015,6 +1016,7 @@ A7.3.12.new-task.e2e.shortcuts
 A7.3.12.new-task.e2e.suggest
 A7.3.12.page.close
 A7.3.12.page.close.runs
+A7.3.12.page.forget
 A7.3.12.panel.e2e
 A7.3.12.panel.e2e.kinds
 A7.3.12.panel.e2e.order
