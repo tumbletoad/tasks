@@ -3618,9 +3618,7 @@ const historyAnswer: Answer = async (view, stored) => {
             seq: stored.seq,
           }),
         );
-  const change = kept
-    ? undefined
-    : await now(view, (reader) => readCommitChange(reader, done.id));
+  const change = kept ? undefined : await now(view, (reader) => readCommitChange(reader, done.id));
   return {
     result: kept ? "kept" : undo ? "undone" : "redone",
     commit: done.id,
