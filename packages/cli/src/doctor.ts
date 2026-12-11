@@ -52,6 +52,7 @@ import {
   installId,
   resolveLayout,
   runtimeNames,
+  shownPaths,
   type Layout,
 } from "@ttasks/service/paths";
 import {
@@ -78,7 +79,7 @@ import {
 } from "./connect.ts";
 import { readAccounts, type AccountFacts } from "./accounts.ts";
 import { accountsCheck, httpCheck, type HttpStatusView } from "./doctor-http.ts";
-import { helperFolder, shownFolder, type Io } from "./io.ts";
+import { helperFolder, homeOf, type Io } from "./io.ts";
 import { migratedLine, migratedSince, type Migrated } from "./migrations.ts";
 import { bodyOf, printUsage, RESTART_HINT } from "./output.ts";
 import type { AgentsSetupOptions } from "./setup-agents.ts";
@@ -209,8 +210,7 @@ function localChecks(io: Io, layout: Layout, now: number): Check[] {
   const checks: Check[] = [];
   const state = layout.state;
   // The data folder is hidden (`~/.ttasks`), so the row says where it is.
-  const shown = shownFolder(io);
-  const where = `Your data and settings are in ${shown(layout.data)}. By default each space's backups are in a folder of its own in ${shown(layout.backups)}; ${CLI_NAME} space list shows each space's.`;
+  const where = `Your data and settings are in ${layout.data}. By default each space's backups are in a folder of its own in ${layout.backups}; ${CLI_NAME} space list shows each space's.`;
   if (!existsSync(state)) {
     checks.push({
       id: "paths",
@@ -925,11 +925,13 @@ export async function doctor(
   if (globals.json) {
     io.stdout(`${JSON.stringify({ ok: !failed, checks })}\n`);
   } else {
+    // Every path with the home as `~`, as a person reads it; --json keeps them whole.
+    const home = homeOf(io);
     for (const check of checks) {
       const lines = wrapText(
         `${check.status.padEnd(4)}  ${check.id}: `,
         " ".repeat(6),
-        check.detail,
+        shownPaths(io.platform, home, check.detail),
       );
       io.stdout(`${lines.join("\n")}\n`);
     }

@@ -32,6 +32,7 @@ import {
 import { defaultServiceContext, isTty, type ServiceContext } from "./context.ts";
 import { ServiceCommandError } from "./errors.ts";
 import { RegExportError, RegistryError } from "./registry.ts";
+import { shownPaths } from "../hub/paths.ts";
 
 export const SERVICE_VERBS = [
   "install",
@@ -429,7 +430,8 @@ function statusText(ctx: ServiceContext, report: StatusReport): string {
     if (runs !== undefined) lines.push(field("Runs", runs));
   }
   if (!report.program_present) lines.push(field("Build", `missing at ${report.program}`));
-  return `${lines.join("\n")}\n`;
+  // The home as `~`, as everywhere a person reads a path.
+  return shownPaths(ctx.platform, ctx.home, `${lines.join("\n")}\n`);
 }
 
 // ---------------------------------------------------------------------------------------------
