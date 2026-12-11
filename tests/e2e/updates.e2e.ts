@@ -3,7 +3,8 @@
 // not update itself, and the side menu offers nothing. The states of an install that does update
 // itself come from the service's status as the page reads it, answered by the test: the side
 // menu's one line, About with Update, runs at work, and the attempt under way, wide and in the
-// 390 px drawer, until the service answers as its new build and About offers Reload.
+// 390 px drawer, until the service answers as its new build and About offers Reload; and its
+// restart, said calmly.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import { axeFound, eachTheme, picture, showsSpace, signIn } from "./page.ts";
@@ -130,6 +131,40 @@ test.describe("[A2.3.12.6.update.page-e2e] Settings > About's updates and the si
         } finally {
           await context.close();
         }
+      }
+    });
+  });
+
+  test("while an update restarts the service, the bar says so calmly, not that it is not running", async ({
+    browser,
+    world,
+  }) => {
+    await eachTheme(world, async (theme) => {
+      const context = await browser.newContext({
+        bypassCSP: true,
+        viewport: { width: 1440, height: 900 },
+        reducedMotion: "reduce",
+      });
+      try {
+        const page = await context.newPage();
+        const running = { ...NEWER, attempt: { state: "updating", id: "c3", to: "0.4.0" } };
+        await answerAsAnInstall(page, { status: running }, []);
+        await open(page, world, "/inbox");
+        await world.restart(async () => {
+          const bar = page.locator('[data-part="restarting"]');
+          await expect(bar).toHaveText(
+            "TTasks restarts for its update. This page reconnects on its own.",
+            { timeout: SLOW_MS },
+          );
+          await expect(bar).not.toHaveAttribute("data-tone", "late");
+          await expect(page.getByText("TTasks's service is not running.")).toHaveCount(0);
+          for (const width of [1440, 390]) {
+            await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+            await picture(page, `restarting-${theme}-${String(width)}.png`);
+          }
+        });
+      } finally {
+        await context.close();
       }
     });
   });
