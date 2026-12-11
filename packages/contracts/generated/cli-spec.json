@@ -521,7 +521,7 @@
           "type": "string"
         }
       ],
-      "summary": "Find active tasks, finished tasks and learnings: rows only, a page at a time.",
+      "summary": "Find open tasks, finished tasks and learnings: rows only, a page at a time.",
       "verb": "find"
     },
     {
@@ -1085,7 +1085,7 @@
           "type": "string"
         }
       ],
-      "summary": "The stored result of a write, by its request_id, in the caller's own writer scope.",
+      "summary": "What one of your own writes did, by the request ID you sent it with.",
       "verb": "receipt"
     },
     {
