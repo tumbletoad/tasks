@@ -22,7 +22,7 @@ import {
 import { Dialog, Modal, ModalOverlay } from "react-aria-components";
 import { useEdits } from "../edit/useEdits.ts";
 import { useT } from "../i18n/intl.tsx";
-import { actionOf, is, viewOf, windowOver } from "../keys/keymap.ts";
+import { actionOf, is, noteInput, viewOf, windowOver } from "../keys/keymap.ts";
 import { arrive, inPanel, paneOf, reachList } from "../list/reach.ts";
 import { Going, waiting } from "../keys/waiting.ts";
 import { Sheet, SheetContext } from "../keys/Sheet.tsx";
@@ -355,9 +355,11 @@ function Frame({ space }: { readonly space: string }) {
     };
     window.addEventListener("keydown", onKey);
     window.addEventListener("pointerdown", onPointer, true);
+    window.addEventListener("input", noteInput, true);
     return () => {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("pointerdown", onPointer, true);
+      window.removeEventListener("input", noteInput, true);
       wait.stop();
     };
   }, [edits, singleKeys, router, space, setMenuHidden, toggleSideMenu, togglePanel, toView]);

@@ -96,7 +96,7 @@ export const KEYMAP = [
   },
   { id: "sheet", scope: "page", keys: [{ key: "?" }], label: "keys.sheet" },
   // A field that has just sent what it held, such as quick add after Enter, is empty: Ctrl+Z there
-  // takes back what it sent.
+  // takes back what it sent. Once the person types in it, Ctrl+Z is its own again.
   {
     id: "undo",
     scope: "page",
@@ -318,13 +318,26 @@ function inField(target: EventTarget | null | undefined): boolean {
   return target.closest(OWN_KEYS) !== null;
 }
 
-/** Whether `press` is in a text box that holds no text. */
+const isBox = (target: unknown): target is HTMLInputElement | HTMLTextAreaElement =>
+  (typeof HTMLInputElement !== "undefined" && target instanceof HTMLInputElement) ||
+  (typeof HTMLTextAreaElement !== "undefined" && target instanceof HTMLTextAreaElement);
+
+/** What each text box held after the person's last input in it. */
+const typed = new WeakMap<HTMLInputElement | HTMLTextAreaElement, string>();
+
+/** Keeps what a text box holds after the person's input: the page hears every `input` with it. */
+export function noteInput(event: Event): void {
+  if (isBox(event.target)) typed.set(event.target, event.target.value);
+}
+
+/**
+ * Whether `press` is in a text box with nothing of the person's to undo: no text, and not emptied
+ * by their own hand. A box the page emptied as it sent what it held qualifies; one the person
+ * emptied keeps Ctrl+Z for their words.
+ */
 function empty(press: KeyPress): boolean {
   const target = press.target;
-  const box =
-    (typeof HTMLInputElement !== "undefined" && target instanceof HTMLInputElement) ||
-    (typeof HTMLTextAreaElement !== "undefined" && target instanceof HTMLTextAreaElement);
-  return box && target.value === "";
+  return isBox(target) && target.value === "" && typed.get(target) !== "";
 }
 
 /**

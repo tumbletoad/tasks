@@ -7,6 +7,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   actionOf,
+  noteInput,
   actionsIn,
   ariaKeys,
   isSingle,
@@ -202,14 +203,27 @@ describe("[A7.3.12.m5-11.keymap] one keymap: no key does two things, and single 
   test("chords work in fields only where the field has no use for them, and Undo in an empty one", () => {
     document.body.innerHTML = '<input type="text">';
     const field = document.body.querySelector("input");
-    // Ctrl+K searches from anywhere; Ctrl+Z is the field's own undo of its text while it has text.
-    // Empty, as quick add is after Enter, it has none of its own: Undo and Redo are the page's.
+    // Ctrl+K searches from anywhere; Ctrl+Z is the field's own undo of the person's words. Empty
+    // and never typed in, or emptied by the page as it sent them (quick add after Enter), it has
+    // none: Undo and Redo are the page's. Emptied by the person's hand, Ctrl+Z brings back theirs.
+    if (field === null) throw new Error("no field");
+    const type = (value: string) => {
+      field.value = value;
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    document.addEventListener("input", noteInput);
+    const z = () => actionOf(press({ key: "z", mod: true }, field), "page", true);
+    const y = () => actionOf(press({ key: "y", mod: true }, field), "page", true);
     expect(actionOf(press({ key: "k", mod: true }, field), "page", true)).toBe("search");
-    expect(actionOf(press({ key: "z", mod: true }, field), "page", true)).toBe("undo");
-    expect(actionOf(press({ key: "y", mod: true }, field), "page", true)).toBe("redo");
-    if (field !== null) field.value = "Buy";
-    expect(actionOf(press({ key: "z", mod: true }, field), "page", true)).toBeUndefined();
-    expect(actionOf(press({ key: "y", mod: true }, field), "page", true)).toBeUndefined();
+    expect([z(), y()]).toEqual(["undo", "redo"]);
+    type("Buy");
+    expect([z(), y()]).toEqual([undefined, undefined]);
+    field.value = "";
+    expect([z(), y()]).toEqual(["undo", "redo"]);
+    type("Buy milk");
+    type("");
+    expect([z(), y()]).toEqual([undefined, undefined]);
+    document.removeEventListener("input", noteInput);
     expect(actionOf(press({ key: "z", mod: true }), "page", true)).toBe("undo");
     expect(actionOf(press({ key: "z", mod: true, shift: true }), "page", true)).toBe("redo");
     // Cmd on macOS.

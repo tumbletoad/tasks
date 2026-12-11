@@ -384,7 +384,16 @@ test.describe("[A7.3.12.m5-08.e2e.conflict] Undo and Apply mine: an agent change
   });
 });
 
-test.describe("[A5.3.12.e2e.undo-quick-add] Ctrl+Z right after quick add takes back the new task", () => {
+/** Counts the undo and redo requests the page sends. */
+function historyCalls(page: Page): () => number {
+  let n = 0;
+  page.on("request", (request) => {
+    if (/\/api\/v1\/op\/history\.(undo|redo)$/u.test(request.url())) n += 1;
+  });
+  return () => n;
+}
+
+test.describe("[A5.3.12.e2e.undo-quick-add] Ctrl+Z right after quick add takes back the new task; in words the person deleted, it brings them back", () => {
   test("type, Enter, Ctrl+Z with the focus still in the emptied field: the task goes to the Trash, and Ctrl+Shift+Z brings it back", async ({
     page,
     world,
@@ -406,6 +415,54 @@ test.describe("[A5.3.12.e2e.undo-quick-add] Ctrl+Z right after quick add takes b
     await page.keyboard.press("ControlOrMeta+Shift+z");
     await expect(toast(page)).toHaveText("Restored");
     await expect(row).toBeVisible({ timeout: SLOW_MS });
+  });
+
+  test.describe("the field's own undo", () => {
+    test.skip(
+      ({ browserName }) => browserName === "webkit",
+      "Playwright's WebKit runs no text box's own undo for a pressed Cmd+Z, on any page",
+    );
+
+    test("type, Enter, type again, delete it, Ctrl+Z: the words are back and the task stays", async ({
+      page,
+      world,
+    }) => {
+      const tag = test.info().project.name;
+      const title = `Order the light bulbs (${tag})`;
+      await openArea(page, world, "Home");
+      const field = await quickAdd(page);
+      await field.fill(title);
+      await field.press("Enter");
+      const row = page.locator("main li[data-task]").filter({ hasText: title });
+      await expect(row).toBeVisible({ timeout: SLOW_MS });
+      await expect(field).toHaveValue("");
+      const calls = historyCalls(page);
+      await page.keyboard.type("Fix the gate");
+      await page.keyboard.press("ControlOrMeta+a");
+      await page.keyboard.press("Backspace");
+      await expect(field).toHaveValue("");
+      await page.keyboard.press("ControlOrMeta+z");
+      await expect(field).toHaveValue("Fix the gate");
+      await expect(row).toBeVisible();
+      expect(calls()).toBe(0);
+    });
+
+    test("type, select all, delete, Ctrl+Z: the words are back and no task changed", async ({
+      page,
+      world,
+    }) => {
+      await openArea(page, world, "Home");
+      const calls = historyCalls(page);
+      const field = await quickAdd(page);
+      await field.click();
+      await page.keyboard.type("Call the plumber about the boiler");
+      await page.keyboard.press("ControlOrMeta+a");
+      await page.keyboard.press("Delete");
+      await expect(field).toHaveValue("");
+      await page.keyboard.press("ControlOrMeta+z");
+      await expect(field).toHaveValue("Call the plumber about the boiler");
+      expect(calls()).toBe(0);
+    });
   });
 });
 
