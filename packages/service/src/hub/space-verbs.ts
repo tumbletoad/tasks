@@ -40,7 +40,7 @@
 // folder serves a space at a time (spaces.ts): opening a copy while another is served is refused
 // with what is open and how to look at the copy instead, so an ID or a name always means the folder
 // that serves the space (ops/copies.ts).
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { CLI_NAME, PRODUCT_NAME, SHIPPED_FOLDERS } from "@ttasks/brand";
 import { AppError } from "@ttasks/contracts";
@@ -771,6 +771,18 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
         throw new AppError({
           code: "not_found",
           message: `No folder is at ${manager.shown(folder)}.`,
+        });
+      }
+      // A backup or an export, carried from another computer or taken from the backups folder,
+      // is a file: it becomes a space by a restore into a new folder.
+      if (statSync(folder).isFile()) {
+        throw new AppError({
+          code: "invalid_input",
+          message: `${manager.shown(folder)} is a file. A space is a folder.`,
+          hint:
+            "If it is a backup or an export, restore it into a new folder and claim the copy " +
+            `to work in it: ${command(["space", "restore", folder], "space restore <file>")} ` +
+            `--to <new folder>, then ${CLI_NAME} space claim <new folder>.`,
         });
       }
       return oneAtATime(async () => {

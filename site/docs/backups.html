@@ -59,6 +59,11 @@ unsure about, such as letting an agent reorganise a whole project.</p>
 <code>exports/</code> folder: copy that file to a drive or a place you trust. Backups keep the files attached
 to notes in their folder beside the backup files, so to carry backups elsewhere, copy the space&#39;s
 backups folder as a whole.</p>
+<h2 id="use-an-export-on-another-computer">Use an export on another computer</h2>
+<p>With TTasks installed there, restore the file into a new folder, and claim the copy to work in it:</p>
+<pre><code class="language-sh">ttasks space restore &lt;file&gt; --to ~/.ttasks/spaces/&lt;name&gt;
+ttasks space claim ~/.ttasks/spaces/&lt;name&gt;
+</code></pre>
 <h2 id="look-inside-an-older-backup">Look inside an older backup</h2>
 <pre><code class="language-sh">ttasks space restore latest --to restored-space
 </code></pre>

@@ -403,6 +403,13 @@ describe("[A2.3.10.cli.space-export] ttasks space export writes a bundle that re
       /^Exported to .+fork-[^ ]+\.zip \(seq \d+, \d+(\.\d)? [kM]B\)\nThe bundle is a plain, unencrypted copy of the space\./,
     );
 
+    // The bundle given where a space's folder goes: refused with the way it becomes one.
+    const asFolder = await user(["space", "open", bundle.file]);
+    expect(asFolder.code).toBe(2);
+    expect(asFolder.stderr).toContain(" is a file. A space is a folder.");
+    expect(asFolder.stderr).toContain(`${CLI_NAME} space restore `);
+    expect(asFolder.stderr).toContain(`${CLI_NAME} space claim <new folder>`);
+
     // The bundle holds the same space: restored while it is open, the copy is made, not opened.
     const copyFolder = join(world.root, "s", "exported-copy");
     const copy = await user(["space", "restore", bundle.file, "--to", copyFolder, "--json"]);

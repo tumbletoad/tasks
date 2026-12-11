@@ -29,6 +29,15 @@ To keep a copy off this computer, run `ttasks space export`. It writes one file 
 to notes in their folder beside the backup files, so to carry backups elsewhere, copy the space's
 backups folder as a whole.
 
+## Use an export on another computer
+
+With TTasks installed there, restore the file into a new folder, and claim the copy to work in it:
+
+```sh
+ttasks space restore <file> --to ~/.ttasks/spaces/<name>
+ttasks space claim ~/.ttasks/spaces/<name>
+```
+
 ## Look inside an older backup
 
 ```sh
