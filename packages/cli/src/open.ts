@@ -31,6 +31,7 @@ import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { isAbsolute, join, win32 } from "node:path";
 import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
+import { askYesNo } from "@ttasks/brand/terminal";
 import { isAgentMarker, parseKey, rpcContextEnv } from "@ttasks/bridge/protocol";
 import type { ErrorBody } from "@ttasks/contracts";
 import {
@@ -127,17 +128,6 @@ export interface OpenOptions extends ConnectOptions {
   readonly versionFolder?: string;
   /** Tests start their own window. The default is window.ts's startWindow. */
   readonly startWindow?: StartWindow;
-}
-
-/** A yes-or-no question on the process's own terminal. */
-async function terminalAsk(question: string): Promise<boolean> {
-  const { createInterface } = await import("node:readline/promises");
-  const rl = createInterface({ input: process.stdin, output: process.stdout });
-  try {
-    return /^(y|yes)$/i.test((await rl.question(question)).trim());
-  } finally {
-    rl.close();
-  }
 }
 
 /** The probe's deadline for the whole exchange, and the most it reads back. */
@@ -582,7 +572,7 @@ export async function servicePortCommand(
     // Like `ttasks service install`: no question with --json, or where no terminal can answer it.
     const ask = globals.json
       ? undefined
-      : (options.ask ?? (io.tty.stdin && io.tty.stdout ? terminalAsk : undefined));
+      : (options.ask ?? (io.tty.stdin && io.tty.stdout ? (q: string) => askYesNo(q) : undefined));
     if (ask === undefined) {
       return serviceUsage(
         io,

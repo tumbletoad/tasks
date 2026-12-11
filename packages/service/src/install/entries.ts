@@ -6,9 +6,8 @@
 // `--yes` applies without asking and says only what was done: a plan nobody is asked about reads
 // as something still to do. `--dry-run` shows the preview and changes nothing. A run that cannot
 // ask (no terminal, or `--json`) and has neither flag changes nothing and exits 2.
-import { createInterface } from "node:readline/promises";
 import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
-import { PLAIN_STYLE, terminalStyle, type TerminalStyle } from "@ttasks/brand/terminal";
+import { askYesNo, PLAIN_STYLE, terminalStyle, type TerminalStyle } from "@ttasks/brand/terminal";
 import { blockedMessage, movedMessage, portUnsaved, unsavedMessage } from "../http/messages.ts";
 import {
   autostartLine,
@@ -124,16 +123,7 @@ export function processIO(): EntryIO {
     style: terminalStyle(isTty(process.stdout), process.env),
     out: (text) => process.stdout.write(text),
     err: (text) => process.stderr.write(text),
-    ask: interactive
-      ? async (question) => {
-          const rl = createInterface({ input: process.stdin, output: process.stdout });
-          try {
-            return /^(y|yes)$/i.test((await rl.question(question)).trim());
-          } finally {
-            rl.close();
-          }
-        }
-      : undefined,
+    ask: interactive ? (question) => askYesNo(question) : undefined,
   };
 }
 

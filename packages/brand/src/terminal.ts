@@ -1,7 +1,7 @@
 // How the product's own lines look in a terminal: colour only where it has a job, in the terminal's
 // own colours, so a light, a dark and a blue console each keep them readable. The words carry the
 // meaning without it. Colour is on only for a terminal: never in a pipe, a file or a log, with
-// NO_COLOR set, or with TERM=dumb.
+// NO_COLOR set, or with TERM=dumb. A question is asked one way everywhere (askYesNo).
 
 export interface TerminalStyle {
   /** What was done: the result a person came for. */
@@ -52,4 +52,37 @@ export function terminalStyle(
   env: Readonly<Record<string, string | undefined>>,
 ): TerminalStyle {
   return showsColor(terminal, env) ? COLORED_STYLE : PLAIN_STYLE;
+}
+
+/**
+ * A yes-or-no question at the terminal, on stderr so output piped elsewhere stays clean. No is the
+ * default, and the end of input (Ctrl+D) answers it too. Ctrl+C ends the command as anywhere
+ * else: the terminal hands it to the question, which passes it on to the process.
+ */
+export async function askYesNo(
+  question: string,
+  streams: { input: NodeJS.ReadableStream; output: NodeJS.WritableStream } = {
+    input: process.stdin,
+    output: process.stderr,
+  },
+): Promise<boolean> {
+  const { createInterface } = await import("node:readline");
+  return new Promise((resolve) => {
+    const rl = createInterface(streams);
+    let answered = false;
+    rl.once("close", () => {
+      if (answered) return;
+      streams.output.write("\n");
+      resolve(false);
+    });
+    rl.on("SIGINT", () => {
+      rl.close();
+      process.emit("SIGINT", "SIGINT");
+    });
+    rl.question(question, (answer) => {
+      answered = true;
+      rl.close();
+      resolve(/^(y|yes)$/i.test(answer.trim()));
+    });
+  });
 }

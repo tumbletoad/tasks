@@ -1019,6 +1019,7 @@ A7.3.13.web.own-links
 A7.3.14.m6-11.e2e.pack
 A7.3.18.6.accept.parts
 A7.3.18.6.manifest-check
+A7.3.2.brand.ask
 A7.3.2.brand.names
 A7.3.2.brand.sun
 A7.3.2.brand.terminal
