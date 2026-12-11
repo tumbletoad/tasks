@@ -192,6 +192,18 @@ a {
   border-radius: 6px;
 }
 
+/* A choice in a menu or a list holds the focus itself (react-aria): its mark is drawn inside it,
+   where the menu's edge cannot clip it. */
+:is(
+  [role="menuitem"],
+  [role="menuitemradio"],
+  [role="menuitemcheckbox"],
+  [role="option"]
+)[data-focus-visible] {
+  outline: 2px solid var(--k-focus);
+  outline-offset: -2px;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;
