@@ -1644,7 +1644,7 @@ async function installArchive(
       if (place(staging, target)) placed = target;
       writeJournal(install.state, { ...journal, staging: null });
       await at(options, "placed");
-      say(options, `Self-test of ${release.version} through its own launcher:`);
+      say(options, `Running the self-test of ${release.version} …`);
       const tested = await options.selfTest(target);
       if (!tested.ok) {
         throw new InstallError(
@@ -1695,7 +1695,7 @@ export async function rollbackUpdate(options: UpdateOptions): Promise<UpdateResu
         1,
       );
     }
-    say(options, `Self-test of ${previous} through its own launcher:`);
+    say(options, `Running the self-test of ${previous} …`);
     const tested = await options.selfTest(target);
     if (!tested.ok) {
       throw new InstallError(
