@@ -22,7 +22,7 @@ const NEWER = {
   installed: "0.3.0",
   checked: { at: "2026-12-01T10:00:00.000Z", ok: true },
   checking: false,
-  newer: { version: "0.4.0", page: null },
+  newer: { version: "0.4.0", page: "https://ttasks.app/releases/v0.4.0" },
   attempt: null,
 };
 
@@ -128,6 +128,57 @@ test.describe("[A2.3.12.6.update.page-e2e] Settings > About's updates and the si
           });
           await expect(about(page).getByRole("button", { name: "Reload" })).toBeInViewport();
           await picture(page, `reload-${theme}-${String(width)}.png`);
+        } finally {
+          await context.close();
+        }
+      }
+    });
+  });
+
+  test("each answer of the last check reads as what it was: nothing newer, a newer version, or a check that could not be made", async ({
+    browser,
+    world,
+  }) => {
+    const answers: [name: string, status: Record<string, unknown>, words: RegExp][] = [
+      [
+        "current",
+        { ...NEWER, newer: null },
+        /No newer version is out\. Looked on .+\./u,
+      ],
+      ["available", NEWER, /Looked for a newer version on .+: TTasks 0\.4\.0 is available\./u],
+      [
+        "failed",
+        {
+          ...NEWER,
+          newer: null,
+          checked: {
+            at: "2026-12-01T10:00:00.000Z",
+            ok: false,
+            message: "Could not check for updates (HTTP 404).",
+          },
+        },
+        /Could not check for updates \(HTTP 404\)\. Last tried on .+\./u,
+      ],
+    ];
+    await eachTheme(world, async (theme) => {
+      for (const width of [1440, 390]) {
+        const context = await browser.newContext({
+          bypassCSP: true,
+          viewport: { width, height: width === 390 ? 844 : 900 },
+          reducedMotion: "reduce",
+        });
+        try {
+          const page = await context.newPage();
+          const statuses = { status: NEWER as Record<string, unknown> };
+          await answerAsAnInstall(page, statuses, []);
+          await open(page, world, "/inbox");
+          for (const [name, status, words] of answers) {
+            statuses.status = status;
+            await page.goto(`${world.origin}/s/${world.mira.id}/inbox?settings=about`);
+            await expect(section(page)).toContainText(words, { timeout: SLOW_MS });
+            await expect(section(page)).toContainText("asks ttasks.app whether a newer version");
+            await picture(page, `check-${name}-${theme}-${String(width)}.png`);
+          }
         } finally {
           await context.close();
         }

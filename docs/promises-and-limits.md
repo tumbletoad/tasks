@@ -525,7 +525,9 @@ lists only what is built; each section ends with its limits.
 
 - Logs hold no task text, and there is no telemetry. Task text leaves TTasks only where you send it:
   what you copy, what an agent reads, and what a paired phone reads.
-- The look for a new release sends nothing about you or your spaces; GitHub sees your address.
+- The look for a new release and a download send nothing about you or your spaces. Cloudflare,
+  which answers for ttasks.app, and GitHub, which holds the releases, see your address; a download
+  also shows the version and the platform.
 
 ## Installing, updating and uninstalling
 
@@ -549,6 +551,8 @@ lists only what is built; each section ends with its limits.
 - Every update ends by checking how each space opened. When one is not usable, it names it and how
   to go back, and exits with code 8; it never rolls back by itself.
 - An update or an install never ends a background run or restarts the service unasked.
+- TTasks says no newer version is out only once it has read the newest release's own word on it;
+  any other answer is a check that could not be made, and says so.
 - Updating leaves your spaces and settings alone, though a new version may upgrade a space. Old
   versions are deleted, but never the one `--rollback` goes back to, one still running, or one
   holding a file TTasks did not put there.
@@ -567,6 +571,8 @@ lists only what is built; each section ends with its limits.
 
 - The one-line install trusts the release page for the script it runs; that script pins the
   installer.
+- A network that blocks ttasks.app but not GitHub can neither check for updates nor install by the
+  one line.
 - TTasks's Windows programs are not signed: Smart App Control can refuse them.
 - TTasks's Mac app is not signed by an Apple developer or notarised: what the one-line install
   puts there opens, but macOS refuses a copy downloaded in a browser or received by AirDrop.

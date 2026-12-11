@@ -174,11 +174,11 @@ describe("[A2.3.12.6.update.page] Settings > About's updates", () => {
     expect(container.querySelector('input[role="switch"]')).toBeNull();
   });
 
-  test("before the first look it does not claim the newest; a failed look says why, apart from an update that finished", async () => {
+  test("before the first look it does not claim nothing newer is out; a failed look says why, apart from an update that finished", async () => {
     status = { ...STATUS, checked: null, newer: null };
     await render();
     expect(container.textContent).toContain("TTasks has not looked for a newer version yet.");
-    expect(container.textContent).not.toContain("newest");
+    expect(container.textContent).not.toContain("No newer version is out");
     act(() => {
       root.unmount();
     });
@@ -186,11 +186,15 @@ describe("[A2.3.12.6.update.page] Settings > About's updates", () => {
     status = {
       ...STATUS,
       newer: null,
-      checked: { at: "2026-12-01T11:00:00.000Z", ok: false, message: "No answer from GitHub." },
+      checked: {
+        at: "2026-12-01T11:00:00.000Z",
+        ok: false,
+        message: "Could not check for updates (HTTP 404).",
+      },
       attempt: { state: "updated", id: "a1", from: "0.2.0", to: "0.3.0", attention: 0 },
     };
     await render();
-    expect(container.textContent).toContain("did not work: No answer from GitHub.");
+    expect(container.textContent).toContain("Could not check for updates (HTTP 404). Last tried on");
     expect(container.textContent).toContain("Updated to 0.3.0.");
   });
 
