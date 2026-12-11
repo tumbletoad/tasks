@@ -1,20 +1,8 @@
-/* Each space's own folder: its name, then its pill, wrapping on a narrow screen. */
-.spaces {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  align-self: stretch;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.space {
+/* The backups folder's buttons. */
+.actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px 16px;
+  gap: 8px;
 }
 
 .heading {
@@ -88,8 +76,7 @@
   grid-template-areas: "box made size" ". kind state";
   align-items: center;
   gap: 0 10px;
-  padding: 6px 4px;
-  border-radius: 6px;
+  padding: 6px 0;
   color: var(--k-text);
   font-size: 0.8125rem;
   line-height: 1.25rem;
@@ -103,8 +90,8 @@
   }
 }
 
-.check[data-hovered] {
-  background: var(--k-hover);
+.check[data-hovered] .box {
+  border-color: var(--k-accent);
 }
 
 .check[data-focus-visible] {
