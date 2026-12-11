@@ -150,15 +150,6 @@ function Frame({ space }: { readonly space: string }) {
   useEffect(() => {
     if (panel.focusAsked > 0) setDrawer(false);
   }, [panel.focusAsked]);
-  // The windows and their dim stand over the main view: the panel beside it stays lit.
-  const aside = panel.mode === "beside" ? panel.width : 0;
-  useEffect(() => {
-    const root = document.documentElement;
-    root.style.setProperty("--k-aside", `${String(aside)}px`);
-    return () => {
-      root.style.removeProperty("--k-aside");
-    };
-  }, [aside]);
   const sheetControl = useMemo(
     () => ({
       open: () => {

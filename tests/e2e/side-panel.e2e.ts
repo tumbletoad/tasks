@@ -1,6 +1,6 @@
 // The side panel: tasks kept beside the list as tabs. The ways in (a click with the command key,
-// its Enter, the row's menu, the top bar's button and keys), the tabs, a window over the main view
-// with the panel lit beside it, Dock and "Open as a window", the narrow window where the panel
+// its Enter, the row's menu, the top bar's button and keys), the tabs, a window in the centre of the
+// page over the panel, Dock and "Open as a window", the narrow window where the panel
 // takes the view's place, nothing typed lost on the way, and Activity and Agents as tabs.
 // Pictures in Sumi and Washi at 1,920 and 1,280 px and a narrow window. Made-up text.
 import { expect, type Locator, type Page } from "@playwright/test";
@@ -172,7 +172,7 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
     expect(await violations(page)).toEqual([]);
   });
 
-  test("a window stands over the main view with the panel lit beside it, and a click in the panel closes it; a plain click on the shown tab's task answers in its tab, and Escape gives the focus back to the list", async ({
+  test("a window stands in the centre of the page with the panel dimmed under it, and a click on the panel closes it; a plain click on the shown tab's task answers in its tab, and Escape gives the focus back to the list", async ({
     page,
     tree: world,
   }) => {
@@ -184,29 +184,33 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
     const window = taskWindow(page, tree.quote.ref);
     await expect(window).toBeVisible({ timeout: SLOW_MS });
     await threadDrawn(window);
-    // The window and its dim end at the panel's divider: the window is centred in the main view.
-    const aside = await panel(page).boundingBox();
-    const dialog = await window.boundingBox();
-    if (aside === null || dialog === null) throw new Error("not drawn");
-    expect(dialog.x + dialog.width).toBeLessThan(aside.x);
-    const dim = await page.evaluate(() => {
-      const over = document.querySelector('[data-part="window-dialog"]')?.closest("[data-rac]");
-      return over === null || over === undefined
-        ? Number.NaN
-        : over.parentElement?.getBoundingClientRect().right;
-    });
-    expect(Math.round(dim ?? Number.NaN)).toBeLessThanOrEqual(Math.round(aside.x) + 1);
+    // The window stands in the centre of the page, the panel beside the view or not, and may be
+    // dragged as wide as the page allows; the dim covers the panel as it covers the side menu.
+    for (const width of [1920, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect
+        .poll(async () => {
+          const box = await window.boundingBox();
+          return box === null ? Number.NaN : Math.round(box.x + box.width / 2 - width / 2);
+        })
+        .toBe(0);
+      await expect(page.getByRole("separator", { name: "Window width" })).toHaveAttribute(
+        "aria-valuemax",
+        String(Math.min(1400, width - 48)),
+      );
+      expect(await dimmed(page, panel(page))).toBe(true);
+    }
     await pictures(page, world, "panel-window", [1920, 1280]);
     await page.setViewportSize({ width: 1920, height: 900 });
 
-    // Under the window the panel is inert: the click is the pointer's, where the panel stands.
-    const inPanel = await heading(shownTask(page, tree.measure.ref)).boundingBox();
-    if (inPanel === null) throw new Error("not drawn");
-    await page.mouse.click(inPanel.x + 4, inPanel.y + inPanel.height / 2);
+    // A click on the dimmed panel, past the window's end, is a click outside the window: it closes.
+    const aside = await panel(page).boundingBox();
+    if (aside === null) throw new Error("not drawn");
+    await page.mouse.click(aside.x + aside.width - 8, aside.y + aside.height / 2);
     await expect(window).toHaveCount(0);
 
-    // The top bar is the page's, under the dim at every width; the panel's buttons stay lit. A
-    // click on the dimmed New task button is a click outside: the window closes, nothing opens.
+    // The top bar is the page's, under the dim at every width, the panel's buttons too. A click on
+    // the dimmed New task button is a click outside: the window closes, nothing opens.
     await title(page, tree.quote.ref).click();
     await expect(window).toBeVisible({ timeout: SLOW_MS });
     for (const width of [1280, 1920]) {
@@ -214,8 +218,8 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
       // The window takes its place for the new width first.
       await expect.poll(() => dimmed(page, page.locator('[data-part="top-new"]'))).toBe(true);
       expect(await dimmed(page, page.locator("header input").first())).toBe(true);
-      expect(await dimmed(page, toggle(page))).toBe(false);
-      expect(await dimmed(page, page.locator('[data-part="panel-wide"]'))).toBe(false);
+      expect(await dimmed(page, toggle(page))).toBe(true);
+      expect(await dimmed(page, page.locator('[data-part="panel-wide"]'))).toBe(true);
     }
     // Where it shows above the window: the window's top may cross the button.
     const newTask = await page.locator('[data-part="top-new"]').boundingBox();

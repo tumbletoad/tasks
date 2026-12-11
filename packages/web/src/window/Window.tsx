@@ -1,4 +1,4 @@
-// A window over the page: one at a time, centered over the view, which stays mounted and dimmed
+// A window over the page: one at a time, centred in the whole page, which stays mounted and dimmed
 // behind it, so its scroll, its rows and its focus are where they were when the window closes.
 // Its width is the person's (WindowEdges.tsx), but for Settings. Below 720 px of room the window
 // takes all of it.
@@ -189,12 +189,8 @@ export function WindowOverlay({
       isOpen
       isDismissable
       isKeyboardDismissDisabled
-      // A click on the dim, or beside it on the side panel: under the modal the panel is inert, so
-      // the click lands on what holds it.
       shouldCloseOnInteractOutside={(element) =>
-        (element.classList.contains(styles.overlay) ||
-          element.contains(document.querySelector("aside[data-panel]"))) &&
-        !typedAtPress.current
+        element.classList.contains(styles.overlay) && !typedAtPress.current
       }
       onOpenChange={(open) => {
         if (!open) onClose();
