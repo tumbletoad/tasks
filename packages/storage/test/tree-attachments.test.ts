@@ -91,6 +91,29 @@ describe("[A1.5.attachments.rows] the files a note and a run carry", () => {
     expect(ok(fx.send("note.add", { on: "M-1", body: "Paid" }))).not.toHaveProperty("files");
   });
 
+  test("a picture keeps the size its header gives; one it cannot read, and any other file, none", async () => {
+    task();
+    // A PNG's header up to its image data: 1280 × 720.
+    const header = Uint8Array.from([
+      ...PNG.subarray(0, 8),
+      ...[0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 5, 0, 0, 0, 2, 0xd0, 8, 2, 0, 0, 0],
+      ...[0, 0, 0, 0, 0, 0, 0, 0, 0x49, 0x44, 0x41, 0x54, 0, 0, 0, 0],
+    ]);
+    for (const bytes of [header, PNG, TEXT]) await publish(bytes);
+    const said = ok(
+      fx.send("note.add", {
+        on: "M-1",
+        body: "The screen, a scrap and the invoice",
+        uploads: [upload(header, "a.png"), upload(PNG, "b.png"), upload(TEXT, "c.txt")],
+      }),
+    ) as { note: { id: string } };
+    expect(rows("note_id", said.note.id)).toMatchObject([
+      { name: "a.png", width: 1280, height: 720 },
+      { name: "b.png", type: "image/png", width: null, height: null },
+      { name: "c.txt", width: null, height: null },
+    ]);
+  });
+
   test("a note on a project, the space and a page carries its files on the node that holds it", async () => {
     await publish(PNG);
     const project = (

@@ -12,6 +12,7 @@ import {
   type SqlValue,
   type WorkerConnection,
 } from "@ttasks/storage";
+import { entryFile, type EntryFile } from "./files.ts";
 
 /** Who wrote entry `e`, from history: `import`, `user` for the space's human, else the actor. */
 const AUTHOR =
@@ -43,22 +44,16 @@ const WHERE = (owner: string) =>
 /** The files entry `e` carries, in the order they were attached: read them with filesOf. */
 export const NOTE_FILES =
   "(SELECT json_group_array(json_object('id', a.id, 'name', a.name, 'type', a.type, " +
-  "'size', a.size) ORDER BY a.rowid) FROM attachments a WHERE a.note_id = e.id)";
+  "'size', a.size, 'width', a.width, 'height', a.height) ORDER BY a.rowid) " +
+  "FROM attachments a WHERE a.note_id = e.id)";
 
 /** An entry's files, from its NOTE_FILES column: none when it carries none. */
-export function filesOf(value: unknown): {
-  files?: { id: string; name: string; type: string; size: number }[];
-} {
+export function filesOf(value: unknown): { files?: EntryFile[] } {
   if (typeof value !== "string") return {};
   const files = (JSON.parse(value) as unknown[]).flatMap((one) => {
     if (typeof one !== "object" || one === null) return [];
-    const { id, name, type, size } = one as Record<string, unknown>;
-    return typeof id === "string" &&
-      typeof name === "string" &&
-      typeof type === "string" &&
-      typeof size === "number"
-      ? [{ id, name, type, size }]
-      : [];
+    const file = entryFile(one);
+    return file === undefined ? [] : [file];
   });
   return files.length === 0 ? {} : { files: files.slice(0, FILES_PER_CALL) };
 }

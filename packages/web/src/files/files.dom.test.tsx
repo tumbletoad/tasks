@@ -382,9 +382,11 @@ describe("[A1.5.attachments.view] a note's files show where the note shows", () 
       said,
     );
     await settle();
-    // A picture is read to be shown, so it says so at once, in the text and under it.
+    // A picture is read to be shown, so it says so at once: in the text, in the box it stood in,
+    // and under it.
     const lost = [...shown.querySelectorAll("[data-lost]")].map((chip) => chip.textContent);
-    expect(lost).toEqual(["shot.pngnot available", "shot.pngnot available"]);
+    expect(lost).toEqual(["shot.png · not available", "shot.pngnot available"]);
+    expect(shown.querySelector('[data-md] [data-part="placed"][data-lost]')).not.toBeNull();
     expect(shown.querySelectorAll("[data-lost] button, button[data-lost]")).toHaveLength(0);
 
     // Any other file is read when it is pressed: then it says so, and nothing is saved.

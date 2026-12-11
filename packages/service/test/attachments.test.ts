@@ -16,10 +16,14 @@ import { post, send } from "./http-client.ts";
 import { signIn } from "./http-world.ts";
 import { classSession } from "./ops-helpers.ts";
 
+/** A PNG's header up to its image data, 1280 × 720, then bytes that stand for the image. */
 const PNG = Buffer.concat([
   Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+  Buffer.from([0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 5, 0, 0, 0, 2, 0xd0, 8, 2, 0, 0, 0]),
+  Buffer.from([0, 0, 0, 0, 0, 0, 1, 0, 0x49, 0x44, 0x41, 0x54]),
   Buffer.alloc(300, 7),
 ]);
+const SHOWN = { width: 1280, height: 720 };
 const TEXT = Buffer.from("Invoice 7, paid on the 3rd.\n");
 const sha = (bytes: Buffer): string => createHash("sha256").update(bytes).digest("hex");
 
@@ -116,11 +120,15 @@ describe("[A1.5.attachments.service] files on notes, through the service", () =>
     expect(files).toHaveLength(2);
 
     const read = JSON.stringify(await call("task.get", { task: ref }));
-    expect(read).toContain(`{"id":"${String(files[0])}","name":"shot.png","type":"image/png"`);
-    expect(read).toContain(`"name":"invoice.txt","type":"application/octet-stream"`);
+    expect(read).toContain(
+      `{"id":"${String(files[0])}","name":"shot.png","type":"image/png","size":${String(PNG.length)},"width":1280,"height":720}`,
+    );
+    expect(read).toContain(
+      `"name":"invoice.txt","type":"application/octet-stream","size":${String(TEXT.length)}}`,
+    );
 
     const copy = await call("file.get", { file: files[0] });
-    expect(copy).toMatchObject({ id: files[0], name: "shot.png", type: "image/png" });
+    expect(copy).toMatchObject({ id: files[0], name: "shot.png", type: "image/png", ...SHOWN });
     expect(copy["path"]).toBe(join(w.home, "state", "files", String(files[0]), "shot.png"));
     expect(readFileSync(String(copy["path"]))).toEqual(PNG);
     // Asked again, the same copy; one someone changed is replaced by the file's own bytes.
@@ -320,14 +328,50 @@ describe("[A1.5.attachments.service] files on notes, through the service", () =>
     const fresh = JSON.stringify(await call("task.get", { task: String(newRef) }));
     expect(fresh).toMatch(/Before !\[shot\.png\]\(attachment:at_[0-9a-z]{26}\) after/u);
 
+    // A text comes with the files it places, so the page gives each its place at once: a task's
+    // description, a page's body and the space's description.
+    const shown = (id: unknown) => [
+      { id, name: "shot.png", type: "image/png", size: PNG.length, ...SHOWN },
+    ];
+    const sections = await call("task.get", { task: ref, sections: ["description"] });
+    expect(sections["sections"]).toMatchObject({ description_files: shown(described) });
+    // A routine's notes come with their files, as a task's do.
+    const repeated = await call("task.add", {
+      tasks: [{ title: "Look at the shot weekly", repeat: "every friday", inbox: false }],
+      request_id: rid(),
+    });
+    const routine = String((repeated["tasks"] as { ref: string }[])[0]?.ref);
+    const noted = await call(
+      "entry.add",
+      { task: routine, kind: "note", text: "This week's.", files: ["shot.png"], request_id: rid() },
+      at(w.portal),
+    );
+    expect(await call("task.get", { task: routine, sections: ["notes"] })).toMatchObject({
+      view: "routine",
+      sections: { notes: [{ files: shown((noted["files"] as string[])[0]) }] },
+    });
+    expect(await call("page.read", { target })).toMatchObject({ files: shown(inPage) });
+    const space = await call("page.read", { target: "space" });
+    const onSpace = await op("page.write", {
+      action: "set",
+      target: "space",
+      description: words,
+      uploads: shot,
+      base: space["as_of"],
+    });
+    const [inSpace] = (onSpace.body.result as unknown as { files: string[] }).files;
+    expect(await call("page.read", { target: "space" })).toMatchObject({
+      description_files: shown(inSpace),
+    });
+
     // The page learns what each placed file is, and an ID the space has no file for is left out.
     const listed = await op("file.list", {
       files: [String(described), String(inPage), "at_00000000000000000000000000"],
     });
     expect(listed.body.result).toEqual({
       files: expect.arrayContaining([
-        { id: described, name: "shot.png", type: "image/png", size: PNG.length },
-        { id: inPage, name: "shot.png", type: "image/png", size: PNG.length },
+        { id: described, name: "shot.png", type: "image/png", size: PNG.length, ...SHOWN },
+        { id: inPage, name: "shot.png", type: "image/png", size: PNG.length, ...SHOWN },
       ]) as unknown,
     });
     expect((listed.body.result as unknown as { files: unknown[] }).files).toHaveLength(2);

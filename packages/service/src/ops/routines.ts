@@ -4,6 +4,8 @@
 import { AppError } from "@ttasks/contracts";
 import { UNDER_PATH } from "@ttasks/storage";
 import { byOf as changedBy, way, type Face } from "./errors.ts";
+import { placedIn } from "./files.ts";
+import { filesOf, NOTE_FILES } from "./node-notes.ts";
 import { repeatWords } from "@ttasks/contracts/repeat";
 import { OPEN_RUN_STATES, routineChoiceOf, type RoutineChoice } from "@ttasks/contracts/runs";
 import { parseRule } from "@ttasks/contracts/schedule";
@@ -57,7 +59,8 @@ const SQL = {
   /** A routine's thread, newest first: its notes and its log, as a task's. */
   thread:
     "SELECT e.ordinal, e.kind, e.for_agents, e.body, e.created_at, a.kind AS by_kind, " +
-    "a.label AS by_label FROM main.notes e JOIN actors a ON a.id = e.author_id " +
+    `a.label AS by_label, ${NOTE_FILES} AS files FROM main.notes e ` +
+    "JOIN actors a ON a.id = e.author_id " +
     "WHERE e.owner_id = $id AND e.deleted_at IS NULL ORDER BY e.ordinal DESC",
   /** A routine's newest done, and when the run that did it began: none for the person's. */
   report:
@@ -298,6 +301,7 @@ async function sectionsOf(
     for_agents: e["for_agents"] === 1,
     at: iso(Number(e["created_at"])),
     text: String(e["body"]),
+    ...filesOf(e["files"]),
   });
   const notes = rows.filter((e) => e["kind"] === "note");
   const out: Record<string, unknown> = {};
@@ -316,7 +320,11 @@ async function sectionsOf(
         text: String(e["body"]),
       }));
   }
-  if (asked.includes("description") && description !== "") out["description"] = description;
+  if (asked.includes("description") && description !== "") {
+    out["description"] = description;
+    const files = await placedIn(reader, description);
+    if (files !== undefined) out["description_files"] = files;
+  }
   return out;
 }
 

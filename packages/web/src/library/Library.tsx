@@ -318,7 +318,7 @@ function Texts({
                                 className={all ? styles.md : `${styles.md} ${styles.clamped}`}
                                 style={{ "--lines": DESCRIPTION_LINES } as CSSProperties}
                               >
-                                <Markdown text={text} headings />
+                                <Markdown text={text} headings files={read.description_files} />
                               </div>
                               {long || all ? (
                                 <button
@@ -413,13 +413,15 @@ async function readNode(calls: Client, target: string): Promise<NodeView | undef
   const first = await calls.page.read({ target });
   if (first.view !== "node") return undefined;
   let { description, slice } = first;
+  const files = [...(first.description_files ?? [])];
   for (let part = 0; slice !== undefined && slice.to < slice.of && part < MAX_PARTS; part += 1) {
     const next = await calls.page.read({ target, cursor: `b${String(slice.to)}` });
     if (next.view !== "part" || next.note !== undefined || next.changed === true) break;
     description += next.text;
+    files.push(...(next.files ?? []));
     ({ slice } = next);
   }
-  const rest = { ...first, description };
+  const rest = { ...first, description, description_files: files };
   delete rest.slice;
   return slice !== undefined && slice.to < slice.of ? { ...rest, slice } : rest;
 }

@@ -9,7 +9,8 @@ import { useMemo, useSyncExternalStore } from "react";
 import { ATTACHMENT_MAX_BYTES } from "@ttasks/contracts/limits";
 import { requestId, type Api } from "../api.ts";
 import { changeFile, keepDraftFiles, readDraftFiles, readFile, useDraftFiles } from "../unsent.ts";
-import { fileName, nextSlot, thumbnail, type DraftFile } from "./attach.ts";
+import type { Pixels } from "@ttasks/contracts/pictures";
+import { fileName, nextSlot, pictureSize, thumbnail, type DraftFile } from "./attach.ts";
 
 /** A file whose bytes this tab holds, and how its last upload went. */
 interface Held {
@@ -96,13 +97,19 @@ const fits = (bytes: File, tooLarge: (name: string) => void): boolean => {
   return false;
 };
 
-const fileOf = (bytes: File, slot: number, inline: boolean): DraftFile => ({
+const fileOf = (
+  bytes: File,
+  slot: number,
+  inline: boolean,
+  pixels: Pixels | undefined,
+): DraftFile => ({
   id: requestId(),
   slot,
   name: fileName(bytes.name),
   type: bytes.type,
   size: bytes.size,
   inline,
+  ...pixels,
 });
 
 /** Uploads a failed file again, from the bytes this tab holds. */
@@ -125,10 +132,14 @@ export function replaceFile(
 ): void {
   const was = readFile(space, owner, id);
   if (was === undefined || !fits(bytes, tooLarge)) return;
-  const next = fileOf(bytes, was.slot, was.inline);
+  // The file stands in its place at once, as what sends a waiting note reads it right after.
+  const next = fileOf(bytes, was.slot, was.inline, undefined);
   held.delete(id);
   changeFile(space, owner, id, () => next);
   start(api, space, owner, next.id, bytes);
+  void pictureSize(bytes).then((pixels) => {
+    if (pixels !== undefined) changeFile(space, owner, next.id, (file) => ({ ...file, ...pixels }));
+  });
 }
 
 /** The store no longer holds the upload of `id`: it goes again, or is asked for. */
@@ -167,9 +178,14 @@ export interface Bar extends FileActions {
   readonly now: () => BarFile[];
   /**
    * Adds files, each uploaded at once: the slots they take, in their order. A file larger than a
-   * file may be is not added: `tooLarge` hears its name.
+   * file may be is not added: `tooLarge` hears its name. `sizes` are the pictures' sizes, in the
+   * list's order, when they were read.
    */
-  readonly add: (list: readonly File[], inline: boolean) => number[];
+  readonly add: (
+    list: readonly File[],
+    inline: boolean,
+    sizes?: readonly (Pixels | undefined)[],
+  ) => number[];
   readonly remove: (id: string) => void;
   /** The files left the draft with a note: their bytes stay for their uploads. */
   readonly moved: (ids: readonly string[]) => void;
@@ -193,11 +209,15 @@ export function useBar(
   return {
     files,
     now: () => readDraftFiles(space, owner).map(barFile),
-    add: (list, inline) => {
+    add: (list, inline, sizes = []) => {
       const now = readDraftFiles(space, owner);
       const added = list
-        .filter((bytes) => fits(bytes, tooLarge))
-        .map((bytes, i) => ({ bytes, file: fileOf(bytes, nextSlot(now) + i, inline) }));
+        .map((bytes, i) => ({ bytes, pixels: sizes[i] }))
+        .filter(({ bytes }) => fits(bytes, tooLarge))
+        .map(({ bytes, pixels }, i) => ({
+          bytes,
+          file: fileOf(bytes, nextSlot(now) + i, inline, pixels),
+        }));
       keepDraftFiles(space, owner, [...now, ...added.map(({ file }) => file)]);
       for (const { bytes, file } of added) start(api, space, owner, file.id, bytes);
       return added.map(({ file }) => file.slot);

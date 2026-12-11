@@ -4,6 +4,7 @@
 // with the clean-up, so a file it finds stays.
 import { fileReferences, replaceReferences } from "@ttasks/contracts/file-references";
 import { ATTACHMENT_MAX_BYTES, FILE_NAME_CHARS } from "@ttasks/contracts/limits";
+import type { Pixels } from "@ttasks/contracts/pictures";
 import { storedFile, isSha256 } from "../attachments/store.ts";
 import { misuse } from "../errors.ts";
 import type { Fields } from "../write/request.ts";
@@ -54,6 +55,7 @@ export interface Minted {
   readonly id: string;
   readonly upload: Upload;
   readonly type: string;
+  readonly pixels?: Pixels | undefined;
 }
 
 /**
@@ -78,7 +80,7 @@ export function mintFiles(
         `${key}.${String(i)}`,
       );
     }
-    return { id: tx.newId("at"), upload, type: held.type };
+    return { id: tx.newId("at"), upload, type: held.type, pixels: held.pixels };
   });
 }
 
@@ -113,7 +115,7 @@ export function recordFiles(
   to: AttachedTo | undefined,
   node: string | null,
 ): string[] {
-  return minted.map(({ id, upload, type }) => {
+  return minted.map(({ id, upload, type, pixels }) => {
     tx.create(
       "attachments",
       {
@@ -125,6 +127,8 @@ export function recordFiles(
         type,
         size: upload.size,
         sha256: upload.sha256,
+        width: pixels?.width ?? null,
+        height: pixels?.height ?? null,
         created_at: tx.at,
         created_by: tx.author,
       },

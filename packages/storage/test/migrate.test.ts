@@ -501,7 +501,7 @@ describe("[A1.5.migration.stand-in-steps] the runner from this build's revision 
       // The step rolled back whole: one transaction holds it.
       expect(await state(folder)).toEqual(before);
       expect((await readFacts(folder)).counts["test_labels"]).toBeUndefined();
-      // Read-only, with the reason: the space is at 1.4.
+      // Read-only, with the reason: the space is at this build's revision.
       const { conn, info } = await w.openSpaceReader(folder);
       expect(info.readOnlyReasons).toEqual(["older_revision"]);
       expect(info.revision).toEqual(THIS_BUILD);

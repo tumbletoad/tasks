@@ -55,11 +55,20 @@
   gap: 6px;
 }
 
-/* A picture a text places, where it stands: the column's width at most, at a calm height. */
+/*
+ * A picture a text places, where it stands: the column's width at most, at a calm height. Its box
+ * has this size from the first frame to the last, from the size the space read at attach (--w and
+ * --h), or a fixed frame without one, and the picture, or what is said instead, fits inside it.
+ */
 .placed {
-  display: block;
-  width: fit-content;
-  max-width: 100%;
+  --w: 240;
+  --h: 135;
+  position: relative;
+  display: grid;
+  place-items: center;
+  box-sizing: content-box;
+  width: min(100% - 2px, var(--w) * 1px, 240px * var(--w) / var(--h));
+  aspect-ratio: var(--w) / var(--h);
   margin: 6px 0;
   padding: 0;
   overflow: hidden;
@@ -75,17 +84,24 @@ button.placed:hover {
   border-color: var(--k-control);
 }
 
-.placed:not([data-drawn], [data-draft]) {
-  display: grid;
-  place-items: center;
-  width: 240px;
-  height: 135px;
+.placed img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
-.placed img {
-  display: block;
+.placed .caption {
   max-width: 100%;
-  max-height: 240px;
+  margin: 0;
+  padding: 0 8px;
+  box-sizing: border-box;
+}
+
+.placed[data-lost] {
+  cursor: default;
 }
 
 .placed[data-draft] {

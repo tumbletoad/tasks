@@ -8,6 +8,13 @@
 // sent names each file by its place among the files sent, with its name, as storage reads it.
 import { fileReferences, replaceReferences } from "@ttasks/contracts/file-references";
 import { FILE_NAME_CHARS } from "@ttasks/contracts/limits";
+import {
+  isPictureType,
+  measure,
+  pictureType,
+  TYPE_BYTES,
+  type Pixels,
+} from "@ttasks/contracts/pictures";
 import type { Upload, UploadedFile } from "../api.ts";
 
 /** A file in the prompt bar. */
@@ -24,14 +31,12 @@ export interface DraftFile {
   readonly inline: boolean;
   /** A picture's small copy, a `data:` address: what the bar shows of it, also after a reload. */
   readonly thumb?: string;
+  /** A picture's size as storage will read it, so its box stands before it is saved. */
+  readonly width?: number;
+  readonly height?: number;
   /** Where the store holds it, once uploaded. */
   readonly upload?: Upload;
 }
-
-const PICTURE_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
-
-/** The pictures the page shows: those the service also takes for one. */
-export const isPictureType = (type: string): boolean => PICTURE_TYPES.has(type);
 
 /** What the text names a file by while it is a draft: its slot, without a label. */
 export const chipText = (slot: number): string => `[](attachment:${String(slot)})`;
@@ -179,6 +184,20 @@ export async function thumbnail(file: Blob): Promise<string | undefined> {
   }
 }
 
+/** A picture's size, read from its bytes as storage reads it: none for any other file. */
+export async function pictureSize(file: Blob): Promise<Pixels | undefined> {
+  if (!isPictureType(file.type)) return undefined;
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const type = pictureType(bytes.subarray(0, TYPE_BYTES));
+    return type === undefined
+      ? undefined
+      : measure(type, (at, length) => bytes.subarray(at, at + length));
+  } catch {
+    return undefined;
+  }
+}
+
 /** A draft's files as kept, read by their shape: what is read back is untrusted. */
 const FILE_ID = /^[0-9a-f-]{36}$/u;
 
@@ -186,7 +205,10 @@ export function draftFilesOf(value: unknown): DraftFile[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((item: unknown): DraftFile[] => {
     if (typeof item !== "object" || item === null) return [];
-    const { id, slot, name, type, size, inline, thumb, upload } = item as Record<string, unknown>;
+    const { id, slot, name, type, size, inline, thumb, width, height, upload } = item as Record<
+      string,
+      unknown
+    >;
     if (typeof id !== "string" || !FILE_ID.test(id)) return [];
     if (typeof slot !== "number" || !Number.isInteger(slot) || slot < 1 || slot > 9999) return [];
     if (typeof name !== "string" || name === "" || name.length > FILE_NAME_CHARS) return [];
@@ -205,11 +227,15 @@ export function draftFilesOf(value: unknown): DraftFile[] {
         ...(typeof thumb === "string" && /^data:image\/[a-z]+;base64,/u.test(thumb)
           ? { thumb }
           : {}),
+        ...(side(width) && side(height) ? { width, height } : {}),
         ...(kept === undefined ? {} : { upload: kept }),
       },
     ];
   });
 }
+
+const side = (value: unknown): value is number =>
+  typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 2 ** 31 - 1;
 
 function uploadOf(value: unknown): Upload | undefined {
   if (typeof value !== "object" || value === null) return undefined;

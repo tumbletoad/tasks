@@ -8,7 +8,7 @@ import { Session } from "../context.ts";
 import { readOnlyReason, readOnlyWhy } from "../edit/read-only.ts";
 import { useT } from "../i18n/intl.tsx";
 import { sayMsg } from "../row/say.ts";
-import { isPictureType } from "./attach.ts";
+import { isPictureType } from "@ttasks/contracts/pictures";
 import type { BarFile, FileActions } from "./barFiles.ts";
 import { sizeWords } from "./Files.tsx";
 import keptCss from "../edit/Unsaved.module.css";

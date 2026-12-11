@@ -72,6 +72,8 @@ export interface Detail {
   readonly description: string;
   /** The pages read hold only part of the description: it cannot be corrected from here. */
   readonly descriptionPartial?: true;
+  /** The files the description places. */
+  readonly descriptionFiles: readonly EntryFile[];
   /** Every note, oldest first. */
   readonly notes: readonly DetailNote[];
   /** Every log entry, oldest first. */
@@ -228,6 +230,7 @@ export function mergePages(
     )
       ? {}
       : { descriptionPartial: true as const }),
+    descriptionFiles: pages.flatMap((p) => p.description_files ?? []),
     notes: [...paged, ...whole.values()].map(toNote).sort(byTime),
     log: log
       .map((l): DetailLog => ({

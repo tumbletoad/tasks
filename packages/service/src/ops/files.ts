@@ -4,8 +4,8 @@
 import { lstatSync, readdirSync, rmSync, utimesSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { AppError } from "@ttasks/contracts";
-import { replaceReferences } from "@ttasks/contracts/file-references";
-import { ATTACHMENT_MAX_BYTES, FILE_NAME_CHARS } from "@ttasks/contracts/limits";
+import { fileReferences, replaceReferences } from "@ttasks/contracts/file-references";
+import { ATTACHMENT_MAX_BYTES, FILE_NAME_CHARS, FILES_PER_CALL } from "@ttasks/contracts/limits";
 import { makeDir } from "@ttasks/files";
 import {
   copyStored,
@@ -137,24 +137,51 @@ export async function readPaths(
   return uploads;
 }
 
-/** An attached file as an entry lists it, with its hash. */
-export interface AttachedRow {
+/** An attached file as an entry lists it: a picture's size as shown when it is known. */
+export interface EntryFile {
   readonly id: string;
   readonly name: string;
   readonly type: string;
   readonly size: number;
+  readonly width?: number;
+  readonly height?: number;
+}
+
+/** A file from its row's columns, or none when one is missing. */
+export function entryFile(row: object): EntryFile | undefined {
+  const { id, name, type, size, width, height } = row as Record<string, unknown>;
+  if (
+    typeof id !== "string" ||
+    typeof name !== "string" ||
+    typeof type !== "string" ||
+    typeof size !== "number"
+  ) {
+    return undefined;
+  }
+  return {
+    id,
+    name,
+    type,
+    size,
+    ...(typeof width === "number" && typeof height === "number" ? { width, height } : {}),
+  };
+}
+
+/** An attached file as an entry lists it, with its hash. */
+export interface AttachedRow extends EntryFile {
   readonly sha256: string;
 }
 
-const ATTACHED = "SELECT a.id, a.name, a.type, a.size, a.sha256 FROM attachments a";
+const ATTACHED =
+  "SELECT a.id, a.name, a.type, a.size, a.width, a.height, a.sha256 FROM attachments a";
 
 const attachedOf = (row: Record<string, unknown>): AttachedRow => ({
-  id: String(row["id"]),
-  name: String(row["name"]),
-  type: String(row["type"]),
-  size: Number(row["size"]),
+  ...(entryFile(row) as EntryFile),
   sha256: String(row["sha256"]),
 });
+
+/** A file as an entry lists it: its row without its hash. */
+export const listedOf = (row: AttachedRow): EntryFile => entryFile(row) as EntryFile;
 
 /** The file with this ID. */
 export async function readAttached(reader: WorkerConnection, id: string): Promise<AttachedRow> {
@@ -169,11 +196,31 @@ export async function readAttached(reader: WorkerConnection, id: string): Promis
 export async function listAttached(
   reader: WorkerConnection,
   ids: readonly string[],
-): Promise<{ id: string; name: string; type: string; size: number }[]> {
+): Promise<EntryFile[]> {
   const rows = await reader.all(`${ATTACHED} WHERE a.id IN (SELECT value FROM json_each($ids))`, {
     ids: JSON.stringify(ids),
   });
-  return rows.map(attachedOf).map(({ id, name, type, size }) => ({ id, name, type, size }));
+  return rows.map(attachedOf).map(listedOf);
+}
+
+/**
+ * The files a text places, for the page to give each its place before the file arrives: none when
+ * it places none.
+ */
+export async function placedIn(
+  reader: WorkerConnection,
+  text: string,
+): Promise<EntryFile[] | undefined> {
+  const ids = [
+    ...new Set(
+      fileReferences(text)
+        .map((reference) => reference.target)
+        .filter((target) => target.startsWith("at_")),
+    ),
+  ].slice(0, FILES_PER_CALL);
+  if (ids.length === 0) return undefined;
+  const files = await listAttached(reader, ids);
+  return files.length === 0 ? undefined : files;
 }
 
 /** The files a run's request carries, in the order they were attached. */
