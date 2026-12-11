@@ -190,6 +190,12 @@ describe("[A2.3.10.cli.space] ttasks space through the service", () => {
     expect(copy.stdout).toContain(`Restored into ${copyFolder}`);
     expect(copy.stdout).toContain(`Mira is open from ${world.spaceFolder}`);
     expect(copy.stdout).toContain(`${CLI_NAME} space close `);
+    // The same folder again: the refusal names the way on, a folder not there yet.
+    const again = await user(["space", "restore", "latest", "Mira", "--to", copyFolder]);
+    expect(again.code).toBe(2);
+    expect(again.stderr).toBe(
+      "error invalid_input: A folder is already there. Name a folder that is not there yet.\n",
+    );
     // Opening it is refused while Mira is open, with what is open and what the folder holds.
     const early = await user(["space", "open", copyFolder, "--json"]);
     expect(early.code).toBe(2);
@@ -249,15 +255,30 @@ describe("[A2.3.10.cli.space] ttasks space through the service", () => {
 
   test("forget takes a closed space off the list and keeps its folder; an open one is closed first", async () => {
     const folder = join(world.root, "s", "forgotten");
-    expect((await user(["space", "create", "Forgotten", "--path", folder])).code).toBe(0);
+    // A person whose home holds the folder reads it with the home as `~`, in every answer.
+    const atHome = (argv: string[]) =>
+      runMain(argv, {
+        home: world.home,
+        cwd: world.root,
+        tty: true,
+        env: { TTASKS_TEST_HOME: world.root },
+      });
+    const shown = join("~", "s", "forgotten");
+    const made = await atHome(["space", "create", "Forgotten", "--path", folder]);
+    expect(made.code, made.stdout + made.stderr).toBe(0);
+    expect(made.stdout).toMatch(/^Created Forgotten /);
+    expect(made.stdout.split("\n")[0]).toMatch(/ {2}~.s.forgotten$/);
     const open = await user(["space", "forget", "Forgotten"]);
     expect(open.code).toBe(2);
     expect(open.stderr).toContain(`Close it first: ${CLI_NAME} space close `);
-    expect((await user(["space", "close", "Forgotten"])).code).toBe(0);
-    const forgot = await user(["space", "forget", folder]);
+    const closed = await atHome(["space", "close", "Forgotten"]);
+    expect(closed.code).toBe(0);
+    expect(closed.stdout).toMatch(/^Closed Forgotten /);
+    expect(closed.stdout.split("\n")[0]).toMatch(/ {2}~.s.forgotten$/);
+    const forgot = await atHome(["space", "forget", folder]);
     expect(forgot.code, forgot.stdout + forgot.stderr).toBe(0);
     expect(forgot.stdout).toBe(
-      `Forgot Forgotten in ${folder}. Its folder and files are kept: ${CLI_NAME} space open <folder> lists it again.\n`,
+      `Forgot Forgotten in ${shown}. Its folder and files are kept: ${CLI_NAME} space open <folder> lists it again.\n`,
     );
     expect((await user(["space", "list"])).stdout).not.toContain("Forgotten");
     expect(existsSync(join(folder, "space.db"))).toBe(true);
@@ -373,7 +394,7 @@ describe("[A2.3.10.cli.space-export] ttasks space export writes a bundle that re
     const forked = await user(["space", "export", folder, "--mode", "fork", "--with-jsonl"]);
     expect(forked.code, forked.stdout + forked.stderr).toBe(0);
     expect(forked.stdout).toMatch(
-      /^Exported to .+fork-[^ ]+\.zip \(seq \d+, \d+ bytes\)\nThe bundle is a plain, unencrypted copy of the space\./,
+      /^Exported to .+fork-[^ ]+\.zip \(seq \d+, \d+(\.\d)? [kM]B\)\nThe bundle is a plain, unencrypted copy of the space\./,
     );
 
     // The bundle holds the same space: restored while it is open, the copy is made, not opened.
@@ -659,14 +680,14 @@ describe("[A2.3.10.cli.space-words] what ttasks space says, and the ways it name
       /^The space as it was before the claim is in the backup pre-claim-\S+$/mu,
     );
     expect(claimed.stdout).toContain(
-      "If another machine still has this space, its later changes will not appear here.\n",
+      "If another computer still has this space, its later changes will not appear here.\n",
     );
     // An open space is not claimed, and says why.
     const again = await user(["space", "claim", theirs, "--json"]);
     expect(again.code).toBe(2);
     expect(parsed(again.stdout)).toMatchObject({
       error: {
-        message: "This space takes writes on this machine already: there is nothing to claim.",
+        message: "This space takes writes on this computer already: there is nothing to claim.",
       },
     });
     expect((await user(["space", "close", theirs])).code).toBe(0);
@@ -783,29 +804,21 @@ describe("[A2.3.10.cli.space-words] what ttasks space says, and the ways it name
     expect((await user(["space", "close", folder])).code).toBe(0);
   }, 240_000);
 
-  test("a create where a space is names ttasks space open; ttasks recover is ttasks space recover; a record machine.toml cannot take is said on stderr", async () => {
+  test("a create where a space is names ttasks space open; a recover of a space that needs none says so; a record machine.toml cannot take is said on stderr", async () => {
     const there = await user(["space", "create", "Mira", "--path", world.spaceFolder]);
     expect(there.code).toBe(2);
     expect(there.stderr).toContain("A space is already in that folder. Open it with: ");
     expect(there.stderr).toContain(`${CLI_NAME} space open `);
 
-    // `ttasks recover` is the same command: a space that needs none is said so, and is no error.
-    for (const argv of [
-      ["recover", world.spaceFolder],
-      ["space", "recover", world.spaceFolder],
-    ]) {
-      const ran = await user(argv);
-      expect(ran.code, argv.join(" ")).toBe(0);
-      expect(ran.stdout).toMatch(/^\S+ needs no recovery\.\n$/u);
-    }
-    expect(parsed((await user(["recover", world.spaceFolder, "--json"])).stdout)).toMatchObject({
-      recovered: false,
-    });
-    expect((await user(["help", "recover"])).stdout).toMatch(
-      new RegExp(`^Usage: ${CLI_NAME} recover \\[<space>\\]\\n[\\s\\S]*${CLI_NAME} space recover`),
-    );
-    // Only the user recovers a space, under either name.
-    expect((await world.tasks(["recover", world.spaceFolder, "--json"])).code).toBe(5);
+    // A space that needs no recovery is said so, and is no error.
+    const ran = await user(["space", "recover", world.spaceFolder]);
+    expect(ran.code).toBe(0);
+    expect(ran.stdout).toMatch(/^\S+ needs no recovery\.\n$/u);
+    expect(
+      parsed((await user(["space", "recover", world.spaceFolder, "--json"])).stdout),
+    ).toMatchObject({ recovered: false });
+    // Only the user recovers a space.
+    expect((await world.tasks(["space", "recover", world.spaceFolder, "--json"])).code).toBe(5);
 
     // machine.toml with a syntax error from a hand edit: the space is created for this run, and
     // stderr says a restart will not keep it.
@@ -883,7 +896,7 @@ async function olderWithLog(name: string): Promise<string> {
   return folder;
 }
 
-/** An older space, and a backup of it where this machine keeps the space's backups. */
+/** An older space, and a backup of it where this computer keeps the space's backups. */
 async function olderBackedUp(name: string) {
   const folder = await olderSpace(name, false);
   const { space_id: spaceId } = JSON.parse(readFileSync(join(folder, "space.json"), "utf8")) as {

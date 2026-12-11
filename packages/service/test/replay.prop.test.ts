@@ -576,7 +576,13 @@ const folders = fc.oneof(
   })),
   fc
     .record({
-      q: fc.constantFrom("has:folder", "on:this-machine", "on:cwd", "folder:cwd", "folder:{dir:a}"),
+      q: fc.constantFrom(
+        "has:folder",
+        "on:this-computer",
+        "on:cwd",
+        "folder:cwd",
+        "folder:{dir:a}",
+      ),
       cwd: where,
       who,
     })

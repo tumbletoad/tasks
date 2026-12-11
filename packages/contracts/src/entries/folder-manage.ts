@@ -40,7 +40,7 @@ const FolderManageInput = z.strictObject({
     .string()
     .min(1)
     .max(4096)
-    .describe("add_project, set: an absolute folder on this machine, or one under ~")
+    .describe("add_project, set: an absolute folder on this computer, or one under ~")
     .optional(),
   base: Base.optional(),
   request_id: RequestId,
@@ -73,7 +73,7 @@ export const FolderManageResult = z.strictObject({
 
 export const folderManage = defineEntry({
   name: "folder.manage",
-  summary: "Give a project or a task its folder on this machine, or make a project for a folder.",
+  summary: "Give a project or a task its folder on this computer, or make a project for a folder.",
   kind: "write",
   actors: "user",
   scope: "space:write",

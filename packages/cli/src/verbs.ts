@@ -251,7 +251,9 @@ export async function runVerb(
         : () => io.readStdin();
     input = (await parseVerb(verb, args, stdin, base)).input;
   } catch (error) {
-    if (error instanceof UsageError) return printUsage(io, globals.json, error.message, error.verb);
+    if (error instanceof UsageError) {
+      return printUsage(io, globals.json, error.message, error.verb ?? verb.verb);
+    }
     throw error;
   }
   // A mixed verb's read action (`ttasks project list`) is a read: no request ID, no base.
@@ -265,10 +267,15 @@ export async function runVerb(
   if (write && verb.auto.includes("request_id")) {
     const given = input["request_id"];
     if (globals.requestId !== undefined && given !== undefined && given !== globals.requestId) {
-      return printUsage(io, globals.json, "--request-id and --input name two request IDs");
+      return printUsage(
+        io,
+        globals.json,
+        "--request-id and --input name two request IDs",
+        verb.verb,
+      );
     }
     if (given !== undefined && !isRequestId(given)) {
-      return printUsage(io, globals.json, `--input's request_id ${REQUEST_ID_RULE}`);
+      return printUsage(io, globals.json, `--input's request_id ${REQUEST_ID_RULE}`, verb.verb);
     }
     if (given === undefined) {
       input["request_id"] = globals.requestId ?? newRequestId();

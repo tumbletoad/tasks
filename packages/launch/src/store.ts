@@ -296,7 +296,7 @@ export function checkNewIntent(value: unknown): NewIntent {
   if (typeof task !== "string" || ![TASK_ID, PROJECT_ID, SPACE_ID].some((id) => id.test(task))) {
     return refuse("task", "Expected the ID of a task, a project or the space");
   }
-  if (!matches(MACHINE_ID, machine)) return refuse("machine", "Expected a machine ID");
+  if (!matches(MACHINE_ID, machine)) return refuse("machine", "Expected a computer ID");
   if (!matches(INSTANCE_KEY, instance)) return refuse("instance", "Expected an instance key");
   if (!isRoute(route)) return refuse("route", "Expected a route");
   if (place !== null && !matches(PLACE_ID, place)) {
@@ -495,7 +495,7 @@ export function checkNewRun(value: unknown): NewRun {
   if (typeof task !== "string" || ![TASK_ID, PROJECT_ID, SPACE_ID].some((id) => id.test(task))) {
     return refuseRun("task", "Expected the ID of a task, a project or the space");
   }
-  if (!matches(MACHINE_ID, machine)) return refuseRun("machine", "Expected a machine ID");
+  if (!matches(MACHINE_ID, machine)) return refuseRun("machine", "Expected a computer ID");
   if (!matches(INSTANCE_KEY, instance)) return refuseRun("instance", "Expected an instance key");
   if (!(RUN_ADAPTERS as readonly unknown[]).includes(adapter)) {
     return refuseRun("adapter", "Expected a run adapter");

@@ -546,7 +546,7 @@ export class RunService {
     command: (run: RunRecord) => AgentCommand | Promise<AgentCommand>,
   ): Promise<RunRecord> {
     const hosted = await this.#space(space);
-    if (hosted === undefined) throw new Error("The space is not open on this machine");
+    if (hosted === undefined) throw new Error("The space is not open on this computer");
     const settings = this.#settings();
     const limits = input.limits ?? {
       ...RUN_LIMITS.task,
@@ -574,7 +574,7 @@ export class RunService {
     const served = this.#served(space);
     const hosted = await this.#space(space);
     if (agents === undefined || served?.reader === undefined || hosted === undefined) {
-      throw refusal("not_served", "The space is not open on this machine.");
+      throw refusal("not_served", "The space is not open on this computer.");
     }
     // A repeat is given its run as it is now, before the task is read again: a rename since, or
     // the run's end, would build another request under the same ID. Another task, agent or words
@@ -620,12 +620,12 @@ export class RunService {
       throw refusal(
         "instance",
         asked.instance !== undefined
-          ? "No instance with this ID on this machine can run a task."
+          ? "No instance with this ID on this computer can run a task."
           : runnable.length === 0
-            ? "No instance on this machine can run a task: runs use a Codex or Claude Code instance."
+            ? "No instance on this computer can run a task: runs use a Codex or Claude Code instance."
             : able.length === 0
-              ? "No instance on this machine that can run a task is set up for this space."
-              : "Several instances on this machine can run a task.",
+              ? "No instance on this computer that can run a task is set up for this space."
+              : "Several instances on this computer can run a task.",
         runnable.length === 0
           ? `Set one up with: ${CLI_NAME} setup instances`
           : able.length === 0
@@ -638,14 +638,14 @@ export class RunService {
       throw folder.reason === "other_machine"
         ? refusal(
             "other_machine",
-            `This task's folder is on another machine (${folder.machine}): it runs there.`,
+            `This task's folder is on another computer (${folder.machine}): it runs there.`,
             undefined,
             { machine: folder.machine },
           )
         : folder.reason === "folder_missing"
           ? refusal(
               "folder_missing",
-              "This task's folder is not found on this machine.",
+              "This task's folder is not found on this computer.",
               undefined,
               folder.folder === undefined ? {} : { folder: folder.folder },
             )
@@ -776,7 +776,7 @@ export class RunService {
   async list(space: string, task?: string): Promise<ListedRun[]> {
     const served = this.#readable(space);
     if (served?.reader === undefined) {
-      throw refusal("not_served", "The space is not open on this machine.");
+      throw refusal("not_served", "The space is not open on this computer.");
     }
     let id: string | undefined;
     if (task !== undefined) {
@@ -1054,7 +1054,7 @@ export class RunService {
       hosted?.life.host !== lane.host ||
       hosted.writer !== served.writer
     ) {
-      throw new Error("The space is not open on this machine");
+      throw new Error("The space is not open on this computer");
     }
     const given = this.#commands.get(run.id);
     const agents = this.#options.agents;
@@ -1163,7 +1163,7 @@ export class RunService {
 
   async #required(space: string): Promise<{ host: RunHost; machine: RunMachine }> {
     const hosted = await this.#space(space);
-    if (hosted === undefined) throw new Error("The space is not open on this machine");
+    if (hosted === undefined) throw new Error("The space is not open on this computer");
     return hosted;
   }
 

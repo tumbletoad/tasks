@@ -2871,7 +2871,7 @@
     }
   },
   "texts": {
-    "service_down": "error service_unavailable (not_running): TTasks's service is not running on this machine. Nothing was saved. Ask the user to run `ttasks service start`, then retry.",
+    "service_down": "error service_unavailable (not_running): TTasks's service is not running on this computer. Nothing was saved. Ask the user to run `ttasks service start`, then retry.",
     "starting": "error service_unavailable (starting): TTasks's service is starting or restarting. Nothing was saved. Retry in a few seconds with the same request ID.",
     "unreachable": "error service_unavailable (unreachable): TTasks's service cannot be reached from where this agent runs, for example from inside a sandbox. Nothing was saved. Ask the user to run `ttasks doctor`.",
     "untrusted_endpoint": "error service_unavailable (untrusted_endpoint): Something other than TTasks is listening at TTasks's address. Nothing was sent to it. Ask the user to run `ttasks doctor`.",

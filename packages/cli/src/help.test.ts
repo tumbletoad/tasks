@@ -61,6 +61,25 @@ describe("[A2.3.10.cli.help] help for every command", () => {
     }
   });
 
+  test("the list shows what a person runs first, and what agents and scripts use under a heading of its own", () => {
+    const list = shortHelp();
+    const theirs = list.indexOf("\nWhat agents and scripts use:\n");
+    expect(list.indexOf("\nWhat you run:\n")).toBeLessThan(theirs);
+    const at = (command: string) => list.search(new RegExp(`^ {2}${command} {2,}`, "m"));
+    for (const command of ["open", "space", "doctor", "version"]) {
+      expect(at(command), command).toBeLessThan(theirs);
+    }
+    for (const command of ["show", "find", "mcp", "serve"]) {
+      expect(at(command), command).toBeGreaterThan(theirs);
+    }
+  });
+
+  test("version --json prints the version as JSON", async () => {
+    const io = recorder(["version", "--json"]);
+    expect(await main(io)).toBe(0);
+    expect(Object.keys(JSON.parse(io.out) as object)).toEqual(["version", "build"]);
+  });
+
   test("[A2.3.10.cli.help.lines] each command in the list says what it does in a line of its own, so two that share an operation tell apart", () => {
     const lines = shortHelp()
       .split("\n")
@@ -90,18 +109,24 @@ describe("[A2.3.10.cli.help] help for every command", () => {
     expect([...(service?.subcommands ?? [])].sort()).toEqual([...SERVICE_VERBS, "port"].sort());
   });
 
-  test("an operation verb's help marks the flags its contract requires", async () => {
+  test("an operation verb's help marks the flags its contract requires", () => {
     let checked = 0;
     for (const verb of CLI_SPEC.verbs) {
-      const help = await helpOf(["help", verb.verb]);
-      const usage = help.split("\n")[0] ?? "";
+      const help = verbHelp(verb);
+      const lines = help.split("\n");
+      // A line that does not fit goes on in the next, indented deeper.
+      const usage = lines.slice(0, lines.indexOf("")).join(" ");
       for (const flag of verb.flags) {
-        const line = help
-          .split("\n")
-          .find((l) => l.match(new RegExp(`^ {2}(-\\w, )?${flag.flag}\\b`)));
-        expect(line, `${verb.verb} ${flag.flag}`).toBeDefined();
-        expect(line?.endsWith("(required)"), `${verb.verb} ${flag.flag}`).toBe(flag.required);
-        expect(usage.includes(` ${flag.flag}`), `${verb.verb} ${flag.flag}`).toBe(flag.required);
+        const at = lines.findIndex((l) => new RegExp(`^ {2}(-\\w, )?${flag.flag}\\b`).test(l));
+        expect(at, `${verb.verb} ${flag.flag}`).toBeGreaterThanOrEqual(0);
+        const next = lines.slice(at + 1).findIndex((l) => !/^ {3,}/.test(l));
+        const line = lines.slice(at, next < 0 ? undefined : at + 1 + next).join(" ");
+        expect(line.endsWith("(required)"), `${verb.verb} ${flag.flag}`).toBe(flag.required);
+        // The flags that choose a shared verb's face are in its usage too.
+        const chooses = verb.when?.includes(flag.flag) === true;
+        expect(usage.includes(` ${flag.flag}`), `${verb.verb} ${flag.flag}`).toBe(
+          flag.required || chooses,
+        );
         checked += 1;
       }
     }
@@ -118,6 +143,22 @@ describe("[A2.3.10.cli.help] help for every command", () => {
     expect(lines.find((line) => line.startsWith("  --reason"))).toMatch(/ \(required\)$/);
   });
 
+  test("every help fits a terminal 80 columns wide, so no line breaks in the middle of a word", async () => {
+    for (const topic of [undefined, ...COMMANDS]) {
+      const help = await helpOf(topic === undefined ? ["help"] : ["help", topic]);
+      // A command to paste stays whole: a break would spoil it.
+      const long = help.split("\n").filter((l) => l.length > 80 && !l.startsWith("  echo "));
+      expect(long, topic ?? "the list").toEqual([]);
+    }
+    // A generated verb's descriptions start in one column.
+    const set = CLI_SPEC.verbs.find((v) => v.verb === "set");
+    if (set === undefined) throw new Error("ttasks set is a verb");
+    const columns = verbHelp(set)
+      .split("\n")
+      .flatMap((l) => /^ {2}\S.*?\S {2,}(?=\S)/.exec(l)?.[0].length ?? []);
+    expect(new Set(columns).size).toBe(1);
+  });
+
   test("ttasks --version prints the version, as ttasks version does", async () => {
     const version = await helpOf(["version"]);
     expect(version).toMatch(/\d+\.\d+\.\d+/);
@@ -129,6 +170,28 @@ describe("[A2.3.10.cli.help] help for every command", () => {
     expect(await main(io)).not.toBe(0);
     expect(io.err).toContain(`${CLI_NAME} has no command misspelled.`);
     expect(io.err.match(/\S*tasks\b/gi)).toEqual([CLI_NAME, CLI_NAME]);
+    // Its help is refused the same way, not answered with the list as a success.
+    const help = recorder(["help", "misspelled"]);
+    expect(await main(help)).toBe(2);
+    expect(help.out).toBe("");
+    expect(help.err).toContain(`${CLI_NAME} has no command misspelled.`);
+  });
+
+  test("a mistake in a command's words points to that command's help", async () => {
+    for (const [argv, command] of [
+      [["space", "lst"], "space"],
+      [["setup", "agent"], "setup"],
+      [["run", "stop"], "run"],
+      [["view"], "view"],
+      [["skills", "copy"], "skills"],
+      [["find", "--scope", "everything"], "find"],
+    ] as const) {
+      const io = recorder(argv);
+      expect(await main(io), argv.join(" ")).toBe(2);
+      expect(io.err, argv.join(" ")).toContain(
+        `Run ${CLI_NAME} help ${command} for what it takes.`,
+      );
+    }
   });
 
   test("the description column of each help lines up", () => {

@@ -113,7 +113,7 @@ const forbidden = (): AppError =>
   new AppError({
     code: "forbidden",
     message:
-      "Only the user can change this machine's agent instances, from an interactive terminal.",
+      "Only the user can change this computer's agent instances, from an interactive terminal.",
     hint: `Ask the user to run: ${CLI_NAME} setup instances`,
     data: { rule: "user_only" },
   });
@@ -262,7 +262,7 @@ export async function instancesCommand(
       }
       throw new AppError({
         code: "conflict",
-        message: "What this machine has changed since the preview, so nothing was changed.",
+        message: "What this computer has changed since the preview, so nothing was changed.",
         hint: `Run ${CLI_NAME} setup instances again and use the command it prints.`,
       });
     }
@@ -284,7 +284,7 @@ export async function instancesCommand(
     );
     return 0;
   } catch (error) {
-    if (error instanceof UsageError) return printUsage(io, globals.json, error.message);
+    if (error instanceof UsageError) return printUsage(io, globals.json, error.message, "setup");
     return printError(io, globals.json, bodyOf(asAppError(error)));
   } finally {
     session?.close();
@@ -351,7 +351,7 @@ function preview(io: Io, globals: Globals, survey: Survey, plan: string, parsed:
     return 0;
   }
   const out: string[] = [
-    `Found on this machine (only each command's --version was run; no file in an agent home was read):`,
+    `Found on this computer (only each command's --version was run; no file in an agent home was read):`,
   ];
   if (detection.commands.length === 0) out.push("  no agent command on this PATH");
   for (const c of detection.commands) {

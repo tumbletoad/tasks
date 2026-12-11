@@ -22,4 +22,4 @@ export function spaceHuman(id: unknown): Id<"ac"> {
 
 /** What another machine than the space's authority meets when it would register an actor. */
 export const notTheAuthority = (): StorageError =>
-  new StorageError("STORAGE_READ_ONLY", "Another machine is this space's authority");
+  new StorageError("STORAGE_READ_ONLY", "Another computer is this space's authority");

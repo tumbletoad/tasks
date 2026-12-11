@@ -55,15 +55,15 @@ export function folderProblem(path: string, os: FolderOs): string | undefined {
   const sep = separatorOf(os);
   if (os !== "windows") {
     if (path.startsWith("\\") || /^[A-Za-z]:/u.test(path)) {
-      return "Expected a folder of this machine";
+      return "Expected a folder of this computer";
     }
     if (path === "/" || path === "~") return undefined;
     const parts = path.split("/");
     const head = parts[0];
-    if (head !== "" && head !== "~") return "Expected a folder of this machine";
+    if (head !== "" && head !== "~") return "Expected a folder of this computer";
     return segmentsProblem(parts.slice(1), sep);
   }
-  if (path.includes("/")) return "Expected a folder of this machine, with \\ between its names";
+  if (path.includes("/")) return "Expected a folder of this computer, with \\ between its names";
   if (path === "~") return undefined;
   if (path.startsWith("~\\")) return segmentsProblem(path.split("\\").slice(1), sep, true);
   if (path.startsWith("\\\\")) {

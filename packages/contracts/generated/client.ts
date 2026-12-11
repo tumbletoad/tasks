@@ -24,7 +24,7 @@ export function createClient(transport: ClientTransport) {
       list: (input: InputOf<"file.list">): Promise<OutputOf<"file.list">> => call("file.list", input),
     },
     folder: {
-      /** Give a project or a task its folder on this machine, or make a project for a folder. */
+      /** Give a project or a task its folder on this computer, or make a project for a folder. */
       manage: (input: InputOf<"folder.manage">): Promise<OutputOf<"folder.manage">> => call("folder.manage", input),
     },
     group: {
@@ -64,7 +64,7 @@ export function createClient(transport: ClientTransport) {
       manage: (input: InputOf<"prefs.manage">): Promise<OutputOf<"prefs.manage">> => call("prefs.manage", input),
     },
     receipt: {
-      /** The stored result of a write, by its request_id, in the caller's own writer scope. */
+      /** What one of your own writes did, by the request ID you sent it with. */
       get: (input: InputOf<"receipt.get">): Promise<OutputOf<"receipt.get">> => call("receipt.get", input),
     },
     ref: {
@@ -92,7 +92,7 @@ export function createClient(transport: ClientTransport) {
       get: (input: InputOf<"task.get">): Promise<OutputOf<"task.get">> => call("task.get", input),
       /** Reopen a completed or archived task. Its earlier outcome and learnings stay. */
       reopen: (input: InputOf<"task.reopen">): Promise<OutputOf<"task.reopen">> => call("task.reopen", input),
-      /** Find active tasks, finished tasks and learnings: rows only, a page at a time. */
+      /** Find open tasks, finished tasks and learnings: rows only, a page at a time. */
       search: (input: InputOf<"task.search">): Promise<OutputOf<"task.search">> => call("task.search", input),
       /** What is in the Trash, newest change first, a page at a time. */
       trash: (input: InputOf<"task.trash">): Promise<OutputOf<"task.trash">> => call("task.trash", input),

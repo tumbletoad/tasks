@@ -50,7 +50,7 @@ export function placement(selfCgroup: string, uid: number): Placement {
 export function unavailableMessage(reason: UnavailableReason, detail?: string): string {
   switch (reason) {
     case "unsupported_platform":
-      return "Background runs are not available on this operating system yet.";
+      return "Background runs are not available on this operating system yet: open the task in an agent app instead.";
     case "no_systemd":
       return "Background runs need systemd, which is not running here (WSL without systemd, or a container).";
     case "no_cgroup_v2":
@@ -66,6 +66,6 @@ export function unavailableMessage(reason: UnavailableReason, detail?: string): 
     case "helper_missing":
       return `The program that holds background runs (${RUN_HELPER}) is missing from this installation. Reinstall to restore it.`;
     case "check_failed":
-      return `Background runs could not be given their own process group on this machine${detail === undefined ? "" : ` (${detail})`}.`;
+      return `Background runs could not be given their own process group on this computer${detail === undefined ? "" : ` (${detail})`}.`;
   }
 }

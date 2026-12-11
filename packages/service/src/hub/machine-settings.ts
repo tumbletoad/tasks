@@ -82,7 +82,7 @@ const notASetting = (): AppError =>
   new AppError({
     code: "invalid_input",
     message: "Settings has no such setting.",
-    data: { issues: [{ path: "key", message: "Not a setting of this machine" }] },
+    data: { issues: [{ path: "key", message: "Not a setting of this computer" }] },
   });
 
 export class MachineSettings {
@@ -178,7 +178,7 @@ export class MachineSettings {
         if (view === null || !view.installed.includes(chosen)) {
           throw new AppError({
             code: "not_found",
-            message: "That terminal was not found on this machine.",
+            message: "That terminal was not found on this computer.",
           });
         }
       }
