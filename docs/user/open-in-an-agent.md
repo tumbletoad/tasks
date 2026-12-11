@@ -28,8 +28,8 @@ that matter for its work and leave the rest.
 The app starts in the task's folder. A task without a folder of its own uses the nearest one
 above it, and with none at all, the space's TTasks work folder. See [Projects](./projects.md).
 
-While the agent works, its session shows in the task's notes and log, and what it changes shows
-in Activity.
+While the agent works, its session shows in the task's updates, and what it changes shows in
+Activity.
 
 ## Without the tools: Copy
 

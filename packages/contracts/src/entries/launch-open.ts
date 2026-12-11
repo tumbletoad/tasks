@@ -33,7 +33,7 @@ const LaunchOpenInput = z.strictObject({
     .string()
     .max(64)
     .regex(/^[a-z0-9][a-z0-9_.-]{0,63}$/u)
-    .describe("The instance to open in, from this machine's; leave out to Copy")
+    .describe("The instance to open in, from this computer's; leave out to Copy")
     .optional(),
   text: safeText(USER_LIMITS.note)
     .describe("Your words for the agent: saved on the task as this launch's request")
@@ -130,7 +130,7 @@ const BRIEF = [
 export const launchOpen = defineEntry({
   name: "launch.open",
   summary:
-    "Open a task, a project or the space in an agent app on this machine, or Copy its pointer.",
+    "Open a task, a project or the space in an agent app on this computer, or Copy its pointer.",
   kind: "write",
   actors: "user",
   scope: "launch:open",

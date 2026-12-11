@@ -23,8 +23,8 @@ release's signature and every file, and what it put where:
 
 - the program in `~/.local/share/ttasks`, and the `ttasks` command in `~/.local/bin` (on Windows
   under `%USERPROFILE%`, with one entry added to your Path);
-- TTasks in your apps: on a Mac in `~/Applications`, and on Windows in the Start menu and under
-  Settings > Apps;
+- TTasks in your apps: on Linux in your desktop's app menu, on a Mac in `~/Applications`, and on
+  Windows in the Start menu and under Settings > Apps;
 - TTasks's service, which starts each time you sign in;
 - your data in `~/.ttasks`, and its backups in `~/.ttasks-backups`.
 
@@ -62,9 +62,9 @@ stake. **Start the tutorial** opens it, and **Skip it and go to your list** goes
 When the computer has a space of yours already, a line under the look offers it instead. The
 tutorial, and the sample and demo of a test build, are not spaces of yours.
 
-Whenever you want it later, choose **Tutorial** in the space menu, at the top of the side menu. The
-tutorial is your own space: what you do in it stays, and you close it as any space, in the same
-menu. **Tutorial** then opens it again as you left it.
+Whenever you want it later, choose **Tutorial** in the space menu, at the top of the side menu.
+What you do in the tutorial stays: you close it as any space, in the same menu, and **Tutorial**
+then opens it again as you left it.
 
 ## Later
 

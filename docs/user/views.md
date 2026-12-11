@@ -21,7 +21,8 @@ and what you finished this week; each number links to its list. Below it:
 - **This week**: what is due in the six days after today.
 - **Next**: the first few other tasks in Open, by priority and then due date.
 - **Changes**: up to five open tasks an agent changed in the last seven days, that no section
-  above shows, and after them the pages agents changed.
+  above shows.
+- **Pages agents changed**: up to five pages an agent changed last, in the same seven days.
 
 A section with nothing in it is left out. An empty day is simply empty.
 

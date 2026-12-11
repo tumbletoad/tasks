@@ -110,8 +110,8 @@ lists only what is built; each section ends with its limits.
   project or the space.
 - New work that names a source of its own is never folded into a task that holds a shared one, such
   as a ticket two tasks are about.
-- Work recreated from another tool keeps its dates, and running the import again within 30 days (the
-  space's setting) creates nothing.
+- Work an agent recreates from another tool keeps its dates, and recreating it again within 30 days
+  (the space's setting) creates nothing.
 - A source detached from a task no longer brings captures there, and Put back brings it back. A
   restored task never takes a source back from the task that took it meanwhile.
 - Removing a link to a page or a source deletes nothing. Agents take a source off where it is held,
@@ -189,8 +189,8 @@ lists only what is built; each section ends with its limits.
   restored since it loaded.
 - A space on a network drive opens read-only, and so does one in a synced folder until you confirm
   it is excluded from sync, because a live database there can be damaged.
-- The tutorial is made only when you ask for it, and then it is your own space: an update of TTasks
-  never changes it, and asking for it again opens it as you left it.
+- The tutorial is made only when you ask for it. An update of TTasks never changes it, and asking
+  for it again opens it as you left it.
 
 **Limits**
 
@@ -444,7 +444,7 @@ lists only what is built; each section ends with its limits.
 - An unsaved edit is kept only in this browser: clearing the browser's data loses it, and a browser
   whose storage is blocked or full keeps it only until a reload.
 - The page counts days on the browser's calendar; agents and the command line count them on the
-  service machine's.
+  calendar of the computer the service runs on.
 - Outside a view's list of tasks, such as a project's routines, the steps in a task's window, the
   side menu and a library page, what you aim at can still move under a press when an agent changes
   it: that press does nothing, or acts on what moved there.
@@ -457,7 +457,7 @@ lists only what is built; each section ends with its limits.
   scroll, and a finger on the row scrolls it rather than dragging.
 - A file's tab in the side panel shows the first 200 KB of Markdown and the first 1 MB of text;
   Save gives the whole file. It reads only files attached in the space: a file on your computer
-  that a task names by its path opens in its own program, as before.
+  that a task names by its path opens in its own program.
 - On a layout that types a character on Ctrl+Alt+B or Ctrl+Alt+E (US-International types é on
   Ctrl+Alt+E), that key shows or maximises the panel only outside a text field: in one, it types.
   The panel's buttons work everywhere.
