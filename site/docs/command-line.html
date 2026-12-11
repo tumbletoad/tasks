@@ -42,7 +42,7 @@
 <h1 id="the-command-line">The command line</h1>
 <p>Everything you do every day is in TTasks&#39;s window. The <code>ttasks</code> command is for what happens
 around it: opening, your spaces, agent apps, the service and the program itself.
-<code>ttasks help</code> lists every command, and <code>ttasks help &lt;command&gt;</code> explains one.</p>
+<code><span>ttasks</span> <span>help</span></code> lists every command, and <code><span>ttasks</span> <span>help</span> <span>&lt;command&gt;</span></code> explains one.</p>
 <p>Commands that change your spaces or your agent apps run only from a terminal, in your own
 session: an agent cannot run them.</p>
 <h2 id="open-and-look">Open and look</h2>
@@ -54,19 +54,19 @@ session: an agent cannot run them.</p>
 </tr>
 </thead>
 <tbody><tr>
-<td><code>ttasks open</code></td>
-<td>Open TTasks in its window. <code>--browser</code> opens it in your browser, <code>--task M-14</code> on a task.</td>
+<td><code><span>ttasks</span> <span>open</span></code></td>
+<td>Open TTasks in its window. <code>--browser</code> opens it in your browser, <code><span>--task</span> <span>M-14</span></code> on a task.</td>
 </tr>
 <tr>
-<td><code>ttasks find &quot;&lt;words&gt;&quot;</code></td>
-<td>Search the open tasks, with the same words and filters as the page. <code>--scope all</code> adds finished ones. See <a href="search.html">Search</a>.</td>
+<td><code><span>ttasks</span> <span>find</span> <span>&quot;&lt;words&gt;&quot;</span></code></td>
+<td>Search the open tasks, with the same words and filters as the page. <code><span>--scope</span> <span>all</span></code> adds finished ones. See <a href="search.html">Search</a>.</td>
 </tr>
 <tr>
-<td><code>ttasks doctor</code></td>
+<td><code><span>ttasks</span> <span>doctor</span></code></td>
 <td>Check the install, the service, your spaces and your agent apps, and name the command that fixes what it finds.</td>
 </tr>
 <tr>
-<td><code>ttasks version</code></td>
+<td><code><span>ttasks</span> <span>version</span></code></td>
 <td>Print the version.</td>
 </tr>
 </tbody></table>
@@ -79,39 +79,39 @@ session: an agent cannot run them.</p>
 </tr>
 </thead>
 <tbody><tr>
-<td><code>ttasks space list</code></td>
+<td><code><span>ttasks</span> <span>space</span> <span>list</span></code></td>
 <td>Your spaces, with their state and folder.</td>
 </tr>
 <tr>
-<td><code>ttasks space create &lt;name&gt;</code></td>
+<td><code><span>ttasks</span> <span>space</span> <span>create</span> <span>&lt;name&gt;</span></code></td>
 <td>Make a space. <code>--path</code> chooses its folder.</td>
 </tr>
 <tr>
-<td><code>ttasks space open &lt;folder&gt;</code></td>
+<td><code><span>ttasks</span> <span>space</span> <span>open</span> <span>&lt;folder&gt;</span></code></td>
 <td>Open a space folder you have.</td>
 </tr>
 <tr>
-<td><code>ttasks space close &lt;space&gt;</code></td>
+<td><code><span>ttasks</span> <span>space</span> <span>close</span> <span>&lt;space&gt;</span></code></td>
 <td>Close a space, for example before you copy its folder.</td>
 </tr>
 <tr>
-<td><code>ttasks space use &lt;space&gt;</code></td>
+<td><code><span>ttasks</span> <span>space</span> <span>use</span> <span>&lt;space&gt;</span></code></td>
 <td>Make it your default space: the one a new window and a command open.</td>
 </tr>
 <tr>
-<td><code>ttasks space backup</code>, <code>backups</code></td>
-<td>Make a backup now, or list them; <code>backups --all</code> lists every space&#39;s. See <a href="backups.html">Backups and restore</a>.</td>
+<td><code><span>ttasks</span> <span>space</span> <span>backup</span></code>, <code>backups</code></td>
+<td>Make a backup now, or list them; <code><span>backups</span> <span>--all</span></code> lists every space&#39;s. See <a href="backups.html">Backups and restore</a>.</td>
 </tr>
 <tr>
-<td><code>ttasks space export</code></td>
+<td><code><span>ttasks</span> <span>space</span> <span>export</span></code></td>
 <td>Write a copy to keep off this computer into the space&#39;s <code>exports/</code> folder.</td>
 </tr>
 <tr>
-<td><code>ttasks space restore latest --to &lt;folder&gt;</code></td>
+<td><code><span>ttasks</span> <span>space</span> <span>restore</span> <span>latest</span> <span>--to</span> <span>&lt;folder&gt;</span></code></td>
 <td>Restore the newest backup into a new folder, as a read-only copy. Going back in place is in <a href="backups.html">Backups and restore</a>.</td>
 </tr>
 <tr>
-<td><code>ttasks view rebuild</code></td>
+<td><code><span>ttasks</span> <span>view</span> <span>rebuild</span></code></td>
 <td>Refresh the space&#39;s readable files in <code>view/</code>.</td>
 </tr>
 </tbody></table>
@@ -124,28 +124,28 @@ session: an agent cannot run them.</p>
 </tr>
 </thead>
 <tbody><tr>
-<td><code>ttasks setup agents</code></td>
+<td><code><span>ttasks</span> <span>setup</span> <span>agents</span></code></td>
 <td>Show what giving your agent apps the TTasks tools would change, and the command that applies it.</td>
 </tr>
 <tr>
-<td><code>ttasks setup instances</code></td>
+<td><code><span>ttasks</span> <span>setup</span> <span>instances</span></code></td>
 <td>Show the agent apps Open can start a task in, and the command that adds them.</td>
 </tr>
 <tr>
-<td><code>ttasks setup t3</code></td>
+<td><code><span>ttasks</span> <span>setup</span> <span>t3</span></code></td>
 <td>Pair TTasks with T3 Code.</td>
 </tr>
 <tr>
-<td><code>ttasks brief &lt;task&gt; --instance &lt;id&gt;</code></td>
+<td><code><span>ttasks</span> <span>brief</span> <span>&lt;task&gt;</span> <span>--instance</span> <span>&lt;id&gt;</span></code></td>
 <td>Open a task in an agent app. Without <code>--instance</code>, print the prompt to copy.</td>
 </tr>
 <tr>
-<td><code>ttasks run &lt;task&gt;</code></td>
-<td>Start a background run. <code>run list</code>, <code>run show</code> and <code>run stop</code> follow it. See <a href="background-runs.html">Let an agent work in the background</a>.</td>
+<td><code><span>ttasks</span> <span>run</span> <span>&lt;task&gt;</span></code></td>
+<td>Start a background run. <code><span>run</span> <span>list</span></code>, <code><span>run</span> <span>show</span></code> and <code><span>run</span> <span>stop</span></code> follow it. See <a href="background-runs.html">Let an agent work in the background</a>.</td>
 </tr>
 <tr>
-<td><code>ttasks skills</code></td>
-<td>List the skills your agents follow. <code>skills copy &lt;name&gt;</code> gives you one to edit.</td>
+<td><code><span>ttasks</span> <span>skills</span></code></td>
+<td>List the skills your agents follow. <code><span>skills</span> <span>copy</span> <span>&lt;name&gt;</span></code> gives you one to edit.</td>
 </tr>
 </tbody></table>
 <h2 id="the-service-and-the-program">The service and the program</h2>
@@ -157,23 +157,23 @@ session: an agent cannot run them.</p>
 </tr>
 </thead>
 <tbody><tr>
-<td><code>ttasks service status</code></td>
+<td><code><span>ttasks</span> <span>service</span> <span>status</span></code></td>
 <td>Whether the service runs, its spaces and the page&#39;s address.</td>
 </tr>
 <tr>
-<td><code>ttasks service restart</code></td>
+<td><code><span>ttasks</span> <span>service</span> <span>restart</span></code></td>
 <td>Stop and start the service. It ends background runs.</td>
 </tr>
 <tr>
-<td><code>ttasks service install</code></td>
+<td><code><span>ttasks</span> <span>service</span> <span>install</span></code></td>
 <td>Start the service each time you sign in. The install does this for you.</td>
 </tr>
 <tr>
-<td><code>ttasks update</code></td>
+<td><code><span>ttasks</span> <span>update</span></code></td>
 <td>Update TTasks. See <a href="update-and-remove.html">Update or remove TTasks</a>.</td>
 </tr>
 <tr>
-<td><code>ttasks uninstall</code></td>
+<td><code><span>ttasks</span> <span>uninstall</span></code></td>
 <td>Remove TTasks, and keep your spaces and backups.</td>
 </tr>
 </tbody></table>

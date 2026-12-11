@@ -24,7 +24,7 @@ const DOCS: Record<string, string> = {
   "README.md":
     "# The docs\n\nHow it works.\n\n## Start\n\n- [Install it](./install.md)\n- [Agents](./agents.md)\n",
   "install.md":
-    "# Install it\n\nOne line, then [agents](./agents.md#setting-up).\n\n```sh\ncurl -fsSL https://example.org/a/very/long/address/that/is/wider/than/a/phone/install.sh | sh\n```\n\n| System | Line |\n| --- | --- |\n| Linux | `curl` |\n\n![Today in the sample](pictures/today-washi.png)\n",
+    "# Install it\n\nOne line, then [agents](./agents.md#setting-up). Its history: `ttasks show <task> --section history --and-what-changed`.\n\n```sh\ncurl -fsSL https://example.org/a/very/long/address/that/is/wider/than/a/phone/install.sh | sh\n```\n\n| System | Line |\n| --- | --- |\n| Linux | `curl` |\n\n![Today in the sample](pictures/today-washi.png)\n",
   "agents.md": "# Agents\n\n## Setting up\n\nRun `ttasks setup agents`.\n",
 };
 

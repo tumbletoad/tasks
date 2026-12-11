@@ -52,8 +52,8 @@ without quotes also finds longer words that start with it: <code>zone</code> fin
 finds &quot;boeken&quot;, and what holds the word itself comes first. So type the short form: <code>zones</code> does
 not find &quot;zone&quot;.</p>
 <ul>
-<li><code>&quot;time zones&quot;</code> finds those words side by side.</li>
-<li><code>fence OR gate</code> finds either.</li>
+<li><code><span>&quot;time</span> <span>zones&quot;</span></code> finds those words side by side.</li>
+<li><code><span>fence</span> <span>OR</span> <span>gate</span></code> finds either.</li>
 <li><code>-fence</code> leaves out what holds the word.</li>
 </ul>
 <h2 id="filters">Filters</h2>
@@ -98,10 +98,10 @@ not find &quot;zone&quot;.</p>
 <td>The smallest work first. <code>sort:-effort</code> puts the largest first.</td>
 </tr>
 </tbody></table>
-<p>A filter takes <code>-</code> too: <code>status:blocked -p:1</code>. A misspelt filter, such as <code>stauts:open</code>, is not
+<p>A filter takes <code>-</code> too: <code><span>status:blocked</span> <span>-p:1</span></code>. A misspelt filter, such as <code>stauts:open</code>, is not
 read as words: TTasks names the filter you meant.</p>
 <p>A project&#39;s screen links to <strong>Completed in this project</strong>, a search you can change.</p>
-<p>From a terminal, <code>ttasks find &quot;fence OR gate&quot;</code> takes the same words and filters, in quotes as one
+<p>From a terminal, <code><span>ttasks</span> <span>find</span> <span>&quot;fence</span> <span>OR</span> <span>gate&quot;</span></code> takes the same words and filters, in quotes as one
 argument.</p>
         </article>
         <nav class="pager" aria-label="Previous and next">

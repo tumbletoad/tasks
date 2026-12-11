@@ -302,13 +302,15 @@ describe("[A7.site.docs] the user docs are pages of the site, in the order the i
       repository({ ...DOCS, "agents.md": `# Agents\n\n${markdown}\n` }, PROMISES);
     const markup = siteWith(
       agentsPage(
-        'Some <em>marked</em> words.\n\n<div class="note">A block.</div>\n\n[Mail](mailto:someone@example.org) and [the web](https://example.org).',
+        'Some <em>marked</em> words, and `ttasks <b>show</b> <task>`.\n\n<div class="note">A block.</div>\n\n[Mail](mailto:someone@example.org) and [the web](https://example.org).',
       ),
     );
     const agents = text(markup, "docs/agents.html");
-    expect(agents).toContain("Some &lt;em&gt;marked&lt;/em&gt; words.");
+    expect(agents).toContain("Some &lt;em&gt;marked&lt;/em&gt; words,");
     expect(agents).toContain("&lt;div class=&quot;note&quot;&gt;A block.&lt;/div&gt;");
     expect(agents).not.toContain("<em>");
+    expect(agents).toContain("&lt;b&gt;show&lt;/b&gt;</span> <span>&lt;task&gt;");
+    expect(agents).not.toContain("<b>");
     expect(agents).toContain('href="mailto:someone@example.org"');
     expect(agents).toContain('href="https://example.org"');
     for (const [kind, markdown] of [

@@ -548,11 +548,14 @@ footer {
     font-size: 1.625rem;
   }
 
-  /* A command at the head of a table's row may be longer than the line here, so it wraps rather
-     than run past the page. Code inside a sentence stays whole. */
-  .prose td:first-child > code {
+  /* A command of the docs longer than the line here wraps at its spaces, where the page that
+     makes it marks its words, rather than run past the page. */
+  code:has(> span) {
     white-space: normal;
-    overflow-wrap: break-word;
+  }
+
+  code > span {
+    white-space: nowrap;
   }
 
   /* Two columns do not fit a command and its text side by side here, so a row's cells stack:
