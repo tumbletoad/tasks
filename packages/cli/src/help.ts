@@ -26,6 +26,8 @@ export interface LocalCommand {
   readonly subcommands?: readonly string[];
   /** It reads `--input`. Every other command is refused it, before it does anything. */
   readonly input?: true;
+  /** A program runs it, never a person: the list names it with what agents and scripts use. */
+  readonly forPrograms?: true;
 }
 
 const OPEN_HELP = `Usage: ${CLI_NAME} open [<space>] [--task <ref>] [--browser]
@@ -212,6 +214,7 @@ export const LOCAL_COMMANDS: readonly LocalCommand[] = [
     name: "mcp",
     summary: "Connect an agent app to the service over stdio (its MCP server entry runs this)",
     help: MCP_HELP,
+    forPrograms: true,
   },
   {
     name: "doctor",
@@ -233,7 +236,12 @@ export const LOCAL_COMMANDS: readonly LocalCommand[] = [
     summary: "Remove what the installer placed; --delete-data deletes your data too",
     help: UNINSTALL_HELP,
   },
-  { name: "serve", summary: "Run the service (for service managers)", help: SERVE_HELP },
+  {
+    name: "serve",
+    summary: "Run the service (for service managers)",
+    help: SERVE_HELP,
+    forPrograms: true,
+  },
   { name: "version", summary: "Print this CLI's version", help: VERSION_HELP },
   { name: "help", summary: "Show help, or help for one command", help: HELP_HELP },
 ];
@@ -255,17 +263,23 @@ export function shortHelp(): string {
     ...CLI_SPEC.verbs.map((v) => v.verb.length),
     ...LOCAL_COMMANDS.map((c) => c.name.length),
   );
+  const row = (name: string, summary: string) => `  ${name.padEnd(width)}  ${summary}`;
   const lines = [
     `Usage: ${CLI_NAME} <command> [arguments] [--json] [--space <id or name>] [--request-id <id>]`,
     "",
+    "What you run:",
+    ...LOCAL_COMMANDS.filter((c) => c.forPrograms !== true).map((c) => row(c.name, c.summary)),
+    "",
+    "What agents and scripts use:",
   ];
   // A verb that faces share through `when` is listed once, by its face without it.
   const verbs = CLI_SPEC.verbs.filter((v) => v.when === undefined);
   for (const verb of [...verbs].sort((a, b) => a.verb.localeCompare(b.verb))) {
-    lines.push(`  ${verb.verb.padEnd(width)}  ${verb.summary}`);
+    lines.push(row(verb.verb, verb.summary));
   }
-  lines.push("");
-  for (const c of LOCAL_COMMANDS) lines.push(`  ${c.name.padEnd(width)}  ${c.summary}`);
+  for (const c of LOCAL_COMMANDS.filter((c) => c.forPrograms === true)) {
+    lines.push(row(c.name, c.summary));
+  }
   lines.push(
     "",
     `${CLI_NAME} help <command> shows the help of one command.`,
