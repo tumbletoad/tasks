@@ -318,34 +318,41 @@ export function answer(box: Element | null | undefined): void {
   box.animate([{ opacity: 0 }, { opacity: 1 }], { ...time, pseudoElement: "::after" });
 }
 
-let expected = 0;
-
 /**
- * A change the person made is on its way to the page: until the returned function is called (and
- * a frame has passed), a list that changes moves its rows.
+ * Changes on their way to the page: `start` counts one until the function it returns is called and
+ * a frame has passed, `waiting` says whether any is counted.
  */
-export function expectMoves(): () => void {
-  expected += 1;
-  let over = false;
-  const end = () => {
-    if (over) return;
-    over = true;
-    expected -= 1;
-  };
-  // A change that never lands stops being expected all the same.
-  const late = setTimeout(end, EXPECT_MS);
-  return () => {
-    const later = () => {
-      clearTimeout(late);
-      end();
+export function onTheWay(): { readonly start: () => () => void; readonly waiting: () => boolean } {
+  let expected = 0;
+  const start = () => {
+    expected += 1;
+    let over = false;
+    const end = () => {
+      if (over) return;
+      over = true;
+      expected -= 1;
     };
-    if (typeof requestAnimationFrame === "function") requestAnimationFrame(later);
-    else setTimeout(later, 0);
+    // A change that never lands stops being expected all the same.
+    const late = setTimeout(end, EXPECT_MS);
+    return () => {
+      const later = () => {
+        clearTimeout(late);
+        end();
+      };
+      if (typeof requestAnimationFrame === "function") requestAnimationFrame(later);
+      else setTimeout(later, 0);
+    };
   };
+  return { start, waiting: () => expected > 0 };
 }
 
 /** The longest a change is expected to take to reach the page. */
 const EXPECT_MS = 3_000;
 
+const moving = onTheWay();
+
+/** A change the person made is on its way: until the returned function is called, a list that changes moves its rows. */
+export const expectMoves = moving.start;
+
 /** Whether a change the person made is on its way: a list that changes now shifts its rows. */
-export const movesExpected = (): boolean => expected > 0;
+export const movesExpected = moving.waiting;

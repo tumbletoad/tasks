@@ -70,3 +70,61 @@ describe("[A7.3.12.frame.web.focus] a frame takes the focus only in a window", (
     before.remove();
   });
 });
+
+/** Lets the frame the page is waiting for pass, and what it runs. */
+const nextFrame = () =>
+  act(
+    () =>
+      new Promise<void>((done) => {
+        requestAnimationFrame(() => {
+          done();
+        });
+      }),
+  );
+
+describe("[A7.keys.window-chain.web] a window that follows another gives the focus back to where the first opened", () => {
+  test("an add closes its window and opens what it made before a frame passes; closed, the focus is on the button again", async () => {
+    const opener = document.createElement("button");
+    document.body.append(opener);
+    opener.focus();
+    const frameOf = (label: string) => (
+      <WindowFrame
+        id={label}
+        path={null}
+        heading={label}
+        title={null}
+        main={null}
+        onClose={() => undefined}
+      />
+    );
+    act(() => {
+      root.render(
+        <I18n>
+          <WindowOverlay key="new" label="New task" onClose={() => undefined}>
+            <input aria-label="Title" autoFocus />
+          </WindowOverlay>
+        </I18n>,
+      );
+    });
+    act(() => {
+      root.render(null);
+    });
+    act(() => {
+      root.render(
+        <I18n>
+          <WindowOverlay key="made" label="Renew the library card" onClose={() => undefined}>
+            {frameOf("Renew the library card")}
+          </WindowOverlay>
+        </I18n>,
+      );
+    });
+    await nextFrame();
+    act(() => {
+      root.render(null);
+    });
+    await nextFrame();
+    await nextFrame();
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
+  });
+});

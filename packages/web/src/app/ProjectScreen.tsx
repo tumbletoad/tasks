@@ -8,7 +8,16 @@
 // narrow width the breadcrumbs keep the last two levels. The project's name is renamed with its pen
 // in the crumbs, and a quiet line under its tasks opens what was completed in it and below it.
 import { Link } from "@tanstack/react-router";
-import { Fragment, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import {
+  Fragment,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Button } from "react-aria-components";
 import { useIntl } from "react-intl";
 import { childrenOf, isUnder, trail, type NodeRow, type TaskRow } from "@ttasks/client/store";
@@ -16,6 +25,7 @@ import { subtreeGroups, underFilter, type Clock, type GroupTasks } from "@ttasks
 import type { EffortLevel } from "@ttasks/contracts/preferences";
 import { projectStatus, type StatusPart } from "@ttasks/contracts/project-status";
 import { Session } from "../context.ts";
+import { justMade } from "../folder/made.ts";
 import { NewProjectWindow } from "../folder/NewProjectWindow.tsx";
 import { ProjectFolderChip } from "../folder/ProjectFolder.tsx";
 import { useT, type Translate } from "../i18n/intl.tsx";
@@ -114,6 +124,12 @@ function Crumbs({
   const t = useT();
   const { space } = useLive();
   const last = path.length - 1;
+  const named = useRef<HTMLSpanElement>(null);
+  const shown = path.at(-1)?.id;
+  // A project just made opens with the focus on its name, where the page went.
+  useEffect(() => {
+    if (shown !== undefined && justMade(shown)) named.current?.focus();
+  }, [shown]);
   return (
     <nav className={styles.crumbs} aria-label={t("project.crumbs")} data-part="crumbs">
       <ol>
@@ -128,7 +144,7 @@ function Crumbs({
             <li className={i < last - 1 ? styles.far : undefined}>
               {i === last ? (
                 <>
-                  <span aria-current="page" dir="auto">
+                  <span ref={named} aria-current="page" dir="auto" tabIndex={-1}>
                     {name ?? node.title}
                   </span>
                   {pen}

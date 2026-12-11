@@ -46,6 +46,38 @@ const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/gu, "
 const sideways = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
+/**
+ * Whether what the page draws at the middle of `target` is `target` itself, over everything else.
+ * Hit-testing skips a tip, which takes no pointer events and which an open menu makes inert: it
+ * takes both back while it is measured.
+ */
+const onTop = (target: Locator) =>
+  target.evaluate((element: HTMLElement) => {
+    const box = element.getBoundingClientRect();
+    const inert = element.inert;
+    element.inert = false;
+    element.style.pointerEvents = "auto";
+    const at = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    element.style.pointerEvents = "";
+    element.inert = inert;
+    return at !== null && element.contains(at);
+  });
+
+/** The choices of the open menu that the tip lies on, by a pixel or more. */
+const covered = (tip: Locator) =>
+  tip.evaluate((label: HTMLElement) => {
+    const box = label.getBoundingClientRect();
+    return [...document.querySelectorAll('[role="menu"] [role^="menuitem"]')]
+      .filter((choice) => {
+        const at = choice.getBoundingClientRect();
+        return (
+          Math.min(box.right, at.right) - Math.max(box.left, at.left) >= 1 &&
+          Math.min(box.bottom, at.bottom) - Math.max(box.top, at.top) >= 1
+        );
+      })
+      .map((choice) => choice.textContent);
+  });
+
 /** The names that do not show whole: past their element, or past the window. By more than a pixel. */
 const cut = (names: Locator) =>
   names.evaluateAll((cells) =>
@@ -101,6 +133,9 @@ test.describe("[A5.3.7.e2e.effort-scales] one level, ten levels and the longest 
           await level(said).hover();
           await expect(tooltip).toHaveText(tipOf(said, scale));
           await expect(level(said)).toHaveAccessibleDescription(tipOf(said, scale));
+          // The tip lies over everything and leaves the menu's choices clear, so the next one reads.
+          expect(await onTop(tooltip)).toBe(true);
+          expect(await covered(tooltip)).toEqual([]);
           await picture(page, `effort-card-tip-${String(at)}-1440.png`);
           for (const name of earlier) {
             await level(name).hover();
@@ -128,11 +163,22 @@ test.describe("[A5.3.7.e2e.effort-scales] one level, ten levels and the longest 
             expect(await sideways(page), `sideways at ${String(width)} px`).toBeLessThanOrEqual(0);
             expect(await cut(effort), `cut at ${String(width)} px`).toEqual([]);
             await picture(page, `effort-card-${String(at)}-${String(width)}.png`);
+            // By mouse: the chip opens on the chosen level with no tip, the focus being the mouse's.
+            await effort.click();
+            await expect(level(largest)).toBeFocused();
+            await page.evaluate(
+              () =>
+                new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))),
+            );
+            await expect(tooltip).toHaveCount(0);
+            await page.keyboard.press("Escape");
+            await expect(levels).toHaveCount(0);
             // By keyboard: the chip opens on the chosen level, whose tip shows on focus.
             await effort.focus();
             await page.keyboard.press("Enter");
             await expect(level(largest)).toBeFocused();
             await expect(tooltip).toHaveText(tipOf(largest, scale));
+            expect(await covered(tooltip), `tip on choices at ${String(width)} px`).toEqual([]);
             expect(
               await cut(levels.locator("span[dir]")),
               `menu cut at ${String(width)} px`,

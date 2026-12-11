@@ -152,11 +152,6 @@
   color: var(--k-text);
 }
 
-.item[data-focus-visible] {
-  outline: 2px solid var(--k-focus);
-  outline-offset: -2px;
-}
-
 .item[aria-checked="true"] {
   color: var(--k-text);
   font-weight: 600;

@@ -62,6 +62,24 @@ describe("[A7.3.12.m5-11.tips] when the tooltip shows", () => {
     expect(label()).toBe("Settings");
   });
 
+  test("not for focus a press moved, as onto a menu's chosen item; again after a key", () => {
+    act(() => {
+      document.body.dispatchEvent(
+        new PointerEvent("pointerdown", { bubbles: true, pointerType: "mouse" }),
+      );
+      button.focus();
+      vi.advanceTimersByTime(0);
+    });
+    expect(label()).toBeNull();
+    act(() => {
+      button.blur();
+      button.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
+      button.focus();
+      vi.advanceTimersByTime(0);
+    });
+    expect(label()).toBe("Settings");
+  });
+
   test("not after a key on its element, which may have moved it", () => {
     act(() => {
       button.focus();

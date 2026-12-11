@@ -197,6 +197,8 @@ export interface EditDeps {
   readonly moves?: () => () => void;
   /** The person's own check-off of the task ends its hold: its row leaves, also under focus. */
   readonly left?: (task: string) => void;
+  /** An undo or a redo is on its way, until the returned function is called: a row it brings back takes the focus. */
+  readonly returns?: () => () => void;
 }
 
 /** The task a kept action is shown on, and the request ID its Try again sends. */
@@ -1364,7 +1366,11 @@ export class Edits {
     const request = asked.request ?? this.#deps.newRequest();
     this.#mine.add(request);
     const moved = this.#deps.moves?.();
-    if (moved !== undefined) this.#moving.set(request, moved);
+    const back = this.#deps.returns?.();
+    this.#moving.set(request, () => {
+      moved?.();
+      back?.();
+    });
     // Through the store, so its change in the feed reads as this tab's own.
     const sent = this.#deps.write(
       async (): Promise<HistoryResult> => {

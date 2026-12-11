@@ -94,8 +94,11 @@ export function WindowEdges({
       return to;
     },
     onEnd: (to: number | undefined) => {
-      if (to !== undefined) width.set(to);
       modal.current?.style.removeProperty(WIDTH_PROPERTY);
+      // React writes the value only when the width it draws changes, and a drag that keeps
+      // nothing leaves that width as it was.
+      if (to === undefined) separator.current?.setAttribute("aria-valuenow", String(shown));
+      else width.set(to);
     },
     onReset: width.reset,
   });

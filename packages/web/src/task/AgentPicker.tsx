@@ -200,7 +200,9 @@ export function AgentPicker({
         <Dialog aria-label={t("composer.agentMenu")} data-part="agent-menu">
           <div ref={columns} className={styles.columns} onKeyDown={across}>
             <Column heading={undefined}>
+              {/* The picker opens on the chosen agent, so the arrows go from there. */}
               <ListBox
+                autoFocus
                 aria-label={t("composer.agents")}
                 className={styles.list}
                 data-part="agent-accounts"

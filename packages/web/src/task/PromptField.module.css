@@ -16,8 +16,10 @@
   transition: border-color var(--k-quick) var(--k-quick-ease);
 }
 
-.bar:focus-within {
-  border-color: var(--k-control);
+/* The field's focus mark, drawn around the pill as the top bar's field draws its own. */
+.bar:has(> .text:focus-visible) {
+  border-color: var(--k-focus);
+  outline: 2px solid var(--k-focus);
 }
 
 .above {

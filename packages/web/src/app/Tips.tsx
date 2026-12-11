@@ -6,8 +6,9 @@
 // is: a label is never what a person sees as open, so one press closes the window or the editor. The
 // pointer may move onto a label, and it stays while the pointer is on either; a label is never what
 // the pointer presses, so a click on it reaches what is under it, and the press takes the label
-// away. Focus shows a label only where the browser shows the focus (`:focus-visible`): focus the
-// page moves back after a click shows none.
+// away. Focus shows a label only where the browser shows the focus (`:focus-visible`) and no press
+// came after the last key: focus the page moves after a click (back to a control, or onto a menu's
+// chosen item) shows none, whatever an engine's `:focus-visible` says of it.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import css from "./Tips.module.css";
 import { classes } from "./css.ts";
@@ -28,6 +29,8 @@ interface Shown {
   readonly anchor: DOMRect;
   /** Where the mouse rested, from the window's top. */
   readonly at?: number | undefined;
+  /** The menu or list the element is a choice in, whose other choices the label leaves clear. */
+  readonly list?: DOMRect | undefined;
 }
 
 const tipOf = (target: EventTarget | null): HTMLElement | undefined => {
@@ -48,6 +51,8 @@ export function Tips() {
     let visible = false;
     /** The label shows for keyboard focus, not for the mouse. */
     let focused = false;
+    /** A press came after the last key: focus now is the pointer's. */
+    let pressed = false;
     /** Where the mouse is: the label takes no pointer events, so its place tells. */
     let x = -1;
     let y = -1;
@@ -67,7 +72,13 @@ export function Tips() {
         const text = element.dataset["tip"];
         if (!element.isConnected || text === undefined || text === "") return;
         visible = true;
-        setShown({ text, anchor: element.getBoundingClientRect(), at });
+        const list = element.closest('[role="menu"], [role="listbox"]');
+        setShown({
+          text,
+          anchor: element.getBoundingClientRect(),
+          at,
+          list: list === null || list === element ? undefined : list.getBoundingClientRect(),
+        });
       }, delay);
     };
     const hide = () => {
@@ -112,7 +123,12 @@ export function Tips() {
     };
     const onFocus = (event: FocusEvent) => {
       const element = tipOf(event.target);
-      if (element !== undefined && element === event.target && element.matches(":focus-visible")) {
+      if (
+        element !== undefined &&
+        element === event.target &&
+        !pressed &&
+        element.matches(":focus-visible")
+      ) {
         show(element, 0, true);
       } else if (element === undefined || element !== current) hide();
       // Else the focus follows the mouse onto what it rests on, as in a menu: its label still comes.
@@ -122,11 +138,13 @@ export function Tips() {
     };
     // A press is an answer: the label of what was pressed goes.
     const onPress = () => {
+      pressed = true;
       hide();
     };
     // A key on the element is an answer too, and may move it (the arrows on an edge): its label
     // goes, and comes back where the element is on the next hover or focus.
     const onKey = (event: KeyboardEvent) => {
+      pressed = false;
       if (!visible) return;
       if (event.key === "Escape" || current?.contains(event.target as Node) === true) hide();
     };
@@ -163,8 +181,10 @@ export function Tips() {
   }, []);
 
   // Below its element, or above when there is no room; beside an element as tall as an edge that
-  // drags a width, toward the window's middle, where the mouse rests on it. Never past the window's
-  // edges.
+  // drags a width, toward the window's middle, where the mouse rests on it. A choice's label stands
+  // clear of its menu, so the person reads the next choice while it shows: beside the menu at the
+  // choice's height, or below or above the whole menu where neither side has room. Never past the
+  // window's edges.
   useLayoutEffect(() => {
     const element = label.current;
     if (shown === undefined || element === null) {
@@ -172,10 +192,20 @@ export function Tips() {
       return;
     }
     const { width, height } = element.getBoundingClientRect();
-    const { anchor, at } = shown;
+    const { anchor, at, list } = shown;
     let left: number;
     let top: number;
-    if (anchor.height > window.innerHeight / 2) {
+    const fits = (room: number) => room >= width + BESIDE + MARGIN;
+    if (list !== undefined && (fits(window.innerWidth - list.right) || fits(list.left))) {
+      left = fits(window.innerWidth - list.right)
+        ? list.right + BESIDE
+        : list.left - BESIDE - width;
+      top = anchor.top + anchor.height / 2 - height / 2;
+    } else if (list !== undefined) {
+      const below = list.bottom + GAP;
+      left = anchor.left + anchor.width / 2 - width / 2;
+      top = below + height > window.innerHeight - MARGIN ? list.top - GAP - height : below;
+    } else if (anchor.height > window.innerHeight / 2) {
       const toLeft = anchor.left > window.innerWidth - anchor.right;
       left = toLeft ? anchor.left - BESIDE - width : anchor.right + BESIDE;
       top = (at ?? anchor.top + anchor.height / 2) - height / 2;

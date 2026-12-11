@@ -68,12 +68,13 @@ export function WindowPath({
     </Fragment>
   ));
   if (after !== undefined) parts.push(after);
-  return parts.length === 0 ? (
-    end
-  ) : (
+  // The end keeps its place whether levels stand before it or not: a move into or out of a project
+  // keeps the button that moved it, and the focus on it.
+  const levels = parts.length > 0;
+  return (
     <>
-      <span className={chip.levels}>{parts}</span>
-      <span data-sep="" aria-hidden="true" />
+      {levels ? <span className={chip.levels}>{parts}</span> : null}
+      {levels ? <span data-sep="" aria-hidden="true" /> : null}
       {end}
     </>
   );

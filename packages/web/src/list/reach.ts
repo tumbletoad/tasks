@@ -1,6 +1,7 @@
 // The way into the list from anywhere on the page: its current row's title (the one in the tab
 // order), or its first row's when no row is current yet. A key or a link outside the list lands
 // there, so j, k and the arrows work at once.
+import { onTheWay } from "../theme/motion.ts";
 
 /** Whether `element` is in the side panel or in its row of tabs, wherever the row stands. */
 export const inPanel = (element: Element | null | undefined): boolean =>
@@ -75,6 +76,17 @@ export function focusAfter(from: HTMLElement, leaving: ReadonlySet<string> = new
     preventScroll: true,
   });
 }
+
+const returning = onTheWay();
+
+/**
+ * An undo or a redo is on its way: a row it brings back into a list takes the focus there (List.tsx),
+ * until the returned function is called.
+ */
+export const expectReturn = returning.start;
+
+/** Whether an undo or a redo is on its way. */
+export const returnExpected = returning.waiting;
 
 /**
  * The person's own check-off of `key` ended its hold: focus in its row moves on as after the

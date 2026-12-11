@@ -4,7 +4,15 @@
 // task. A subtask's title opens it in the window. A task in the Trash or finished takes no new one.
 // The live rows hold open tasks and the ones just finished; the window's read of the task names the
 // others.
-import { useContext, useId, useMemo, useState, type SyntheticEvent } from "react";
+import {
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type SyntheticEvent,
+} from "react";
 import { stepsOf, type TaskRow } from "@ttasks/client/store";
 import { classes } from "../app/css.ts";
 import { useToast } from "../app/frame.ts";
@@ -53,6 +61,14 @@ export function Steps({
   const [adding, setAdding] = useState<"asked" | "kept" | false>(() =>
     title === "" ? false : "kept",
   );
+  // Escape gives the focus back to "+ Subtask", which takes the field's place.
+  const addButton = useRef<HTMLButtonElement>(null);
+  const back = useRef(false);
+  useEffect(() => {
+    if (adding !== false || !back.current) return;
+    back.current = false;
+    addButton.current?.focus();
+  }, [adding]);
   const typing = (words: string) => {
     setTitle(words);
     keepNewTitle(space, "step", task.id, words);
@@ -166,6 +182,7 @@ export function Steps({
               if (event.key === "Escape") {
                 event.stopPropagation();
                 typing("");
+                back.current = true;
                 setAdding(false);
               }
             }}
@@ -173,6 +190,7 @@ export function Steps({
         </form>
       ) : (
         <button
+          ref={addButton}
           type="button"
           className={styles.add}
           data-part="step-add"

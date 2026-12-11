@@ -15,6 +15,7 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
+  useState,
   type ReactNode,
   type RefObject,
 } from "react";
@@ -22,6 +23,8 @@ import { Dialog, Modal, ModalOverlay } from "react-aria-components";
 import { classes } from "../app/css.ts";
 import { CrossIcon, ChevronIcon, PanelIcon, WindowIcon } from "../app/Icons.tsx";
 import { useT } from "../i18n/intl.tsx";
+import { actionOf, windowOver } from "../keys/keymap.ts";
+import { useMachine } from "../app/machine.ts";
 import { useFocusReturn } from "../library/parts.tsx";
 import { PanelFocus } from "../panel/context.ts";
 import css from "./Window.module.css";
@@ -55,6 +58,23 @@ const TEXT_FIELDS =
   "textarea, input:not([type]), input:is([type='text'], [type='search'], [type='email'], " +
   "[type='url'], [type='tel'], [type='password'], [type='number'])";
 
+/**
+ * What had the focus outside every window when one opened. A window that follows another (an add
+ * that opens what it made) opens with the focus nowhere, and gives it back here as it closes.
+ */
+let openedFrom: HTMLElement | undefined;
+
+/** The focus in a field the person writes in, after what it holds, as clicking below its text puts it. */
+function toEnd(field: HTMLElement): void {
+  field.focus();
+  const end = document.createRange();
+  end.selectNodeContents(field);
+  end.collapse(false);
+  const selection = document.getSelection();
+  selection?.removeAllRanges();
+  selection?.addRange(end);
+}
+
 /** Focus is in a field where words are being typed. */
 function typing(): boolean {
   const active = document.activeElement;
@@ -74,6 +94,7 @@ export function WindowOverlay({
   onClose,
   fit = false,
   ownWidth = false,
+  giveBack,
   children,
 }: {
   readonly label: string;
@@ -85,6 +106,11 @@ export function WindowOverlay({
   readonly fit?: boolean;
   /** Its own usual width, which the person does not drag: Settings. */
   readonly ownWidth?: boolean;
+  /**
+   * The page gives the focus back as the window closes: it is handed what had the focus outside
+   * every window when the first one opened, and the window gives back nothing itself.
+   */
+  readonly giveBack?: (opener: HTMLElement | undefined) => void;
   readonly children: ReactNode;
 }) {
   const width = useWindowWidth();
@@ -107,20 +133,54 @@ export function WindowOverlay({
       window.removeEventListener("pointerdown", press, true);
     };
   }, []);
+  const handBack = useRef(giveBack);
+  handBack.current = giveBack;
+  // Read as the window first renders: a field in it that takes the focus does so before any effect.
+  const [before] = useState(() => document.activeElement);
+  useLayoutEffect(() => {
+    if (
+      before instanceof HTMLElement &&
+      before !== document.body &&
+      !before.closest("[data-window]")
+    ) {
+      openedFrom = before;
+    }
+    const from = openedFrom;
+    return () => {
+      handBack.current?.(from);
+      requestAnimationFrame(() => {
+        if (windowOver()) return;
+        openedFrom = undefined;
+        if (handBack.current !== undefined) return;
+        // Only a focus that went nowhere: the overlay gives it back where it can.
+        const now = document.activeElement;
+        const lost = now === null || now === document.body;
+        if (lost && from?.isConnected === true) from.focus();
+      });
+    };
+  }, [before]);
   const close = useRef(onClose);
   close.current = onClose;
+  const { singleKeys } = useMachine();
   // On the window and after the page's own handlers: a key a field or a menu took is theirs.
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
-      event.preventDefault();
-      close.current();
+      if (event.defaultPrevented || event.isComposing) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        close.current();
+      } else if (actionOf(event, "window", singleKeys) === "compose") {
+        const field = modal.current?.querySelector<HTMLElement>('[data-part="composer"]');
+        if (field == null) return;
+        event.preventDefault();
+        toEnd(field);
+      }
     };
     window.addEventListener("keydown", key);
     return () => {
       window.removeEventListener("keydown", key);
     };
-  }, []);
+  }, [singleKeys]);
   return (
     <ModalOverlay
       ref={dimMotion}

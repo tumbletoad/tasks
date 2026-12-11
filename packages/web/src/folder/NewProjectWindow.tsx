@@ -22,6 +22,7 @@ import { moverOf } from "../task/WindowPath.tsx";
 import { NewFoot } from "../window/NewFoot.tsx";
 import { formClass, WindowFrame, WindowOverlay } from "../window/Window.tsx";
 import { chosenFolder } from "./chooser.ts";
+import { madeNow } from "./made.ts";
 import { refusalText } from "./FolderDialog.tsx";
 import type { FolderLook } from "./FolderField.tsx";
 import { OptionalFolder } from "./OptionalFolder.tsx";
@@ -132,6 +133,7 @@ export function NewProjectWindow({
               },
             });
           }
+          madeNow(made.id);
           void navigate({ to: "/s/$space/project/$project", params: { space, project: made.id } });
         },
         (failed: unknown) => {
