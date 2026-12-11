@@ -94,6 +94,7 @@ export function WindowOverlay({
   onClose,
   fit = false,
   ownWidth = false,
+  giveBack,
   children,
 }: {
   readonly label: string;
@@ -105,6 +106,11 @@ export function WindowOverlay({
   readonly fit?: boolean;
   /** Its own usual width, which the person does not drag: Settings. */
   readonly ownWidth?: boolean;
+  /**
+   * The page gives the focus back as the window closes: it is handed what had the focus outside
+   * every window when the first one opened, and the window gives back nothing itself.
+   */
+  readonly giveBack?: (opener: HTMLElement | undefined) => void;
   readonly children: ReactNode;
 }) {
   const width = useWindowWidth();
@@ -127,6 +133,8 @@ export function WindowOverlay({
       window.removeEventListener("pointerdown", press, true);
     };
   }, []);
+  const handBack = useRef(giveBack);
+  handBack.current = giveBack;
   // Read as the window first renders: a field in it that takes the focus does so before any effect.
   const [before] = useState(() => document.activeElement);
   useLayoutEffect(() => {
@@ -139,10 +147,12 @@ export function WindowOverlay({
     }
     const from = openedFrom;
     return () => {
-      // Only a focus that went nowhere: the overlay and the list give it back where they can.
+      handBack.current?.(from);
       requestAnimationFrame(() => {
         if (windowOver()) return;
         openedFrom = undefined;
+        if (handBack.current !== undefined) return;
+        // Only a focus that went nowhere: the overlay gives it back where it can.
         const now = document.activeElement;
         const lost = now === null || now === document.body;
         if (lost && from?.isConnected === true) from.focus();

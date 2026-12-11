@@ -347,4 +347,48 @@ test.describe("[A7.keys.focus-follows.e2e] The focus goes where the change went"
     await page.keyboard.press("ControlOrMeta+z");
     await expect.poll(() => focusedTitle(page)).toBe(gone);
   });
+
+  test("a task added from New task, its window closed, gives the focus to its row when the list shows it, and else back to New task", async ({
+    page,
+    world,
+  }) => {
+    const tag = test.info().project.name;
+    await signIn(page, world, `/s/${world.mira.id}/inbox`);
+    await showsSpace(page, world.mira.name);
+    const add = async (title: string) => {
+      await page.locator('[data-part="top-new"]').focus();
+      await page.keyboard.press("Enter");
+      const made = page.locator('[data-part="window-dialog"][data-ref="new"]');
+      await expect(made.locator('[data-part="new-title"]')).toBeFocused();
+      await page.keyboard.type(title);
+      await page.keyboard.press("Enter");
+      await expect(made).toHaveCount(0, { timeout: SLOW_MS });
+      const shown = page.locator('[data-part="window-dialog"]');
+      await expect(shown).toHaveCount(1);
+      // What takes the focus from here on: it moves once, to where it ends.
+      await page.evaluate(() => {
+        const took: string[] = [];
+        (window as { took?: string[] }).took = took;
+        document.addEventListener("focusin", (event) => {
+          if (event.target instanceof Element)
+            took.push(event.target.getAttribute("data-part") ?? "");
+        });
+      });
+      // Escape until the window closes: the first may leave a field the window put the focus in.
+      await expect(async () => {
+        await page.keyboard.press("Escape");
+        await expect(shown).toHaveCount(0, { timeout: 500 });
+      }).toPass({ timeout: SLOW_MS });
+    };
+
+    const here = `Wash the windows (${tag})`;
+    await add(here);
+    await expect.poll(() => focusedTitle(page)).toBe(here);
+    expect(await page.evaluate(() => (window as { took?: string[] }).took)).not.toContain(
+      "top-new",
+    );
+
+    await add(`Weed the beds (${tag}) #home`);
+    await expect(page.locator('[data-part="top-new"]')).toBeFocused();
+  });
 });
