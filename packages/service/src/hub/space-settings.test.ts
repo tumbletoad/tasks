@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import { NODE_IO, type FileIo } from "@ttasks/storage";
@@ -49,23 +49,33 @@ describe("[A1.5.backup.outside-home] the default backups folder is made durably 
       const home = join(root, "h-backups");
       const dir = join(home, "sp_fixture");
       const made = recording();
-      expect(readyBackupsFolder({ dir, set: false }, made.io)).toBe(dir);
+      expect(readyBackupsFolder({ root: home, dir, own: true }, made.io)).toBe(dir);
       expect(made.synced).toEqual([home, root]);
       const failing = recording(true);
-      expect(readyBackupsFolder({ dir: join(home, "sp_other"), set: false }, failing.io)).toBe(
-        undefined,
-      );
+      expect(
+        readyBackupsFolder({ root: home, dir: join(home, "sp_other"), own: true }, failing.io),
+      ).toBe(undefined);
     },
   );
 
-  test("the default folder is made; a folder a person set never is, since it may be on a drive that is away", () => {
+  test("TTasks' own folder is made; a folder a person chose never is, only the space's folder in it", () => {
     const { root, cleanup } = tempRoot("ready-set");
     cleanups.push(cleanup);
-    const dir = join(root, "h-backups", "sp_fixture");
-    expect(readyBackupsFolder({ dir, set: false })).toBe(dir);
+    const own = join(root, "h-backups");
+    const dir = join(own, "sp_fixture");
+    expect(readyBackupsFolder({ root: own, dir, own: true })).toBe(dir);
     expect(existsSync(dir)).toBe(true);
+    // On a drive that is away: nothing is made in its place.
     const away = join(root, "drive", "backups");
-    expect(readyBackupsFolder({ dir: away, set: true })).toBe(away);
+    expect(readyBackupsFolder({ root: away, dir: join(away, "sp_fixture"), own: false })).toBe(
+      undefined,
+    );
     expect(existsSync(away)).toBe(false);
+    // There: the space's folder is made in it.
+    const chosen = join(root, "chosen");
+    mkdirSync(chosen);
+    expect(readyBackupsFolder({ root: chosen, dir: join(chosen, "sp_fixture"), own: false })).toBe(
+      join(chosen, "sp_fixture"),
+    );
   });
 });

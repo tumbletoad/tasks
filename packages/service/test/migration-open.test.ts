@@ -701,22 +701,22 @@ describe("[A1.5.backup.folder-away] an upgrade whose backups folder set for the 
       mkdirSync(join(stateOf(home), SPACES_FOLDER), { recursive: true, mode: 0o700 });
       writeFileSync(
         join(stateOf(home), SPACES_FOLDER, `${id}.json`),
-        JSON.stringify({ format: 1, backup: { dir: join(drive, "backups") } }),
+        JSON.stringify({ format: 1, backups: { folder: drive } }),
         { mode: 0o600 },
       );
       const service = await start(home, space.folder);
-      expect(service.spaces()).toEqual([awayNow(id, join(drive, "backups"))]);
+      expect(service.spaces()).toEqual([awayNow(id, drive)]);
       expect(readSpaceSettings(stateOf(home), id).failedMigrations).toBeUndefined();
       expect(existsSync(drive)).toBe(false);
       expect(existsSync(join(space.folder, "backups"))).toBe(false);
       expect(digestSpace(await checkedDriver(), space.folder)).toBe(fixture);
 
       // Connected again: a plain open migrates, behind a backup in that folder.
-      mkdirSync(join(drive, "backups"), { recursive: true });
+      mkdirSync(drive);
       const user = await session(home, service, "cli-interactive");
       await call(user, "space/open", { path: space.folder });
       expect(service.spaces()).toEqual([{ entry: 0, state: "open", id }]);
-      const barriers = listBackups(join(drive, "backups")).backups.filter(
+      const barriers = listBackups(join(drive, id)).backups.filter(
         (b) => b.state === "ok" && b.sidecar?.kind === "pre-migrate",
       );
       expect(barriers).toHaveLength(1);

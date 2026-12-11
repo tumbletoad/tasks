@@ -78,6 +78,7 @@
 
 .primary,
 .secondary,
+.remove,
 .quiet {
   min-height: 36px;
   padding: 0 14px;
@@ -110,6 +111,18 @@
   background: var(--k-hover);
 }
 
+/* What removes for good, in a confirmation: seal red, beside the calm way out. */
+.remove {
+  border: 1px solid var(--k-late);
+  background: transparent;
+  color: var(--k-late);
+  font-weight: 600;
+}
+
+.remove[data-hovered] {
+  background: var(--k-late-soft);
+}
+
 /* A small way to something less usual: text that looks like what it is, its words where the
    column's begin. */
 .quiet {
@@ -129,6 +142,7 @@
 
 .primary[data-disabled],
 .secondary[data-disabled],
+.remove[data-disabled],
 .quiet[data-disabled] {
   cursor: default;
   opacity: 0.6;
@@ -136,6 +150,7 @@
 
 .primary[data-focus-visible],
 .secondary[data-focus-visible],
+.remove[data-focus-visible],
 .quiet[data-focus-visible] {
   outline: 2px solid var(--k-focus);
   outline-offset: 2px;

@@ -157,7 +157,7 @@ describe("[A1.5.restore.older-backup] an older backup restored into a new folder
     expect(existsSync(target)).toBe(false);
     // The newest is the one it stops at: an older one in its place would lose the work after it.
     await expectNotBroughtForward(
-      restoreLatest(checked, backupDir, SPACE, target, {}, { steps: FAILING_NEWEST }),
+      restoreLatest(checked, [backupDir], SPACE, target, {}, { steps: FAILING_NEWEST }),
       basename(newest.file),
     );
     expect(existsSync(target)).toBe(false);

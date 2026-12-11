@@ -107,7 +107,7 @@ async function run(job: AdminJob): Promise<AdminResult> {
     case "restore-latest": {
       const latest = await restoreLatest(
         checked,
-        job.backupDir,
+        job.backupDirs,
         job.spaceId,
         job.target,
         job.incarnation === undefined ? {} : { incarnation: job.incarnation },
@@ -116,6 +116,7 @@ async function run(job: AdminJob): Promise<AdminResult> {
         kind: "restore",
         spaceId: latest.restored.space.spaceId,
         backup: latest.backup,
+        folder: latest.folder,
         history: { ...historyView(latest.history), this_copy: latest.own },
         others: latest.others.map(historyView),
         ...missingNames(latest.restored.missing),
