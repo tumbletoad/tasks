@@ -26,7 +26,7 @@
 // The service records what create, open, close, restore and claim do in machine.toml, so it holds
 // after a restart. When it cannot, the answer's `not_remembered` line says why, on stderr.
 import { existsSync } from "node:fs";
-import { isAbsolute, resolve } from "node:path";
+import { basename, isAbsolute, resolve } from "node:path";
 import { CLI_NAME } from "@ttasks/brand";
 import { AppError, type ErrorBody } from "@ttasks/contracts";
 import { findSpace, onlySpace } from "@ttasks/service/copies";
@@ -310,9 +310,9 @@ function keptFolders(value: unknown): string | undefined {
   return `${String(kept)} of the projects' and tasks' folders came along; ${String(notHere)} ${notHere === 1 ? "is" : "are"} not on this computer.`;
 }
 
-// A space not served since the start (closed, or unavailable) has no name read yet.
+// A space whose space.json cannot be read, such as one whose folder is gone, is named by its folder.
 const nameOf = (row: SpaceRow): string =>
-  row.name ?? (row.state === "closed" ? "(not open)" : "(unnamed)");
+  row.name ?? (row.folder === undefined ? "" : basename(row.folder));
 
 const stateOf = (row: SpaceRow, isDefault: boolean): string =>
   `${row.reason === undefined ? row.state : `${row.state}: ${row.reason}`}${isDefault ? ", default" : ""}`;

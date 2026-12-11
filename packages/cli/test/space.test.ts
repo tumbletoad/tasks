@@ -605,7 +605,7 @@ describe("[A1.5.sync.way-out] a space read-only for its synced or network folder
   });
 });
 
-describe("[A2.3.10.cli.space-needs-recovery] a space that needs recovery says what to run", () => {
+describe("[A2.3.10.cli.space-needs-recovery] a space that needs recovery says what to run, under its name", () => {
   test("space list and doctor name ttasks space recover, which then opens it", async () => {
     const folder = join(world.root, "s", "journal");
     const made = await user(["space", "create", "Journal", "--path", folder, "--json"]);
@@ -621,7 +621,8 @@ describe("[A2.3.10.cli.space-needs-recovery] a space that needs recovery says wh
 
     const way = `${CLI_NAME} space recover <folder>`;
     const listed = await user(["space", "list"]);
-    expect(listed.stdout).toContain("unavailable: needs_recovery");
+    // Not open, it is named as its space.json names it.
+    expect(listed.stdout).toMatch(/^Journal\s.*unavailable: needs_recovery/mu);
     expect(listed.stdout).toContain(way);
     const doctor = parsed((await world.tasks(["doctor", "--json"])).stdout) as {
       checks: { id: string; detail: string }[];
@@ -649,7 +650,11 @@ describe("[A2.3.10.cli.space-needs-recovery] a space that needs recovery says wh
     try {
       const opened = await user(["space", "open", folder, "--json"]);
       const space = parsed(opened.stdout)["space"] as Record<string, unknown>;
-      expect(space).toMatchObject({ state: "unavailable", reason: "linked_database" });
+      expect(space).toMatchObject({
+        name: "Linked",
+        state: "unavailable",
+        reason: "linked_database",
+      });
       expect(space).not.toHaveProperty("id");
       expect(String(space["message"])).toContain(`${CLI_NAME} space restore latest <folder>`);
 

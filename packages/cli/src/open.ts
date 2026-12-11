@@ -309,7 +309,7 @@ function printChoices(io: Io, json: boolean, body: ErrorBody): number {
   const spaces = body.data?.["spaces"];
   if (!json && Array.isArray(spaces)) {
     for (const s of spaces as { id: string; name?: string; folder?: string }[]) {
-      io.stderr(`  ${[s.name ?? "(unnamed)", s.id, s.folder].filter(Boolean).join("  ")}\n`);
+      io.stderr(`  ${[s.name, s.id, s.folder].filter(Boolean).join("  ")}\n`);
     }
   }
   return code;

@@ -78,6 +78,7 @@ import {
 import { backupsFolderOf, readSpaceSettings, readyBackupsFolder } from "./space-settings.ts";
 import { OtherCopyOpen, restoredOf, type Restored } from "./restored.ts";
 import { claimable } from "./space-ways.ts";
+import { standardSpace } from "./standard-space.ts";
 import type { SpaceManager, SpaceView } from "./spaces.ts";
 import { newSpaceRefusal, type FolderCheck } from "./sync-folders.ts";
 
@@ -520,7 +521,15 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
   const describe = (view: SpaceView) => {
     const folder = manager.folderOf(view.entry);
     const leftovers = leftoversOf(folder);
-    return { ...view, folder, ...(leftovers.length === 0 ? {} : { leftovers }) };
+    // A space not served since the start has no name read yet: its space.json names it, as the
+    // page names it.
+    const name = view.name ?? standardSpace(folder, basename(folder))?.name;
+    return {
+      ...view,
+      ...(name === undefined ? {} : { name }),
+      folder,
+      ...(leftovers.length === 0 ? {} : { leftovers }),
+    };
   };
 
   /**
