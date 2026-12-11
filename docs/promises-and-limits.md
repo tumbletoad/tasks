@@ -217,8 +217,8 @@ lists only what is built; each section ends with its limits.
   Recover, which replays a crash's unfinished change into a checked copy and keeps the old folder
   beside it, or Restore for a damaged one. When the copy does not check out, nothing changes.
   Beside the fix, Forget takes it off this computer's list after asking, and touches no folder,
-  file or backup. The earlier folder of a space you moved and opened where it is now says so, and
-  offers only Forget.
+  file or backup. An entry of a space that is open from another folder now says so, and offers
+  only Forget.
 - A space that takes no change, such as a restored copy, says why before you act, keeps what you
   typed to copy, and never sends it later by itself. So does a tab whose space was closed or
   restored since it loaded.

@@ -1,13 +1,14 @@
 // @vitest-environment happy-dom
 //
-// Forget on a space that is not open, against a service the test answers: an old entry of a space
-// now open from another folder says so and offers only Forget; any other entry offers Forget beside
-// its way out. Forget asks first, saying no folder, file or backup is touched, and only then
-// forgets that entry.
+// Forget on a space that is not open, against a service the test answers: an entry of a space now
+// open from another folder says so and offers only Forget; any other entry, the one the first
+// screen leads with too, offers Forget beside its way out. Forget asks first, saying the folder, its
+// files and its backups stay, and only then forgets that entry.
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { I18n } from "../i18n/intl.tsx";
+import { NotOpenLead } from "./FirstOpening.tsx";
 import { NotOpenNotes } from "./NotOpen.tsx";
 import { AuthContext } from "./session.tsx";
 import { notOpen, type SpaceList } from "./spaces.ts";
@@ -104,7 +105,7 @@ function render(list: SpaceList) {
 }
 
 describe("[A5.3.3.web.forget] Forget on a space that is not open", () => {
-  test("an old entry of a space open from another folder says so and offers only Forget, which asks before it forgets that entry", async () => {
+  test("an entry of a space open from another folder says so and offers only Forget, which asks before it forgets that entry", async () => {
     render({
       spaces: [
         {
@@ -120,14 +121,13 @@ describe("[A5.3.3.web.forget] Forget on a space that is not open", () => {
       default: SPACE,
     });
     expect(container.querySelector('[data-part="not-open"]')?.textContent).toBe(
-      "Mira is open from ~/spaces/mira-moved now. Its earlier folder, ~/spaces/mira, is still on this computer's list of spaces.Forget",
+      "Mira is open from ~/spaces/mira-moved now. Its entry for ~/spaces/mira is still on this computer's list of spaces.Forget",
     );
     expect(buttons()).toEqual(["Forget"]);
 
     await press("Forget");
-    expect(dialog()?.textContent).toContain("Forget Mira in ~/spaces/mira?");
-    expect(dialog()?.textContent).toContain(
-      "It comes off this computer's list of spaces. No folder, file or backup is touched: Open folder lists it again.",
+    expect(dialog()?.textContent).toBe(
+      "Take Mira in ~/spaces/mira off this computer's list of spaces?The folder, its files and its backups stay as they are.CancelForget",
     );
     expect(posted).toEqual([]);
     await press("Cancel", dialog() ?? document);
@@ -145,5 +145,36 @@ describe("[A5.3.3.web.forget] Forget on a space that is not open", () => {
     render({ spaces: [], unopened: [{ id: SPACE, ...MISSING }], closed: [], default: null });
     expect(container.textContent).toContain(MISSING.message);
     expect(buttons()).toEqual(["Try again", "Forget"]);
+  });
+
+  test("the space the first screen leads with offers Forget beside its way out", async () => {
+    const [lead] = notOpen({
+      spaces: [],
+      unopened: [{ id: SPACE, ...MISSING }],
+      closed: [],
+      default: null,
+    });
+    if (lead === undefined) throw new Error("no space leads");
+    act(() => {
+      root.render(
+        <I18n>
+          <AuthContext.Provider value={{ token: "t", build: "b", signedOut: () => undefined }}>
+            <NotOpenLead
+              space={lead}
+              titleId="title"
+              onOpened={() => undefined}
+              onChanged={() => {
+                changed += 1;
+              }}
+            />
+          </AuthContext.Provider>
+        </I18n>,
+      );
+    });
+    expect(buttons()).toEqual(["Try again", "Forget"]);
+    await press("Forget");
+    await press("Forget", dialog() ?? document);
+    expect(posted).toEqual([{ action: "forget", body: { space: SPACE, folder: "~/spaces/mira" } }]);
+    expect(changed).toBe(1);
   });
 });

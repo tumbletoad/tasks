@@ -11,17 +11,11 @@ import { useFailure } from "./failure.ts";
 import { withFolders } from "./folders.tsx";
 import { useMachineApi } from "./session.tsx";
 import setup from "./Setup.module.css";
+import type { ShownEntry } from "./spaces.ts";
 import css from "./WayOut.module.css";
 
 const styles = classes(css, ["asked", "error", "title"]);
 const sheet = classes(setup, ["dialog", "modal", "overlay", "lead", "primary", "secondary"]);
-
-/** The entry Forget is for: its space, and its folder as the list shows it. */
-export interface ForgetEntry {
-  readonly space: string;
-  readonly folder: string;
-  readonly name: string | undefined;
-}
 
 /**
  * The button. It asks in a dialog of its own, or, where it stands in a popover that a dialog
@@ -32,10 +26,10 @@ export function Forget({
   onForgotten,
   onAsk,
 }: {
-  readonly entry: ForgetEntry;
+  readonly entry: ShownEntry;
   /** The entry left the list, or is no longer one Forget is for: the place reads it again. */
   readonly onForgotten: () => void;
-  readonly onAsk?: ((entry: ForgetEntry) => void) | undefined;
+  readonly onAsk?: (() => void) | undefined;
 }) {
   const t = useT();
   const [asking, setAsking] = useState(false);
@@ -50,7 +44,7 @@ export function Forget({
         })}
         onPress={() => {
           if (onAsk === undefined) setAsking(true);
-          else onAsk(entry);
+          else onAsk();
         }}
       >
         {t("forget.action")}
@@ -74,7 +68,7 @@ export function ForgetDialog({
   onForgotten,
   onClose,
 }: {
-  readonly entry: ForgetEntry;
+  readonly entry: ShownEntry;
   readonly onForgotten: () => void;
   /** Closed: forgotten, or not. */
   readonly onClose: () => void;

@@ -14,6 +14,7 @@ import {
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { post } from "./http-client.ts";
+import { parseMachineConfig } from "../src/config/machine-toml.ts";
 import { configOf } from "./harness.ts";
 import { httpWorld, signIn, type HttpWorld } from "./http-world.ts";
 
@@ -263,8 +264,13 @@ describe("[A7.3.12.page.forget] The page's Forget is space forget of an entry th
           expect((await page("/api/v1/space/forget", asked)).error?.code).toBe("space_unavailable");
         }
 
-        const toml = () => readFileSync(join(configOf(w.home), "machine.toml"), "utf8");
-        expect(toml()).toContain(`${join(w.root, "s", "mira")}"`);
+        const recorded = () =>
+          parseMachineConfig(
+            readFileSync(join(configOf(w.home), "machine.toml"), "utf8"),
+            process.platform,
+          ).config.spaces.map((s) => s.path);
+        const before = join(w.root, "s", "mira");
+        expect(recorded()).toEqual([before, moved]);
         const forgot = await page("/api/v1/space/forget", {
           space: opened.id,
           folder: old?.folder,
@@ -274,7 +280,7 @@ describe("[A7.3.12.page.forget] The page's Forget is space forget of an entry th
           spaces: [{ id: opened.id, state: "open", folder: open?.folder }],
           unopened: [],
         });
-        expect(toml()).not.toContain(`${join(w.root, "s", "mira")}"`);
+        expect(recorded()).toEqual([moved]);
         expect(existsSync(join(moved, "space.json"))).toBe(true);
 
         await w.restart();

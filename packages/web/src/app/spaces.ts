@@ -42,6 +42,13 @@ interface ClosedItem {
   readonly shipped?: true;
 }
 
+/** An entry of a space as a list shows it: its space, and its folder as the list shows it. */
+export interface ShownEntry {
+  readonly space: string;
+  readonly folder: string;
+  readonly name: string | undefined;
+}
+
 /** A space that never opened: it has no name yet, and its ID only as its entry names it. */
 export interface UnopenedSpace {
   readonly id?: string;
