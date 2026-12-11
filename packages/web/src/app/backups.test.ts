@@ -2,7 +2,7 @@
 // confirmation claims only what the list shows.
 import { describe, expect, test } from "vitest";
 import type { BackupRow, BackupsRead, BackupsView } from "@ttasks/contracts/backups";
-import { deletionOf, groupsOf, leftBehind, sizeText } from "./backups.ts";
+import { deletionOf, groupsOf, leftBehind, sizeText, unreadOf } from "./backups.ts";
 
 const row = (id: string, created_at: string, state: BackupRow["state"] = "ok"): BackupRow => ({
   id,
@@ -97,6 +97,31 @@ describe("[A1.5.backup.page-model] the page's list and what a delete claims", ()
     expect(deletionOf(groups, new Set(["w1"]), left).size).toBe(1500);
     // A removed space's backups claim nothing about the spaces here.
     expect(deletionOf(groups, new Set(["o1"]), undefined)).toMatchObject({ newest: [], all: [] });
+  });
+
+  test("a folder a space left that holds only attached files still lists, with Delete all", () => {
+    const reads = new Map(READS).set("own", {
+      key: "own",
+      state: "read",
+      spaces: [{ space: "sp_work", backups: [], files_size: 500 }],
+    });
+    const [work] = groupsOf(VIEW, reads);
+    const left = work?.folders.find((f) => f.key === "own");
+    expect(left).toMatchObject({ current: false, backups: [], filesSize: 500 });
+    expect(left !== undefined && leftBehind(left)).toBe(true);
+  });
+
+  test("a folder of the space that has not given its backups is named, and counts for nothing", () => {
+    const reads = new Map(READS);
+    reads.delete("own");
+    const groups = groupsOf(VIEW, reads);
+    const unread = unreadOf(VIEW, reads);
+    const all = deletionOf(groups, new Set(["w2", "w3"]), undefined, unread);
+    expect(all.all.map((g) => g.id)).toEqual(["sp_work"]);
+    expect(all.uncounted.map((f) => [f.key, f.state])).toEqual([
+      ["own", "reading"],
+      ["other", "reading"],
+    ]);
   });
 
   test("sizes read in the unit that fits", () => {

@@ -807,9 +807,15 @@ export class Api {
     });
   }
 
-  /** Deletes backups by the IDs the list gave; `files`: all of a space's in a folder it left. */
-  async backupsDelete(backups: readonly string[], files = false): Promise<BackupsDeleted> {
-    return this.#result("/api/v1/machine/backups_delete", { backups, ...(files ? { files } : {}) });
+  /**
+   * Deletes backups by the IDs the list gave; with `files` (`<folder key>/<space ID>`), all of a
+   * space's in a folder it left, and their attached files.
+   */
+  async backupsDelete(backups: readonly string[], files?: string): Promise<BackupsDeleted> {
+    return this.#result("/api/v1/machine/backups_delete", {
+      backups,
+      ...(files === undefined ? {} : { files }),
+    });
   }
 
   /** Shows a backups folder in this computer's file manager. */

@@ -45,6 +45,10 @@ const folderOf = (
   };
 };
 
+/** A folder holds something of a space: backups, or attached files that only Delete all takes. */
+const holds = (folder: GroupFolder): boolean =>
+  folder.backups.length > 0 || folder.filesSize > 0;
+
 /** The newest backup's time in a group, for ordering removed spaces. */
 const newestOf = (group: Group): string =>
   group.folders
@@ -53,8 +57,8 @@ const newestOf = (group: Group): string =>
 
 /**
  * The spaces' backups: each space on this computer with its folder now first (also while it is read,
- * empty or not there) and every other folder that holds some of its backups; then the removed
- * spaces whose backups a folder holds, newest first.
+ * empty or not there) and every other folder that holds some of its backups or attached files; then
+ * the removed spaces whose backups or attached files a folder holds, newest first.
  */
 export function groupsOf(view: BackupsView, reads: ReadonlyMap<string, BackupsRead>): Group[] {
   const listed = view.spaces.map((space): Group => {
@@ -62,7 +66,7 @@ export function groupsOf(view: BackupsView, reads: ReadonlyMap<string, BackupsRe
     const folders = view.folders.flatMap((f) => {
       const current = f.path === currentPath;
       const folder = folderOf(f.key, f.path, current, reads.get(f.key), space.id);
-      return current || folder.backups.length > 0 ? [folder] : [];
+      return current || holds(folder) ? [folder] : [];
     });
     return {
       id: space.id,
@@ -77,7 +81,7 @@ export function groupsOf(view: BackupsView, reads: ReadonlyMap<string, BackupsRe
   for (const read of reads.values()) {
     if (read.state !== "read") continue;
     for (const s of read.spaces)
-      if (!known.has(s.space) && s.backups.length > 0) others.add(s.space);
+      if (!known.has(s.space) && (s.backups.length > 0 || s.files_size > 0)) others.add(s.space);
   }
   const removed = [...others]
     .map((id): Group => ({
@@ -87,7 +91,7 @@ export function groupsOf(view: BackupsView, reads: ReadonlyMap<string, BackupsRe
       checked: undefined,
       folders: view.folders.flatMap((f) => {
         const folder = folderOf(f.key, f.path, false, reads.get(f.key), id);
-        return folder.backups.length > 0 ? [folder] : [];
+        return holds(folder) ? [folder] : [];
       }),
     }))
     .sort((a, b) => newestOf(b).localeCompare(newestOf(a)));
@@ -96,10 +100,10 @@ export function groupsOf(view: BackupsView, reads: ReadonlyMap<string, BackupsRe
 
 /**
  * Whether a folder's backups can all go with their attached files: a removed space's, or one a
- * space's backups no longer go to.
+ * space's backups no longer go to. Attached files with no backup left go the same way.
  */
 export const leftBehind = (folder: GroupFolder): boolean =>
-  !folder.current && folder.state === "read" && folder.backups.length > 0;
+  !folder.current && folder.state === "read" && holds(folder);
 
 /** What deleting a choice of backups takes, for its confirmation. */
 export interface Deletion {
@@ -114,12 +118,32 @@ export interface Deletion {
   readonly all: readonly Group[];
   /** A space's newest backup known to restore is in the choice. */
   readonly unchecked: boolean;
+  /**
+   * The folders that have not given their backups (still read, away or unreadable), where the
+   * choice takes a space's backups: `newest` and `all` count without them.
+   */
+  readonly uncounted: readonly Unread[];
 }
+
+/** A backups folder that has not given its backups. */
+export interface Unread {
+  readonly key: string;
+  readonly path: string;
+  readonly state: "reading" | "away" | "unreadable";
+}
+
+/** The folders of the list that have not given their backups. */
+export const unreadOf = (view: BackupsView, reads: ReadonlyMap<string, BackupsRead>): Unread[] =>
+  view.folders.flatMap((f) => {
+    const state = reads.get(f.key)?.state ?? "reading";
+    return state === "read" ? [] : [{ key: f.key, path: f.path, state }];
+  });
 
 export function deletionOf(
   groups: readonly Group[],
   chosen: ReadonlySet<string>,
   files: GroupFolder | undefined,
+  unread: readonly Unread[] = [],
 ): Deletion {
   const spaces: { group: Group; made: string[] }[] = [];
   const newest: Group[] = [];
@@ -127,6 +151,7 @@ export function deletionOf(
   let count = 0;
   let size = files?.filesSize ?? 0;
   let unchecked = false;
+  let claims = false;
   for (const group of groups) {
     const rows = group.folders.flatMap((f) => f.backups);
     const picked = rows.filter((b) => chosen.has(b.id));
@@ -135,6 +160,7 @@ export function deletionOf(
     size += picked.reduce((sum, b) => sum + b.size, 0);
     spaces.push({ group, made: picked.map((b) => b.created_at).sort() });
     if (!group.listed) continue;
+    claims = true;
     const complete = rows.filter((b) => b.state === "ok");
     const top = complete.reduce<BackupRow | undefined>(
       (best, b) => (best === undefined || b.created_at > best.created_at ? b : best),
@@ -146,7 +172,7 @@ export function deletionOf(
       unchecked = true;
     }
   }
-  return { count, size, spaces, newest, all, unchecked };
+  return { count, size, spaces, newest, all, unchecked, uncounted: claims ? unread : [] };
 }
 
 /** A size in the unit that fits it: 950 B, 9.5 kB, 312 kB, 3.1 MB. */

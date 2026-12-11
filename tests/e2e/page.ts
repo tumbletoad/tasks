@@ -561,9 +561,9 @@ export async function controlsAt(page: Page, area: { x: number; width: number })
 /**
  * How a window's `content` stands to its heading, in px from the start of the heading's words: where
  * its first line starts, and every line set in a few px from that edge. A line starts at its first
- * ink: a text, or an element drawn with a border, a ground or a picture of its own (taken whole,
- * its insides apart). A line under a switch's or a radio's words is not set in, and a hovered
- * control's ground reaches out past the edge. Left to right only.
+ * ink: a text, or an element drawn with a border, an outline in its edge (a pill's), a ground or a
+ * picture of its own (taken whole, its insides apart). A line under a switch's or a radio's words
+ * is not set in, and a hovered control's ground reaches out past the edge. Left to right only.
  */
 export async function insetFromHeading(
   content: Locator,
@@ -580,6 +580,7 @@ export async function insetFromHeading(
       return (
         (parseFloat(style.borderInlineStartWidth) > 0 && style.borderInlineStartStyle !== "none") ||
         !clear(style.backgroundColor) ||
+        style.boxShadow.includes("inset") ||
         ["svg", "img", "canvas", "input", "select", "textarea"].includes(
           element.tagName.toLowerCase(),
         )

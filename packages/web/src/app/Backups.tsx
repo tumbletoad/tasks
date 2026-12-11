@@ -1,8 +1,9 @@
 // Settings > Backups: the backups folder, a space's own folder, every backup TTasks finds and
-// deleting them. The folders come from the settings alone and show at once; each folder's backups
-// show as that folder answers, and one that has not answered yet says so while the page stays in
-// use. A change of folder is proved by a backup into it before it is kept, and says where the
-// earlier backups stay. A delete says exactly what goes and that it does not come back.
+// deleting them. The folders come from the settings alone and show at once, each as a folder's
+// pill; each folder's backups show as that folder answers, and one that has not answered yet says
+// so while the page stays in use. A change of folder is proved by a backup into it before it is
+// kept, and says where the earlier backups stay. A delete says exactly what goes and that it does
+// not come back.
 import type {
   BackupRow,
   BackupsChanged,
@@ -24,16 +25,21 @@ import {
 import { Refused } from "../api.ts";
 import { FolderDialog } from "../folder/FolderDialog.tsx";
 import { useList, useT, type Translate } from "../i18n/intl.tsx";
+import { FolderIcon } from "../row/icons.tsx";
 import { useClock } from "../row/useClock.ts";
+import { FolderPill, useFolderMenu } from "../task/FolderChip.tsx";
+import taskCss from "../task/Task.module.css";
 import { dimMotion } from "../theme/motion.ts";
 import { classes } from "./css.ts";
 import { useToast } from "./frame.ts";
+import { CheckIcon, ViewIcon } from "./Icons.tsx";
 import { useMachine } from "./machine.ts";
 import {
   deletionOf,
   groupsOf,
   leftBehind,
   sizeText,
+  unreadOf,
   type Deletion,
   type Group,
   type GroupFolder,
@@ -43,12 +49,14 @@ import settingsCss from "./Settings.module.css";
 import setupCss from "./Setup.module.css";
 
 const styles = classes(css, [
+  "lead",
   "bar",
   "box",
   "check",
   "folder",
   "group",
   "groups",
+  "head",
   "heading",
   "kind",
   "list",
@@ -59,8 +67,8 @@ const styles = classes(css, [
   "size",
   "state",
   "checked",
+  "sub",
   "total",
-  "actions",
 ]);
 const settings = classes(settingsCss, [
   "section",
@@ -69,7 +77,7 @@ const settings = classes(settingsCss, [
   "description",
   "status",
   "button",
-  "folder",
+  "pill",
 ]);
 const sheet = classes(setupCss, [
   "overlay",
@@ -80,7 +88,9 @@ const sheet = classes(setupCss, [
   "note",
   "actions",
   "secondary",
+  "remove",
 ]);
+const row = classes(taskCss, ["act"]);
 
 /** The service's sentence for a refusal, as the folder window says it. */
 const said = (error: unknown): Error & { code: string } =>
@@ -98,7 +108,15 @@ const KINDS = {
 /** What a person chose to delete: backups by their IDs, and the folder whose attached files go. */
 interface Asked {
   readonly ids: ReadonlySet<string>;
-  readonly files?: GroupFolder;
+  readonly files?: { readonly folder: GroupFolder; readonly space: string };
+}
+
+/** How a folder that has not given its backups says so; none once it has. */
+function stateWords(t: Translate, folder: GroupFolder): string | undefined {
+  if (folder.state === "reading") return t("backups.looking");
+  if (folder.state === "away") return t("backups.away");
+  if (folder.state === "unreadable") return t("backups.unreadable");
+  return folder.backups.length === 0 ? t("backups.none") : undefined;
 }
 
 export function Backups() {
@@ -178,16 +196,24 @@ export function Backups() {
       throw said(error);
     }
   };
+  /** The way back from a folder of the person's choosing, from a pill's menu. */
+  const clear = (space?: BackupsSpace) => {
+    change(null, space).catch((error: unknown) => {
+      say(error instanceof Error && error.message !== "" ? error.message : t("folder.notCleared"));
+    });
+  };
 
   const remove = (what: Asked) => {
     const ids = [...what.ids];
-    api.backupsDelete(ids, what.files !== undefined).then(
+    const files = what.files;
+    api.backupsDelete(ids, files === undefined ? undefined : `${files.folder.key}/${files.space}`).then(
       (done) => {
         setChosen(new Set());
         say(
           [
             t("backups.deleted", { count: done.removed, size: sizeText(done.freed) }),
             done.kept.length === 0 ? "" : t("backups.kept", { count: done.kept.length }),
+            files === undefined || done.files === true ? "" : t("backups.filesStayed"),
           ]
             .filter((s) => s !== "")
             .join(" "),
@@ -210,7 +236,6 @@ export function Backups() {
     });
   };
   const choice = deletionOf(groups, chosen, undefined);
-  const defaultKey = view.folders.find((f) => f.path === (view.chosen ?? view.own))?.key;
   const show = (key: string) => {
     api.backupsShow(key).catch((error: unknown) => {
       say(
@@ -218,85 +243,96 @@ export function Backups() {
       );
     });
   };
-  const nothing = groups.every((g) => g.folders.every((f) => f.backups.length === 0));
-  const reading = groups.some((g) => g.folders.some((f) => f.state === "reading"));
+  const defaultPath = view.chosen ?? view.own;
 
   return (
     <section className={settings.section} data-part="backups">
-      <p className={settings.description}>{t("backups.lead")}</p>
+      <p className={`${settings.description} ${styles.lead}`}>{t("backups.lead")}</p>
       <div className={settings.setting} data-setting="folder">
         <span className={settings.label}>{t("backups.folder")}</span>
-        <p className={settings.folder} data-machine="" dir="ltr">
-          {view.chosen ?? view.own}
-        </p>
-        <div className={styles.actions}>
-          <Button
-            className={settings.button}
-            onPress={() => {
+        <div className={settings.pill}>
+          <BackupsPill
+            label={t("backups.folder")}
+            path={defaultPath}
+            folder={view.folders.find((f) => f.path === defaultPath)?.key}
+            state={reads.get(view.folders.find((f) => f.path === defaultPath)?.key ?? "")?.state}
+            onChoose={() => {
               setChoosing({});
             }}
-          >
-            {t("backups.change")}
-          </Button>
-          {defaultKey === undefined ? null : (
-            <Button
-              className={settings.button}
-              onPress={() => {
-                show(defaultKey);
-              }}
-            >
-              {t("folder.open")}
-            </Button>
+            onShow={show}
+            {...(view.chosen === undefined
+              ? {}
+              : {
+                  onClear: () => {
+                    clear();
+                  },
+                  clearText: t("backups.useOwn"),
+                })}
+          />
+        </div>
+        {changed === undefined ? null : (
+          <p className={settings.status} role="status" data-machine="">
+            {changed}
+          </p>
+        )}
+      </div>
+      <div className={settings.setting} data-setting="found">
+        {/* Always there, so the list stays where it is when the first backup is ticked. */}
+        <div className={styles.bar} data-part="chosen">
+          {chosen.size === 0 ? (
+            <span className={settings.label}>{t("backups.found")}</span>
+          ) : (
+            <>
+              <span>{t("backups.chosen", { count: choice.count, size: sizeText(choice.size) })}</span>
+              <Button
+                className={settings.button}
+                onPress={() => {
+                  setAsked({ ids: chosen });
+                }}
+              >
+                {t("backups.delete")}
+              </Button>
+              <Button
+                className={settings.button}
+                onPress={() => {
+                  setChosen(new Set());
+                }}
+              >
+                {t("backups.clear")}
+              </Button>
+            </>
           )}
         </div>
-      </div>
-      {changed === undefined ? null : (
-        <p className={settings.status} role="status" data-machine="">
-          {changed}
-        </p>
-      )}
-      <div className={settings.setting} data-setting="found">
-        <span className={settings.label}>{t("backups.found")}</span>
-        {chosen.size === 0 ? null : (
-          <div className={styles.bar} data-part="chosen">
-            <span>{t("backups.chosen", { count: choice.count, size: sizeText(choice.size) })}</span>
-            <Button
-              className={settings.button}
-              onPress={() => {
-                setAsked({ ids: chosen });
-              }}
-            >
-              {t("backups.delete")}
-            </Button>
-            <Button
-              className={settings.button}
-              onPress={() => {
-                setChosen(new Set());
-              }}
-            >
-              {t("backups.clear")}
-            </Button>
-          </div>
-        )}
-        {nothing && !reading ? (
+        {groups.length === 0 ? (
           <p className={settings.description}>{t("backups.empty")}</p>
         ) : (
-          <div className={styles.groups}>
-            {groups.map((group) => (
-              <SpaceBackups
-                key={group.id}
-                group={group}
-                space={view.spaces.find((v) => v.id === group.id)}
-                onChange={(space) => {
-                  setChoosing({ space });
-                }}
-                chosen={chosen}
-                onToggle={toggle}
-                onDeleteAll={(folder) => {
-                  setAsked({ ids: new Set(folder.backups.map((b) => b.id)), files: folder });
-                }}
-              />
-            ))}
+          <div className={styles.groups} data-choosing={chosen.size > 0 || undefined}>
+            {groups.map((group) => {
+              const space = view.spaces.find((v) => v.id === group.id);
+              return (
+                <SpaceBackups
+                  key={group.id}
+                  group={group}
+                  space={space}
+                  defaultPath={defaultPath}
+                  onChoose={() => {
+                    if (space !== undefined) setChoosing({ space });
+                  }}
+                  onShow={show}
+                  onClear={() => {
+                    clear(space);
+                  }}
+                  chosen={chosen}
+                  onToggle={toggle}
+                  onDeleteAll={(folder) => {
+                    setAsked({
+                      ids: new Set(folder.backups.map((b) => b.id)),
+                      files: { folder, space: group.id },
+                    });
+                  }}
+                />
+              );
+            })}
           </div>
         )}
       </div>
@@ -317,16 +353,14 @@ export function Backups() {
             ? {}
             : {
                 onClear: () => change(null, choosing.space),
-                clearLabel: t(
-                  choosing.space === undefined ? "backups.useOwn" : "backups.useDefault",
-                ),
+                clearText: t(choosing.space === undefined ? "backups.useOwn" : "backups.useDefault"),
               })}
         />
       )}
       {asked === undefined ? null : (
         <DeleteDialog
-          deletion={deletionOf(groups, asked.ids, asked.files)}
-          files={asked.files}
+          deletion={deletionOf(groups, asked.ids, asked.files?.folder, unreadOf(view, reads))}
+          files={asked.files?.folder}
           onClose={(confirmed) => {
             setAsked(undefined);
             if (confirmed) remove(asked);
@@ -337,11 +371,71 @@ export function Backups() {
   );
 }
 
-/** A space's backups: its name, then each folder's backups, newest first. */
+/**
+ * A backups folder's pill, as a task's folder is shown: a press opens the folder window, a right
+ * click offers Copy path, Open folder and the way back. Quiet, reading "Backups folder", for a
+ * space that follows the backups folder.
+ */
+function BackupsPill({
+  label,
+  path,
+  follows = false,
+  folder,
+  state,
+  onChoose,
+  onShow,
+  onClear,
+  clearText,
+}: {
+  readonly label: string;
+  readonly path: string;
+  readonly follows?: boolean;
+  /** The folder's key in the list, which Open folder names. */
+  readonly folder: string | undefined;
+  readonly state: string | undefined;
+  readonly onChoose: (() => void) | undefined;
+  readonly onShow: (key: string) => void;
+  readonly onClear?: () => void;
+  readonly clearText?: string;
+}) {
+  const t = useT();
+  const away = state === "away" || state === "unreadable";
+  const menu = useFolderMenu({
+    path,
+    onShow:
+      folder === undefined || away
+        ? undefined
+        : () => {
+            onShow(folder);
+          },
+    onClear,
+    ...(clearText === undefined ? {} : { clearText }),
+  });
+  return (
+    <FolderPill
+      label={label}
+      state={away ? "missing" : "here"}
+      icon={<FolderIcon />}
+      {...(follows
+        ? { words: t("backups.folder"), tip: t("backups.followsTip", { folder: path }) }
+        : { path, muted: away })}
+      onChoose={onChoose}
+      menu={menu}
+    />
+  );
+}
+
+/**
+ * A space's backups: its name, the room they take and its folder's pill on one line, then the
+ * backups in that folder, newest first; then each other folder that holds some, under its path.
+ */
 function SpaceBackups({
   group,
   space,
-  onChange,
+  defaultPath,
+  onChoose,
+  onShow,
+  onClear,
   chosen,
   onToggle,
   onDeleteAll,
@@ -349,7 +443,10 @@ function SpaceBackups({
   readonly group: Group;
   /** The space on this computer, whose folder changes here; none for a removed space. */
   readonly space: BackupsSpace | undefined;
-  readonly onChange: (space: BackupsSpace) => void;
+  readonly defaultPath: string;
+  readonly onChoose: () => void;
+  readonly onShow: (key: string) => void;
+  readonly onClear: () => void;
   readonly chosen: ReadonlySet<string>;
   readonly onToggle: (id: string, on: boolean) => void;
   readonly onDeleteAll: (folder: GroupFolder) => void;
@@ -365,114 +462,94 @@ function SpaceBackups({
       : group.listed
         ? group.name
         : t("backups.removed", { name: group.name });
+  const current = space === undefined ? undefined : group.folders.find((f) => f.current);
+  const words = current === undefined ? undefined : stateWords(t, current);
   return (
     <section className={styles.group} data-part="space-backups" aria-label={name}>
-      <h3 className={styles.heading}>
-        {name}
-        {total === 0 ? null : <span className={styles.total}>{sizeText(total)}</span>}
-      </h3>
+      <div className={styles.head}>
+        <h3 className={styles.heading}>
+          {name}
+          {total === 0 ? null : <span className={styles.total}>{sizeText(total)}</span>}
+        </h3>
+        {space === undefined ? null : (
+          <div className={settings.pill}>
+            <BackupsPill
+              label={t("backups.folderOf", { name })}
+              path={space.folder ?? defaultPath}
+              follows={space.folder === undefined}
+              folder={current?.key}
+              state={current?.state}
+              onChoose={onChoose}
+              onShow={onShow}
+              {...(space.folder === undefined
+                ? {}
+                : { onClear, clearText: t("backups.useDefault") })}
+            />
+          </div>
+        )}
+      </div>
+      {words === undefined ? null : <p className={styles.quiet}>{words}</p>}
       {group.folders.map((folder) => (
-        <FolderBackups
-          key={folder.key}
-          folder={folder}
-          checked={group.checked}
-          where={
-            !folder.current
-              ? folder.path
-              : space?.folder === undefined
-                ? t("backups.followsDefault")
-                : folder.path
-          }
-          onChange={
-            folder.current && space !== undefined
-              ? () => {
-                  onChange(space);
-                }
-              : undefined
-          }
-          changeLabel={t("backups.changeOf", { name })}
-          chosen={chosen}
-          onToggle={onToggle}
-          onDeleteAll={
-            leftBehind(folder)
-              ? () => {
-                  onDeleteAll(folder);
-                }
-              : undefined
-          }
-        />
+        <div key={folder.key} className={styles.folder} data-state={folder.state}>
+          {folder === current ? null : (
+            <FolderHead
+              folder={folder}
+              onDeleteAll={
+                leftBehind(folder)
+                  ? () => {
+                      onDeleteAll(folder);
+                    }
+                  : undefined
+              }
+            />
+          )}
+          {folder.backups.length === 0 ? null : (
+            <ul className={styles.list}>
+              {folder.backups.map((b) => (
+                <BackupLine
+                  key={b.id}
+                  backup={b}
+                  checked={b.created_at === group.checked}
+                  chosen={chosen.has(b.id)}
+                  onToggle={(on) => {
+                    onToggle(b.id, on);
+                  }}
+                />
+              ))}
+            </ul>
+          )}
+        </div>
       ))}
     </section>
   );
 }
 
-function FolderBackups({
+/** Another folder of a space's backups: its path, what is known of it, and Delete all at its end. */
+function FolderHead({
   folder,
-  checked,
-  where,
-  onChange,
-  changeLabel,
-  chosen,
-  onToggle,
   onDeleteAll,
 }: {
   readonly folder: GroupFolder;
-  readonly checked: string | undefined;
-  /** The folder's path, or the words for the backups folder a space follows. */
-  readonly where: string;
-  readonly onChange: (() => void) | undefined;
-  readonly changeLabel: string;
-  readonly chosen: ReadonlySet<string>;
-  readonly onToggle: (id: string, on: boolean) => void;
   readonly onDeleteAll: (() => void) | undefined;
 }) {
   const t = useT();
-  const words =
-    folder.state === "reading"
-      ? t("backups.looking")
-      : folder.state === "away"
-        ? t("backups.away")
-        : folder.state === "unreadable"
-          ? t("backups.unreadable")
-          : folder.backups.length === 0
-            ? t("backups.none")
-            : undefined;
+  const words = stateWords(t, folder);
   return (
-    <div className={styles.folder} data-state={folder.state}>
-      <div className={styles.path}>
-        {where === folder.path ? (
-          <span data-machine="" dir="ltr">
-            {where}
-          </span>
-        ) : (
-          <span>{where}</span>
-        )}
-        {words === undefined ? null : <span className={styles.quiet}>{words}</span>}
-        {onChange === undefined ? null : (
-          <Button className={settings.button} aria-label={changeLabel} onPress={onChange}>
-            {t("backups.change")}
-          </Button>
-        )}
-        {onDeleteAll === undefined ? null : (
-          <Button className={settings.button} data-part="delete-all" onPress={onDeleteAll}>
-            {t("backups.deleteAll")}
-          </Button>
-        )}
-      </div>
-      {folder.backups.length === 0 ? null : (
-        <ul className={styles.list}>
-          {folder.backups.map((b) => (
-            <BackupLine
-              key={b.id}
-              backup={b}
-              checked={b.created_at === checked}
-              chosen={chosen.has(b.id)}
-              onToggle={(on) => {
-                onToggle(b.id, on);
-              }}
-            />
-          ))}
-        </ul>
+    <div className={styles.sub}>
+      <span className={styles.path} data-machine="" dir="ltr">
+        {folder.path}
+      </span>
+      {words === undefined ? null : <span className={styles.quiet}>{words}</span>}
+      {onDeleteAll === undefined ? null : (
+        <Button
+          className={row.act}
+          data-part="delete-all"
+          aria-label={t("backups.deleteAllIn", { folder: folder.path })}
+          data-tip={t("backups.deleteAll")}
+          onPress={onDeleteAll}
+        >
+          <ViewIcon view="trash" />
+        </Button>
       )}
     </div>
   );
@@ -481,6 +558,7 @@ function FolderBackups({
 /**
  * A backup: when it was made, its kind and size. "Incomplete" where its files are not whole; only
  * the one upkeep's trial restore last checked says so: a whole backup is not yet one that restores.
+ * Its box shows under the pointer and the focus, and on every line once one is ticked.
  */
 function BackupLine({
   backup,
@@ -505,15 +583,19 @@ function BackupLine({
         aria-label={t("backups.choose", { made, kind })}
       >
         <CheckboxButton className={styles.check}>
-          <span className={styles.box} aria-hidden="true" />
+          <span className={styles.box} aria-hidden="true">
+            {chosen ? <CheckIcon /> : null}
+          </span>
           <span className={styles.made}>{made}</span>
-          <span className={styles.kind}>{kind}</span>
+          <span className={styles.kind}>
+            {kind}
+            {backup.state !== "ok" ? (
+              <span className={styles.state}>{t("backups.incomplete")}</span>
+            ) : checked ? (
+              <span className={styles.checked}>{t("backups.checked")}</span>
+            ) : null}
+          </span>
           <span className={styles.size}>{sizeText(backup.size)}</span>
-          {backup.state !== "ok" ? (
-            <span className={styles.state}>{t("backups.incomplete")}</span>
-          ) : checked ? (
-            <span className={styles.checked}>{t("backups.checked")}</span>
-          ) : null}
         </CheckboxButton>
       </CheckboxField>
     </li>
@@ -565,7 +647,10 @@ function DeleteDialog({
           </p>
           {files === undefined ? null : (
             <p className={sheet.note} data-machine="">
-              {t("backups.confirmFiles", { folder: files.path, size: sizeText(files.filesSize) })}
+              {t(deletion.count === 0 ? "backups.confirmFilesOnly" : "backups.confirmFiles", {
+                folder: files.path,
+                size: sizeText(files.filesSize),
+              })}
             </p>
           )}
           {deletion.all.length > 0 ? (
@@ -586,12 +671,17 @@ function DeleteDialog({
           {deletion.unchecked ? (
             <p className={sheet.note}>{t("backups.confirmUnchecked")}</p>
           ) : null}
+          {deletion.uncounted.map((folder) => (
+            <p key={folder.key} className={sheet.note} data-machine="">
+              {t("backups.uncounted", { folder: folder.path, state: folder.state })}
+            </p>
+          ))}
           <div className={sheet.actions}>
             <Button className={sheet.secondary} slot="close">
               {t("backups.cancel", { count: deletion.count })}
             </Button>
             <Button
-              className={sheet.secondary}
+              className={sheet.remove}
               data-part="confirm-delete"
               onPress={() => {
                 onClose(true);
