@@ -164,7 +164,7 @@ test.describe("[A2.3.12.6.update.page-e2e] Settings > About's updates and the si
       for (const width of [1440, 390]) {
         const context = await browser.newContext({
           bypassCSP: true,
-          viewport: { width, height: width === 390 ? 844 : 900 },
+          viewport: { width: 1440, height: 900 },
           reducedMotion: "reduce",
         });
         try {
@@ -172,6 +172,7 @@ test.describe("[A2.3.12.6.update.page-e2e] Settings > About's updates and the si
           const statuses = { status: NEWER as Record<string, unknown> };
           await answerAsAnInstall(page, statuses, []);
           await open(page, world, "/inbox");
+          await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
           for (const [name, status, words] of answers) {
             statuses.status = status;
             await page.goto(`${world.origin}/s/${world.mira.id}/inbox?settings=about`);

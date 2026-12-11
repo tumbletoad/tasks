@@ -725,7 +725,7 @@
   "about.licence": "Licence",
   "about.licenceName": "Sustainable Use License 1.0",
   "about.privacy": "Privacy",
-  "about.privacyNote": "No telemetry. {product} itself asks GitHub only for a newer version, and for its download when you update: the requests carry nothing about you or your tasks, and GitHub sees your address. Task text leaves {product} only where you send it: what you copy, what an agent reads and what a paired phone reads.",
+  "about.privacyNote": "No telemetry. {product} itself asks {website} only for a newer version, and for its download when you update: the requests carry nothing about you or your tasks. Cloudflare, which answers for {website}, and GitHub, which holds the releases, see your address. Task text leaves {product} only where you send it: what you copy, what an agent reads and what a paired phone reads.",
   "about.website": "Website",
   "about.notices": "The licence and the notices of the software inside {product} are also in its program folder.",
   "settings.where": "These settings are kept on this computer. Every space and every browser here follows them.",

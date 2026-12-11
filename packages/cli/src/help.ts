@@ -6,7 +6,7 @@
 // The table also says which words a command takes first (`subcommands`). A hint that names a
 // command is checked against it (hints.test.ts), so no message sends a person to a command that
 // does not exist.
-import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
+import { CLI_NAME, PRODUCT_NAME, WEBSITE } from "@ttasks/brand";
 import { CLI_SPEC, takesFolder, verbFaces, type VerbSpec } from "./args.ts";
 import { SERVICE_HELP } from "./service.ts";
 import { SETUP_HELP } from "./setup.ts";
@@ -92,10 +92,10 @@ const UPDATE_HELP = `Usage: ${CLI_NAME} update [--yes] [--stop-runs]
        ${CLI_NAME} update --rollback [--yes] [--stop-runs]
        ${CLI_NAME} update --repair [--yes] [--stop-runs]
 
-Updates this install to the newest stable release, or from a signed release
-archive, goes back to the version before the last update, or finishes an update
-that was cut off. Without an archive it asks GitHub for the newest release
-(nothing about you or your spaces is sent), downloads it and checks its
+Updates this install to the newest release, or from a signed release archive,
+goes back to the version before the last update, or finishes an update that was
+cut off. Without an archive it asks ${WEBSITE} for the newest release (nothing
+about you or your spaces is sent), downloads it and checks its
 signature with this install's keys before anything of it runs. It restarts the
 service, and asks once in a terminal before anything is stopped, also about a
 service that started while it ran. A repair that is not agreed leaves the
