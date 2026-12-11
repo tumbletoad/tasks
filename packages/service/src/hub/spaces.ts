@@ -1146,7 +1146,9 @@ export class SpaceManager {
     entry: number,
     backupFile: string,
     options: { readonly withoutMissingFiles?: boolean } = {},
-  ): Promise<SpaceChange & { readonly missing: readonly MissingFile[] }> {
+  ): Promise<
+    SpaceChange & { readonly missing: readonly MissingFile[]; readonly replaced: string }
+  > {
     const space = this.#space(entry);
     // The folder held another space than the entry names when it last opened: not this entry's to
     // replace.
@@ -1155,6 +1157,7 @@ export class SpaceManager {
     // the restore goes into a new folder (`--to`).
     await this.#refuseUnwritableFolder(space, { synced: true });
     let missing: readonly MissingFile[] = [];
+    let replaced = "";
     const change = await this.#changed(space, async (worker, settings) => {
       const refFloor = await this.#refFloor(space, worker);
       const restored = await worker.restoreInPlace(backupFile, space.folder, {
@@ -1167,6 +1170,7 @@ export class SpaceManager {
         holder: this.#holderFacts,
       });
       missing = restored.missing;
+      replaced = restored.replaced;
       // Another database is in place: what failed before is forgotten. Its state
       // is new anyway (a restore claims a new epoch and incarnation).
       this.#forgetFailures(restored.space.spaceId);
@@ -1175,7 +1179,7 @@ export class SpaceManager {
         change: { epoch: restored.claim.epoch, incarnation: restored.claim.incarnation },
       };
     });
-    return { ...change, missing };
+    return { ...change, missing, replaced };
   }
 
   /**

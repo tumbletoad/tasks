@@ -582,6 +582,8 @@ export class Edits {
   readonly #undoneWords = new Map<Named, Msg>();
   /** This tab's undoable steps since the person's last other change, oldest first. */
   #undoable: Named[] = [];
+  /** A change Undo does not cover took this tab's steps away: Ctrl+Z says where Undo stopped. */
+  #stopped = false;
   /** The steps undone from here since then, oldest first: Redo brings back the last. */
   #redoable: string[] = [];
   /**
@@ -1147,7 +1149,10 @@ export class Edits {
    */
   undo(commit?: Named, again?: Pick<Again, "request">): Promise<void> {
     if (commit === undefined && this.#undoable.length === 0 && this.#gate === undefined) {
-      this.#toast({ kind: "info", text: { id: "toast.nothingToUndo" } });
+      this.#toast({
+        kind: "info",
+        text: { id: this.#stopped ? "toast.undoStopped" : "toast.nothingToUndo" },
+      });
       return Promise.resolve();
     }
     const era = this.#era;
@@ -2074,6 +2079,7 @@ export class Edits {
   ): ToastAction {
     this.#era += 1;
     this.#undoable.push(sent);
+    this.#stopped = false;
     this.#redoable = [];
     if (task !== undefined) {
       this.#stepTask.set(sent, {
@@ -2108,6 +2114,7 @@ export class Edits {
    */
   #moved(): void {
     this.#era += 1;
+    if (this.#undoable.length > 0) this.#stopped = true;
     this.#undoable = [];
     this.#undoneWords.clear();
     this.#redoable = [];

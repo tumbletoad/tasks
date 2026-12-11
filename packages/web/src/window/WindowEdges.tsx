@@ -9,7 +9,6 @@ import { classes } from "../app/css.ts";
 import { edgeClass, Separator, useEdgeDrag } from "../app/Edge.tsx";
 import { useViewportWidth } from "../app/viewport.ts";
 import { useT } from "../i18n/intl.tsx";
-import { usePanel } from "../panel/context.ts";
 import { browserKept } from "../kept.ts";
 import css from "./Window.module.css";
 
@@ -78,10 +77,7 @@ export function WindowEdges({
   readonly modal: RefObject<HTMLElement | null>;
 }) {
   const t = useT();
-  // The room is the page's less the side panel beside the main view.
-  const panel = usePanel();
-  const aside = panel?.mode === "beside" ? panel.width : 0;
-  const most = Math.min(MOST, useViewportWidth() - aside - 2 * MARGIN);
+  const most = Math.min(MOST, useViewportWidth() - 2 * MARGIN);
   const shown = within(width.kept, most);
   const separator = useRef<HTMLDivElement>(null);
   const drag = (side: 1 | -1) => ({

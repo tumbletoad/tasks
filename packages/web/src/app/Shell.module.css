@@ -130,7 +130,7 @@
 }
 
 /* The end group: the panel's buttons at the title bar's end, before the system's controls, over the
-   panel while it shows. Under a window's dim, which leaves the panel lit (Window.module.css). */
+   panel while it shows. Under a window's dim (Window.module.css). */
 .end {
   position: fixed;
   inset-block-start: 0;

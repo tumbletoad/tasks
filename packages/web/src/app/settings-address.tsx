@@ -27,7 +27,7 @@ export const SECTIONS = [
 
 export type Section = (typeof SECTIONS)[number];
 
-/** Each section's name, in the list, the path and its heading. */
+/** Each section's name, in the list and at the end of the window's path. */
 export const SECTION_NAMES: Readonly<Record<Section, MessageId>> = {
   appearance: "settings.appearance",
   keyboard: "settings.keyboard",

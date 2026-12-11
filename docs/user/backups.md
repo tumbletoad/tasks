@@ -43,6 +43,15 @@ To keep a copy off this computer, run `ttasks space export`. It writes one file 
 to notes in their folder beside the backup files, so to carry backups elsewhere, copy the space's
 backups folder as a whole.
 
+## Use an export on another computer
+
+With TTasks installed there, restore the file into a new folder, and claim the copy to work in it:
+
+```sh
+ttasks space restore <file> --to ~/.ttasks/spaces/<name>
+ttasks space claim ~/.ttasks/spaces/<name>
+```
+
 ## Look inside an older backup
 
 ```sh
@@ -56,9 +65,9 @@ touched. Give a backup's name from
 
 Only one copy of a space is open at a time, so the copy stays closed while your space is open.
 To look inside it, run the two commands the restore prints: the first closes your space, the
-second opens the copy. To go back, choose **Close** beside the copy in the space menu, then
-**Open folder**, which offers your space by name when it is in `~/.ttasks/spaces/`. From the
-command line:
+second opens the copy. To go back, choose **Close** beside the copy in the space menu: the page
+then offers your space under **Found on this computer** when it is in `~/.ttasks/spaces/`, and
+**I already have a space** opens it from any other folder. From the command line:
 
 ```sh
 ttasks space close ./restored-space

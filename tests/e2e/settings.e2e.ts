@@ -12,7 +12,7 @@ import {
   answerOf,
   axeFound,
   eachTheme,
-  insetFromHeading,
+  insetFromHeader,
   picture,
   showsSpace,
   signIn,
@@ -32,7 +32,9 @@ const terminal = (page: Page) => page.getByRole("radiogroup", { name: "Open a ta
 const settings = (page: Page) => page.getByRole("dialog", { name: "Settings" });
 const sections = (page: Page) =>
   settings(page).getByRole("navigation", { name: "Settings" }).getByRole("link");
-const heading = (page: Page) => settings(page).locator('[data-part="window-heading"]');
+/** The page Settings shows: its name at the path's end, a heading. */
+const heading = (page: Page) =>
+  settings(page).getByRole("navigation", { name: "Where it is" }).getByRole("heading");
 const keysSwitch = (page: Page) => page.getByRole("switch", { name: "Single-letter keys" });
 const sheet = (page: Page) => page.getByRole("dialog", { name: "Keyboard shortcuts" });
 const newTitle = (page: Page) =>
@@ -381,8 +383,8 @@ test.describe("[A7.3.12.m5-11.e2e.screens] Settings and the sheet in both themes
   });
 });
 
-test.describe("[A7.3.12.m5-11.e2e.inset] Every section of Settings stands at one inset, flush with its heading", () => {
-  test("on each section at 1,440 and 390 px, a line starts where the heading's words do, or under a control's words", async ({
+test.describe("[A7.3.12.m5-11.e2e.inset] Every section of Settings stands at one inset, flush with its header", () => {
+  test("on each section at 1,440 and 390 px, a line starts where the header's path does, or under a control's words", async ({
     page,
     world,
   }) => {
@@ -401,10 +403,10 @@ test.describe("[A7.3.12.m5-11.e2e.inset] Every section of Settings stands at one
         await expect(settings(page).locator('[aria-busy="true"]')).toHaveCount(0, {
           timeout: SLOW_MS,
         });
-        const inset = await insetFromHeading(content);
+        const inset = await insetFromHeader(content);
         const where = `${name} at ${String(width)} px`;
         expect(Math.abs(inset.first), `the first line of ${where}`).toBeLessThanOrEqual(1);
-        expect(inset.apart, `lines of ${where} apart from the heading`).toEqual([]);
+        expect(inset.apart, `lines of ${where} apart from the header`).toEqual([]);
       }
     }
   });

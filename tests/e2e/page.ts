@@ -559,21 +559,19 @@ export async function controlsAt(page: Page, area: { x: number; width: number })
 }
 
 /**
- * How a window's `content` stands to its heading, in px from the start of the heading's words: where
- * its first line starts, and every line set in a few px from that edge. A line starts at its first
- * ink: a text, or an element drawn with a border, an outline in its edge (a pill's), a ground or a
- * picture of its own (taken whole, its insides apart). A line under a switch's or a radio's words
- * is not set in, and a hovered control's ground reaches out past the edge. Left to right only.
+ * How a window's `content` stands to its header, in px from where the header's first ink starts (the
+ * path's first word, or the way back on a phone): where its first line starts, and every line set
+ * in a few px from that edge. A line starts at its first ink: a text, or an element drawn with a
+ * border, an outline in its edge (a pill's), a ground or a picture of its own (taken whole, its
+ * insides apart). A line under a switch's or a radio's words is not set in, and a hovered
+ * control's ground reaches out past the edge. Left to right only.
  */
-export async function insetFromHeading(
+export async function insetFromHeader(
   content: Locator,
 ): Promise<{ readonly first: number; readonly apart: readonly number[] }> {
   const starts = await content.evaluate((root) => {
-    const heading = root.closest("[data-window]")?.querySelector('[data-part="window-heading"]');
-    if (heading === null || heading === undefined) throw new Error("no window heading");
-    const words = document.createRange();
-    words.selectNodeContents(heading);
-    const edge = words.getClientRects()[0]?.left ?? NaN;
+    const header = root.closest("[data-window]")?.querySelector("header");
+    if (header === null || header === undefined) throw new Error("no window header");
     const clear = (colour: string) => colour === "transparent" || colour === "rgba(0, 0, 0, 0)";
     const drawn = (element: Element): boolean => {
       const style = getComputedStyle(element);
@@ -586,27 +584,32 @@ export async function insetFromHeading(
         )
       );
     };
-    const ink: DOMRect[] = [];
-    const walk = (node: Node): void => {
-      if (node.nodeType === Node.TEXT_NODE) {
-        if ((node.textContent ?? "").trim() === "") return;
-        const range = document.createRange();
-        range.selectNodeContents(node);
-        ink.push(...[...range.getClientRects()].filter((r) => r.width > 0));
-        return;
-      }
-      if (!(node instanceof Element)) return;
-      const box = node.getBoundingClientRect();
-      if (box.width === 0 || box.height === 0 || getComputedStyle(node).visibility === "hidden") {
-        return;
-      }
-      if (node !== root && drawn(node)) {
-        ink.push(box);
-        return;
-      }
-      for (const child of node.childNodes) walk(child);
+    const inkOf = (top: Element): DOMRect[] => {
+      const ink: DOMRect[] = [];
+      const walk = (node: Node): void => {
+        if (node.nodeType === Node.TEXT_NODE) {
+          if ((node.textContent ?? "").trim() === "") return;
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          ink.push(...[...range.getClientRects()].filter((r) => r.width > 0));
+          return;
+        }
+        if (!(node instanceof Element)) return;
+        const box = node.getBoundingClientRect();
+        if (box.width === 0 || box.height === 0 || getComputedStyle(node).visibility === "hidden") {
+          return;
+        }
+        if (node !== top && drawn(node)) {
+          ink.push(box);
+          return;
+        }
+        for (const child of node.childNodes) walk(child);
+      };
+      walk(top);
+      return ink;
     };
-    walk(root);
+    const edge = Math.min(...inkOf(header).map((r) => r.left));
+    const ink = inkOf(root);
     // A line is the ink that shares its height: the first of it in the page's order begins it.
     const lines: { top: number; bottom: number; left: number }[] = [];
     for (const r of [...ink].sort((a, b) => a.top - b.top)) {

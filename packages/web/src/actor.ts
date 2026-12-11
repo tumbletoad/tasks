@@ -73,6 +73,17 @@ export function actorName(
   return typeof name === "string" ? name : t(name.id);
 }
 
+/**
+ * The actor's name where it starts a sentence: "An agent", "You", "The import", or an agent's own
+ * label as it is.
+ */
+export function actorStarting(by: string, instances: readonly Instance[], t: Translate): string {
+  const { name } = actorOf(by, instances, IN_TEXT);
+  if (typeof name === "string") return name;
+  const words = t(name.id);
+  return `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
+}
+
 /** A message's values for who did it: `who` selects the person or an import, `by` names the rest. */
 export function whoValues(
   by: string,
@@ -83,7 +94,7 @@ export function whoValues(
 }
 
 /**
- * `whoValues` in words, for `t`. A change whose author the page does not know (it came before a
+ * `whoValues` in words inside a sentence, for `t`: "Changed by an agent". A change whose author the page does not know (it came before a
  * reload) names no one: the person's words for it ("Changed elsewhere") say only where.
  */
 export function whoWords(
@@ -92,7 +103,7 @@ export function whoWords(
   t: Translate,
 ): { readonly who: Actor["who"]; readonly by: string } {
   if (by === undefined) return { who: "user", by: "" };
-  return { who: actorOf(by, instances).who, by: actorName(by, instances, t) };
+  return { who: actorOf(by, instances).who, by: actorName(by, instances, t, IN_TEXT) };
 }
 
 /** What stands beside an actor's name: its instance's app mark, or the name's initials. */

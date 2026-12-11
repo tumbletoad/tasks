@@ -2,8 +2,8 @@
 // `cli-spec.json`; the local commands are routed here.
 //
 // Every operation verb, `ttasks space` and `ttasks view` go through the service: the CLI opens no space database
-// itself. These work without a service, by design: `ttasks` alone and `ttasks help` (they print the
-// service's state from service.json), `ttasks version`, `ttasks doctor` (a stopped or untrusted
+// itself. These work without a service, by design: `ttasks` alone (it prints the service's state
+// from service.json), `ttasks help` and `--help`, `ttasks version`, `ttasks doctor` (a stopped or untrusted
 // service is what it diagnoses) and `ttasks serve` (it is the service).
 //
 // The two verbs other steps brought: `ttasks service` and `ttasks mcp` (the bridge).
@@ -100,10 +100,6 @@ export async function main(io: Io, options: MainOptions = {}): Promise<number> {
   // `--version` is how every command-line program is asked for its version.
   const command = typed === "--version" ? "version" : typed;
   try {
-    if (command === undefined) {
-      io.stdout(`${serviceLine(io)}\n\n${shortHelp()}`);
-      return 0;
-    }
     // Help comes before every command and runs none: `ttasks space restore … --help` changes
     // nothing.
     if (command === "help" || globals.help) {
@@ -113,6 +109,10 @@ export async function main(io: Io, options: MainOptions = {}): Promise<number> {
         return printUsage(io, globals.json, noCommand(topic), undefined);
       }
       io.stdout(helpText(topic));
+      return 0;
+    }
+    if (command === undefined) {
+      io.stdout(`${serviceLine(io)}\n\n${shortHelp()}`);
       return 0;
     }
     // A person's input is never dropped unread: a command of its own that does not read it is

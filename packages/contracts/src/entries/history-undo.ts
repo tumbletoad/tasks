@@ -33,6 +33,11 @@ export const NewerWorkFields = {
 /** What an undo and a redo return besides their outcome. */
 export const HistoryResultFields = {
   commit: CommitId.describe("The change undone or redone"),
+  change: z
+    .string()
+    .regex(/^[a-z_]{1,20}\.[a-z_]{1,20}$/u)
+    .describe("What the change was: its first operation's kind on a task, such as task.complete")
+    .optional(),
   tasks: z.array(TaskRef).max(50).describe("The tasks it changed, the first 50"),
   // A space never holds more tasks than its references number.
   task_count: z.int().min(0).max(9_999_999_999).describe("How many tasks it changed"),

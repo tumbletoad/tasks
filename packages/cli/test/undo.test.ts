@@ -29,9 +29,14 @@ describe("[A3.3.2.3.history] ttasks undo and ttasks redo", () => {
       expect((await tasks(["set", "M-1", "title=Fixture task, renamed"])).code).toBe(0);
       const undone = await tasks(["undo"]);
       expect(undone.code).toBe(0);
-      expect(undone.stdout).toBe("Undid your change to M-1 in Mira\n");
+      expect(undone.stdout).toBe("Undid your edit of M-1 in Mira\n");
       const redone = await tasks(["redo"]);
-      expect(redone.stdout).toBe("Redid your change to M-1 in Mira\n");
+      expect(redone.stdout).toBe("Redid your edit of M-1 in Mira\n");
+      // A check-off is named as the page names it: undone, the task is open again.
+      expect((await tasks(["done", "M-1"])).code).toBe(0);
+      expect((await tasks(["undo"])).stdout).toBe("Reopened M-1 in Mira\n");
+      expect((await tasks(["redo"])).stdout).toBe("Checked off M-1 again in Mira\n");
+      expect((await tasks(["undo"])).code).toBe(0);
 
       // Another actor changes the field since: the undo keeps theirs and says so.
       expect((await tasks(["set", "M-1", "brief=Fixture second step"])).code).toBe(0);
@@ -43,9 +48,7 @@ describe("[A3.3.2.3.history] ttasks undo and ttasks redo", () => {
         /^Not undone to M-1: .*script.*, so it stays as it is\. Run the command again for your change before it\n$/,
       );
       // The next undo reaches the change before it.
-      expect((await tasks(["undo", "--yes"])).stdout).toMatch(
-        /^Undid your change to M-1 in Mira\n/,
-      );
+      expect((await tasks(["undo", "--yes"])).stdout).toMatch(/^Undid your edit of M-1 in Mira\n/);
 
       // A script is not the person: user-only.
       expect((await tasks(["undo"], false)).code).toBe(EXIT_CODES.forbidden);

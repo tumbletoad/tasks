@@ -18,7 +18,7 @@ import {
   atRest,
   axeFound,
   eachTheme,
-  insetFromHeading,
+  insetFromHeader,
   picture,
   showsSpace,
   signIn,
@@ -1231,8 +1231,8 @@ test.describe("[A7.3.12.m5-12.e2e.screens] The first opening and the agent apps 
         await page.goto(`${fresh.origin}/s/${spaceOf(page)}/settings/apps`);
         await expect(appsHeading(page)).toBeVisible();
         await flip(page, toolsFor("Codex"), true);
-        // The apps' lines stand flush with the heading, as every section's do.
-        const inset = await insetFromHeading(page.locator('[data-part="settings-apps"]'));
+        // The apps' lines stand flush with the header, as every section's do.
+        const inset = await insetFromHeader(page.locator('[data-part="settings-apps"]'));
         expect(inset).toEqual({ first: 0, apart: [] });
         await shoot(page, `settings-apps-${theme}`, '[data-part="window-dialog"]');
         await page.keyboard.press("Escape");

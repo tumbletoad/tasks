@@ -102,8 +102,8 @@ expect; <code><span>ttasks</span> <span>undo</span></code> reaches the rest.</li
 <li>One Undo opens again a task finished with its open subtasks, and all of them.</li>
 <li>Wrapping up a task keeps its description, notes, activity and sources. Reopening keeps the earlier
 outcome and what was learned.</li>
-<li>Every version of a page and of a description is kept; bringing back an earlier one is a new
-change.</li>
+<li>Every version of a page and of a description is kept; bringing back an earlier version of a page
+is a new change.</li>
 <li>Moving a task to the Trash deletes nothing, and nothing empties the Trash: Restore brings the task
 back as it was, with its subtasks and pages, in its project or the Inbox when its project is gone.
 A task someone changed since you looked is not moved, and a trashed task&#39;s window is read-only.</li>
@@ -119,6 +119,8 @@ each under the agent&#39;s name, with Restore.</li>
 Undo.</li>
 <li>A new project whose creation you undid is archived, not gone.</li>
 <li>A task&#39;s updates show its newest 200 such changes; its history has every one.</li>
+<li>Only a page lists its earlier versions. To put back a description or brief that an agent
+rewrote, restore a backup to look inside and copy the words from there.</li>
 </ul>
 <h2 id="routines">Routines</h2>
 <ul>
@@ -172,8 +174,10 @@ its trial restore; a refused change says what it left there.</li>
 <code><span>ttasks</span> <span>space</span> <span>backup</span></code>. When the daily backup fails or the newest does not restore, <code><span>ttasks</span> <span>doctor</span></code>
 and the space switcher say so until one succeeds.</li>
 <li>Clean-up never removes the newest backup, nor the newest one that restores, and one copy&#39;s backups
-never decide which of another copy&#39;s are kept. It runs in whichever folder a space&#39;s backups go
-to: a program that copies that folder elsewhere copies its removals too.</li>
+never decide which of another copy&#39;s are kept: when two computers back up the same space into one
+folder, it keeps the seven daily and four weekly backups of each computer&#39;s copy. It runs in
+whichever folder a space&#39;s backups go to: a program that copies that folder elsewhere copies its
+removals too.</li>
 <li>A backups folder that is not there, such as one on a drive that is not connected, is said as
 missing: nothing goes elsewhere, nothing is cleaned up, and an upgrade waits for it. TTasks never
 makes a backups folder you chose, only a space&#39;s folder in it.</li>
@@ -208,16 +212,14 @@ the page listed, and the answer says what went, what stayed and the room it free
 </ul>
 <p><strong>Limits</strong></p>
 <ul>
-<li>Backups and exports are not encrypted. Unless you choose a backups folder on another drive, they
-sit on the same disk as the TTasks home: a lost disk loses them with the space.</li>
+<li>Backups and exports are not encrypted. Unless you choose a backups folder on another drive,
+backups sit on the same disk as the TTasks home: a lost disk loses them with the space.</li>
 <li>A space&#39;s backups share one copy of each attached file in their folder. Neither clean-up nor
 deleting a backup removes one, so the folder keeps every file the space held while backing up
-there, until you delete all of its backups there with Delete all. A single backup file is no copy
-of the files without its folder.</li>
+there. Settings &gt; Backups deletes them, with the space&#39;s backups there, only in a folder the
+space no longer uses. A single backup file is no copy of the files without its folder.</li>
 <li>Changing a backups folder moves no backups. Once no space uses the earlier folder, Settings &gt;
 Backups and <code><span>restore</span> <span>latest</span></code> no longer look in it.</li>
-<li>When two computers back up the same space into one folder, each cleans up only its own copy&#39;s
-backups.</li>
 <li>A drive mounted on a folder that stays when the drive is gone looks connected, and backups go to
 that folder on this disk: choose a folder on the drive, not the folder it is mounted on.</li>
 <li>A space that waits for its upgrade cannot be read, backed up or exported until the upgrade runs.
