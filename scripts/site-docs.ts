@@ -212,7 +212,13 @@ function frame({ root, file, title, description, current, body, bodyClass }: Fra
     <link rel="icon" href="${root}brand/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="${root}brand/icon-192.png" />
     <link rel="stylesheet" href="${root}theme.css" />
-    <link rel="stylesheet" href="${root}site.css" />${file === undefined ? "" : shareTags({ file, title, description }).map((tag) => `\n    ${tag}`).join("")}
+    <link rel="stylesheet" href="${root}site.css" />${
+      file === undefined
+        ? ""
+        : shareTags({ file, title, description })
+            .map((tag) => `\n    ${tag}`)
+            .join("")
+    }
   </head>
   <body${bodyClass === undefined ? "" : ` class="${bodyClass}"`}>
     <a class="skip" href="#page">Skip to the page</a>
