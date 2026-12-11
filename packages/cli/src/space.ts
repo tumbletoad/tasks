@@ -347,6 +347,17 @@ function printSpace(io: Io, row: SpaceRow, verb: string): void {
   for (const line of notes) io.stdout(`  ${line}\n`);
 }
 
+/**
+ * A folder or file beside a space or in it, by what it is: the space as a restore in place found it
+ * is the person's work, kept on purpose; the rest is what a crash left.
+ */
+const leftoverLine =
+  (shown: (path: string) => string) =>
+  (path: string): string =>
+    /\.replaced-[^/\\]*$/u.test(path)
+      ? `The space as it was before a restore: ${shown(path)}`
+      : `Leftover: ${shown(path)}`;
+
 /** `space list`: a row per space in aligned columns, each followed by what to know of it. */
 function printSpaces(io: Io, spaces: readonly SpaceRow[], isDefault: (row: SpaceRow) => boolean) {
   const shown = shownFolder(io);
@@ -366,7 +377,7 @@ function printSpaces(io: Io, spaces: readonly SpaceRow[], isDefault: (row: Space
   io.stdout(`${lines[0] ?? ""}\n`);
   spaces.forEach((row, i) => {
     io.stdout(`${lines[i + 1] ?? ""}\n`);
-    for (const line of [...spaceNotes(row), ...(row.leftovers ?? []).map((l) => `Leftover: ${l}`)])
+    for (const line of [...spaceNotes(row), ...(row.leftovers ?? []).map(leftoverLine(shown))])
       io.stdout(`  ${line}\n`);
   });
 }
@@ -776,6 +787,9 @@ export async function spaceCommand(
           }
           const space = result["space"] as SpaceRow;
           printSpace(io, space, "Restored ");
+          if (typeof result["replaced"] === "string") {
+            io.stdout(`The space as it was is kept in ${shownFolder(io)(result["replaced"])}\n`);
+          }
           printMissing(io, result["missing"], "Restored without");
           if (result["read_only_copy"] === true && claimable(space)) {
             io.stdout(

@@ -1089,6 +1089,7 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
           space: describe(restored),
           epoch: change.epoch,
           incarnation: change.incarnation,
+          replaced: change.replaced,
           ...missingNames(change.missing),
           ...remember(restored, true),
         };

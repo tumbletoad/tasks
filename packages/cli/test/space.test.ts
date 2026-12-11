@@ -164,6 +164,9 @@ describe("[A2.3.10.cli.space] ttasks space through the service", () => {
     const inPlace = await user(["space", "restore", name, "--in-place", "Mira", "--json"]);
     expect(inPlace.code, inPlace.stdout + inPlace.stderr).toBe(0);
     expect(parsed(inPlace.stdout)).toMatchObject({ epoch: 2, space: { state: "open" } });
+    // The answer names the folder that holds the space as it was, and it does.
+    const replaced = String(parsed(inPlace.stdout)["replaced"]);
+    expect(existsSync(join(replaced, "space.db"))).toBe(true);
     expect((await world.tasks(["show", "M-1", "--space", "Mira", "--json"])).code).toBe(0);
     // [A1.5.backup.histories] The restore in place started this copy's own history: its backups
     // are told apart from those of the copy it replaced, which came with the folder.
