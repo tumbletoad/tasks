@@ -18,8 +18,8 @@ function currentOrNone(): string | undefined {
 
 /** The terminal's width, from the stream that is one. */
 function terminalColumns(): { columns?: number } {
-  const columns = process.stdout.columns ?? process.stderr.columns;
-  return columns === undefined ? {} : { columns };
+  const stream = [process.stdout, process.stderr].find((s) => isTty(s));
+  return stream === undefined ? {} : { columns: stream.columns };
 }
 
 /** The process's Io, and what Ctrl+C prints before the process ends (run.ts). */

@@ -78,14 +78,18 @@ const COMMAND = new RegExp(`^\`?(?:\\S*[/\\\\])?${CLI_NAME}(?:\\.exe)?$`, "u");
 const PLAIN = /^[a-z]+$/u;
 
 /**
- * Text as groups of words that stay together on a line. A bracketed group (`[--task <ref>]`,
- * `<id or name>`) is one word, so a usage line never breaks inside one; a colour code's own
- * bracket opens no group. A command is one group, so a person pastes it whole (half of one, pasted,
- * would run): its name, at most two subcommands, then its arguments, a plain word only as a flag's
- * value, up to the end of its clause.
+ * A word. A bracketed group (`[--task <ref>]`, `<id or name>`) is one, so a usage line never breaks
+ * inside one; a colour code's own bracket opens no group.
+ */
+const WORD = new RegExp(String.raw`(?:(?<!\u001b)\[[^\]\n]*\]|<[^>\n]*>|\S)+`, "gu");
+
+/**
+ * Text as groups of words that stay together on a line. A command is one group, so a person pastes
+ * it whole (half of one, pasted, would run): its name, at most two subcommands, then its arguments,
+ * a plain word only as a flag's value, up to the end of its clause.
  */
 function groups(text: string): string[][] {
-  const split = text.match(/(?:(?<!\u001b)\[[^\]\n]*\]|<[^>\n]*>|\S)+/gu) ?? [];
+  const split = text.match(WORD) ?? [];
   const out: string[][] = [];
   /** The command being read: its subcommands so far, and whether its last word was a flag. */
   let command: { group: string[]; subcommands: number; flag: boolean; args: boolean } | undefined;
