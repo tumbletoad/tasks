@@ -55,4 +55,5 @@ session: an agent cannot run them.
 
 `add`, `show`, `set`, `done`, `log`, `tree`, `read` and `page` do what the TTasks tools do, for an
 agent that works from a shell. Each asks for what an agent must give, such as an outcome when it
-finishes a task.
+finishes a task. In a shell TTasks did not start, an agent works in the one space you have open;
+with more than one open, it names the space with `--space`.

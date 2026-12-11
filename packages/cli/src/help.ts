@@ -257,7 +257,7 @@ export function shortHelp(): string {
   lines.push(
     "",
     `${CLI_NAME} help <command> shows the help of one command.`,
-    `An agent starts with ${CLI_NAME} status, then ${CLI_NAME} show <task>, and reads the skills status names with ${CLI_NAME} status --skill <name> before it acts.`,
+    `An agent starts with ${CLI_NAME} status (with --space <name> when several spaces are open), then ${CLI_NAME} show <task>, and reads the skills status names with ${CLI_NAME} status --skill <name> before it acts.`,
   );
   return `${lines.join("\n")}\n`;
 }

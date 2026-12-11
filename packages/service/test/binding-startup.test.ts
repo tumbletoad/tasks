@@ -133,15 +133,11 @@ describe("[A3.3.7.binding.space] a bind while the service starts settles the con
               : way === "folder"
                 ? space.folder
                 : undefined;
-        const asked: { readonly at: string; readonly answer: string; readonly want: string }[] = [];
+        const asked: { readonly at: string; readonly answer: string }[] = [];
         const ask = async (doors: readonly Door[]): Promise<void> => {
           for (const door of doors) {
             for (const way of door.ways) {
-              asked.push({
-                at: `${door.name}, by ${way}`,
-                answer: await door.ask(named(way)),
-                want: door.otherwise?.[way] ?? OPENING,
-              });
+              asked.push({ at: `${door.name}, by ${way}`, answer: await door.ask(named(way)) });
             }
           }
         };
@@ -149,7 +145,7 @@ describe("[A3.3.7.binding.space] a bind while the service starts settles the con
         // A session's doors, over the very view the start gives while it opens.
         await ask(sessionDoors(space.id, [openingEntry({ id: space.id, path: space.folder })]));
         expect(asked.map(({ at, answer }) => `${at}: ${answer}`)).toEqual(
-          asked.map(({ at, want }) => `${at}: ${want}`),
+          asked.map(({ at }) => `${at}: ${OPENING}`),
         );
       } finally {
         temp.cleanup();
@@ -193,14 +189,10 @@ const WAYS: readonly Way[] = ["id", "name", "folder", "default"];
 /** What every door answers while the space opens. */
 const OPENING = "space_unavailable opening retryable";
 
-/**
- * A door a call comes through: the ways it names a space, its answer to one call, and for a way
- * that is no space's lookup at this door, the answer it gets instead.
- */
+/** A door a call comes through: the ways it names a space, and its answer to one call. */
 interface Door {
   readonly name: string;
   readonly ways: readonly Way[];
-  readonly otherwise?: Partial<Record<Way, string>>;
   ask(space: string | undefined): Promise<string>;
 }
 
@@ -250,11 +242,10 @@ function liveDoors(home: string, path: string): Door[] {
       ways: WAYS,
       ask: (space) => rpc("cli-interactive", "op/call", status(space)),
     },
-    // An agent's shell that is no session names its space: told so when it names none.
+    // An agent's shell that is no session, naming none, gets the one space the service serves.
     {
       name: "an agent's shell",
       ways: WAYS,
-      otherwise: { default: "invalid_input space final" },
       ask: (space) => rpc("cli-agent", "op/call", status(space)),
     },
     // A bridge that is no session settles its space at the bind: the default.

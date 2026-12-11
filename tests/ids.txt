@@ -145,6 +145,7 @@ A2.3.10.5.copies.e2e-recorded
 A2.3.10.5.copies.feed
 A2.3.10.5.copies.feed-settles
 A2.3.10.5.copies.first-load
+A2.3.10.5.copies.flags
 A2.3.10.5.copies.gone
 A2.3.10.5.copies.history
 A2.3.10.5.copies.launch

@@ -114,6 +114,7 @@ import {
   isAmbiguity,
   onlySpace,
   sessionReplaced,
+  spaceFlags,
   type Copy,
 } from "./copies.ts";
 import {
@@ -1004,23 +1005,13 @@ function pickByRule(host: OpsHost, caller: Caller, named: string | undefined): U
     if (isAmbiguity(found)) throw ambiguousError();
     return answerFor(live, found, wanted);
   }
-  if (caller.class === "cli-agent") {
-    throw invalid(
-      "space",
-      "Name the space",
-      "Pass --space with an ID or a name from ttasks space list, or set TTASKS_SPACE.",
-    );
-  }
-  const defaultId = host.defaultSpace?.();
+  // An agent's shell that TTasks did not start never takes the default: M-14 is in every space,
+  // and a command in the wrong one changes the wrong task. With one space open there is no other.
+  const defaultId = caller.class === "cli-agent" ? undefined : host.defaultSpace?.();
   if (defaultId !== undefined) return answerFor(live, copyOf(live, defaultId), defaultId);
   const only = onlySpace(live);
-  if (only === undefined) return answerFor(live, undefined, undefined);
   if (only === "several") {
-    throw invalid(
-      "space",
-      "Name the space",
-      "Pass --space with an ID, a name or a folder from ttasks space list.",
-    );
+    throw invalid("space", "Name the space", `Pass one of: ${spaceFlags(live)}.`);
   }
   return answerFor(live, only, undefined);
 }
