@@ -1053,6 +1053,7 @@ A7.3.9.m2-13.web.build
 A7.calm.page.e2e
 A7.frame.e2e
 A7.keys.compose.e2e
+A7.keys.focus-follows.e2e
 A7.keys.focus-kept.e2e
 A7.keys.focus-mark.e2e
 A7.keys.opens-on-choice.e2e

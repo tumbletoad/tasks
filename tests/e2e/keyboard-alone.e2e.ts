@@ -260,3 +260,22 @@ test.describe("[A7.keys.opens-on-choice.e2e] A menu opens on what is chosen", ()
     await expect(page.locator('[data-part="agent-accounts"] [aria-selected="true"]')).toBeFocused();
   });
 });
+
+test.describe("[A7.keys.focus-follows.e2e] The focus goes where the change went", () => {
+  test("a new project's name takes the focus on its screen", async ({ page, world }) => {
+    await signIn(page, world, `/s/${world.mira.id}/open`);
+    await showsSpace(page, world.mira.name);
+    await page.getByRole("button", { name: "New project", exact: true }).focus();
+    await page.keyboard.press("Enter");
+    const name = `Hedges (${test.info().project.name})`;
+    await page.keyboard.type(name);
+    await page.keyboard.press("Enter");
+    await expect(page.locator('#main [data-part="crumbs"] [aria-current="page"]')).toHaveText(
+      name,
+      {
+        timeout: SLOW_MS,
+      },
+    );
+    await expect(page.locator('#main [data-part="crumbs"] [aria-current="page"]')).toBeFocused();
+  });
+});
