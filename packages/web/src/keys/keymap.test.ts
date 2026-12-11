@@ -26,13 +26,16 @@ const ACTIONS = KEYMAP as readonly KeyAction[];
 
 /**
  * Focus is in one of list, window, field and composer at a time, but for a composer, which stands
- * in a window; the page's keys and the views' with each.
+ * in a window; the page's keys with each, and the views' with each but a window's, as `g` does
+ * not wait while a window is over the page.
  */
-const everywhere = (scope: KeyScope) => scope === "page" || scope === "go";
 const pair = (a: KeyScope, b: KeyScope, x: KeyScope, y: KeyScope) =>
   (a === x && b === y) || (a === y && b === x);
+const inWindow = (scope: KeyScope) => scope === "window" || scope === "composer";
+const reaches = (scope: KeyScope, other: KeyScope) =>
+  scope === "page" || (scope === "go" && !inWindow(other));
 const together = (a: KeyScope, b: KeyScope): boolean =>
-  a === b || everywhere(a) || everywhere(b) || pair(a, b, "window", "composer");
+  a === b || reaches(a, b) || reaches(b, a) || pair(a, b, "window", "composer");
 
 /** The key press that types `binding`, on `target`. */
 function press(binding: Binding, target: EventTarget | null = document.body, extra = {}): KeyPress {

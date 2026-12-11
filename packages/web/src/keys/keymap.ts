@@ -168,6 +168,8 @@ export const KEYMAP = [
   // The list's own keys for its next and previous row: the window walks the list beneath it.
   { id: "next-task", scope: "window", keys: [{ key: "j" }], label: "keys.nextTask" },
   { id: "previous-task", scope: "window", keys: [{ key: "k" }], label: "keys.previousTask" },
+  // c for comment, as in Todoist's task view: a note is what is written most in a window.
+  { id: "compose", scope: "window", keys: [{ key: "c" }], label: "keys.compose" },
 
   { id: "add", scope: "field", keys: [{ key: "Enter" }], label: "keys.add", inFields: true },
   {

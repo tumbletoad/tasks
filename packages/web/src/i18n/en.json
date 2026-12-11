@@ -996,6 +996,7 @@
   "keys.last": "Last task",
   "keys.nextGroup": "Next group",
   "keys.nextTask": "The next task in the list",
+  "keys.compose": "Write a note or ask an agent",
   "keys.previousTask": "The previous task in the list",
   "keys.previousGroup": "Previous group",
   "keys.expand": "Open or close the task",

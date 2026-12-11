@@ -201,3 +201,31 @@ test.describe("[A7.keys.focus-mark.e2e] Where the keys are is drawn", () => {
     expect(room).toBeGreaterThanOrEqual(0);
   });
 });
+
+test.describe("[A7.keys.compose.e2e] c in a window goes to the composer", () => {
+  test("c puts the focus in the composer, and in a field it stays a letter", async ({
+    page,
+    world,
+  }) => {
+    const added = (await world.op(world.mira.id, "task.add", {
+      tasks: [{ title: `Mend the fence (${test.info().project.name})`, inbox: true }],
+    })) as { tasks: { ref: string }[] };
+    const ref = added.tasks[0]?.ref ?? "";
+    await signIn(page, world, `/s/${world.mira.id}/task/${ref}`);
+    await showsSpace(page, world.mira.name);
+    const window = taskWindow(page, ref);
+    await expect(window).toBeVisible({ timeout: SLOW_MS });
+    const composer = window.locator('[data-part="composer"]');
+
+    await window.locator('[data-part="step-add"]').focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("cut");
+    await expect(window.locator('[data-part="steps"] input')).toHaveValue("cut");
+    await page.keyboard.press("Escape");
+
+    await page.keyboard.press("c");
+    await expect(composer).toBeFocused();
+    await page.keyboard.type("Posts ordered");
+    await expect(composer).toHaveText("Posts ordered");
+  });
+});
