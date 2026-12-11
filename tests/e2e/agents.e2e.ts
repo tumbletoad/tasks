@@ -5,7 +5,10 @@
 // of the monitor in the browser's storage or in a URL; and Plan usage in its window from the side
 // menu's foot. The fake holds each passing state (before its hello, or before an answer) until the
 // test has checked it: no state waits on a real answer's time. Fixture data only.
+import { mkdirSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import { expect, type Page } from "@playwright/test";
+import { ttamAgent, ttamHomeId } from "../../packages/testkit/src/index.ts";
 import { test } from "./fixture.ts";
 import { axeFound, eachTheme, picture, showsSpace, signIn } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
@@ -313,6 +316,87 @@ test.describe("[A5.agents.e2e.usage] Plan usage opens from the side menu's foot 
       await picture(page, "usage-window-no-monitor-390.png");
     } finally {
       world.monitor("");
+      await context.close();
+    }
+  });
+});
+
+test.describe("[A5.agents.e2e.homes] two accounts of one app stand under the names Settings gives them", () => {
+  test("a second Claude Code home, with a session and without, each with its plan usage, Washi at 1,440 px and Sumi at 390 px", async ({
+    browser,
+    monitored: world,
+  }) => {
+    test.setTimeout(300_000);
+    const homes = [join(world.appsHome, ".claude"), join(world.appsHome, ".claude-work")];
+    for (const home of homes) mkdirSync(home, { recursive: true });
+    const context = await browser.newContext({
+      bypassCSP: true,
+      viewport: { width: 1440, height: 1000 },
+      reducedMotion: "reduce",
+    });
+    try {
+      const page = await context.newPage();
+      world.monitor("");
+      // A session in the second home, which TTAM Core finds only because TTasks gives it.
+      world.monitorAgents({
+        homes: [],
+        agents: [
+          ttamAgent({
+            row: "claude-work-row",
+            provider: "claude",
+            home: ttamHomeId("claude", homes[1] ?? ""),
+            session: "bbbbbbbb-2222-4222-8222-00000000e2e1",
+            name: "Draft the release notes",
+            activity: "working",
+          }),
+        ],
+      });
+      // Settings lists both homes, each under its name.
+      await signIn(page, world, `/s/${world.mira.id}/settings/apps`);
+      const settings = page.getByRole("dialog", { name: "Settings" });
+      const names = settings.locator('li[data-app="claude-code"] > div > span:first-child');
+      await expect(names).toHaveText(["Claude Code", "Claude Code · work"], {
+        timeout: SLOW_MS,
+      });
+      await page.keyboard.press("Escape");
+
+      await openAgents(page, world);
+      const session = sessions(page).filter({ hasText: "Draft the release notes" });
+      await expect(session).toContainText("Claude Code · work", { timeout: SLOW_MS });
+      await expect(status(page)).toHaveText("", { timeout: SLOW_MS });
+
+      const side = page.getByRole("navigation", { name: "Views and projects" });
+      await side.getByRole("button", { name: "Plan usage" }).click();
+      const window = page.getByRole("dialog", { name: "Plan usage" });
+      const accounts = window.locator('[data-part="account"]');
+      for (const name of ["Claude Code", "Claude Code · work"]) {
+        // The recording's own Claude Code home stands beside them under its label from TTAM.
+        const title = page.locator('[class*="title"]', {
+          hasText: new RegExp(`^${name}Claude Max$`),
+        });
+        const account = accounts.filter({ has: title });
+        await expect(account).toHaveCount(1, { timeout: SLOW_MS });
+        await expect(account.locator('[data-part="window"]')).not.toHaveCount(0);
+      }
+      await eachTheme(world, async (theme) => {
+        if (theme === "washi") {
+          await page.setViewportSize({ width: 1440, height: 1000 });
+          await picture(page, `homes-usage-${theme}-1440.png`);
+          await page.keyboard.press("Escape");
+          await picture(page, `homes-agents-${theme}-1440.png`, { fullPage: true });
+          await side.getByRole("button", { name: "Plan usage" }).click();
+        } else {
+          await page.setViewportSize({ width: 390, height: 900 });
+          await picture(page, `homes-usage-${theme}-390.png`);
+          await page.keyboard.press("Escape");
+          await picture(page, `homes-agents-${theme}-390.png`, { fullPage: true });
+          await page.setViewportSize({ width: 1440, height: 1000 });
+          await side.getByRole("button", { name: "Plan usage" }).click();
+        }
+      });
+    } finally {
+      world.monitorAgents(null);
+      for (const home of homes) rmSync(home, { recursive: true, force: true });
       await context.close();
     }
   });
