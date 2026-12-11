@@ -74,6 +74,7 @@ import {
   type PlanItem,
   type SetupInput,
 } from "../setup/index.ts";
+import type { KnownHome } from "../monitor/homes.ts";
 import { agentHomeVerbs, type AgentHomesHost } from "./agent-homes.ts";
 import { shownPath } from "./paths.ts";
 import { instanceVerbs, readInstancesRecord, type InstancesHost } from "./instances.ts";
@@ -92,6 +93,8 @@ export interface AgentAppsHost {
   base(): Promise<AgentBase>;
   readonly homes: AgentHomesHost;
   readonly instances: InstancesHost;
+  /** Told after every look: the homes of Claude Code and Codex it lists, each under its name. */
+  readonly onHomes?: (homes: readonly KnownHome[]) => void;
 }
 
 /**
@@ -253,6 +256,7 @@ interface Look {
   readonly items: ReadonlyMap<string, readonly PlanItem[]>;
   readonly offers: ReadonlyMap<string, Offer>;
   readonly owners: ReadonlyMap<string, string>;
+  readonly homes: readonly KnownHome[];
 }
 
 /** Everything the page shows, read now. Writes nothing. */
@@ -305,6 +309,8 @@ async function look(host: AgentAppsHost): Promise<Look> {
   const configFile = shown(pathOf(platform).join(host.configDir, MACHINE_TOML));
 
   const items = new Map<string, readonly PlanItem[]>();
+  /** Each row's home, by the row's key. */
+  const paths = new Map<string, string>();
   /** Each row's offer for machine.toml, by the row's key. */
   const byRow = new Map<string, Offer>();
   const owners = new Map<string, string>();
@@ -350,6 +356,7 @@ async function look(host: AgentAppsHost): Promise<Look> {
     const { home } = view;
     const key = JSON.stringify([home.app, home.home]);
     items.set(key, files);
+    paths.set(key, home.home);
     let open: Part | "offer" | undefined;
     let instance: string | undefined;
     // The home's one label: the one machine.toml keeps for it, else the one its offer would write.
@@ -444,7 +451,19 @@ async function look(host: AgentAppsHost): Promise<Look> {
       ? {}
       : { record: shown(damaged) }),
   };
-  return { view, input, items, offers: byRow, owners };
+  const homes = out.flatMap((row): KnownHome[] => {
+    const path = paths.get(row.key);
+    return (row.app === "claude-code" || row.app === "codex") && path !== undefined
+      ? [{ app: row.app, path, name: nameOf(row) }]
+      : [];
+  });
+  host.onHomes?.(homes);
+  return { view, input, items, offers: byRow, owners, homes };
+}
+
+/** The homes of Claude Code and Codex that Settings lists now, each under the name it shows. */
+export async function knownHomes(host: AgentAppsHost): Promise<readonly KnownHome[]> {
+  return (await look(host)).homes;
 }
 
 /**

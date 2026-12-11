@@ -142,7 +142,7 @@ import { homeGate, homeOn } from "./home-gate.ts";
 import { homeRows } from "./home-rows.ts";
 import { namedBy } from "./named.ts";
 import { SeenCalls } from "./agent-homes.ts";
-import { agentAppVerbs, personBase } from "./agent-apps.ts";
+import { agentAppVerbs, knownHomes, personBase, type AgentAppsHost } from "./agent-apps.ts";
 import {
   findMonitor,
   heldSessions,
@@ -858,9 +858,16 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
             ),
       );
     };
+    // The page's agent apps once the UI listener runs: the homes Settings lists go to the monitor.
+    let agentApps: AgentAppsHost | undefined;
+    /** The agent homes may have changed: the monitor is told the ones Settings lists now. */
+    const homesChanged = (): void => {
+      if (agentApps !== undefined) void knownHomes(agentApps).catch(() => undefined);
+    };
     const monitor = new Monitor({
       ...(options.monitor?.times === undefined ? {} : { times: options.monitor.times }),
       command: monitorCommand,
+      homes: () => (agentApps === undefined ? Promise.resolve([]) : knownHomes(agentApps)),
       log: (event, fields) => {
         log.log(event, fields);
       },
@@ -945,6 +952,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
         log,
         set: (next: readonly Instance[]) => {
           instances = next;
+          homesChanged();
         },
       },
       launches: {
@@ -975,6 +983,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
         grants: grantsOf,
         spaces: () => made.spaces?.served() ?? [],
         seen: new SeenCalls(),
+        changed: homesChanged,
       },
       spaces: {
         machine,
@@ -1246,7 +1255,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
         ops: hub.ops,
         defaults,
       });
-      const apps = agentAppVerbs({
+      agentApps = {
         platform,
         configDir: layout.config,
         stateDir: layout.state,
@@ -1262,7 +1271,11 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
         },
         homes: hub.agentHomes,
         instances: hub.instances,
-      });
+        onHomes: (homes) => {
+          monitor.homes(homes);
+        },
+      };
+      const apps = agentAppVerbs(agentApps);
       const pageFolders = pageFolderVerbs({ ops: hub.ops });
       const running = await startHttp({
         ...options.http,

@@ -55,6 +55,8 @@ export interface MonitorHome {
   readonly path: string;
   /** TTAM looked at it and it is there: only then can it hold an agent TTAM sees. */
   readonly present: boolean;
+  /** The name Settings gives it, for a home TTasks gave TTAM; null for one TTAM found itself. */
+  readonly name: string | null;
 }
 
 /** One agent: a conversation's own (`session`), or one inside it. */
@@ -222,8 +224,10 @@ export interface AgentsSession {
   readonly app: MonitorProvider;
   /** The agent app as TTAM names it: what the page shows for an `unknown` one. */
   readonly appName: string;
-  /** Which account: the home's label. */
+  /** Which account: the name Settings gives its home, else the home's label from TTAM. */
   readonly account: string;
+  /** `account` is the name Settings gives the home, which names the app already. */
+  readonly known: boolean;
   readonly title: string;
   readonly folder: string | null;
   readonly activity: MonitorActivity;
@@ -245,8 +249,11 @@ export interface AgentsAccount {
   readonly key: string;
   readonly app: MonitorProvider;
   readonly appName: string;
+  /** Which account: the name Settings gives its home, else the home's label from TTAM. */
   readonly account: string;
-  /** The account label of another home signed in to the same account, listed before this one. */
+  /** `account` is the name Settings gives the home, which names the app already. */
+  readonly known: boolean;
+  /** The `account` of another home signed in to the same account, listed before this one. */
   readonly sameAs: string | null;
   readonly plan: string | null;
   readonly windows: readonly MonitorWindow[];

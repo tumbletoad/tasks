@@ -16,6 +16,8 @@
 //   starts only once the one before it is gone. Doctor's probe is one of them.
 // - A child that failed is started again only after a wait, longer each time, and only when asked.
 //   A missing or unfitting monitor is not asked again until recheck().
+// - Each child starts with the agent homes TTasks knows (homes.ts). When they change, a child
+//   started with others ends, and a request out on it goes again on the next one.
 //
 // Nothing TTAM writes reaches the log: the log gets fixed words and numbers only.
 import { spawn, type ChildProcessByStdio } from "node:child_process";
@@ -28,6 +30,7 @@ import {
   type MonitorProblem,
   type MonitorSnapshot,
 } from "@ttasks/contracts/monitor";
+import { givenHomes, type KnownHome } from "./homes.ts";
 import { readLine, readSnapshot } from "./lines.ts";
 
 export interface MonitorTimes {
@@ -94,6 +97,8 @@ export type MonitorLog = (
 export interface MonitorOptions {
   /** Finds the monitor each time a child starts. */
   readonly command: () => Promise<MonitorCommand>;
+  /** The agent homes TTasks knows, read each time a child starts. Default: none. */
+  readonly homes?: () => Promise<readonly KnownHome[]>;
   readonly times?: Partial<MonitorTimes>;
   readonly log?: MonitorLog;
   /** Called when status() changes. */
@@ -116,6 +121,9 @@ interface Sent extends Request {
 interface Child {
   readonly proc: Proc;
   readonly gone: Promise<void>;
+  /** The `--home` arguments it started with, and each home's name by its label. */
+  readonly homes: string;
+  readonly names: ReadonlyMap<string, string>;
   build: MonitorBuild | null;
   ready: boolean;
   ending: boolean;
@@ -172,6 +180,9 @@ function lines(stream: Readable, onLine: (text: string) => void, onTooLong: () =
 
 export class Monitor {
   readonly #command: () => Promise<MonitorCommand>;
+  readonly #homes: () => Promise<readonly KnownHome[]>;
+  /** Homes told by homes() while a child starts: newer than those it read. */
+  #told: readonly KnownHome[] | undefined;
   readonly #times: MonitorTimes;
   readonly #log: MonitorLog;
   readonly #onChange: () => void;
@@ -192,6 +203,7 @@ export class Monitor {
 
   constructor(options: MonitorOptions) {
     this.#command = options.command;
+    this.#homes = options.homes ?? (() => Promise.resolve([]));
     this.#times = { ...MONITOR_TIMES, ...options.times };
     this.#log = options.log ?? (() => undefined);
     this.#onChange = options.onChange ?? (() => undefined);
@@ -240,6 +252,30 @@ export class Monitor {
     this.#verdict = undefined;
     this.#failure = undefined;
     this.#onChange();
+  }
+
+  /**
+   * The agent homes TTasks knows are now `homes`. A child started with others ends, and a request
+   * out on it goes again on the next child, which starts with these: what the page shows stays
+   * until that answer.
+   */
+  homes(homes: readonly KnownHome[]): void {
+    if (this.#starting) this.#told = homes;
+    const child = this.#child;
+    if (this.#closed || child === undefined || child.ending) return;
+    if (JSON.stringify(givenHomes(homes).args) === child.homes) return;
+    const sent = child.sent;
+    if (sent !== undefined) {
+      for (const timer of sent.timers) clearTimeout(timer);
+      child.sent = undefined;
+      const next = this.#next;
+      this.#next = {
+        usage: sent.usage === "live" || next?.usage === "live" ? "live" : "cached",
+        waiters: [...sent.waiters, ...(next?.waiters ?? [])],
+      };
+    }
+    this.#end(child, "homes");
+    this.#pump();
   }
 
   /** Doctor's look at `command`: its hello, read by a run that collects nothing. */
@@ -322,27 +358,38 @@ export class Monitor {
     this.#starting = true;
     this.#onChange();
     let command: MonitorCommand;
+    let homes: readonly KnownHome[];
     try {
       await Promise.all([...this.#children].map((c) => c.gone));
-      command = await this.#command();
+      this.#told = undefined;
+      [command, homes] = await Promise.all([this.#command(), this.#homes().catch(() => [])]);
     } catch {
       command = { ok: false };
+      homes = [];
     } finally {
       this.#starting = false;
     }
+    // Homes told while they were read are the newer.
+    homes = this.#told ?? homes;
+    this.#told = undefined;
     if (this.#closed) return;
     if (!command.ok) {
       this.#setVerdict({ kind: "missing" });
       return;
     }
+    const given = givenHomes(homes);
     let proc: Proc;
     try {
-      proc = spawn(command.file, [...(command.args ?? []), "query", "--live-usage"], {
-        cwd: command.cwd,
-        env: command.env,
-        stdio: ["pipe", "pipe", "pipe"],
-        windowsHide: true,
-      });
+      proc = spawn(
+        command.file,
+        [...(command.args ?? []), ...given.args, "query", "--live-usage"],
+        {
+          cwd: command.cwd,
+          env: command.env,
+          stdio: ["pipe", "pipe", "pipe"],
+          windowsHide: true,
+        },
+      );
     } catch {
       this.#failed(undefined, "start_failed");
       return;
@@ -358,6 +405,8 @@ export class Monitor {
     const child: Child = {
       proc,
       gone,
+      homes: JSON.stringify(given.args),
+      names: given.names,
       build: null,
       ready: false,
       ending: false,
@@ -456,7 +505,7 @@ export class Monitor {
     }
     let snapshot: MonitorSnapshot;
     try {
-      snapshot = readSnapshot(line.line, MONITOR_SCHEMA_VERSION);
+      snapshot = readSnapshot(line.line, MONITOR_SCHEMA_VERSION, child.names);
     } catch {
       this.#setVerdict({ kind: "does_not_fit", found: child.build });
       return;

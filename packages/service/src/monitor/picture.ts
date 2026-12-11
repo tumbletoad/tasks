@@ -1,7 +1,8 @@
 // The Agents page's picture of one snapshot: each conversation's own agent with the agents inside
-// it and the task TTasks started it for, and each account's plan usage. Only what the page shows
-// leaves the service: no session ID, home path or process. TTAM's row and home IDs hold those, so
-// a row's key is a digest of its ID.
+// it and the task TTasks started it for, and each account's plan usage, each account under the name
+// Settings gives its home where TTasks knows the home. Only what the page shows leaves the service:
+// no session ID, home path or process. TTAM's row and home IDs hold those, so a row's key is a
+// digest of its ID.
 import { createHash } from "node:crypto";
 import type {
   AgentsAccount,
@@ -12,6 +13,7 @@ import type {
   MonitorAgent,
   MonitorSnapshot,
 } from "@ttasks/contracts/monitor";
+import { reasonOf } from "./reasons.ts";
 
 /** A key that stays the same for the same ID and tells nothing of it. */
 const keyOf = (id: string): string =>
@@ -44,6 +46,12 @@ export function pictureOf(
   unseen: readonly AgentsTask[] = [],
 ): AgentsPicture {
   const byRow = new Map(snapshot.agents.map((a) => [a.rowId, a]));
+  const names = new Map(snapshot.homes.map((h) => [h.id, h.name]));
+  /** Which account a home is, as the page names it. */
+  const accountOf = (homeId: string, profile: string) => {
+    const name = names.get(homeId) ?? null;
+    return { account: name ?? profile, known: name !== null };
+  };
   const nested = new Map<string, AgentsNested[]>();
   const tops: MonitorAgent[] = [];
   for (const agent of snapshot.agents) {
@@ -67,7 +75,7 @@ export function pictureOf(
     task: links.get(a.rowId) ?? null,
     app: a.provider,
     appName: a.providerName,
-    account: a.profile,
+    ...accountOf(a.homeId, a.profile),
     title: a.name,
     folder: a.folder,
     activity: a.activity,
@@ -75,12 +83,14 @@ export function pictureOf(
     quietMs: a.quietMs,
     nested: nested.get(a.rowId) ?? [],
   }));
-  const profiles = new Map(snapshot.accounts.map((a) => [a.homeId, a.profile]));
+  const profiles = new Map(
+    snapshot.accounts.map((a) => [a.homeId, accountOf(a.homeId, a.profile).account]),
+  );
   const accounts = snapshot.accounts.map((a): AgentsAccount => ({
     key: keyOf(a.homeId),
     app: a.provider,
     appName: a.providerName,
-    account: a.profile,
+    ...accountOf(a.homeId, a.profile),
     sameAs:
       a.sameAccount === null || a.sameAccount === a.homeId
         ? null
@@ -90,9 +100,9 @@ export function pictureOf(
     readingAgeMs: a.readingAgeMs,
     refreshing: a.refreshing,
     limited: a.limited,
-    failed: a.failed,
+    failed: a.failed === null ? null : reasonOf(a.failed),
     retryInMs: a.retryInMs,
-    unavailable: a.unavailable,
+    unavailable: a.unavailable === null ? null : reasonOf(a.unavailable),
   }));
   return { ageMs, settling: snapshot.settling, sessions, unseen, accounts };
 }
