@@ -115,6 +115,19 @@ test("[A7.site.pages] every page fits a phone's screen and loads all it shows", 
   await expect(page.getByRole("heading", { level: 1, name: "Not here" })).toBeVisible();
 });
 
+test("[A7.site.pages] the footer's two links stay together on one line", async ({ page }) => {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const path of PAGES) {
+      await page.goto(`${origin}${path}`);
+      const [licence, source] = await page.locator("footer a").all();
+      expect((await licence?.boundingBox())?.y, `${path} at ${String(width)} px`).toBe(
+        (await source?.boundingBox())?.y,
+      );
+    }
+  }
+});
+
 test("[A7.site.pages] axe finds nothing on any page, in Washi and in Sumi, wide and narrow", async ({
   page,
 }) => {

@@ -506,6 +506,11 @@ footer {
   color: var(--k-muted);
 }
 
+/* The two links go to a next line together, never one alone. */
+footer .links {
+  white-space: nowrap;
+}
+
 @media (max-width: 900px) {
   .docs {
     grid-template-columns: minmax(0, 1fr);

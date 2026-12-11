@@ -246,8 +246,8 @@ ${body}
       <p>
         ${PRODUCT_NAME} is source-available under the Sustainable Use License 1.0: use it and change it for
         your own work, but do not sell it or offer it as a paid service.
-        <a href="${REPOSITORY}/blob/main/LICENSE">The licence</a> ·
-        <a href="${REPOSITORY}">The source</a>
+        <span class="links"><a href="${REPOSITORY}/blob/main/LICENSE">The licence</a> ·
+        <a href="${REPOSITORY}">The source</a></span>
       </p>
     </footer>
   </body>
