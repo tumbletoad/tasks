@@ -1,11 +1,11 @@
 // Settings: how TTasks behaves for the person on this machine, in a window over the view, its
 // sections listed on the left under a search for any setting, and one shown at a time, its name at
-// the end of the header's path. Every control changes something at once; a page whose settings differ from how they
-// came offers Restore defaults in the header, with Undo after it. Only what works is here. The
-// agent apps are the one exception: switches that change other apps' settings wait for Apply. Each
-// section says where what it holds lives: this machine's file, this window, or the space. About
-// names the version of each part that runs and updates them, or says plainly that this copy does
-// not update itself.
+// the end of the header's path. Every control changes something at once; a page whose settings
+// differ from how they came offers Restore defaults in the header, with Undo after it. Only what
+// works is here. The agent apps are the one exception: switches that change other apps' settings
+// wait for Apply. Each section says where what it holds lives: this machine's file, this window,
+// or the space. About names the version of each part that runs and updates them, or says plainly
+// that this copy does not update itself.
 import { useParams } from "@tanstack/react-router";
 import { useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {

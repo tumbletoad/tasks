@@ -166,11 +166,11 @@
   color: var(--k-text);
 }
 
-/* A window with parts names the part shown at the path's end, as the other windows' ends stand
-   (task/Chips.module.css). */
+/* A window with parts names the part shown at the path's end, in the weight of the other windows'
+   ends (task/Chips.module.css), the path's gap on each side of the separator before it. */
 .path > h2 {
   margin: 0;
-  padding: 0 6px;
+  padding: 0;
   font: inherit;
   font-weight: 600;
   color: var(--k-text);
@@ -416,6 +416,12 @@
 
   .frame:has(> .nav:not([data-listing])) .path > :not([data-sep], [data-sep] ~ *) {
     display: none;
+  }
+
+  /* The separator after Back stands the path's gap from it, as from the name: the header's gap
+     less 2px, and the 3px of room the path keeps for focus rings. */
+  .frame:has(> .nav:not([data-listing])) .path {
+    margin-inline-start: -5px;
   }
 
   /* The list of a window's parts names only the window: the part after it is not shown. */
