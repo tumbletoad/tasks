@@ -84,7 +84,9 @@ describe("[A7.3.12.m5-11.tips] when the tooltip shows", () => {
     const icon = document.createElement("span");
     button.append(icon);
     const over = (target: Element) => {
-      target.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }));
+      target.dispatchEvent(
+        new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }),
+      );
     };
     act(() => {
       over(button);
