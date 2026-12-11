@@ -42,7 +42,7 @@ describe("[A7.3.12.found.page] The spaces in the spaces folder that this machine
   const found = async () => (await page("/api/v1/space/found", {})).result as Found;
 
   test(
-    "before any space nothing is found; a listed space is not offered, a forgotten one is, a second copy of a listed space, a folder without a space, one whose space.json names none and one whose space.json is no regular file are not, a newer build's goes by its folder's name, an older build's by its own; opening one takes it off",
+    "before any space nothing is found; a listed space is not offered, a forgotten one is, a second copy of a listed space, the space as a restore in place moved it aside, a folder without a space, one whose space.json names none and one whose space.json is no regular file are not, a newer build's goes by its folder's name, an older build's by its own; opening one takes it off",
     async () => {
       expect(await found()).toEqual({ spaces: [] });
 
@@ -66,6 +66,10 @@ describe("[A7.3.12.found.page] The spaces in the spaces folder that this machine
       mkdirSync(join(spaces, "atlas-copy"));
       copyFileSync(join(spaces, "atlas", "space.json"), join(spaces, "atlas-copy", "space.json"));
       mkdirSync(join(spaces, "odd", "space.json"), { recursive: true });
+      // The space as it was before a restore in place moved it aside.
+      const replaced = join(spaces, "birch.replaced-20261210T101500.000Z");
+      mkdirSync(replaced);
+      copyFileSync(join(birch, "space.json"), join(replaced, "space.json"));
       // A link to the space.json of a forgotten space outside the folder, where this OS lets a
       // test make one: not offered as that space.
       const far = join(w.root, "far");

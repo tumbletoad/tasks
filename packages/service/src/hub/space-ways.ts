@@ -89,6 +89,13 @@ const WAYS: Partial<Record<SpaceReason, Way>> = {
   },
 };
 
+/**
+ * Whether a folder is a space that a restore in place moved aside (storage names it
+ * `<folder>.replaced-<time>`): the space as it was before the restore.
+ */
+export const isReplacedFolder = (path: string): boolean =>
+  /\.replaced-\d{8}T\d{6}\.\d{3}Z$/u.test(path);
+
 /** A state a way out is said for: not open, and not on its way to open. */
 const notOpen = (state: string): boolean =>
   state === "unavailable" || state === "read_only" || state === "closed";

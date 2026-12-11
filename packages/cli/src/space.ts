@@ -30,7 +30,7 @@ import { isAbsolute, resolve } from "node:path";
 import { CLI_NAME } from "@ttasks/brand";
 import { AppError, type ErrorBody } from "@ttasks/contracts";
 import { findSpace, onlySpace } from "@ttasks/service/copies";
-import { claimable } from "@ttasks/service/space-ways";
+import { claimable, isReplacedFolder } from "@ttasks/service/space-ways";
 import { defaultSpaceFolder, hostFacts, resolveLayout } from "@ttasks/service/paths";
 import { UsageError, type Globals } from "./args.ts";
 import { connectService, type ConnectOptions, type Session } from "./connect.ts";
@@ -348,7 +348,7 @@ function printSpace(io: Io, row: SpaceRow, verb: string): void {
 const leftoverLine =
   (shown: (path: string) => string) =>
   (path: string): string =>
-    /\.replaced-[^/\\]*$/u.test(path)
+    isReplacedFolder(path)
       ? `The space as it was before a restore: ${shown(path)}`
       : `Leftover: ${shown(path)}`;
 

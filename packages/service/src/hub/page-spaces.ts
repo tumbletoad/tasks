@@ -19,7 +19,7 @@ import { defaultRefPrefix } from "@ttasks/storage";
 import type { ConnectionClass } from "../local/index.ts";
 import { defaultSpaceFolder, shownPath, type Layout } from "./paths.ts";
 import { spaceVerbs, type SpaceVerbsHost } from "./space-verbs.ts";
-import { pageWayOf, type PageWay } from "./space-ways.ts";
+import { isReplacedFolder, pageWayOf, type PageWay } from "./space-ways.ts";
 import { standardSpace } from "./standard-space.ts";
 import type { OpsHost } from "../ops/index.ts";
 import type { DefaultSpace } from "./default-space.ts";
@@ -279,7 +279,11 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
       const ids = new Set<string | undefined>(listed.flatMap((view) => [view.id, view.registered]));
       const found: { name: string; folder: string; shipped?: true }[] = [];
       for (const entry of entries.slice(0, FOUND_MAX)) {
-        if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
+        // The space as a restore in place found it is named in the restore's answer and the space
+        // list: offered here, it is a second space of the same name beside the person's own.
+        if (!entry.isDirectory() || entry.name.startsWith(".") || isReplacedFolder(entry.name)) {
+          continue;
+        }
         const folder = p.join(spaces, entry.name);
         if (here.has(keyOf(folder))) continue;
         const space = standardSpace(folder, entry.name);
