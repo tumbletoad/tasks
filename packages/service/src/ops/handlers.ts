@@ -5260,7 +5260,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const hints =
       face === "mcp"
         ? {
-            BASE_REQUIRED: `Send base: the as_of of the ${String(way(face, "task.get", ""))} or ${String(way(face, "task.search", ""))} that showed the tasks.`,
+            BASE_REQUIRED: `Send base: the as_of of the ${String(way(face, "task.get", ""))} or ${String(way(face, "tree.list", ""))} that showed the tasks.`,
           }
         : undefined;
     return answerOf(
