@@ -490,9 +490,16 @@ function asks(
 }
 
 /**
+ * Whether a task's description has an earlier version, from its changes: its words when made, if
+ * it had any, and each change of them since.
+ */
+const rewritten = (changes: Detail["changes"]): boolean =>
+  changes.filter((c) => c.what === "description" || c.with_description === true).length > 1;
+
+/**
  * The description, folded at ten lines with More when it is longer, with its pen at its end: the
- * person corrects it in place, whoever wrote it. Beside the pen, once it was rewritten, its
- * versions (Versions.tsx) open above it, and one shown stands in its place. A task or a routine
+ * person corrects it in place, whoever wrote it. Beside the pen its versions (Versions.tsx)
+ * open above it, read when asked for, and one shown stands in its place. A task or a routine
  * without one has its Add where it would stand.
  */
 export function Description({
@@ -502,6 +509,7 @@ export function Description({
   onAsk,
   write,
   restore,
+  earlier,
   partial,
 }: {
   readonly task: Pick<TaskRow, "id" | "ref" | "title">;
@@ -513,6 +521,11 @@ export function Description({
   readonly write: TextWrites["description"] | undefined;
   /** How a version is written back: none where the description is only read. */
   readonly restore: TextWrites["restore"] | undefined;
+  /**
+   * Whether the description has a version before the current one, from what the card read; none
+   * where it does not say: the way to the versions then stands beside any words.
+   */
+  readonly earlier?: boolean;
   /** The card holds only part of the description: it is not corrected from here. */
   readonly partial: boolean;
 }) {
@@ -542,7 +555,6 @@ export function Description({
       if (restored !== undefined) saved(restored);
     },
     draw: (words) => <Markdown text={words} />,
-    probe: text.trim() !== "",
   });
   // The person's refused words, kept in sight while the box is open again to put them in.
   const notSaved =
@@ -603,7 +615,7 @@ export function Description({
             <div {...fold.box} data-fact="">
               <Markdown text={text} />
             </div>
-            <VersionsPen versions={versions} />
+            {earlier === false ? null : <VersionsPen versions={versions} />}
             {write === undefined ? null : (
               <Pen
                 label={t("text.editDescription")}
@@ -1318,6 +1330,7 @@ export function TaskWindow({
                   // refuses a finished one's.
                   write={active ? writes?.text.description : undefined}
                   restore={active ? writes?.text.restore : undefined}
+                  earlier={rewritten(detail.changes)}
                   partial={detail.descriptionPartial === true}
                 />
                 <Steps

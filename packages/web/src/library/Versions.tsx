@@ -52,8 +52,6 @@ export interface VersionsOf {
   readonly onRead?: (restored: string | undefined) => void;
   /** The version's words as the place draws its text. */
   readonly draw: (text: string) => ReactNode;
-  /** Whether the text has an earlier version is read: the way to the list shows only then. */
-  readonly probe?: boolean;
 }
 
 export interface Versions {
@@ -65,19 +63,9 @@ export interface Versions {
   readonly list: ReactNode;
   /** The version in place of the words, with its line; undefined while the words are current. */
   readonly shown: ReactNode;
-  /** The text has a version before the current one (read only with `probe`). */
-  readonly earlier: boolean;
 }
 
-export function useVersions({
-  target,
-  round,
-  name,
-  restore,
-  onRead,
-  draw,
-  probe = false,
-}: VersionsOf): Versions {
+export function useVersions({ target, round, name, restore, onRead, draw }: VersionsOf): Versions {
   const t = useT();
   const say = useToast();
   const { api, live } = useContext(Session);
@@ -85,7 +73,6 @@ export function useVersions({
   const clock = useClock(true);
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState<{ readonly version: Version; readonly text: string }>();
-  const [earlier, setEarlier] = useState(false);
   const banner = useRef<HTMLParagraphElement>(null);
   const pen = useRef<HTMLButtonElement>(null);
   const showing = shown !== undefined;
@@ -96,21 +83,6 @@ export function useVersions({
     else if (wasShowing.current) pen.current?.focus({ preventScroll: true });
     wasShowing.current = showing;
   }, [showing, shown]);
-  useEffect(() => {
-    if (!probe) return;
-    let current = true;
-    api.client.page.history({ target, limit: 2 }).then(
-      (answer) => {
-        if (current && answer.view === "versions") setEarlier(answer.versions.length > 1);
-      },
-      (error: unknown) => {
-        live.failed(error);
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [api, live, target, round, probe]);
   const whenOf = (version: Version) => formatWhen(Date.parse(version.at), clock);
   const wordsOf = async (version: Version): Promise<string> => {
     if (shown?.version.seq === version.seq) return shown.text;
@@ -162,7 +134,6 @@ export function useVersions({
     pen,
     open,
     setOpen,
-    earlier,
     list: open ? (
       <List
         target={target}
@@ -215,7 +186,6 @@ export function useVersions({
  */
 export function VersionsPen({ versions }: { readonly versions: Versions }) {
   const t = useT();
-  if (!versions.earlier && !versions.open) return null;
   return (
     <button
       ref={versions.pen}

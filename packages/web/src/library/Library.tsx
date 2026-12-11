@@ -148,7 +148,6 @@ function Texts({
       : undefined,
     onRead: onDone,
     draw: (words) => <Markdown text={words} className={styles.md} headings />,
-    probe: read.description !== "",
   });
   const waiting = {
     brief: useWaiting(space?.id ?? "", key, "brief"),
@@ -340,7 +339,9 @@ function Texts({
                             {versions.shown}
                           </div>
                         )}
-                        <VersionsPen versions={versions} />
+                        {text === "" && versions.shown === undefined ? null : (
+                          <VersionsPen versions={versions} />
+                        )}
                         {versions.shown === undefined ? pen : null}
                       </div>
                     </>
