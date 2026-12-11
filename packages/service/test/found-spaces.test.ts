@@ -172,6 +172,28 @@ describe("[A7.3.12.page.close] The page's Close is space close: the space leaves
   );
 
   test(
+    "a closed space whose database is damaged is refused with why and the way out, not opened",
+    async () => {
+      const made = (await page("/api/v1/space/create", { name: "Damson" })).result as {
+        id: string;
+      };
+      const copy = (await listed()).spaces.find((s) => s.id === made.id)?.copy;
+      const closed = (await page("/api/v1/space/close", { space: made.id, copy })).result as {
+        folder: string;
+      };
+      writeFileSync(join(w.home, "spaces", "damson", "space.db"), "not a database ".repeat(400));
+      const refused = (await page("/api/v1/space/open", { folder: closed.folder })) as {
+        error?: { code?: string; message?: string };
+      };
+      expect(refused.error?.code).toBe("space_unavailable");
+      expect(refused.error?.message).toMatch(
+        /^The space could not be opened\. Try again\. If it keeps failing, restore its newest backup into a new folder: /u,
+      );
+    },
+    SLOW,
+  );
+
+  test(
     "a Close machine.toml cannot record answers with what the command line says",
     async () => {
       const made = (await page("/api/v1/space/create", { name: "Alder" })).result as {
