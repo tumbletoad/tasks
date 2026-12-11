@@ -5,6 +5,7 @@ export const SECTIONS = [
   "http",
   "ui",
   "updates",
+  "backups",
   "log",
   "spaces",
   "terminal",

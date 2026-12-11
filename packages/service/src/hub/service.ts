@@ -87,6 +87,8 @@ import { Logger, MANAGERS, type Level, type Manager } from "./log.ts";
 import { DefaultSpace } from "./default-space.ts";
 import { MachineSettings } from "./machine-settings.ts";
 import { Updates } from "./updates.ts";
+import { Backups } from "./backups.ts";
+import { runAdmin } from "./space-admin.ts";
 import { aboutView } from "./about.ts";
 import { loadOrCreateMachine, MACHINE_FILE, MachineFileInvalid } from "./machine.ts";
 import { Maintenance } from "./maintenance.ts";
@@ -824,6 +826,31 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
     } catch {
       personHome = undefined;
     }
+    // Where backups go, the backups TTasks finds, and deleting them (Settings > Backups).
+    const backups = new Backups({
+      own: layout.backups,
+      chosen: config.backups.folder,
+      configDir: layout.config,
+      state: layout.state,
+      data: layout.data,
+      platform,
+      home: personHome,
+      log,
+      shown: (path) => shownPath(platform, personHome, path),
+      spaces: () => spaceManager().described(),
+      folderOf: (entry) => spaceManager().folderOf(entry),
+      backUp: async (entry, dir) => {
+        const done = await runAdmin({ kind: "backup", folder: spaceManager().folderOf(entry), backupDir: dir });
+        if (done.kind !== "backup") throw new StorageError("BACKUP_FAILED", "No backup was made");
+        if (done.searchIndexDamaged === true) spaceManager().repairSearch(entry);
+        return { at: Date.parse(done.backup.created_at), missing: done.missing ?? [] };
+      },
+      lastGood: (entry) => spaceManager().lastGoodOf(entry),
+      proven: (entry, at, missing) => {
+        spaceManager().backedUp(entry, at, missing);
+      },
+      show: (path) => launches.showPath(path),
+    });
     // The markers in projects' and tasks' folders, which the writes leave and a launch checks.
     const markers = new FolderMarkers({
       file: join(layout.state, MARKS_FILE),
@@ -966,7 +993,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
       spaces: {
         machine,
         settingsDir: layout.state,
-        backups: layout.backups,
+        backups,
         defaultSpace: () => defaults.get(),
         clearDefault: (id: string) => defaults.clear(id),
         makeDefault: (id: string) => defaults.make(id, "kept"),
@@ -1184,7 +1211,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
       instance,
       stateDir: canonical,
       settingsDir: layout.state,
-      backups: layout.backups,
+      backupRoots: () => backups.roots(),
       log,
       shownPath: (path) => shownPath(platform, personHome, path),
       // The maintenance worker's work: the backups, and each open space's projection.
@@ -1269,6 +1296,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
         defaults,
         machine: machineSettings,
         updates,
+        backups,
         // Settings > About: the monitor's build while it runs, else the hello of a look at it.
         about: async () => {
           const build = monitor.status().build;
@@ -1279,7 +1307,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
               release: release(),
               arch: process.arch,
               home: personHome,
-              places: { program: layout.root, data: layout.data, backups: layout.backups },
+              places: { program: layout.root, data: layout.data },
             },
             build === null ? await monitor.probe(await monitorCommand()) : { fits: true, build },
           );

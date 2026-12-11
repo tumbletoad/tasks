@@ -28,6 +28,9 @@
 //   POST /api/v1/machine/folders   the folder chooser: the folders in a folder here, by name
 //   POST /api/v1/machine/folder_make  the folder chooser's new folder
 //   POST /api/v1/machine/project_folder  a project's folder here, and the machines with one
+//   POST /api/v1/machine/backups   Settings > Backups: the backups folders (backups_read one
+//                                folder's backups, backups_folder a change, backups_delete,
+//                                backups_show a folder in the file manager)
 //   POST /api/v1/files/upload    a file's bytes into the space's store, before the write that
 //                                attaches it (files.ts)
 //   POST /api/v1/files/read      a file's bytes, typed as a picture or plain bytes, which the page
@@ -151,6 +154,8 @@ export interface AppOptions {
   readonly phones?: () => UiPhones | undefined;
   /** The update from inside the app (hub/updates.ts), for Settings > About. None: no offer. */
   readonly updates?: UiUpdates;
+  /** Settings > Backups (hub/backups.ts). None: the page cannot change backups. */
+  readonly backups?: UiBackups;
   /** What Settings > About says of this computer (hub/about.ts). None: About shows the page's own. */
   readonly about?: () => Promise<AboutView>;
   /** The Agent Monitor, asked at the pace of the tabs that show an Agents page. None: no part. */
@@ -172,7 +177,6 @@ export interface UiFolders {
   readonly project: (input: Record<string, unknown>, space?: string) => Promise<unknown>;
 }
 
-/** Settings > Phones: the paired phones, a pairing code, the Run switch, Remove. */
 /** Settings > About's updates: the status, Check again, the switch and Update (hub/updates.ts). */
 export interface UiUpdates {
   status(): unknown;
@@ -181,6 +185,16 @@ export interface UiUpdates {
   update(wait: unknown): Promise<unknown>;
 }
 
+/** Settings > Backups: the folders, one folder's backups, a change, a delete (hub/backups.ts). */
+export interface UiBackups {
+  view(): unknown;
+  read(input: Record<string, unknown>): Promise<unknown>;
+  change(input: Record<string, unknown>): Promise<unknown>;
+  remove(input: Record<string, unknown>): Promise<unknown>;
+  show(input: Record<string, unknown>): Promise<unknown>;
+}
+
+/** Settings > Phones: the paired phones, a pairing code, the Run switch, Remove. */
 interface UiPhones {
   view(input: Record<string, unknown>): unknown;
   pair(input: Record<string, unknown>): Promise<unknown>;
@@ -1226,6 +1240,28 @@ export class HttpApp {
               : action === "phone_rights"
                 ? await phones.rights(input)
                 : await phones.remove(input);
+        this.#json(res, port, 200, { result });
+        return;
+      }
+      if (action.startsWith("backups")) {
+        const backups = this.options.backups;
+        if (backups === undefined) {
+          throw new AppError({
+            code: "service_unavailable",
+            message: "This service cannot change backups from the page.",
+            data: { reason: "ui_unavailable", retryable: false },
+          });
+        }
+        const result =
+          action === "backups_read"
+            ? await backups.read(input)
+            : action === "backups_folder"
+              ? await backups.change(input)
+              : action === "backups_delete"
+                ? await backups.remove(input)
+                : action === "backups_show"
+                  ? await backups.show(input)
+                  : backups.view();
         this.#json(res, port, 200, { result });
         return;
       }

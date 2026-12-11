@@ -28,6 +28,7 @@ import {
   openSync,
   readdirSync,
   readSync,
+  rmdirSync,
   unlinkSync,
   utimesSync,
   writeSync,
@@ -449,5 +450,60 @@ function list(folder: string): string[] {
   } catch (error) {
     if (errnoCode(error) === "ENOENT" || errnoCode(error) === "ENOTDIR") return [];
     throw fsError(error);
+  }
+}
+
+/** The files in the store of `root`, each with its size: the hashes' files and temporary ones. */
+function storeFiles(root: string): { path: string; size: number }[] {
+  const folder = join(root, STORE_FOLDER);
+  const hashes = join(folder, HASH_FOLDER);
+  const files: { path: string; size: number }[] = [];
+  const add = (path: string): void => {
+    const stats = fsCall(() => lstatSync(path, { throwIfNoEntry: false }));
+    if (stats?.isFile() === true) files.push({ path, size: stats.size });
+  };
+  for (const name of list(folder)) if (RECEIVED.test(name)) add(join(folder, name));
+  for (const prefix of list(hashes)) {
+    if (!/^[0-9a-f]{2}$/.test(prefix)) continue;
+    for (const name of list(join(hashes, prefix))) {
+      if (isSha256(name) && name.startsWith(prefix)) add(join(hashes, prefix, name));
+    }
+  }
+  return files;
+}
+
+/** The bytes the store of `root` holds. */
+export const storeBytes = (root: string): number =>
+  storeFiles(root).reduce((sum, file) => sum + file.size, 0);
+
+/**
+ * Removes the store of `root`: its files by their own names, then its folders while they are empty.
+ * Nothing else is touched, and no link is followed. Returns the bytes removed.
+ */
+export function removeStore(root: string): number {
+  let freed = 0;
+  for (const file of storeFiles(root)) {
+    try {
+      fsCall(() => {
+        unlinkSync(file.path);
+      });
+      freed += file.size;
+    } catch {
+      // Held open on Windows, say: it stays, and so do the folders above it.
+    }
+  }
+  const folder = join(root, STORE_FOLDER);
+  const hashes = join(folder, HASH_FOLDER);
+  for (const prefix of list(hashes)) if (/^[0-9a-f]{2}$/.test(prefix)) removeIfEmpty(join(hashes, prefix));
+  removeIfEmpty(hashes);
+  removeIfEmpty(folder);
+  return freed;
+}
+
+function removeIfEmpty(folder: string): void {
+  try {
+    rmdirSync(folder);
+  } catch {
+    // Not empty, or not there.
   }
 }

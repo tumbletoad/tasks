@@ -66,6 +66,10 @@ async function makeSpace(folder: string, name: string): Promise<void> {
 
 const parsed = (stdout: string) => JSON.parse(stdout) as Record<string, unknown>;
 
+/** The backups `space backups <space> --json` lists, in every backups folder. */
+const backupsListed = (stdout: string) =>
+  (parsed(stdout)["folders"] as { backups?: { name: string }[] }[]).flatMap((f) => f.backups ?? []);
+
 describe("[A2.3.10.cli.space] ttasks space through the service", () => {
   test("the user-only verbs refuse the script and agent classes", async () => {
     for (const env of [{}, { CLAUDECODE: "1" }]) {
@@ -154,10 +158,11 @@ describe("[A2.3.10.cli.space] ttasks space through the service", () => {
     expect(backup.code, backup.stdout + backup.stderr).toBe(0);
     const name = (parsed(backup.stdout)["backup"] as { name: string }).name;
     const backups = await user(["space", "backups", "list", "Mira", "--json"]);
-    const listing = parsed(backups.stdout) as {
+    const [listing] = parsed(backups.stdout)["folders"] as {
       folder: string;
       backups: { name: string; state: string }[];
-    };
+    }[];
+    if (listing === undefined) throw new Error("no backups folder listed");
     expect(listing.backups).toContainEqual(expect.objectContaining({ name, state: "ok" }));
 
     // In place, by the backup's name: claimed with a new epoch, the old folder kept beside it.
@@ -242,10 +247,10 @@ describe("[A2.3.10.cli.space] ttasks space through the service", () => {
     // With no space named, the one open space is the copy, and the copy is what is backed up.
     const only = await user(["space", "backup", "--json"]);
     expect(only.code, only.stdout + only.stderr).toBe(0);
-    const copyBackups = parsed((await user(["space", "backups", copyFolder, "--json"])).stdout);
+    const copyBackups = backupsListed((await user(["space", "backups", copyFolder, "--json"])).stdout);
     for (const ran of [byId, only]) {
       const backedUp = (parsed(ran.stdout)["backup"] as { name: string }).name;
-      expect(copyBackups["backups"]).toContainEqual(expect.objectContaining({ name: backedUp }));
+      expect(copyBackups).toContainEqual(expect.objectContaining({ name: backedUp }));
     }
 
     const reopened = await user(["space", "open", lifeFolder, "--json"]);
@@ -317,8 +322,8 @@ describe("[A2.3.10.cli.space] ttasks space through the service", () => {
     const toOdd = await env(oddFolder);
     expect(toOdd.code, toOdd.stdout + toOdd.stderr).toBe(0);
     const oddName = (parsed(toOdd.stdout)["backup"] as { name: string }).name;
-    const oddBackups = parsed((await user(["space", "backups", oddFolder, "--json"])).stdout);
-    expect(oddBackups["backups"]).toContainEqual(expect.objectContaining({ name: oddName }));
+    const oddBackups = backupsListed((await user(["space", "backups", oddFolder, "--json"])).stdout);
+    expect(oddBackups).toContainEqual(expect.objectContaining({ name: oddName }));
     expect((await user(["space", "open", lifeFolder])).code).toBe(0);
   }, 180_000);
 
@@ -350,9 +355,12 @@ describe("[A2.3.10.cli.space] ttasks space through the service", () => {
     const backup = await user(["space", "backup", aside ?? "", "--json"]);
     expect(backup.code, backup.stdout + backup.stderr).toBe(0);
     const backupName = (parsed(backup.stdout)["backup"] as { name: string }).name;
-    const listing = parsed((await user(["space", "backups", aside ?? "", "--json"])).stdout) as {
-      folder: string;
-    };
+    const listing = (
+      parsed((await user(["space", "backups", aside ?? "", "--json"])).stdout)["folders"] as {
+        folder: string;
+      }[]
+    )[0];
+    if (listing === undefined) throw new Error("no backups folder listed");
     const restore = await user([
       "space",
       "restore",

@@ -22,7 +22,6 @@ const ABOUT = {
   places: {
     program: "~\\AppData\\Local\\Programs\\ttasks\\0.4.0",
     data: "~\\.ttasks",
-    backups: "~\\.ttasks-backups",
   },
   links: {
     licence: LICENCE,
@@ -198,7 +197,6 @@ describe("[A7.3.12.settings.about.page] Settings > About", () => {
       System: "Windows 10.0.0 x64",
       Program: "~\\AppData\\Local\\Programs\\ttasks\\0.4.0",
       Data: "~\\.ttasks",
-      Backups: "~\\.ttasks-backups",
       Licence: "Sustainable Use License 1.0",
       Website: "ttasks.app",
     });
@@ -318,7 +316,7 @@ describe("[A7.3.12.settings.about.page] Settings > About", () => {
     expect(said).toEqual(["Details copied"]);
     const text = copied.join("");
     expect(text).not.toContain("~");
-    expect(text).not.toContain("ttasks-backups");
+    expect(text).not.toContain(".ttasks");
     expect(text).not.toContain(TOKEN);
   });
 

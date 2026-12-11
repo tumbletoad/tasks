@@ -48,7 +48,6 @@ export function aboutView(facts: AboutFacts, monitor: AboutView["monitor"]): Abo
     places: {
       program: here(facts.places.program),
       data: here(facts.places.data),
-      backups: here(facts.places.backups),
     },
     links: LINKS,
   };

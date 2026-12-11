@@ -106,6 +106,19 @@ async function start(
 const call = (s: RpcSession, method: string, params: Record<string, unknown>) =>
   s.call(method, params, { timeoutMs: 120_000 }) as Promise<Record<string, unknown>>;
 
+/** `space/backups` of one space: the folders that hold its backups, its folder now first. */
+interface FolderListed {
+  folder: string;
+  current?: true;
+  away?: true;
+  backups?: { name: string }[];
+  histories?: Record<string, unknown>[];
+}
+const foldersOf = async (user: RpcSession, space: string): Promise<FolderListed[]> =>
+  (await call(user, "space/backups", { space }))["folders"] as FolderListed[];
+const namesIn = (folders: readonly FolderListed[]): string[] =>
+  folders.flatMap((f) => (f.backups ?? []).map((b) => b.name));
+
 async function refused(promise: Promise<unknown>): Promise<Record<string, unknown>> {
   try {
     await promise;
@@ -126,7 +139,7 @@ const rowOf = async (user: RpcSession, folder: string): Promise<Row | undefined>
 
 describe("[A1.5.restore.own-space] a restore takes only a backup of the space it is about", () => {
   test(
-    "in a backups folder two spaces share, each lists only its own backups, and a restore by name refuses the other space's",
+    "with one backups folder for two spaces, each lists only its own backups, and a restore by name does not find the other space's",
     async () => {
       const machine = newId("m");
       const { root, home, spaces } = setUp("shared-dir", machine);
@@ -135,26 +148,20 @@ describe("[A1.5.restore.own-space] a restore takes only a backup of the space it
       const shared = join(root, "shared-backups");
       mkdirSync(shared);
       for (const s of [work, life]) {
-        writeSettings(home, s.space.spaceId, { format: 1, backup: { dir: shared } });
+        writeSettings(home, s.space.spaceId, { format: 1, backups: { folder: shared } });
       }
       const { user } = await start(home, [work.folder, life.folder]);
       const made = (await call(user, "space/backup", { space: work.folder }))["backup"] as {
         name: string;
       };
-      const listed = (await call(user, "space/backups", { space: life.folder }))["backups"] as {
-        name: string;
-      }[];
-      expect(listed.map((b) => b.name)).not.toContain(made.name);
-      const own = (await call(user, "space/backups", { space: work.folder }))["backups"] as {
-        name: string;
-      }[];
-      expect(own.map((b) => b.name)).toContain(made.name);
+      expect(namesIn(await foldersOf(user, life.folder))).not.toContain(made.name);
+      expect(namesIn(await foldersOf(user, work.folder))).toContain(made.name);
 
       const copy = join(spaces, "life-copy");
       const body = await refused(
         call(user, "space/restore", { backup: made.name, to: copy, of: life.folder }),
       );
-      expect(body["data"]).toMatchObject({ cause: "SPACE_ID_MISMATCH" });
+      expect(body).toMatchObject({ code: "not_found", data: { reason: "no_backup" } });
       expect(existsSync(copy)).toBe(false);
     },
     SLOW,
@@ -223,7 +230,7 @@ describe("[A1.5.backup.own-folder] the daily backup goes to the folder this mach
       const work = await fixtureSpace(join(spaces, "work"), machine);
       const elsewhere = join(root, "elsewhere");
       mkdirSync(elsewhere);
-      writeSettings(home, work.space.spaceId, { format: 1, backup: { dir: elsewhere } });
+      writeSettings(home, work.space.spaceId, { format: 1, backups: { folder: elsewhere } });
       rmSync(join(work.folder, "space.json"));
       await start(home, [{ path: work.folder, id: work.space.spaceId }], true);
       await waitFor(
@@ -235,7 +242,9 @@ describe("[A1.5.backup.own-folder] the daily backup goes to the folder this mach
         "the upkeep",
       );
       expect(existsSync(join(work.folder, "space.json"))).toBe(true);
-      const daily = listBackups(elsewhere).backups.filter((b) => b.sidecar?.kind === "daily");
+      const daily = listBackups(join(elsewhere, work.space.spaceId)).backups.filter(
+        (b) => b.sidecar?.kind === "daily",
+      );
       expect(daily.map((b) => b.sidecar?.space_id)).toEqual([work.space.spaceId]);
       expect(existsSync(join(work.folder, "backups"))).toBe(false);
     },
@@ -319,8 +328,9 @@ describe("[A1.5.backup.histories] no history's backups are judged by another's",
       const { root, home, spaces } = setUp("histories", machine);
       const work = await fixtureSpace(join(spaces, "work"), machine);
       const checked = await checkedDriver();
-      const shared = join(root, "shared");
-      mkdirSync(shared);
+      const chosen = join(root, "shared");
+      const shared = join(chosen, work.space.spaceId);
+      mkdirSync(shared, { recursive: true });
       const now = Date.now();
       const first = await backupSpace(checked, work.folder, {
         kind: "manual",
@@ -350,11 +360,12 @@ describe("[A1.5.backup.histories] no history's backups are judged by another's",
         now: () => now - HOUR,
       });
       expect(theirs.sidecar.seq).toBeGreaterThan(ours.sidecar.seq);
-      writeSettings(home, work.space.spaceId, { format: 1, backup: { dir: shared } });
+      writeSettings(home, work.space.spaceId, { format: 1, backups: { folder: chosen } });
       const { user } = await start(home, [laptop.folder]);
 
-      const listed = await call(user, "space/backups", { space: laptop.folder });
-      expect(listed["histories"]).toMatchObject([
+      const [listed] = await foldersOf(user, laptop.folder);
+      expect(listed).toMatchObject({ folder: shared, current: true });
+      expect(listed?.histories).toMatchObject([
         { incarnation: laptop.incarnation, this_copy: true, newest: ours.name },
         { incarnation: desktop.incarnation, this_copy: false, newest: theirs.name },
         { incarnation: first.sidecar.incarnation, this_copy: false, newest: first.name },
@@ -423,9 +434,9 @@ describe("[A1.5.backup.folder-away] a backups folder set for the space that is n
       const { root, home, spaces } = setUp("folder-away", machine);
       const work = await fixtureSpace(join(spaces, "work"), machine);
       const drive = join(root, "drive");
-      const set = join(drive, "backups");
+      const set = join(drive, work.space.spaceId);
       mkdirSync(set, { recursive: true });
-      writeSettings(home, work.space.spaceId, { format: 1, backup: { dir: set } });
+      writeSettings(home, work.space.spaceId, { format: 1, backups: { folder: drive } });
       const made = await backupSpace(await checkedDriver(), work.folder, {
         kind: "manual",
         backupDir: set,
@@ -445,28 +456,26 @@ describe("[A1.5.backup.folder-away] a backups folder set for the space that is n
       );
       expect(row.backup?.why).toBe("away");
       expect(row.backup?.message).toContain("space backups <folder>");
-      const asked: [string, Record<string, unknown>][] = [
-        ["space/backups", { space: work.folder }],
-        ["space/restore", { backup: "latest", of: work.folder, to: join(spaces, "copy") }],
-        ["space/backup", { space: work.folder }],
-      ];
-      for (const [method, params] of asked) {
-        const body = await refused(call(user, method, params));
-        expect(body, method).toMatchObject({
-          code: "not_found",
-          data: { reason: "backups_folder_missing", folder: set },
-        });
-        expect(String(body["message"]), method).toContain(set);
-      }
+      expect(await foldersOf(user, work.folder)).toEqual([
+        { folder: set, current: true, away: true },
+      ]);
+      const latest = await refused(
+        call(user, "space/restore", { backup: "latest", of: work.folder, to: join(spaces, "copy") }),
+      );
+      expect(latest).toMatchObject({ code: "not_found", data: { reason: "no_backup" } });
+      expect(String(latest["message"])).toContain(`${set} (not there)`);
+      const now = await refused(call(user, "space/backup", { space: work.folder }));
+      expect(now).toMatchObject({
+        code: "not_found",
+        data: { reason: "backups_folder_missing", folder: drive },
+      });
+      expect(String(now["message"])).toContain(drive);
       expect(existsSync(drive)).toBe(false);
       expect(existsSync(join(spaces, "copy"))).toBe(false);
 
       // Connected again, the list and restore latest find the backup.
       renameSync(join(root, "drive-away"), drive);
-      const listed = (await call(user, "space/backups", { space: work.folder }))["backups"] as {
-        name: string;
-      }[];
-      expect(listed.map((b) => b.name)).toEqual([made.name]);
+      expect(namesIn(await foldersOf(user, work.folder))).toEqual([made.name]);
       const restored = await call(user, "space/restore", {
         backup: "latest",
         of: work.folder,
@@ -527,9 +536,9 @@ describe("[A1.5.backup.outside-home] a space's backups are beside the TTasks hom
         folder: string;
       };
       expect(made.folder).toBe(outside);
-      const listed = await call(user, "space/backups", { space: work.folder });
-      expect(listed["folder"]).toBe(outside);
-      const names = (listed["backups"] as { name: string; folder: string }[]).map((b) => b.name);
+      const listed = await foldersOf(user, work.folder);
+      expect(listed[0]).toMatchObject({ folder: outside, current: true });
+      const names = namesIn(listed);
       expect(names).toContain(made.name);
       expect(names).not.toContain(old.name);
       expect(await rowOf(user, work.folder)).toMatchObject({ backups_folder: outside });

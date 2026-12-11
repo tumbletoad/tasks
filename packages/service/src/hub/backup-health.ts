@@ -125,6 +125,11 @@ export class BackupWatch {
   view(): BackupTroubleView | undefined {
     return troubleView(this.#health);
   }
+
+  /** When the newest backup known to pass a trial restore was made. */
+  lastGood(): number | undefined {
+    return this.#health.lastGood;
+  }
 }
 
 const pad = (n: number): string => String(n).padStart(2, "0");

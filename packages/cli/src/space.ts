@@ -57,7 +57,7 @@ export const SPACE_HELP = `Usage: ${CLI_NAME} space <command> [arguments] [--jso
   backup [<space>]
       Take a backup now
   backups [list] [<space>]
-      The backups of a space, newest first
+      The backups of a space in each backups folder, newest first
   backups --all
       The backups of every space, also of spaces no longer listed
   export [<space>] [--mode backup|fork] [--with-jsonl]
@@ -91,7 +91,7 @@ name means the folder that serves it, and a closed copy is named by its folder.
 <backup> is a file, or a name ${CLI_NAME} space backups prints. A space stays open
 or closed as you left it, also after a restart: the service records it in
 machine.toml. Only the user can run these, from a terminal; list and backups
-work everywhere.
+work everywhere. Where backups go, and deleting them: Settings > Backups.
 `;
 
 /** A size in the unit that fits it: 950 B, 9.5 kB, 312 kB, 3.1 MB. */
@@ -135,14 +135,18 @@ interface Backups {
   readonly leftovers: readonly string[];
 }
 
-/** One space's backups in `space backups --all`. */
-interface SpaceBackups extends Partial<Backups> {
+/** A space's backups in one backups folder, or that folder named as not there. */
+type FolderBackups = (Backups | { readonly folder: string; readonly away: true }) & {
+  /** The folder the space's backups go to now. */
+  readonly current?: true;
+};
+
+/** One space's backups in `space backups --all`, in every folder that holds them. */
+interface SpaceBackups {
   readonly id: string;
   readonly name?: string;
   readonly listed: boolean;
-  readonly folder: string;
-  /** Its own backups folder is not there now (a drive that is away). */
-  readonly away?: true;
+  readonly folders: readonly FolderBackups[];
 }
 
 const BACKUP_HEADER = ["Made", "Kind", "Size", "State", "Name"] as const;
@@ -643,37 +647,35 @@ export async function spaceCommand(
           every ? {} : { space: await which(o.positional[0]) },
         );
         const shown = shownFolder(io);
+        // Each folder of a space's backups: its heading, then its backups, or why there are none.
+        const print = (who: string, folders: readonly FolderBackups[], rows: string[][]) => {
+          for (const f of folders) {
+            if ("away" in f) {
+              io.stdout(
+                `${who}${shown(f.folder)}: the folder is not there. If it is on a drive that is not connected, connect it.\n`,
+              );
+            } else if (f.backups.length === 0 && f.leftovers.length === 0) {
+              io.stdout(`${who}${shown(f.folder)}: no backups yet.\n`);
+            } else {
+              io.stdout(`${who}${shown(f.folder)}:\n`);
+              for (const line of backupLines(f, rows)) io.stdout(`${line}\n`);
+            }
+          }
+        };
+        const backupsOf = (folders: readonly FolderBackups[]) =>
+          folders.flatMap((f) => ("away" in f ? [] : f.backups));
         out(result, () => {
           if (!every) {
-            const listing = result as unknown as Backups;
-            if (listing.backups.length === 0 && listing.leftovers.length === 0) {
-              io.stdout(`No backups in ${shown(listing.folder)}.\n`);
-              return;
-            }
-            io.stdout(`In ${shown(listing.folder)}:\n`);
-            for (const line of backupLines(listing, [])) io.stdout(`${line}\n`);
+            const folders = result["folders"] as FolderBackups[];
+            print("In ", folders, backupsOf(folders).map(backupRow));
             return;
           }
           const spaces = result["spaces"] as SpaceBackups[];
           if (spaces.length === 0) io.stdout("No backups.\n");
-          const rows = spaces.flatMap((s) => (s.backups ?? []).map(backupRow));
+          const rows = spaces.flatMap((s) => backupsOf(s.folders).map(backupRow));
           spaces.forEach((s, i) => {
             if (i > 0) io.stdout("\n");
-            const who = `${s.name ?? s.id}${s.listed ? "" : " (no longer listed)"}`;
-            if (s.away === true || s.backups === undefined) {
-              io.stdout(
-                `${who}, in ${shown(s.folder)}: the folder is not there. If it is on a drive that is not connected, connect it.\n`,
-              );
-              return;
-            }
-            io.stdout(`${who}, in ${shown(s.folder)}:\n`);
-            const listing: Backups = {
-              folder: s.folder,
-              histories: s.histories ?? [],
-              backups: s.backups,
-              leftovers: s.leftovers ?? [],
-            };
-            for (const line of backupLines(listing, rows)) io.stdout(`${line}\n`);
+            print(`${s.name ?? s.id}${s.listed ? "" : " (no longer listed)"}, in `, s.folders, rows);
           });
         });
         return 0;
@@ -752,17 +754,27 @@ export async function spaceCommand(
           if (typeof result["backup"] === "string") {
             const history = result["history"] as History | undefined;
             const others = (result["other_histories"] ?? []) as History[];
-            if (history?.this_copy === false && others.length > 0) {
+            if (history?.this_copy === false) {
               io.stdout(
-                `No backup of this copy of the space is in the folder, so the copy whose backups were made last was taken: ${reach(history)}.\n`,
+                `No backup of this copy of the space was found, so the copy whose backups were made last was taken: ${reach(history)}.\n`,
               );
             }
-            io.stdout(`The newest backup that verifies: ${result["backup"]}\n`);
+            const folder =
+              typeof result["backup_folder"] === "string"
+                ? ` in ${shownFolder(io)(result["backup_folder"])}`
+                : "";
+            io.stdout(`The newest backup that verifies: ${result["backup"]}${folder}\n`);
+            const away = (result["not_looked_in"] ?? []) as string[];
+            for (const dir of away) {
+              io.stdout(
+                `Not looked in ${shownFolder(io)(dir)}: the folder is not there. If it is on a drive that is not connected, connect it.\n`,
+              );
+            }
             if (others.length > 0) {
               const copies =
                 others.length === 1 ? "another copy" : `${String(others.length)} other copies`;
               io.stdout(
-                `The folder also holds backups of ${copies} of this space, claimed on another computer or replaced by a restore (${others.map(reach).join("; ")}). ${CLI_NAME} space backups lists them; restore one by its name: ${CLI_NAME} space restore <name> <space> --to <folder>\n`,
+                `The backups folders also hold backups of ${copies} of this space, claimed on another computer or replaced by a restore (${others.map(reach).join("; ")}). ${CLI_NAME} space backups lists them; restore one by its name: ${CLI_NAME} space restore <name> <space> --to <folder>\n`,
               );
             }
           }
