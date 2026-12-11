@@ -723,6 +723,15 @@ export class SpaceManager {
     return this.#spaces.map((space) => space.view());
   }
 
+  /** list() with the ID each entry names and each served space's name, from memory alone. */
+  named(): SpaceView[] {
+    return this.#spaces.map((space) => ({
+      ...space.view(),
+      registered: space.registered,
+      ...(space.name === undefined ? {} : { name: space.name }),
+    }));
+  }
+
   /**
    * list() with the ID each entry names and each served space's name and prefix, for people
    * (status, `ttasks space`).
@@ -1108,12 +1117,17 @@ export class SpaceManager {
     return space.state === "open" ? space.backups.lastGood() : undefined;
   }
 
+  /** What a backup the person starts now passes to backedUp: see BackupHealth.proven. */
+  backupBegun(entry: number): number {
+    return this.#space(entry).backups.begin();
+  }
+
   /**
    * A backup the person made of the space passed its trial restore: whatever its upkeep found wrong
-   * with its backups is over.
+   * with its backups is over, unless the folder changed since it began.
    */
-  backedUp(entry: number, at: number, lost: readonly string[]): void {
-    this.#space(entry).backups.proven(at, lost);
+  backedUp(entry: number, at: number, lost: readonly string[], begun?: number): void {
+    this.#space(entry).backups.proven(at, lost, begun);
   }
 
   /** A backup of the space found its search index damaged: its writer repairs it (#repairSearch). */
@@ -1174,6 +1188,8 @@ export class SpaceManager {
    */
   async claim(
     entry: number,
+    /** The backups folder the claim's backup goes to, as its caller found it ready. */
+    folder?: SpaceBackups,
   ): Promise<SpaceChange & { readonly backup: string; readonly folders?: KeptFolders }> {
     const space = this.#space(entry);
     if (!claimable(space)) {
@@ -1182,7 +1198,7 @@ export class SpaceManager {
     let backup = "";
     const change = await this.#changed(space, async (worker, settings) => {
       const refFloor = await this.#refFloor(space, worker);
-      const backups = this.#backupsOf(space.registered, settings);
+      const backups = folder ?? this.#backupsOf(space.registered, settings);
       const claim = await worker.claimSpace(space.folder, {
         machine: this.#options.machine,
         // The folder must still hold the space the entry names.

@@ -97,11 +97,12 @@ export interface LatestRestored {
 /**
  * Restores the newest complete backup of `spaceId` in the folders `backupDirs` that restores into
  * the new folder `target` (see the header), and names it and its folder. A copy's history can stand
- * in several folders, when its backups folder changed: its backups are taken together, newest first. Its candidates are one history's (list.ts
- * backupHistories): that of the copy this machine serves (`incarnation`), whenever the folder
- * holds a backup of it, whole or not, never another's in its place; else, a choice the result
- * names along with the histories it passed over, the one written to last, then the next. Only a damaged candidate
- * (fault.ts) moves on to the next older one. Any other failure stops the restore with its own
+ * in several folders, when its backups folder changed: its backups are taken together, newest
+ * first. Its candidates are one history's (list.ts historiesAcross): that of the copy this machine
+ * serves (`incarnation`), whenever a folder holds a backup of it, whole or not, never another's in
+ * its place; else, a choice the result names along with the histories it passed over, the one
+ * written to last, then the next. Only a damaged candidate (fault.ts) moves on to the next older
+ * one. Any other failure stops the restore with its own
  * code, and nothing older is tried: the candidate may be whole, and an older one would bring back
  * older work as if it were the newest (BUNDLE_LIMIT_EXCEEDED for the free space or a size limit,
  * DURABILITY_FAILED for a failing disk, STORAGE_SQL for SQLite out of memory). BACKUP_INVALID when

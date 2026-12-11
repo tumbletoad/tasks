@@ -81,8 +81,11 @@ export interface BackupsDeleted {
   readonly removed: number;
   /** The bytes really freed. */
   readonly freed: number;
-  /** Backups not removed, because they changed or went away since they were listed. */
+  /**
+   * Backups not removed whole: they changed or went away since they were listed, or a program
+   * holds a file of theirs open.
+   */
   readonly kept: readonly string[];
-  /** The attached files went with the last backup, when the person deleted them all. */
+  /** The attached files went, every one, when the person deleted them with Delete all. */
   readonly files?: true;
 }

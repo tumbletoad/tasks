@@ -1,8 +1,16 @@
 // Removing backups a person chose, through the one function the clean-up also uses, and restore
 // latest across the folders a space's backups stand in after its backups folder changed.
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { afterEach, describe, expect, test } from "vitest";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { basename, join } from "node:path";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { removeStore, storeBytes } from "../src/attachments/store.ts";
 import { backupSpace } from "../src/backup/backup.ts";
 import { listBackups, type ListedBackup } from "../src/backup/list.ts";
@@ -13,7 +21,19 @@ import { checkedDriver, createFixtureSpace, tempFolders } from "./space-helpers.
 
 const folders = tempFolders("remove-backup");
 
+// A file a program holds open, as Windows refuses to remove one: by its path.
+const held = vi.hoisted(() => ({ path: undefined as string | undefined }));
+vi.mock("node:fs", async (original) => {
+  const fs = await original<typeof import("node:fs")>();
+  const rmSync: typeof fs.rmSync = (path, options) => {
+    if (path === held.path) throw Object.assign(new Error("held open"), { code: "EBUSY" });
+    fs.rmSync(path, options);
+  };
+  return { ...fs, rmSync, default: { ...fs, rmSync } };
+});
+
 afterEach(() => {
+  held.path = undefined;
   folders.cleanup();
 });
 
@@ -44,8 +64,9 @@ describe("[A1.5.backup.remove] a backup a person deletes", () => {
       kind: "manual",
       now: () => NOON + HOUR,
     });
-    const freed = await removeListedBackup(listedIn(dir, gone.name));
-    expect(freed).toBeGreaterThan(0);
+    const removed = await removeListedBackup(listedIn(dir, gone.name));
+    expect(removed?.whole).toBe(true);
+    expect(removed?.freed).toBeGreaterThan(0);
     expect(listBackups(dir).backups.map((x) => x.name)).toEqual([kept.name]);
     expect(existsSync(gone.file) || existsSync(gone.sidecarFile)).toBe(false);
   });
@@ -85,8 +106,27 @@ describe("[A1.5.backup.remove] a backup a person deletes", () => {
     rmSync(made.sidecarFile);
     const listed = listedIn(dir);
     expect(listed.state).toBe("missing_sidecar");
-    expect(await removeListedBackup(listed)).toBeGreaterThan(0);
+    expect((await removeListedBackup(listed))?.freed).toBeGreaterThan(0);
     expect(readdirSync(dir)).toEqual([]);
+  });
+
+  test("whose data a program holds open is not whole: only the sidecar's room is freed", async () => {
+    const checked = await checkedDriver();
+    const root = folders.make();
+    const { folder } = await createFixtureSpace(root);
+    const dir = join(root, "backups");
+    mkdirSync(dir);
+    const made = await backupSpace(checked, folder, {
+      backupDir: dir,
+      kind: "daily",
+      now: () => NOON,
+    });
+    held.path = made.file;
+    const removed = await removeListedBackup(listedIn(dir));
+    expect(removed?.whole).toBe(false);
+    expect(removed?.freed).toBeLessThan(made.sidecar.compressed_size);
+    expect(existsSync(made.sidecarFile)).toBe(false);
+    expect(listedIn(dir).state).toBe("missing_sidecar");
   });
 
   test("a folder that went away removes nothing", async () => {
@@ -108,8 +148,20 @@ describe("[A1.5.backup.remove] a backup a person deletes", () => {
     writeFileSync(join(dir, "attachments", "sha256", "ab", hash), "12345");
     writeFileSync(join(dir, "attachments", "notes.txt"), "a person's file");
     expect(storeBytes(dir)).toBe(5);
-    expect(removeStore(dir)).toBe(5);
+    expect(removeStore(dir)).toEqual({ freed: 5, whole: true });
     expect(readdirSync(join(dir, "attachments"))).toEqual(["notes.txt"]);
+  });
+
+  test("the store's folders are taken only as folders: a link in their place is not followed", () => {
+    const dir = folders.make();
+    const elsewhere = folders.make();
+    const hash = "ab".padEnd(64, "0");
+    mkdirSync(join(elsewhere, "sha256", "ab"), { recursive: true });
+    writeFileSync(join(elsewhere, "sha256", "ab", hash), "12345");
+    symlinkSync(elsewhere, join(dir, "attachments"));
+    expect(storeBytes(dir)).toBe(0);
+    removeStore(dir);
+    expect(existsSync(join(elsewhere, "sha256", "ab", hash))).toBe(true);
   });
 });
 
@@ -138,5 +190,32 @@ describe("[A1.5.backup.latest-across] restore latest after the backups folder ch
     );
     expect(restored.backup).toBe(newer.name);
     expect(restored.folder).toBe(first);
+  });
+
+  test("a backup in two folders counts by its complete copy, not the one listed first", async () => {
+    const checked = await checkedDriver();
+    const root = folders.make();
+    const { folder, space } = await createFixtureSpace(root);
+    const first = join(root, "first");
+    const second = join(root, "second");
+    mkdirSync(first);
+    mkdirSync(second);
+    await backupSpace(checked, folder, { backupDir: second, kind: "daily", now: () => NOON });
+    await writeCommits(folder, 3);
+    const newer = await backupSpace(checked, folder, {
+      backupDir: second,
+      kind: "daily",
+      now: () => NOON + HOUR,
+    });
+    // The folder was copied whole, and the copy in the folder listed first lost its data.
+    copyFileSync(newer.sidecarFile, join(first, basename(newer.sidecarFile)));
+    const restored = await restoreLatest(
+      checked,
+      [first, second],
+      space.spaceId,
+      join(folders.make(), "copy"),
+    );
+    expect(restored.backup).toBe(newer.name);
+    expect(restored.folder).toBe(second);
   });
 });

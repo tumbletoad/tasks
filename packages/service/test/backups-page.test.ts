@@ -1,7 +1,7 @@
 // Settings > Backups over the page's routes, with a real service and one open space: a change of
 // folder is proved by a backup there before it is kept, a refused one keeps the folder, a delete
 // removes only what was listed, and only the signed-in page reaches any of it.
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import type {
@@ -93,7 +93,9 @@ describe("[A1.5.backup.page] Settings > Backups: where backups go, and deleting 
       const kept = (await page("backups_delete", { backups: [other] })).result as BackupsDeleted;
       expect(kept).toEqual({ removed: 0, freed: 0, kept: [row.name] });
       // The attached files of the folder a space's backups go to now never go with them.
-      expect((await page("backups_delete", { backups: [row.id], files: true })).status).toBe(400);
+      expect(
+        (await page("backups_delete", { backups: [row.id], files: `${key}/${id}` })).status,
+      ).toBe(400);
       const deleted = (await page("backups_delete", { backups: [row.id] }))
         .result as BackupsDeleted;
       expect(deleted).toMatchObject({ removed: 1, kept: [] });
@@ -106,6 +108,71 @@ describe("[A1.5.backup.page] Settings > Backups: where backups go, and deleting 
       expect(back.view.chosen).toBeUndefined();
       expect(back.view.folders).toHaveLength(1);
       expect(existsSync(join(drive, id))).toBe(true);
+    },
+  );
+
+  test(
+    "a space set back to the default loses its own setting also when the two are one folder; a link to a listed folder is that folder; attached files with no backup left list and go with Delete all",
+    SLOW,
+    async () => {
+      const w = await httpWorld("backups-page-folders");
+      worlds.push(w);
+      const { token } = await signIn(w);
+      const port = w.port();
+      const page = async (action: string, body: unknown): Promise<Answer> => {
+        const reply = await post(port, `/api/v1/machine/${action}`, body, { token });
+        return { status: reply.status, ...(JSON.parse(reply.body) as Omit<Answer, "status">) };
+      };
+      const change = async (body: unknown): Promise<BackupsChanged> => {
+        const answer = await page("backups_folder", body);
+        expect(answer.status, JSON.stringify(answer.error)).toBe(200);
+        return answer.result as BackupsChanged;
+      };
+      const id = ((await page("backups", {})).result as BackupsView).spaces[0]?.id ?? "";
+      const drive = join(w.root, "drive");
+      const other = join(w.root, "other");
+      mkdirSync(drive);
+      mkdirSync(other);
+
+      // The default on the drive, then the space a folder of its own: it left one backup there.
+      await change({ folder: drive });
+      const left = await change({ folder: other, space: id });
+      const key = left.view.folders.find((f) => f.path === left.view.chosen)?.key ?? "";
+      const read = async () => {
+        const r = (await page("backups_read", { key })).result as BackupsRead;
+        if (r.state !== "read") throw new Error(`the drive read ${r.state}`);
+        return r.spaces.find((s) => s.space === id);
+      };
+      const [proof] = (await read())?.backups ?? [];
+      if (proof === undefined) throw new Error("no backup left on the drive");
+
+      // Its attached files stay after its last backup there goes, and still list with their room.
+      const hash = "ab".padEnd(64, "0");
+      mkdirSync(join(drive, id, "attachments", "sha256", "ab"), { recursive: true });
+      writeFileSync(join(drive, id, "attachments", "sha256", "ab", hash), "12345");
+      expect((await page("backups_delete", { backups: [proof.id] })).result).toMatchObject({
+        removed: 1,
+        kept: [],
+      });
+      expect(await read()).toMatchObject({ backups: [], files_size: 5 });
+      const all = (await page("backups_delete", { backups: [], files: `${key}/${id}` }))
+        .result as BackupsDeleted;
+      expect(all).toMatchObject({ removed: 0, freed: 5, files: true });
+      expect(existsSync(join(drive, id))).toBe(false);
+
+      // The default becomes the space's own folder; the space set back to the default follows it,
+      // its own setting gone, so a later change of the default takes it along.
+      await change({ folder: other });
+      const back = await change({ folder: null, space: id });
+      expect(back.proved).toBe(0);
+      expect(back.view.spaces[0]?.folder).toBeUndefined();
+
+      // A link to the default is the default: no folder of the space's own, none listed twice.
+      const link = join(w.root, "link");
+      symlinkSync(other, link);
+      const linked = await change({ folder: link, space: id });
+      expect(linked.view.spaces[0]?.folder).toBeUndefined();
+      expect(linked.view.folders).toHaveLength(2);
     },
   );
 });

@@ -164,7 +164,8 @@ export function backupsFolderOf(
 export function readyBackupsFolder(folder: SpaceBackups, io: FileIo = NODE_IO): string | undefined {
   try {
     if (!folder.own && !isFolder(folder.root)) return undefined;
-    makeDurableFolder(folder.dir, io);
+    // In a chosen folder, only the space's own folder is made: never the chosen one in its place.
+    makeDurableFolder(folder.dir, io, folder.own);
     return folder.dir;
   } catch {
     return undefined;

@@ -133,8 +133,10 @@ lists only what is built; each section ends with its limits.
   `ttasks space backup`. When the daily backup fails or the newest does not restore, `ttasks doctor`
   and the space switcher say so until one succeeds.
 - Clean-up never removes the newest backup, nor the newest one that restores, and one copy's backups
-  never decide which of another copy's are kept. It runs in whichever folder a space's backups go
-  to: a program that copies that folder elsewhere copies its removals too.
+  never decide which of another copy's are kept: when two computers back up the same space into one
+  folder, it keeps the seven daily and four weekly backups of each computer's copy. It runs in
+  whichever folder a space's backups go to: a program that copies that folder elsewhere copies its
+  removals too.
 - A backups folder that is not there, such as one on a drive that is not connected, is said as
   missing: nothing goes elsewhere, nothing is cleaned up, and an upgrade waits for it. TTasks never
   makes a backups folder you chose, only a space's folder in it.
@@ -169,16 +171,14 @@ lists only what is built; each section ends with its limits.
 
 **Limits**
 
-- Backups and exports are not encrypted. Unless you choose a backups folder on another drive, they
-  sit on the same disk as the TTasks home: a lost disk loses them with the space.
+- Backups and exports are not encrypted. Unless you choose a backups folder on another drive,
+  backups sit on the same disk as the TTasks home: a lost disk loses them with the space.
 - A space's backups share one copy of each attached file in their folder. Neither clean-up nor
   deleting a backup removes one, so the folder keeps every file the space held while backing up
-  there, until you delete all of its backups there with Delete all. A single backup file is no copy
-  of the files without its folder.
+  there. Settings > Backups deletes them, with the space's backups there, only in a folder the
+  space no longer uses. A single backup file is no copy of the files without its folder.
 - Changing a backups folder moves no backups. Once no space uses the earlier folder, Settings >
   Backups and `restore latest` no longer look in it.
-- When two computers back up the same space into one folder, each cleans up only its own copy's
-  backups.
 - A drive mounted on a folder that stays when the drive is gone looks connected, and backups go to
   that folder on this disk: choose a folder on the drive, not the folder it is mounted on.
 - A space that waits for its upgrade cannot be read, backed up or exported until the upgrade runs.

@@ -98,16 +98,23 @@ async function stillListed(
   );
 }
 
+/** What removing a backup freed, and whether it went whole. */
+export interface Removed {
+  readonly freed: number;
+  /** False when its data stayed (a file held open on Windows): it lists as `missing_sidecar`. */
+  readonly whole: boolean;
+}
+
 /**
- * Removes a listed backup while it is still the one listed (see the header). Returns the bytes its
- * files held, or undefined when it was not removed. When the sidecar cannot be removed (a file held
- * open on Windows), the data stays too.
+ * Removes a listed backup while it is still the one listed (see the header). Returns what it freed,
+ * or undefined when it was not removed. When the sidecar cannot be removed (a file held open on
+ * Windows), the data stays too.
  */
 export async function removeListedBackup(
   listed: ListedBackup,
   policy: BundlePolicy = BUNDLE_POLICY,
   seams: RemoveSeams = {},
-): Promise<number | undefined> {
+): Promise<Removed | undefined> {
   if (listed.state === "ok") {
     if (!(await stillListed(listed, policy, seams))) return undefined;
   } else if (otherThanFile(listed.sidecarFile) || otherThanFile(listed.file)) {
@@ -124,16 +131,15 @@ export async function removeListedBackup(
       return undefined;
     }
   }
-  let freed = Number(sidecar?.size ?? 0n);
-  if (data !== undefined) {
-    try {
-      rmSync(listed.file, { force: true });
-      freed += Number(data.size);
-    } catch {
-      // Without its sidecar the data is listed as `missing_sidecar` now, for a person.
-    }
+  const freed = Number(sidecar?.size ?? 0n);
+  if (data === undefined) return { freed, whole: true };
+  try {
+    rmSync(listed.file, { force: true });
+    return { freed: freed + Number(data.size), whole: true };
+  } catch {
+    // Without its sidecar the data is listed as `missing_sidecar` now, for a person.
+    return { freed, whole: false };
   }
-  return freed;
 }
 
 /**

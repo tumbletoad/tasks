@@ -107,7 +107,7 @@ import {
   type Layout,
   type RuntimeNames,
 } from "./paths.ts";
-import { SPACES_FOLDER } from "./space-settings.ts";
+import { SPACES_FOLDER, type SpaceBackups } from "./space-settings.ts";
 import {
   SPACE_OPEN_TIMEOUT_MS,
   SpaceManager,
@@ -837,7 +837,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
       home: personHome,
       log,
       shown: (path) => shownPath(platform, personHome, path),
-      spaces: () => spaceManager().described(),
+      spaces: () => spaceManager().named(),
       folderOf: (entry) => spaceManager().folderOf(entry),
       backUp: async (entry, dir) => {
         const done = await runAdmin({
@@ -1015,7 +1015,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
             spaceManager().forget(entry);
           },
           forgettable: (entry: number) => spaceManager().forgettable(entry),
-          claim: (entry: number) => spaceManager().claim(entry),
+          claim: (entry: number, folder?: SpaceBackups) => spaceManager().claim(entry, folder),
           restoreInPlace: (
             entry: number,
             file: string,
@@ -1028,8 +1028,9 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
           repairSearch: (entry: number) => {
             spaceManager().repairSearch(entry);
           },
-          backedUp: (entry: number, at: number, lost: readonly string[]) => {
-            spaceManager().backedUp(entry, at, lost);
+          backupBegun: (entry: number) => spaceManager().backupBegun(entry),
+          backedUp: (entry: number, at: number, lost: readonly string[], begun?: number) => {
+            spaceManager().backedUp(entry, at, lost, begun);
           },
           incarnationOf: (entry: number) => spaceManager().incarnationOf(entry),
           shown: (path: string) => spaceManager().shown(path),

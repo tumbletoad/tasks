@@ -104,8 +104,12 @@ export class BackupWatch {
     if (begun === this.#news) this.#health = afterFailure(this.#health, code);
   }
 
-  /** A backup the person made passed its trial restore, and found `lost`. */
-  proven(at: number, lost: readonly string[]): void {
+  /**
+   * A backup the person made passed its trial restore, and found `lost`. One `begun` before a newer
+   * word (a change of folder proved since) says nothing of the folder in use now.
+   */
+  proven(at: number, lost: readonly string[], begun = this.#news): void {
+    if (begun !== this.#news) return;
     this.#health = afterProvenBackup(at);
     this.#lost = lost;
     this.#news += 1;

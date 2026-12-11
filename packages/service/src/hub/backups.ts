@@ -14,7 +14,7 @@
 // delete one. The page names a folder by its key and a backup by the ID its listing gave, never by a
 // path of its own.
 import { createHash, randomBytes } from "node:crypto";
-import { closeSync, fsyncSync, unlinkSync } from "node:fs";
+import { closeSync, fsyncSync, realpathSync, unlinkSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { Worker } from "node:worker_threads";
 import { PRODUCT_NAME } from "@ttasks/brand";
@@ -73,7 +73,7 @@ export interface BackupsHost {
   readonly log: Logger;
   /** A path as a person reads it: the home as `~`. */
   readonly shown: (path: string) => string;
-  /** The spaces on this computer, forgotten ones too (spaces.ts described). */
+  /** The spaces on this computer, forgotten ones too (spaces.ts named). */
   readonly spaces: () => readonly SpaceView[];
   readonly folderOf: (entry: number) => string;
   /** Makes a backup of the open space `entry` into `dir`, with its trial restore. */
@@ -183,13 +183,23 @@ export class Backups {
     return createHash("sha256").update(this.#fold(path), "utf8").digest("hex").slice(0, 16);
   }
 
+  /** A folder as the file system names it, through any link, where it is there. */
+  #real(path: string): string {
+    try {
+      return this.#fold(realpathSync.native(path));
+    } catch {
+      return this.#fold(path);
+    }
+  }
+
+  /** One folder, also under two names (a link to it). */
   #same(a: string, b: string): boolean {
-    return this.#fold(a) === this.#fold(b);
+    return this.#real(a) === this.#real(b);
   }
 
   #within(outer: string, inner: string): boolean {
-    const o = this.#fold(outer);
-    const i = this.#fold(inner);
+    const o = this.#real(outer);
+    const i = this.#real(inner);
     return i === o || i.startsWith(o.endsWith(sep) ? o : `${o}${sep}`);
   }
 
@@ -344,20 +354,41 @@ export class Backups {
           })
         : [space]
     ).map((view) => ({ view, id: (view.id ?? view.registered) as Id<"sp"> }));
+    const setting =
+      space === undefined
+        ? this.#chosen
+        : readSpaceSettings(this.#o.state, concerned[0]?.id as Id<"sp">).backupsFolder;
     const before =
       space === undefined
         ? (this.#chosen ?? this.#o.own)
         : this.#backupsOf(concerned[0]?.id as Id<"sp">).root;
     const after = folder ?? fallback;
-    if (this.#same(before, after)) return { view: this.view(), proved: 0 };
+    if (this.#same(before, after)) {
+      // The folder in use stays, and needs no proof; a setting that now names it anyway goes.
+      if ((setting === undefined) !== (folder === undefined)) this.#record(space, concerned, folder);
+      return { view: this.view(), proved: 0 };
+    }
 
     const root = after;
     const own = this.#same(root, this.#o.own);
     if (!own) this.#refuseWhere(root);
     const proofs = await this.#prove(root, own, concerned);
 
-    if (space === undefined) this.#setDefault(folder);
-    else recordBackupsFolder(this.#o.state, concerned[0]?.id as Id<"sp">, folder);
+    try {
+      this.#record(space, concerned, folder);
+    } catch (error) {
+      if (proofs.length === 0) throw error;
+      const made =
+        proofs.length === 1
+          ? "The backup made there to check it stays"
+          : `The ${String(proofs.length)} backups made there to check it stay`;
+      throw new AppError({
+        code: "invalid_input",
+        message: `${space === undefined ? "machine.toml" : "The space's settings"} could not be changed, so backups go where they went. ${made} in ${this.#o.shown(root)}.`,
+        hint: "Run ttasks doctor.",
+        data: { reason: "not_recorded", folder: this.#o.shown(root), proved: proofs.length },
+      });
+    }
     for (const proof of proofs) proof.done();
     this.#o.log.log("backups.folder_set", {
       of: space === undefined ? "default" : "space",
@@ -435,6 +466,7 @@ export class Backups {
       if (dir === undefined) {
         this.#refused("not_writable", `${shown} cannot be written${after()}`, root, proofs.length);
       }
+      const there = new Set(listBackups(dir).backups.map((b) => b.name));
       try {
         const { at, missing } = await this.#o.backUp(view.entry, dir);
         proofs.push({
@@ -446,9 +478,14 @@ export class Backups {
       } catch (error) {
         const { reason, why } = proofCause(error);
         const name = view.name === undefined ? "" : ` of ${view.name}`;
+        // Written, and then its trial restore failed: the backup is kept where it went.
+        const stayed =
+          reason === "proof_failed" && listBackups(dir).backups.some((b) => !there.has(b.name));
         this.#refused(
           reason,
-          `A backup${name} into ${shown} failed: ${why}${after()}`,
+          stayed
+            ? `A backup${name} into ${shown} was written but did not read back whole, and stays there${after()}`
+            : `A backup${name} into ${shown} failed: ${why}${after()}`,
           root,
           proofs.length,
         );
@@ -474,6 +511,16 @@ export class Backups {
     }
   }
 
+  /** Writes the default's setting (no `space`) or the space's own. */
+  #record(
+    space: SpaceView | undefined,
+    concerned: readonly { readonly id: Id<"sp"> }[],
+    folder: string | undefined,
+  ): void {
+    if (space === undefined) this.#setDefault(folder);
+    else recordBackupsFolder(this.#o.state, concerned[0]?.id as Id<"sp">, folder);
+  }
+
   #setDefault(folder: string | undefined): void {
     const prepared = prepareEditOf(this.#o.configDir, () =>
       folder === undefined
@@ -491,16 +538,32 @@ export class Backups {
   }
 
   /**
-   * Deletes the backups `backups` names, each only while it is still the one listed. With `files`,
-   * the backups are all of one space in one folder that is not the space's own now (a removed
-   * space's, or one it left): its attached files and its folder go with the last backup.
+   * Deletes the backups `backups` names, each only while it is still the one listed. With `files`
+   * (`<folder key>/<space ID>`), the backups are all of one space in one folder that is not the
+   * space's own now (a removed space's, or one it left): its attached files and its folder go too,
+   * also when no backup is left there.
    */
   async remove(input: Record<string, unknown>): Promise<BackupsDeleted> {
     const ids = input["backups"];
-    if (!Array.isArray(ids) || ids.length === 0 || ids.length > MAX_DELETE) {
+    const filesOf = input["files"];
+    let files: string | undefined;
+    if (filesOf !== undefined) {
+      const [key, space, ...more] = typeof filesOf === "string" ? filesOf.split("/") : [];
+      const root = this.#folders().find((f) => this.#key(f) === key);
+      if (root === undefined || !isId(space, "sp") || more.length > 0) {
+        throw invalid("files", "Expected a folder the list shows");
+      }
+      files = join(root, space);
+    }
+    if (
+      !Array.isArray(ids) ||
+      (ids.length === 0 && files === undefined) ||
+      ids.length > MAX_DELETE
+    ) {
       throw invalid("backups", "Expected the backups to delete");
     }
     const wanted = new Map<string, { dir: string; names: Map<string, string> }>();
+    if (files !== undefined) wanted.set(files, { dir: files, names: new Map() });
     const kept: string[] = [];
     for (const id of ids as unknown[]) {
       const parts = typeof id === "string" ? id.split("/") : [];
@@ -523,11 +586,9 @@ export class Backups {
       group.names.set(name, identity);
       wanted.set(dir, group);
     }
-    const files = input["files"] === true;
-    if (files) {
-      const [only, ...more] = [...wanted.keys()];
+    if (files !== undefined) {
       const current = [...this.#currentDirs().values()];
-      if (only === undefined || more.length > 0 || current.some((dir) => this.#same(dir, only))) {
+      if (wanted.size > 1 || current.some((dir) => this.#same(dir, files))) {
         throw invalid(
           "files",
           "Attached files go only with all of a space's backups in a folder it left",
@@ -545,18 +606,18 @@ export class Backups {
           listed === undefined || backupIdentity(listed) !== identity
             ? undefined
             : await removeListedBackup(listed);
-        if (gone === undefined) kept.push(name);
-        else {
-          removed += 1;
-          freed += gone;
-        }
+        if (gone !== undefined) freed += gone.freed;
+        // A backup whose data a program holds open stays, listed as incomplete.
+        if (gone?.whole === true) removed += 1;
+        else kept.push(name);
       }
-      if (files) {
+      if (files !== undefined) {
         const after = listBackups(dir);
         if (after.backups.length === 0 && after.leftovers.length === 0) {
-          freed += removeStore(dir);
-          removeEmptyFolder(dir);
-          filesGone = true;
+          const store = removeStore(dir);
+          freed += store.freed;
+          filesGone = store.whole;
+          if (store.whole) removeEmptyFolder(dir);
         }
       }
     }

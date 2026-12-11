@@ -114,6 +114,7 @@ export interface SpaceVerbsHost {
     | "viewFiles"
     | "repairSearch"
     | "backedUp"
+    | "backupBegun"
     | "incarnationOf"
     | "shown"
   >;
@@ -708,13 +709,18 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
 
   /**
    * The file of the backup `name` of the space `of`, in whichever of its backups folders holds it,
-   * its folder now first. Not found: the answer names the folders looked in.
+   * its folder now first; a complete one before one whose pair is not (a folder copied whole). Not
+   * found: the answer names the folders looked in.
    */
   const backupNamed = (of: SpaceView, name: string): string => {
     const id = of.id ?? of.registered;
     if (id === undefined) throw invalid("of", "The space's ID is not known yet");
     const folders = host.backups.foldersOf(id).filter((f) => f.present);
-    const found = folders.map((f) => join(f.dir, name)).find((file) => existsSync(file));
+    const files = folders.map((f) => join(f.dir, name)).filter((file) => existsSync(file));
+    const whole = files.find((file) =>
+      listBackups(dirname(file)).backups.some((b) => b.file === file && b.state === "ok"),
+    );
+    const found = whole ?? files[0];
     if (found !== undefined) return found;
     throw new AppError({
       code: "not_found",
@@ -925,6 +931,7 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
         });
       }
       const folder = backupsOf(view);
+      const begun = manager.backupBegun(view.entry);
       const dir = readyBackupsFolder(folder);
       // As for the daily backup: none goes to another folder in place of one that is not there.
       if (dir === undefined || !existsSync(dir)) throw backupsAway(missingFolderOf(folder));
@@ -935,7 +942,8 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
           backupDir: dir,
         });
         if (done.kind !== "backup") return {};
-        manager.backedUp(view.entry, Date.parse(done.backup.created_at), done.missing ?? []);
+        const at = Date.parse(done.backup.created_at);
+        manager.backedUp(view.entry, at, done.missing ?? [], begun);
         if (done.searchIndexDamaged === true) manager.repairSearch(view.entry);
         return {
           backup: { ...done.backup, folder: dir },
@@ -1187,7 +1195,7 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
       if (dir === undefined || !existsSync(dir)) throw backupsAway(missingFolderOf(folder));
       let change;
       try {
-        change = await manager.claim(view.entry);
+        change = await manager.claim(view.entry, folder);
       } catch (error) {
         throw claimFailure(error);
       }
