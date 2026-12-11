@@ -51,7 +51,7 @@ async function run(job: AdminJob): Promise<AdminResult> {
       const record = await provenBackup(checked, job.folder, {
         kind: "manual",
         backupDir: job.backupDir,
-        ...(job.rebuild === undefined ? {} : { rebuild: job.rebuild }),
+        ...(job.rebuild === true ? { rebuild: true } : {}),
       });
       const { sidecar } = record;
       return {
@@ -67,7 +67,6 @@ async function run(job: AdminJob): Promise<AdminResult> {
         },
         ...(record.searchIndexRemade === true ? { searchIndexDamaged: true as const } : {}),
         ...(record.rebuilt === true ? { rebuilt: true as const } : {}),
-        ...(record.short === undefined ? {} : { short: record.short }),
         ...missingNames(record.lostFiles ?? []),
       };
     }

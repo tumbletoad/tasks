@@ -286,7 +286,18 @@ function failure(error: unknown): AppError {
     return filesMissing(error.files ?? []);
   }
   if (error instanceof AdminFailed || error instanceof StorageError) {
-    return new AppError(storageFailureBody(error.code, error.backup, error.limit));
+    const body = storageFailureBody(error.code, error.backup, error.limit);
+    // A failed backup says what failed in it, by its code: its own words name no cause.
+    const cause = error.code === "BACKUP_FAILED" ? error.causeCode : undefined;
+    return new AppError(
+      cause === undefined
+        ? body
+        : {
+            ...body,
+            message: `${body.message} Its cause: ${cause}.`,
+            data: { ...body.data, cause_code: cause },
+          },
+    );
   }
   return new AppError({ code: "internal", message: "Something went wrong in the service." });
 }
@@ -664,10 +675,9 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
 
   /**
    * A backup of the space now, proven by a trial restore, into its backups folder and nowhere
-   * else. A damaged space's copy is made again from its tables (storage's rebuild): whole, or with
-   * every row that still reads.
+   * else. A damaged space's copy is made again from its tables (storage's rebuild).
    */
-  const backupNow = (view: SpaceView, rebuild: "whole" | "readable" = "whole") => {
+  const backupNow = (view: SpaceView) => {
     const folder = backupsOf(view);
     const dir = readyBackupsFolder(folder);
     // As for the daily backup: none goes to another folder in place of one that is not there.
@@ -676,7 +686,7 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
       kind: "backup",
       folder: manager.folderOf(view.entry),
       backupDir: dir,
-      ...(view.reason === "damaged" ? { rebuild } : {}),
+      ...(view.reason === "damaged" ? { rebuild: true } : {}),
     });
   };
 
@@ -713,16 +723,6 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
         : `To write out what can still be read: ${CLI_NAME} space rescue <space>`,
       data: { reason: "no_backup", folder: dir },
     });
-  };
-
-  /** ownBackups, and none in place of its refusal for a damaged space: what still reads is next. */
-  const ownLeft = (view: SpaceView, before?: string) => {
-    try {
-      return ownBackups(view, before);
-    } catch (error) {
-      if (view.reason !== "damaged") throw error;
-      return [];
-    }
   };
 
   /**
@@ -764,35 +764,13 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
   };
 
   /**
-   * The last way back for a damaged space that no backup of this copy brings back: a new backup of
-   * every row its database still reads. Refused with the way to a rescue when not even that reads.
-   */
-  const readableOfDamaged = async (view: SpaceView, skipped: readonly string[]) => {
-    let name: string | undefined;
-    try {
-      const done = await backupNow(view, "readable");
-      if (done.kind === "backup") name = done.backup.name;
-    } catch (error) {
-      if (!lostToDamage(error)) throw failure(error);
-    }
-    const made = ownBackups(view).find((b) => b.name === name);
-    if (made !== undefined) return made;
-    throw new AppError({
-      code: "not_found",
-      message: "No backup of this copy of the space restores. Nothing was changed.",
-      hint: `${CLI_NAME} space backups <space> lists them. To write out what can still be read: ${CLI_NAME} space rescue <space>`,
-      data: { reason: "no_backup", skipped: [...skipped] },
-    });
-  };
-
-  /**
-   * What a restore in place answers: the space now, the backup it came from, and what it holds: all
-   * the damaged database held (`whole`), an older backup's work, or what still read (`readable`).
+   * What a restore in place answers: the space now, the backup it came from, and whether it is a
+   * new backup of all the damaged database held, in which nothing was seen missing (`whole`).
    */
   const restoredAnswer = (
     entry: number,
     backup: { name: string; createdAt: number },
-    holds: "whole" | "older" | "readable",
+    whole: boolean,
     change: {
       epoch: number;
       incarnation: string;
@@ -805,8 +783,7 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
       space: describe(restored),
       backup: backup.name,
       made_at: new Date(backup.createdAt).toISOString(),
-      whole: holds === "whole",
-      ...(holds === "readable" ? { readable: true } : {}),
+      whole,
       epoch: change.epoch,
       incarnation: change.incarnation,
       replaced: change.replaced,
@@ -1185,35 +1162,25 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
         throw invalid("to", "Give either a new folder or the space to restore in place");
       }
       // `latest` in place: a damaged space's new backup of all it still holds first, then this
-      // copy's backups newest first, until one restores, and last a damaged space's new backup of
-      // what still reads. `--in-place` is the person's word for it.
+      // copy's backups newest first, until one restores. `--in-place` is the person's word for it.
       if (backup === "latest" && inPlace !== undefined) {
         const view = find(inPlace);
         const options = { withoutMissingFiles: flag(params, "without_missing_files") };
         const fresh = await freshOfDamaged(view);
         const skipped: string[] = [];
-        const answer = (
-          candidate: { name: string; createdAt: number },
-          holds: "whole" | "older" | "readable",
-          change: Awaited<ReturnType<typeof restoreOwn>>,
-        ) => ({
-          ...restoredAnswer(view.entry, candidate, holds, change),
-          ...(skipped.length === 0 ? {} : { skipped }),
-        });
-        for (const candidate of ownLeft(view)) {
+        for (const candidate of ownBackups(view)) {
           try {
             const change = await restoreOwn(view, candidate, options);
-            return answer(candidate, candidate.name === fresh ? "whole" : "older", change);
+            return {
+              ...restoredAnswer(view.entry, candidate, candidate.name === fresh, change),
+              ...(skipped.length === 0 ? {} : { skipped }),
+            };
           } catch (error) {
             if (!(error instanceof AppError) || error.data["reason"] !== "backup_damaged") {
               throw error;
             }
             skipped.push(candidate.name);
           }
-        }
-        if (view.reason === "damaged") {
-          const readable = await readableOfDamaged(view, skipped);
-          return answer(readable, "readable", await restoreOwn(view, readable, options));
         }
         throw new AppError({
           code: "not_found",
@@ -1349,25 +1316,19 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
 
     // The page's Restore, before it asks: the backup a restore in place of the space would take
     // now, after `before` (one that did not restore) when given. A damaged space's new backup of
-    // all it still holds comes first, and its new backup of what still reads when none of this
-    // copy's is left. Not a command of its own: the page names the backup it was shown to
-    // `space/restore`.
+    // all it still holds comes first. Not a command of its own: the page names the backup it was
+    // shown to `space/restore`.
     "space/restore_offer": async (params, cls) => {
       userOnly(cls);
       const view = find(required(params, "space"));
       const before = text(params, "before");
       const fresh = before === undefined ? await freshOfDamaged(view) : undefined;
-      const [own] = ownLeft(view, before);
-      const readable = own === undefined && view.reason === "damaged";
-      const first = readable
-        ? await readableOfDamaged(view, before === undefined ? [] : [before])
-        : own;
+      const [first] = ownBackups(view, before);
       if (first === undefined) throw new AppError({ code: "internal", message: "No backup." });
       return {
         backup: first.name,
         made_at: new Date(first.createdAt).toISOString(),
         whole: first.name === fresh,
-        ...(readable ? { readable: true } : {}),
       };
     },
 

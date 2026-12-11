@@ -1,16 +1,9 @@
 // A space whose database file is damaged, the way a disk damages it: it opens read-only and says
 // so, a write is refused in one short line, and `space restore latest --in-place` brings it back,
 // from a new backup of all the file still holds when nothing is seen missing, else from this
-// copy's newest backup that restores, else from a new backup of what still reads. Services run in
-// this process on temporary homes; fixture spaces only.
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  truncateSync,
-  writeFileSync,
-} from "node:fs";
+// copy's newest backup that restores. Services run in this process on temporary homes; fixture
+// spaces only.
+import { chmodSync, mkdirSync, readdirSync, truncateSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { RpcSession } from "@ttasks/bridge/protocol";
 import { backupSpace, createSpace } from "@ttasks/storage";
@@ -19,6 +12,7 @@ import { CLI_NAME } from "@ttasks/brand";
 import { afterEach, describe, expect, test } from "vitest";
 import {
   addNotes,
+  damageLeaf,
   damagePage,
   hideRows,
   readFacts,
@@ -51,6 +45,12 @@ afterEach(async () => {
   }
   for (const cleanup of cleanups.splice(0)) cleanup();
 });
+
+/** Forty-five notes, then one page of them damaged: those before and after it still read. */
+const damagedNotes = async (folder: string) => {
+  await addNotes(folder, 45, 12);
+  await damageLeaf(folder, "notes");
+};
 
 /** Three notes, then one of them hidden from its table: what a flipped bit in a page can do. */
 const hiddenNote = async (folder: string) => {
@@ -94,11 +94,16 @@ async function damagedSpace(
   const spaceId = created.space.spaceId;
   await writeCommits(folder, 6);
   let older: string | undefined;
+  let olderAt: number | undefined;
   if (backedUp) {
     const dir = backupsOf(home, spaceId);
     mkdirSync(dir, { recursive: true, mode: 0o700 });
-    older = (await backupSpace(await checkedDriver(), folder, { backupDir: dir, kind: "daily" }))
-      .name;
+    const made = await backupSpace(await checkedDriver(), folder, {
+      backupDir: dir,
+      kind: "daily",
+    });
+    older = made.name;
+    olderAt = made.sidecar.created_at;
   }
   await writeCommits(folder, 3, "after");
   const counts = (await readFacts(folder)).counts;
@@ -114,13 +119,11 @@ async function damagedSpace(
   await service.spacesSettled;
   const user = await classSession(home, service.endpoint.path, "cli-interactive");
   sessions.push(user);
-  return { home, spaces, folder, spaceId, older, counts, service, user };
+  return { home, spaces, folder, spaceId, older, olderAt, counts, service, user };
 }
 
 const call = (s: RpcSession, method: string, params: Record<string, unknown>) =>
   s.call(method, params, { timeoutMs: 120_000 }) as Promise<Record<string, unknown>>;
-
-const notesIn = async (folder: string) => (await readFacts(folder)).counts["notes"];
 
 async function refused(promise: Promise<unknown>): Promise<Record<string, unknown>> {
   try {
@@ -185,19 +188,6 @@ describe("[A2.3.1.hub.damaged] a space whose database file is damaged", () => {
   );
 
   test(
-    "with no backup of this copy, restore latest in place changes nothing and names rescue",
-    async () => {
-      const { folder, spaces, user } = await damagedSpace("damagednone", "tasks", false);
-      const body = await refused(call(user, "space/restore", { backup: "latest", space: folder }));
-      expect(body).toMatchObject({ code: "not_found" });
-      expect(String(body["hint"])).toContain(`${CLI_NAME} space rescue`);
-      expect(readdirSync(spaces)).toEqual(["work"]);
-      expect(existsSync(join(folder, "space.db"))).toBe(true);
-    },
-    SLOW,
-  );
-
-  test(
     "a note gone from its table that its index still knows: no new backup is called whole, and the backup from before is taken",
     async () => {
       const { folder, older, service, user } = await damagedSpace("damagednote", hiddenNote);
@@ -211,12 +201,31 @@ describe("[A2.3.1.hub.damaged] a space whose database file is damaged", () => {
   );
 
   test(
-    "with no backup of this copy, a new backup of what still reads is the way back, and says so",
+    "a damaged page of many notes: the backup from before is taken, by its date",
     async () => {
-      const { folder, user } = await damagedSpace("damagedread", hiddenNote, false);
+      const { folder, older, olderAt, user } = await damagedSpace("damagedmany", damagedNotes);
       const restored = await call(user, "space/restore", { backup: "latest", space: folder });
-      expect(restored).toMatchObject({ whole: false, readable: true, space: { state: "open" } });
-      expect(await notesIn(folder)).toBe(2);
+      expect(restored).toMatchObject({ whole: false, backup: older, space: { state: "open" } });
+      expect(Date.parse(String(restored["made_at"]))).toBe(olderAt);
+    },
+    SLOW,
+  );
+
+  test(
+    "a damaged page of many notes and no backup of this copy: nothing is restored or changed, and rescue is named",
+    async () => {
+      const { folder, spaces, service, user } = await damagedSpace(
+        "damagednone",
+        damagedNotes,
+        false,
+      );
+      const body = await refused(call(user, "space/restore", { backup: "latest", space: folder }));
+      expect(body).toMatchObject({ code: "not_found", data: { reason: "no_backup" } });
+      expect(String(body["hint"])).toContain(`${CLI_NAME} space rescue`);
+      expect(readdirSync(spaces)).toEqual(["work"]);
+      expect(service.spaces()).toEqual([
+        expect.objectContaining({ state: "read_only", reason: "damaged" }),
+      ]);
     },
     SLOW,
   );
@@ -255,7 +264,9 @@ describe("[A2.3.1.hub.damaged] a space whose database file is damaged", () => {
         chmodSync(dir, 0o700);
       });
       const body = await refused(call(user, "space/restore", { backup: "latest", space: folder }));
-      expect(body).toMatchObject({ data: { reason: "backup_failed" } });
+      expect(body).toMatchObject({
+        data: { reason: "backup_failed", cause_code: "STORAGE_CANT_OPEN" },
+      });
       expect(readdirSync(spaces)).toEqual(["work"]);
       expect(service.spaces()).toEqual([
         expect.objectContaining({ state: "read_only", reason: "damaged" }),

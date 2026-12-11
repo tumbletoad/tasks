@@ -266,8 +266,6 @@ export interface RestoreOffer {
   readonly madeAt: number;
   /** A new backup of everything the database still held, in which nothing was seen missing. */
   readonly whole: boolean;
-  /** No backup restores: a new backup of what the database could still read, not all of it. */
-  readonly readable: boolean;
 }
 
 /** A space folder this machine does not list, in the folder new spaces go to. */
@@ -701,14 +699,13 @@ export class Api {
    * Restore, for a damaged space `space` in `folder` as the page showed it: the backup a restore
    * in place would take now, after `before` (one that did not restore) when given. Asking makes a
    * new backup of all the space's database still holds first, which is the one offered when it is
-   * whole, and, when no backup of this copy is left, one of what it can still read.
+   * whole.
    */
   async restoreOffer(space: string, folder: string, before?: string): Promise<RestoreOffer> {
     const {
       backup,
       made_at: madeAt,
       whole,
-      readable,
     } = await this.#result<Record<string, unknown>>("/api/v1/space/restore_offer", {
       space,
       folder,
@@ -722,12 +719,7 @@ export class Api {
     ) {
       throw new Refused(200, "unknown");
     }
-    return {
-      backup,
-      madeAt: Date.parse(madeAt),
-      whole: whole === true,
-      readable: readable === true,
-    };
+    return { backup, madeAt: Date.parse(madeAt), whole: whole === true };
   }
 
   /** The backup `backup` that Restore offered, in place of the damaged space. */

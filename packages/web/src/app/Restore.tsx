@@ -2,9 +2,10 @@
 // place would take (first a new backup of all the file still holds), the person agrees to that
 // backup by its date, and only then is it restored. A backup that does not restore brings the
 // question back for the one before it, never further back than the person agreed to without
-// asking. The dialog then says what happened, and opens the space. When the answer is lost, or
-// says the space did not open, the service's list says what is true.
-import { useState } from "react";
+// asking. When none restores, it restores nothing and names the rescue. The dialog then says what
+// happened, and opens the space. When the answer is lost, the service's list says what is true once
+// the space stops opening; when the service cannot be reached, the dialog says it does not know.
+import { useEffect, useRef, useState } from "react";
 import { Button, Dialog, Modal, ModalOverlay } from "react-aria-components";
 import { Refused, type RestoreOffer, type WayOutAnswer } from "../api.ts";
 import { useT } from "../i18n/intl.tsx";
@@ -27,9 +28,12 @@ type Step =
   /** `changed`: the space may be in another state than the place shows. */
   | { readonly kind: "failed"; readonly said: string; readonly changed?: true };
 
-/** A refusal that says the backup it was given does not restore. */
-const doesNotRestore = (error: unknown): boolean =>
-  error instanceof Refused && error.data["reason"] === "backup_damaged";
+/** A refusal for `reason`, a fixed word of the service's. */
+const refusedFor = (error: unknown, reason: string): boolean =>
+  error instanceof Refused && error.data["reason"] === reason;
+
+/** How often a lost answer's space is read again while it opens. */
+const OPENING_MS = 1000;
 
 export function RestoreDialog({
   space,
@@ -60,19 +64,47 @@ export function RestoreDialog({
   const named = name ?? t("wayOut.theSpace");
   const kept = `${folder}.replaced-`;
   const at = (made: RestoreOffer) => ({ at: made.madeAt });
+  const spaceWord = name === undefined ? space : commandWord(name, space);
+  const shown = useRef(true);
+  useEffect(
+    () => () => {
+      shown.current = false;
+    },
+    [],
+  );
 
-  /** The answer was lost: the list says whether the space was restored, and so open now. */
+  /**
+   * The answer was lost: once the space no longer opens, the list says whether it was restored. A
+   * space still damaged was not; a service that does not answer leaves it unknown.
+   */
   const settle = async (chosen: RestoreOffer, said: string) => {
-    const now = await listSpaces(api).then(
-      (list) => list.spaces.find((s) => s.id === space && s.folder === folder),
-      () => undefined,
-    );
-    if (now?.state === "open") {
-      setStep({ kind: "done", offer: chosen, answer: { id: space, state: "open" } });
-    } else if (now === undefined || now.action === "restore") {
-      setStep({ kind: "failed", said });
-    } else {
-      setStep({ kind: "failed", said: t("wayOut.still"), changed: true });
+    for (;;) {
+      const now = await listSpaces(api).then(
+        (list) => ({
+          space: [...list.spaces, ...list.unopened].find(
+            (s) => s.id === space && s.folder === folder,
+          ),
+        }),
+        () => undefined,
+      );
+      if (!shown.current) return;
+      if (now === undefined) {
+        setStep({ kind: "failed", said: t("restore.unsure", { name: named }), changed: true });
+        return;
+      }
+      const { state, action } = now.space ?? {};
+      if (state === "opening") {
+        await new Promise((done) => setTimeout(done, OPENING_MS));
+        continue;
+      }
+      if (state === "open") {
+        setStep({ kind: "done", offer: chosen, answer: { id: space, state: "open" } });
+      } else if (action === "restore") {
+        setStep({ kind: "failed", said });
+      } else {
+        setStep({ kind: "failed", said: t("wayOut.still"), changed: true });
+      }
+      return;
     }
   };
 
@@ -88,7 +120,7 @@ export function RestoreDialog({
           await settle(chosen, failure(error, t("wayOut.failed")) ?? "");
           return;
         }
-        if (!doesNotRestore(error)) {
+        if (!refusedFor(error, "backup_damaged")) {
           setStep({ kind: "failed", said: failure(error, t("wayOut.failed")) ?? "" });
           return;
         }
@@ -97,7 +129,12 @@ export function RestoreDialog({
           const older = await api.restoreOffer(space, folder, chosen.backup);
           setStep({ kind: "asking", offer: older, refused: chosen });
         } catch (failed) {
-          setStep({ kind: "failed", said: failure(failed, t("wayOut.failed")) ?? "" });
+          setStep({
+            kind: "failed",
+            said: refusedFor(failed, "no_backup")
+              ? t("restore.none", { name: named, space: spaceWord })
+              : (failure(failed, t("wayOut.failed")) ?? ""),
+          });
         }
       },
     );
@@ -143,12 +180,7 @@ export function RestoreDialog({
                 <p className={sheet.lead} dir="auto">
                   {step.offer.whole
                     ? t("restore.whole", at(step.offer))
-                    : step.offer.readable
-                      ? t("restore.readable", at(step.offer))
-                      : t("restore.older", {
-                          ...at(step.offer),
-                          space: name === undefined ? space : commandWord(name, space),
-                        })}
+                    : t("restore.older", { ...at(step.offer), space: spaceWord })}
                 </p>
                 <p className={sheet.lead} dir="auto">
                   {withFolders(t("restore.kept", { kept }))}
@@ -179,7 +211,7 @@ export function RestoreDialog({
                 {withFolders(
                   t("restore.done", {
                     name: named,
-                    holds: step.offer.whole ? "whole" : step.offer.readable ? "readable" : "older",
+                    whole: step.offer.whole ? "yes" : "no",
                     ...at(step.offer),
                     kept: step.answer.replaced ?? `${kept}…`,
                   }),

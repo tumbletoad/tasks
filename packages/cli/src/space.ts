@@ -756,12 +756,12 @@ export async function spaceCommand(
           if (typeof result["whole"] === "boolean") {
             printSpace(io, result["space"] as SpaceRow, "Restored ");
             const backup = str(result["backup"]);
+            // The check is of the database's rows: files left out are named below it.
+            const filesOut = Array.isArray(result["missing"]) && result["missing"].length > 0;
             io.stdout(
               result["whole"]
-                ? `  From a new backup of everything its database still held (${backup}). ${PRODUCT_NAME} found nothing missing in it.\n`
-                : result["readable"] === true
-                  ? `  No backup of this copy restores. From a new backup of what its database could still read (${backup}): some of the space could not be read and is not in it.\n`
-                  : `  From the backup of ${local(str(result["made_at"]))} (${backup}). Changes made after it are not in it.\n`,
+                ? `  From a new backup of everything its database still held (${backup}). ${PRODUCT_NAME} found ${filesOut ? "no row of it missing, and some attached files are not in it" : "nothing missing in it"}.\n`
+                : `  From the backup of ${local(str(result["made_at"]))} (${backup}). Changes made after it are not in it.\n`,
             );
             const skipped = (result["skipped"] ?? []) as string[];
             if (skipped.length > 0) {

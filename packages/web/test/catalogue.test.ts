@@ -105,7 +105,7 @@ const SAMPLE = {
   age: "3d",
   where: "Ghostty, the desktop's default",
   claim: "yes",
-  holds: "older",
+  whole: "no",
   terminal: "ghostty",
   source: "desktop",
   value: "P1",

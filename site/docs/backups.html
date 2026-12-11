@@ -96,9 +96,10 @@ backups are kept.</p>
 <p>It first makes a new backup of everything the file still holds, and takes it when TTasks finds
 nothing missing in it. Otherwise it takes the newest backup of this copy that restores, and says
 which. Changes made after that backup are not in it, so to keep what can still be read of them, run
-<code><span>ttasks</span> <span>space</span> <span>rescue</span> <span>&lt;space&gt;</span></code> first. When no backup of this copy restores, it makes a new backup of
-what the file can still read, and says that some of the space is not in it. The page asks before
-it restores, and names the backup&#39;s date. The damaged folder is kept beside the space.</p>
+<code><span>ttasks</span> <span>space</span> <span>rescue</span> <span>&lt;space&gt;</span></code> first. When no backup of this copy restores, it changes nothing, and
+<code><span>ttasks</span> <span>space</span> <span>rescue</span> <span>&lt;space&gt;</span></code> writes out what can still be read. The page asks before it restores,
+and names the backup&#39;s date, or says it was made just now. The damaged folder is kept beside the
+space.</p>
 <h2 id="when-a-space-does-not-open">When a space does not open</h2>
 <p>The page says why, and what to do. When nothing else works,
 <code><span>ttasks</span> <span>space</span> <span>rescue</span></code> writes every row it can still read into the space&#39;s <code>exchange/rescued/</code>

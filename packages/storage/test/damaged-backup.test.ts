@@ -1,7 +1,6 @@
 // A backup of a space whose database file is damaged, the way a disk damages it: a page of the
 // live file overwritten, or a page's count of rows lowered. With `rebuild` a copy that fails its
-// check is made again from its tables: "whole" only when no row is seen to be gone, "readable"
-// with every row that still reads.
+// check is made again from its tables, and is a backup only when no row is seen to be gone.
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import { backupSpace } from "../src/backup/backup.ts";
@@ -45,11 +44,11 @@ async function corruptOf(work: () => Promise<unknown>): Promise<StorageError> {
   return error as StorageError;
 }
 
-/** Fails as damaged with `rebuild: "whole"`, and leaves no backup. */
+/** Fails as damaged with `rebuild`, and leaves no backup. */
 async function notWhole(folder: string, dir: string): Promise<void> {
   const checked = await checkedDriver();
   await corruptOf(() =>
-    backupSpace(checked, folder, { backupDir: dir, kind: "manual", rebuild: "whole" }),
+    backupSpace(checked, folder, { backupDir: dir, kind: "manual", rebuild: true }),
   );
   const listed = listBackups(dir);
   expect(listed.backups).toEqual([]);
@@ -68,10 +67,9 @@ describe("[A1.5.backup.rebuild] a backup of a damaged database file", () => {
       const backup = await backupSpace(checked, folder, {
         backupDir: dir,
         kind: "manual",
-        rebuild: "whole",
+        rebuild: true,
       });
       expect(backup.rebuilt).toBe(true);
-      expect(backup.short).toBeUndefined();
       const target = join(folders.make(), "mira");
       await restoreBackup(checked, backup.file, target);
       const after = await readFacts(target);
@@ -86,30 +84,19 @@ describe("[A1.5.backup.rebuild] a backup of a damaged database file", () => {
     await notWhole(folder, dir);
   });
 
-  test("a note its table no longer shows, that the table's index still knows, is no whole backup; the readable one keeps the rest and names the table", async () => {
-    const checked = await checkedDriver();
-    const { folder, before, dir } = await damagedSpace((at) => hideRows(at, "notes", 1));
+  test("a note its table no longer shows, that the table's indexes still know, is no whole backup", async () => {
+    const { folder, dir } = await damagedSpace((at) => hideRows(at, "notes", 1));
     await notWhole(folder, dir);
-
-    const backup = await backupSpace(checked, folder, {
-      backupDir: dir,
-      kind: "manual",
-      rebuild: "readable",
-    });
-    expect(backup.short).toEqual(["notes"]);
-    const target = join(folders.make(), "mira");
-    await restoreBackup(checked, backup.file, target);
-    const after = await readFacts(target);
-    expect(after.integrity).toBe("ok");
-    expect(after.counts).toEqual({ ...before.counts, notes: 2 });
   });
 
-  test("rows that no longer make a space are no readable backup either: a task's own row gone", async () => {
-    const checked = await checkedDriver();
-    const { folder, dir } = await damagedSpace((at) => hideRows(at, "tasks", 2));
-    await corruptOf(() =>
-      backupSpace(checked, folder, { backupDir: dir, kind: "manual", rebuild: "readable" }),
-    );
-    expect(listBackups(dir).backups).toEqual([]);
-  });
+  test.each(["sqlite_autoindex_notes_1", "sqlite_autoindex_notes_2"])(
+    "a note gone from its table and from %s, that the other index still knows, is no whole backup",
+    async (index) => {
+      const { folder, dir } = await damagedSpace(async (at) => {
+        await hideRows(at, "notes", 1);
+        await hideRows(at, index, 1);
+      });
+      await notWhole(folder, dir);
+    },
+  );
 });

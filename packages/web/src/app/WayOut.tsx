@@ -4,7 +4,7 @@
 // the service's words.
 import { useState } from "react";
 import { Button } from "react-aria-components";
-import type { RestoreOffer, WayOutAnswer } from "../api.ts";
+import { Refused, type RestoreOffer, type WayOutAnswer } from "../api.ts";
 import { useT } from "../i18n/intl.tsx";
 import { classes } from "./css.ts";
 import { useFailure } from "./failure.ts";
@@ -12,7 +12,7 @@ import { withFolders } from "./folders.tsx";
 import { RestoreDialog } from "./Restore.tsx";
 import { useMachineApi } from "./session.tsx";
 import setup from "./Setup.module.css";
-import { listSpaces, type PageWay } from "./spaces.ts";
+import { commandWord, listSpaces, type PageWay } from "./spaces.ts";
 import css from "./WayOut.module.css";
 
 const styles = classes(css, ["error", "status", "way"]);
@@ -63,7 +63,14 @@ export function WayOut({
         },
         (failed: unknown) => {
           setWorking(false);
-          setError(failure(failed, t("wayOut.failed")));
+          setError(
+            failed instanceof Refused && failed.data["reason"] === "no_backup"
+              ? t("restore.none", {
+                  name: named,
+                  space: name === undefined ? space : commandWord(name, space),
+                })
+              : failure(failed, t("wayOut.failed")),
+          );
         },
       );
       return;

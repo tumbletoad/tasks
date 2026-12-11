@@ -96,7 +96,7 @@ import {
   type BackupKind,
   type BackupSidecar,
 } from "./sidecar.ts";
-import { rebuildCopy, type RebuildMode } from "./rebuild.ts";
+import { rebuildCopy } from "./rebuild.ts";
 import { checkSnapshot, copySnapshot, databaseBytes, type SnapshotFacts } from "./snapshot.ts";
 
 export { BACKUP_TEMP_PREFIX };
@@ -111,10 +111,9 @@ export interface SpaceBackupOptions {
   busyTimeoutMs?: number;
   /**
    * The live database failed its check and the person asked for the way back: a copy that fails
-   * its check is made again from its tables (rebuild.ts). "whole": a backup only when every row
-   * came; "readable": every row that still reads, and `short` names the tables that lost rows.
+   * its check is made again from its tables (rebuild.ts), and is a backup when it is then whole.
    */
-  rebuild?: RebuildMode;
+  rebuild?: boolean;
 }
 
 /** A complete backup: its two files and what its sidecar says. */
@@ -130,10 +129,8 @@ export interface BackupRecord {
    * own index is damaged and needs the same.
    */
   searchIndexRemade?: true;
-  /** The copy was made again from its tables (`rebuild`). */
+  /** The copy was made again from its tables, and holds every row the space holds (`rebuild`). */
   rebuilt?: true;
-  /** "readable": the tables that lost rows the damaged database no longer reads. */
-  short?: string[];
   /** The files neither the space nor the backups folder holds whole, by their notes' names. */
   lostFiles?: MissingFile[];
 }
@@ -293,16 +290,15 @@ async function writeBackup(
     let facts: SnapshotFacts;
     let searchIndexRemade = false;
     let rebuilt = false;
-    let short: string[] = [];
     try {
       facts = checkSnapshot(checked, copy, options.busyTimeoutMs);
     } catch (error) {
       if (!(error instanceof StorageError) || error.code !== "STORAGE_CORRUPT") throw error;
       const steps = seams.steps ?? SCHEMA_STEPS;
-      if (options.rebuild !== undefined) {
-        // Indexes and the search index are derived from the tables: made again from them, and the
-        // check below says whether the copy holds together.
-        short = rebuildCopy(checked, copy, steps, options.rebuild, options.busyTimeoutMs).short;
+      if (options.rebuild === true) {
+        // Indexes and the search index are derived from the tables: made again from them, the copy
+        // is whole when every table reads, and the check below says whether it is.
+        rebuildCopy(checked, copy, steps, options.busyTimeoutMs);
         rebuilt = true;
       } else {
         // The search index is derived from the tasks: damage in it alone must not cost a backup.
@@ -420,7 +416,6 @@ async function writeBackup(
       sidecar,
       ...(searchIndexRemade ? { searchIndexRemade } : {}),
       ...(rebuilt ? { rebuilt } : {}),
-      ...(short.length === 0 ? {} : { short }),
       ...(lost.length === 0 ? {} : { lostFiles: lost }),
     };
   } catch (error) {

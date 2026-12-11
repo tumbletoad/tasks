@@ -186,9 +186,8 @@ use, and copies each readable attached file beside them.</li>
 <li>A space whose database file is damaged says so wherever you look, takes no more changes, and keeps
 its backups. Restore, or <code><span>ttasks</span> <span>space</span> <span>restore</span> <span>latest</span> <span>--in-place</span></code>, brings it back from a new
 backup of all the file still holds when TTasks finds nothing missing in it, else from this copy&#39;s
-newest backup that restores, else from a new backup of what the file can still read, and says
-which. The page asks first. Nothing replaces the damaged file without your word, and it is kept
-beside the space.</li>
+newest backup that restores, and says which. The page asks first. Nothing replaces the damaged
+file without your word, and it is kept beside the space.</li>
 <li>A restored copy cannot be edited until you make it the current copy, and says which backup it came
 from. A restore never resumes a run or an agent session the backup held open, and an agent opened
 before it changes nothing in the restored space.</li>
@@ -221,6 +220,8 @@ Its existing backups still list and restore.</li>
 meets it.</li>
 <li>TTasks finds rows missing from a damaged file by its indexes: rows gone from a table and from
 every index of it alike are not seen.</li>
+<li>TTasks does not put a damaged space together from the rows that still read: <code><span>ttasks</span> <span>space</span> <span>rescue</span></code>
+writes them out.</li>
 <li>When a damaged space comes back from an earlier backup, the work since that backup is only what
 <code><span>ttasks</span> <span>space</span> <span>rescue</span></code> can still read.</li>
 </ul>

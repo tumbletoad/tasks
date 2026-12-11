@@ -6,15 +6,10 @@
 //
 // A table that reads without an error can still have lost rows: a damaged page header can hide
 // some. So each table's count is compared with the count of each of its indexes that still reads
-// (INDEXED BY, partial ones aside): an index that knows more rows than its table read means rows are
-// gone. An index that cannot be read, or knows fewer, is the damaged thing and decides nothing.
-// Rows gone from a table and from every index of it alike are not seen; a table with no index of
-// its own (`space`, one row) is compared with nothing.
-//
-// "whole": the copy must hold every row, else it fails as damaged and nothing is made. "readable":
-// every row that still reads and still holds together is kept, and the tables that lost rows are
-// named; for the person who has no earlier backup that restores. Rows that name a lost row go with
-// it; a copy whose rows no longer make a space (a task's own row gone) fails as damaged.
+// (partial ones aside): an index that knows more rows than its table read means rows are gone, and
+// the copy fails as damaged. An index that cannot be read, or knows fewer, is the damaged thing and
+// decides nothing. Rows gone from a table and from every index of it alike are not seen; a table
+// with no index of its own (`space`, one row) is compared with nothing.
 //
 // The driver refuses ATTACH, so the rows pass through statements. Triggers and the statistics
 // tables are left out, as a restore drops them before its first write (snapshot.ts isDropped).
@@ -64,23 +59,11 @@ function ownObjects(conn: Connection): { type: string; name: string; sql: string
     .map((row) => ({ type: String(row.type), name: String(row.name), sql: String(row.sql) }));
 }
 
-export type RebuildMode = "whole" | "readable";
-
-const isCorrupt = (error: unknown): boolean =>
-  error instanceof StorageError && error.code === "STORAGE_CORRUPT";
-
 /**
  * Copies the rows of `table`, by its own b-tree, from `from` into the same table on `to`, and
- * returns how many it copied. "readable": a damaged page ends the table's read, and the rows read
- * before it stay; the table is then short (`stopped`).
+ * returns how many it copied.
  */
-function copyRows(
-  from: Connection,
-  to: Connection,
-  table: string,
-  withoutRowid: boolean,
-  mode: RebuildMode,
-): { copied: number; stopped: boolean } {
+function copyRows(from: Connection, to: Connection, table: string, withoutRowid: boolean): number {
   const columns = to
     .prepare(`SELECT name FROM pragma_table_info('${quoted(table).slice(1, -1)}')`)
     .all<{ name: string }>()
@@ -91,37 +74,49 @@ function copyRows(
   const params = names.map((_, i) => `$c${String(i)}`);
   const write = to.prepare(`INSERT INTO ${quoted(table)} (${list}) VALUES (${params.join(", ")})`);
   let copied = 0;
-  try {
-    for (const row of read.iterate<Record<string, SqlValue>>()) {
-      const bound: Record<string, SqlValue> = {};
-      names.forEach((name, i) => {
-        bound[`c${String(i)}`] = row[name] ?? null;
-      });
-      write.run(bound);
-      copied += 1;
-    }
-  } catch (error) {
-    if (mode === "whole" || !isCorrupt(error)) throw error;
-    return { copied, stopped: true };
+  for (const row of read.iterate<Record<string, SqlValue>>()) {
+    const bound: Record<string, SqlValue> = {};
+    names.forEach((name, i) => {
+      bound[`c${String(i)}`] = row[name] ?? null;
+    });
+    write.run(bound);
+    copied += 1;
   }
-  return { copied, stopped: false };
+  return copied;
 }
 
-/** Whether an index of `table` that still reads knows more rows than `copied`: rows are gone. */
-function indexKnowsMore(from: Connection, table: string, copied: number): boolean {
+/**
+ * Whether an index of `table` that still reads knows more rows than `copied`: rows are gone. Each
+ * index counts a column it holds (the row ID, or a table without one its first key column), as
+ * SQLite answers a bare count(*) from whichever index is smallest, whatever INDEXED BY names.
+ */
+function indexKnowsMore(
+  from: Connection,
+  table: string,
+  withoutRowid: boolean,
+  copied: number,
+): boolean {
+  const name = quoted(table).slice(1, -1);
+  const key = withoutRowid
+    ? quoted(
+        String(
+          from.prepare(`SELECT name FROM pragma_table_info('${name}') WHERE pk = 1`).get()?.[
+            "name"
+          ],
+        ),
+      )
+    : "rowid";
   const indexes = from
-    .prepare(
-      `SELECT name FROM pragma_index_list('${quoted(table).slice(1, -1)}') WHERE partial = 0`,
-    )
+    .prepare(`SELECT name FROM pragma_index_list('${name}') WHERE partial = 0`)
     .all<{ name: string }>()
-    .map((i) => i.name);
+    .map((i) => quoted(i.name));
   for (const index of indexes) {
     let known: number;
     try {
       known = Number(
-        from
-          .prepare(`SELECT count(*) AS n FROM ${quoted(table)} INDEXED BY ${quoted(index)}`)
-          .get()?.["n"],
+        from.prepare(`SELECT count(${key}) AS n FROM ${quoted(table)} INDEXED BY ${index}`).get()?.[
+          "n"
+        ],
       );
     } catch {
       continue;
@@ -132,39 +127,17 @@ function indexKnowsMore(from: Connection, table: string, copied: number): boolea
 }
 
 /**
- * Removes the rows that name a row that is gone, until none does, and returns their tables. A
- * table without rowids cannot lose one row by its key here: the copy then fails as damaged.
- */
-function withoutLost(target: Connection): string[] {
-  const tables = new Set<string>();
-  for (;;) {
-    const orphans = target
-      .prepare('SELECT DISTINCT "table" AS t, rowid AS r FROM pragma_foreign_key_check')
-      .all<{ t: string; r: number | null }>();
-    if (orphans.length === 0) return [...tables];
-    for (const { t, r } of orphans) {
-      if (r === null)
-        throw new StorageError("STORAGE_CORRUPT", "The copy's rows do not hold together");
-      target.prepare(`DELETE FROM ${quoted(t)} WHERE rowid = $r`).run({ r });
-      tables.add(t);
-    }
-  }
-}
-
-/**
  * Makes the database file `copy`, a backup's private copy that failed its check, again from its
- * tables, in its place, and returns the tables that lost rows ("readable" only). "whole": throws
- * STORAGE_CORRUPT when a table cannot be read whole or an index knows rows its table lost, and then
- * leaves `copy` as it was. The file must be a private copy: nothing else may have it open.
+ * tables, in its place. Throws STORAGE_CORRUPT when a table cannot be read whole or an index knows
+ * rows its table lost, and then leaves `copy` as it was. The file must be a private copy: nothing
+ * else may have it open.
  */
 export function rebuildCopy(
   checked: CheckedDriver,
   copy: string,
   steps: readonly SchemaStep[],
-  mode: RebuildMode,
   busyTimeoutMs?: number,
-): { short: string[] } {
-  const short: string[] = [];
+): void {
   const timeout = busyTimeoutMs === undefined ? {} : { busyTimeoutMs };
   const fresh = join(dirname(copy), `${BACKUP_TEMP_PREFIX}${temporaryTag()}.db`);
   const from = openReader(checked, copy, timeout);
@@ -197,18 +170,10 @@ export function rebuildCopy(
       const tables = objects.filter((o) => o.type === "table");
       for (const table of tables) target.exec(table.sql);
       for (const table of tables) {
-        const { copied, stopped } = copyRows(
-          from,
-          target,
-          table.name,
-          withoutRowid.has(table.name),
-          mode,
-        );
-        if (stopped || indexKnowsMore(from, table.name, copied)) {
-          if (mode === "whole") {
-            throw new StorageError("STORAGE_CORRUPT", "Rows of the copy's tables are gone");
-          }
-          short.push(table.name);
+        const rowless = withoutRowid.has(table.name);
+        const copied = copyRows(from, target, table.name, rowless);
+        if (indexKnowsMore(from, table.name, rowless, copied)) {
+          throw new StorageError("STORAGE_CORRUPT", "Rows of the copy's tables are gone");
         }
       }
       for (const object of objects) {
@@ -219,20 +184,9 @@ export function rebuildCopy(
         const put = target.prepare("INSERT INTO sqlite_sequence (name, seq) VALUES ($name, $seq)");
         for (const row of sequence) put.run({ name: row["name"] ?? null, seq: row["seq"] ?? null });
       }
-      if (mode === "whole") {
-        remakeSearchIndex(checked, target, steps);
-        if (target.prepare("PRAGMA foreign_key_check").get() !== undefined) {
-          throw new StorageError("STORAGE_CORRUPT", "The copy's rows do not hold together");
-        }
-        return;
-      }
-      for (const table of withoutLost(target)) if (!short.includes(table)) short.push(table);
-      try {
-        // The search index reads every live node with the rows it is made of: rows that still
-        // read but no longer make a space fail it.
-        remakeSearchIndex(checked, target, steps);
-      } catch {
-        throw new StorageError("STORAGE_CORRUPT", "The rows that still read do not hold together");
+      remakeSearchIndex(checked, target, steps);
+      if (target.prepare("PRAGMA foreign_key_check").get() !== undefined) {
+        throw new StorageError("STORAGE_CORRUPT", "The copy's rows do not hold together");
       }
     });
   } catch (error) {
@@ -255,5 +209,4 @@ export function rebuildCopy(
   fsCall(() => {
     renameSync(fresh, copy);
   });
-  return { short };
 }

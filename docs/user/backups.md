@@ -87,9 +87,10 @@ ttasks space restore latest --in-place <space>
 It first makes a new backup of everything the file still holds, and takes it when TTasks finds
 nothing missing in it. Otherwise it takes the newest backup of this copy that restores, and says
 which. Changes made after that backup are not in it, so to keep what can still be read of them, run
-`ttasks space rescue <space>` first. When no backup of this copy restores, it makes a new backup of
-what the file can still read, and says that some of the space is not in it. The page asks before
-it restores, and names the backup's date. The damaged folder is kept beside the space.
+`ttasks space rescue <space>` first. When no backup of this copy restores, it changes nothing, and
+`ttasks space rescue <space>` writes out what can still be read. The page asks before it restores,
+and names the backup's date, or says it was made just now. The damaged folder is kept beside the
+space.
 
 ## When a space does not open
 

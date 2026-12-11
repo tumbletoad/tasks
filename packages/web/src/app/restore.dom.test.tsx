@@ -16,26 +16,28 @@ import { WayOut } from "./WayOut.tsx";
 const SPACE = "sp_aaaaaaaaaaaaaaaaaaaaaaaaaa";
 const NEWER = { backup: "daily-20261210T031500.000Z-e1-s40", made_at: "2026-12-10T03:15:00.000Z" };
 const OLDER = { backup: "daily-20261209T031500.000Z-e1-s31", made_at: "2026-12-09T03:15:00.000Z" };
-const READ = { backup: "manual-20261211T090000.000Z-e1-s44", made_at: "2026-12-11T09:00:00.000Z" };
 
 let container: HTMLElement;
 let root: Root;
 const posted: { action: string; body: Record<string, unknown> }[] = [];
 let done: unknown[] = [];
 let changed = 0;
-/** The first offer is a new backup of what the damaged database can still read. */
-let readable = false;
-/** The restore's answer does not arrive; the list then says the space is in `listed`. */
+/** No backup is offered after the newer one: none of this copy is left. */
+let noOlder = false;
+/**
+ * The restore's answer does not arrive; the list then says the space is in each of `listed` in
+ * turn, the last one from then on, or does not answer (`down`).
+ */
 let lost = false;
-let listed: Record<string, unknown> = {};
+let listed: (Record<string, unknown> | "down")[] = [];
 
 beforeEach(() => {
   posted.length = 0;
   done = [];
   changed = 0;
-  readable = false;
+  noOlder = false;
   lost = false;
-  listed = {};
+  listed = [];
   vi.stubGlobal(
     "fetch",
     vi.fn((url: string, init: { body: string }) => {
@@ -45,14 +47,23 @@ beforeEach(() => {
       const reply = (status: number, value: object) =>
         Promise.resolve(new Response(JSON.stringify(value), { status }));
       if (action === "restore_offer") {
+        if (noOlder && body["before"] !== undefined) {
+          return reply(404, {
+            error: {
+              code: "not_found",
+              message: "No older backup of this copy of the space is there. Nothing was changed.",
+              data: { reason: "no_backup" },
+            },
+          });
+        }
         return reply(200, {
-          result: readable
-            ? { ...READ, whole: false, readable: true }
-            : { ...(body["before"] === undefined ? NEWER : OLDER), whole: false },
+          result: { ...(body["before"] === undefined ? NEWER : OLDER), whole: false },
         });
       }
       if (action === "list") {
-        const space = { id: SPACE, name: "Work", folder: "~/spaces/work", ...listed };
+        const now = listed.length > 1 ? listed.shift() : listed[0];
+        if (now === "down") return Promise.reject(new TypeError("Failed to fetch"));
+        const space = { id: SPACE, name: "Work", folder: "~/spaces/work", ...now };
         return reply(200, { result: { spaces: [space], unopened: [], closed: [], default: null } });
       }
       if (lost) return Promise.reject(new TypeError("Failed to fetch"));
@@ -144,24 +155,30 @@ const confirm = async () => {
 };
 
 describe("[A5.3.3.web.restore] Restore for a damaged space asks first", () => {
-  test("a backup of what can still be read says that some of the space is not in it, before and after", async () => {
-    readable = true;
+  test("when no backup of this copy restores, it restores nothing and names the rescue", async () => {
+    noOlder = true;
     renderWayOut();
     await press("Restore");
-    expect(asked()).toContain("No backup of this copy restores");
-    expect(asked()).toContain("some of the space could not be read and is not in it");
     await confirm();
-    expect(asked()).toContain("Work is open again");
-    expect(asked()).toContain("It holds what its database could still read");
-    expect(asked()).not.toContain("found nothing missing");
+    expect(asked()).toContain("No backup of this copy of Work restores, so nothing was restored");
+    expect(asked()).toContain("space rescue Work");
+    expect(posted.filter((p) => p.action === "restore")).toHaveLength(1);
   });
 
   test("an answer that does not arrive: the space's state says whether it was restored", async () => {
     lost = true;
-    listed = { state: "open" };
+    listed = [{ state: "opening" }, { state: "open" }];
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
     renderWayOut();
     await press("Restore");
     await confirm();
+    // Opening is no end: the dialog waits, and reads the space again.
+    expect(asked()).toContain("Restoring Work");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    await settle();
+    vi.useRealTimers();
     expect(asked()).toContain("Work is open again");
     expect(asked()).not.toContain("It did not work");
     await press("Open Work");
@@ -170,7 +187,7 @@ describe("[A5.3.3.web.restore] Restore for a damaged space asks first", () => {
 
   test("an answer that does not arrive while the space is still damaged: it did not work, and nothing else is said", async () => {
     lost = true;
-    listed = { state: "read_only", reason: "damaged", action: "restore" };
+    listed = [{ state: "read_only", reason: "damaged", action: "restore" }];
     renderWayOut();
     await press("Restore");
     await confirm();
@@ -181,11 +198,23 @@ describe("[A5.3.3.web.restore] Restore for a damaged space asks first", () => {
 
   test("an answer of a space that did not open says so, and the place reads the space again", async () => {
     lost = true;
-    listed = { state: "unavailable", reason: "open_failed" };
+    listed = [{ state: "unavailable", reason: "open_failed" }];
     renderWayOut();
     await press("Restore");
     await confirm();
     expect(asked()).toContain("It is still not open");
+    await press("Close");
+    expect([done, changed]).toEqual([[], 1]);
+  });
+
+  test("a service that cannot be reached: the dialog says it does not know, never that it did not work", async () => {
+    lost = true;
+    listed = ["down"];
+    renderWayOut();
+    await press("Restore");
+    await confirm();
+    expect(asked()).toContain("it is not known whether Work was restored");
+    expect(asked()).not.toContain("It did not work");
     await press("Close");
     expect([done, changed]).toEqual([[], 1]);
   });
