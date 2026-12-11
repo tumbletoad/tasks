@@ -690,7 +690,7 @@ export async function spaceCommand(
         out(result, () => {
           const bundle = result["export"] as Record<string, unknown>;
           io.stdout(
-            `Exported to ${shownFolder(io)(str(bundle["file"]))} (seq ${str(bundle["seq"])}, ${str(bundle["size"])} bytes)\n`,
+            `Exported to ${shownFolder(io)(str(bundle["file"]))} (seq ${str(bundle["seq"])}, ${sizeText(Number(bundle["size"]))})\n`,
           );
           // The export screen says that a bundle is plaintext.
           io.stdout(

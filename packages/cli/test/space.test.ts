@@ -394,7 +394,7 @@ describe("[A2.3.10.cli.space-export] ttasks space export writes a bundle that re
     const forked = await user(["space", "export", folder, "--mode", "fork", "--with-jsonl"]);
     expect(forked.code, forked.stdout + forked.stderr).toBe(0);
     expect(forked.stdout).toMatch(
-      /^Exported to .+fork-[^ ]+\.zip \(seq \d+, \d+ bytes\)\nThe bundle is a plain, unencrypted copy of the space\./,
+      /^Exported to .+fork-[^ ]+\.zip \(seq \d+, \d+(\.\d)? [kM]B\)\nThe bundle is a plain, unencrypted copy of the space\./,
     );
 
     // The bundle holds the same space: restored while it is open, the copy is made, not opened.
