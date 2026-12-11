@@ -415,6 +415,10 @@ lists only what is built; each section ends with its limits.
 
 - On macOS it does not read the sign-ins an app keeps in the login keychain: such an account shows
   no plan usage, or, for Claude Code, is asked by starting the app briefly.
+- An app's home that it finds only because the app runs from it, one outside your home folder or
+  not named after the app (`~/.codex-work` is found), never gets the app's program started: a Codex
+  account there shows no plan usage, and neither does a Claude Code account once its sign-in
+  expires.
 
 ## The page
 
