@@ -31,16 +31,10 @@ import { CLI_NAME } from "@ttasks/brand";
 import { AppError, type ErrorBody } from "@ttasks/contracts";
 import { findSpace, onlySpace } from "@ttasks/service/copies";
 import { claimable } from "@ttasks/service/space-ways";
-import {
-  defaultSpaceFolder,
-  homeFolder,
-  hostFacts,
-  resolveLayout,
-  shownPath,
-} from "@ttasks/service/paths";
+import { defaultSpaceFolder, hostFacts, resolveLayout } from "@ttasks/service/paths";
 import { UsageError, type Globals } from "./args.ts";
 import { connectService, type ConnectOptions, type Session } from "./connect.ts";
-import { currentFolder, type Io } from "./io.ts";
+import { currentFolder, shownFolder, type Io } from "./io.ts";
 import { local, migratedLine, type Migrated } from "./migrations.ts";
 import { bodyOf, printError, printUsage, str } from "./output.ts";
 import { asAppError } from "./verbs.ts";
@@ -349,12 +343,13 @@ function spaceNotes(row: SpaceRow): string[] {
 
 function printSpace(io: Io, row: SpaceRow, verb: string): void {
   const id = row.id ?? row.registered;
+  const shown = shownFolder(io);
   io.stdout(
-    `${verb}${nameOf(row)}${row.ref_prefix === undefined ? "" : ` (${row.ref_prefix})`}  ${stateOf(row, false)}${id === undefined ? "" : `  ${id}`}${row.folder === undefined ? "" : `  ${row.folder}`}\n`,
+    `${verb}${nameOf(row)}${row.ref_prefix === undefined ? "" : ` (${row.ref_prefix})`}  ${stateOf(row, false)}${id === undefined ? "" : `  ${id}`}${row.folder === undefined ? "" : `  ${shown(row.folder)}`}\n`,
   );
   const notes = [
     ...spaceNotes(row),
-    ...(row.backups_folder === undefined ? [] : [`Backups: ${row.backups_folder}`]),
+    ...(row.backups_folder === undefined ? [] : [`Backups: ${shown(row.backups_folder)}`]),
   ];
   for (const line of notes) io.stdout(`  ${line}\n`);
 }
@@ -381,17 +376,6 @@ function printSpaces(io: Io, spaces: readonly SpaceRow[], isDefault: (row: Space
     for (const line of [...spaceNotes(row), ...(row.leftovers ?? []).map((l) => `Leftover: ${l}`)])
       io.stdout(`  ${line}\n`);
   });
-}
-
-/** A folder as the person reads it: the home folder as `~`. */
-function shownFolder(io: Io): (folder: string) => string {
-  let home: string | undefined;
-  try {
-    home = homeFolder(hostFacts(io.env, io.platform));
-  } catch {
-    home = undefined;
-  }
-  return (folder) => shownPath(io.platform, home, folder);
 }
 
 /**
@@ -616,7 +600,7 @@ export async function spaceCommand(
           if (sub === "backup") {
             const backup = result["backup"] as Record<string, unknown>;
             io.stdout(
-              `Backed up to ${String(backup["name"])} (seq ${String(backup["seq"])})${typeof backup["folder"] === "string" ? ` in ${backup["folder"]}` : ""}\n`,
+              `Backed up to ${String(backup["name"])} (seq ${String(backup["seq"])})${typeof backup["folder"] === "string" ? ` in ${shownFolder(io)(backup["folder"])}` : ""}\n`,
             );
             printMissing(io, result["missing"], "The backup leaves out");
           } else if (sub === "recover" && result["recovered"] === false) {
@@ -647,7 +631,7 @@ export async function spaceCommand(
         out(result, () => {
           const row = result["space"] as SpaceRow;
           io.stdout(
-            `Forgot ${row.name ?? "the space"}${row.folder === undefined ? "" : ` in ${row.folder}`}. Its folder and files are kept: ${CLI_NAME} space open <folder> lists it again.\n`,
+            `Forgot ${row.name ?? "the space"}${row.folder === undefined ? "" : ` in ${shownFolder(io)(row.folder)}`}. Its folder and files are kept: ${CLI_NAME} space open <folder> lists it again.\n`,
           );
         });
         return 0;
@@ -713,7 +697,7 @@ export async function spaceCommand(
         out(result, () => {
           const bundle = result["export"] as Record<string, unknown>;
           io.stdout(
-            `Exported to ${str(bundle["file"])} (seq ${str(bundle["seq"])}, ${str(bundle["size"])} bytes)\n`,
+            `Exported to ${shownFolder(io)(str(bundle["file"]))} (seq ${str(bundle["seq"])}, ${str(bundle["size"])} bytes)\n`,
           );
           // The export screen says that a bundle is plaintext.
           io.stdout(
@@ -791,7 +775,9 @@ export async function spaceCommand(
           }
           // Another folder serves the space: the copy is made, and not opened beside it.
           if (typeof result["not_opened"] === "string") {
-            io.stdout(`Restored into ${str(result["folder"])}\n${result["not_opened"]}\n`);
+            io.stdout(
+              `Restored into ${shownFolder(io)(str(result["folder"]))}\n${result["not_opened"]}\n`,
+            );
             printMissing(io, result["missing"], "Restored without");
             return;
           }

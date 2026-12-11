@@ -25,7 +25,7 @@ import {
 } from "@ttasks/service/skills";
 import { verbSpec, type Globals } from "./args.ts";
 import type { ConnectOptions } from "./connect.ts";
-import type { Io } from "./io.ts";
+import { shownFolder, type Io } from "./io.ts";
 import { printError, printUsage } from "./output.ts";
 import { runVerb } from "./verbs.ts";
 
@@ -237,7 +237,7 @@ async function list(io: Io, globals: Globals, folder: string): Promise<number> {
     return 0;
   }
   const width = Math.max(...skills.map((skill) => skill.name.length));
-  const lines = [`Your skills folder: ${folder}`, ""];
+  const lines = [`Your skills folder: ${shownFolder(io)(folder)}`, ""];
   const pad = " ".repeat(width);
   for (const skill of skills) {
     lines.push(`${skill.name.padEnd(width)}  ${stateOf(skill, changeOf(folder, skill))}`);

@@ -249,15 +249,30 @@ describe("[A2.3.10.cli.space] ttasks space through the service", () => {
 
   test("forget takes a closed space off the list and keeps its folder; an open one is closed first", async () => {
     const folder = join(world.root, "s", "forgotten");
-    expect((await user(["space", "create", "Forgotten", "--path", folder])).code).toBe(0);
+    // A person whose home holds the folder reads it with the home as `~`, in every answer.
+    const atHome = (argv: string[]) =>
+      runMain(argv, {
+        home: world.home,
+        cwd: world.root,
+        tty: true,
+        env: { TTASKS_TEST_HOME: world.root },
+      });
+    const shown = join("~", "s", "forgotten");
+    const made = await atHome(["space", "create", "Forgotten", "--path", folder]);
+    expect(made.code, made.stdout + made.stderr).toBe(0);
+    expect(made.stdout).toMatch(/^Created Forgotten /);
+    expect(made.stdout.split("\n")[0]).toMatch(/ {2}~.s.forgotten$/);
     const open = await user(["space", "forget", "Forgotten"]);
     expect(open.code).toBe(2);
     expect(open.stderr).toContain(`Close it first: ${CLI_NAME} space close `);
-    expect((await user(["space", "close", "Forgotten"])).code).toBe(0);
-    const forgot = await user(["space", "forget", folder]);
+    const closed = await atHome(["space", "close", "Forgotten"]);
+    expect(closed.code).toBe(0);
+    expect(closed.stdout).toMatch(/^Closed Forgotten /);
+    expect(closed.stdout.split("\n")[0]).toMatch(/ {2}~.s.forgotten$/);
+    const forgot = await atHome(["space", "forget", folder]);
     expect(forgot.code, forgot.stdout + forgot.stderr).toBe(0);
     expect(forgot.stdout).toBe(
-      `Forgot Forgotten in ${folder}. Its folder and files are kept: ${CLI_NAME} space open <folder> lists it again.\n`,
+      `Forgot Forgotten in ${shown}. Its folder and files are kept: ${CLI_NAME} space open <folder> lists it again.\n`,
     );
     expect((await user(["space", "list"])).stdout).not.toContain("Forgotten");
     expect(existsSync(join(folder, "space.db"))).toBe(true);

@@ -2,7 +2,7 @@
 // tests. Output for people goes to stdout, diagnostics to stderr.
 import { isAgentMarker } from "@ttasks/bridge/protocol";
 import { AppError } from "@ttasks/contracts";
-import { homeFolder, hostFacts } from "@ttasks/service/paths";
+import { homeFolder, hostFacts, shownPath } from "@ttasks/service/paths";
 
 /** Whether this command runs in an agent's shell: an agent marker in the environment. */
 export const agentShell = (io: Pick<Io, "env">): boolean =>
@@ -25,6 +25,17 @@ export function currentFolder(io: Pick<Io, "cwd">): string {
     hint: "Go to another folder and run the command again.",
     data: { reason: "cwd_gone" },
   });
+}
+
+/** A folder as the person reads it: the home folder as `~`. */
+export function shownFolder(io: Pick<Io, "env" | "platform">): (folder: string) => string {
+  let home: string | undefined;
+  try {
+    home = homeFolder(hostFacts(io.env, io.platform));
+  } catch {
+    home = undefined;
+  }
+  return (folder) => shownPath(io.platform, home, folder);
 }
 
 /** Where a helper program runs: the current folder, or the home folder once that is gone. */
