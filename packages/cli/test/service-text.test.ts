@@ -616,6 +616,38 @@ describe("[A3.cli.service-text] a command prints the text the tools read, its ne
     },
     LONG,
   );
+
+  test(
+    "a refusal names what to give in the command's words, once, and the command that helps",
+    async () => {
+      const show = await shell(["show"]);
+      expect(show.stderr).toMatch(
+        /^error unbound: Name the task, such as M-14\. Run ttasks status/u,
+      );
+      expect(show.stderr).not.toContain("bound to");
+      expect((await shell(["delete"])).stderr).toBe(
+        "error invalid_input: Name the tasks, such as M-14.\n",
+      );
+      expect((await shell(["restore"])).stderr).toBe(
+        "error invalid_input: Name the tasks, such as M-14, or a change with --change.\n",
+      );
+      expect((await shell(["set", task, "priority=9"])).stderr).toContain(
+        "- set.priority: From 1 to 4. 1 highest, 4 none",
+      );
+      // A task's reference given to read names the command that reads it, and that command works.
+      const read = await shell(["read", task]);
+      expect(read.stderr).toContain(`error not_found: ${task} is a task, not a page. Run `);
+      const way = /Run (ttasks show .+)\.$/mu.exec(read.stderr)?.[1];
+      if (way === undefined) throw new Error(read.stderr);
+      const shown = await runMain(commandArgs(way), {
+        home: w.home,
+        tty: true,
+        env: { CLAUDECODE: "1" },
+      });
+      expect(shown.code, shown.stderr).toBe(0);
+    },
+    LONG,
+  );
 });
 
 describe("[A3.cli.service-text] a project's open tasks", () => {

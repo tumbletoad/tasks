@@ -3049,7 +3049,9 @@ export function renderError(body: ErrorBody, random?: Random): string {
   const parts: Part[] = [
     fixed(
       `error ${body.code}${reason}: ${messageWithHint(body.message, body.hint, CLI_NAME)}${data["replayed"] === true ? " (replayed)" : ""}`,
+      // An issue that only repeats the sentence is said once.
       ...issues
+        .filter((issue) => `${asText(issue.message)}.` !== body.message)
         .slice(0, 5)
         .map(
           (issue) =>

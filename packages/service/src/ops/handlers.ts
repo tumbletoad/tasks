@@ -1632,7 +1632,9 @@ async function taskOf(call: Call, place = false): Promise<string> {
     code: "unbound",
     message: place
       ? "Name where it goes: this call is not bound to a task."
-      : "Name the task: this call is not bound to one.",
+      : typeof face === "object"
+        ? "Name the task, such as M-14."
+        : "Name the task: this call is not bound to one.",
     hint: place
       ? forFace(
           face,
@@ -1641,7 +1643,7 @@ async function taskOf(call: Call, place = false): Promise<string> {
             "Run it again with --on <project> for what other tasks reuse, or --on <task> for that task's own page.",
         )
       : typeof face === "object"
-        ? `Name the task, such as M-14. ${String(way(face, "space.status", ""))} lists the tasks for your folder.`
+        ? `Run ${String(way(face, "space.status", ""))} for the tasks of your folder.`
         : "Pass task, such as M-14. status with your cwd lists the tasks for your folder.",
     ...(candidates.length === 0 ? {} : { data: { candidates } }),
   });
@@ -5237,7 +5239,12 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       throw invalid("tasks", "Pass tasks or change, not both");
     }
     if (change === undefined && named.length === 0) {
-      throw invalid("tasks", "Name the tasks", restore ? "Pass tasks, or change." : "Pass tasks.");
+      throw typeof faceOf(call) === "object"
+        ? invalid(
+            "tasks",
+            `Name the tasks, such as M-14${restore ? ", or a change with --change" : ""}`,
+          )
+        : invalid("tasks", "Name the tasks", restore ? "Pass tasks, or change." : "Pass tasks.");
     }
     let commands: TreeCommand[];
     if (change === undefined) {
