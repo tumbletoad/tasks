@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://ttasks.app/sitemap.xml

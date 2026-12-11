@@ -4369,13 +4369,28 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const { input } = call;
     const reader = readerOf(call.space);
     const space = await readSpace(reader);
-    const target = await targetIn(call, String(input["target"]), space.refPrefix, "target");
+    const given = String(input["target"]).trim();
+    // A reference names a task or a page, never both; a task's description is a field of its node,
+    // read in the Trash too.
+    const key = taskKey(given);
+    const task =
+      key.id !== null || (key.ref !== null && key.prefix === space.refPrefix)
+        ? await taskRoot(
+            reader,
+            key.id === null ? { ref: key.ref ?? 0 } : { id: key.id },
+            space.refPrefix,
+          )
+        : undefined;
     let of: { entity: "pages" | "nodes"; id: string };
-    if ("page" in target) {
-      const { row } = await readPageRow(reader, target.page);
-      if (row?.["shown"] !== 1) throw noPage("target");
-      of = { entity: "pages", id: String(row["id"]) };
-    } else of = { entity: "nodes", id: target.node.kind === "space" ? space.id : target.node.id };
+    if (task?.id !== undefined) of = { entity: "nodes", id: task.id };
+    else {
+      const target = await targetIn(call, given, space.refPrefix, "target");
+      if ("page" in target) {
+        const { row } = await readPageRow(reader, target.page);
+        if (row?.["shown"] !== 1) throw noPage("target");
+        of = { entity: "pages", id: String(row["id"]) };
+      } else of = { entity: "nodes", id: target.node.kind === "space" ? space.id : target.node.id };
+    }
     return readHistory(reader, of, {
       seq: typeof input["seq"] === "number" ? input["seq"] : undefined,
       cursor: typeof input["cursor"] === "string" ? input["cursor"] : undefined,

@@ -1,6 +1,7 @@
-// page.history: the earlier versions of a page's body, or of a node's description, for the person.
-// The list holds who, when and why, never the words, a page at a time; one version's words are
-// read by its seq, for Show. Versions come from the change log: there is no table of them.
+// page.history: the earlier versions of a page's body, or of a task's, a project's or the space's
+// description, for the person. The list holds who, when and why, never the words, a page at a
+// time; one version's words are read by its seq, for Show. Versions come from the change log: there
+// is no table of them.
 import { z } from "zod";
 import { defineEntry } from "../define.ts";
 import { PAGE_LIST, PageVersion } from "../pages.ts";
@@ -14,7 +15,7 @@ const FIRST_NOTES = "# Time zone rules\n\nStore every appointment in UTC. Conver
 const HISTORY_CURSOR = /^[1-9][0-9]{0,15}$/u;
 
 const PageHistoryInput = z.strictObject({
-  target: z.string().max(250).describe("The page (M-180), or a project or the space"),
+  target: z.string().max(250).describe("The page (M-180), a task (M-14), a project or the space"),
   seq: z
     .int()
     .min(1)
