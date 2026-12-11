@@ -29,6 +29,8 @@ interface Shown {
   readonly anchor: DOMRect;
   /** Where the mouse rested, from the window's top. */
   readonly at?: number | undefined;
+  /** The menu or list the element is a choice in, whose other choices the label leaves clear. */
+  readonly list?: DOMRect | undefined;
 }
 
 const tipOf = (target: EventTarget | null): HTMLElement | undefined => {
@@ -70,7 +72,13 @@ export function Tips() {
         const text = element.dataset["tip"];
         if (!element.isConnected || text === undefined || text === "") return;
         visible = true;
-        setShown({ text, anchor: element.getBoundingClientRect(), at });
+        const list = element.closest('[role="menu"], [role="listbox"]');
+        setShown({
+          text,
+          anchor: element.getBoundingClientRect(),
+          at,
+          list: list === null || list === element ? undefined : list.getBoundingClientRect(),
+        });
       }, delay);
     };
     const hide = () => {
@@ -173,8 +181,10 @@ export function Tips() {
   }, []);
 
   // Below its element, or above when there is no room; beside an element as tall as an edge that
-  // drags a width, toward the window's middle, where the mouse rests on it. Never past the window's
-  // edges.
+  // drags a width, toward the window's middle, where the mouse rests on it. A choice's label stands
+  // clear of its menu, so the person reads the next choice while it shows: beside the menu at the
+  // choice's height, or below or above the whole menu where neither side has room. Never past the
+  // window's edges.
   useLayoutEffect(() => {
     const element = label.current;
     if (shown === undefined || element === null) {
@@ -182,10 +192,20 @@ export function Tips() {
       return;
     }
     const { width, height } = element.getBoundingClientRect();
-    const { anchor, at } = shown;
+    const { anchor, at, list } = shown;
     let left: number;
     let top: number;
-    if (anchor.height > window.innerHeight / 2) {
+    const fits = (room: number) => room >= width + BESIDE + MARGIN;
+    if (list !== undefined && (fits(window.innerWidth - list.right) || fits(list.left))) {
+      left = fits(window.innerWidth - list.right)
+        ? list.right + BESIDE
+        : list.left - BESIDE - width;
+      top = anchor.top + anchor.height / 2 - height / 2;
+    } else if (list !== undefined) {
+      const below = list.bottom + GAP;
+      left = anchor.left + anchor.width / 2 - width / 2;
+      top = below + height > window.innerHeight - MARGIN ? list.top - GAP - height : below;
+    } else if (anchor.height > window.innerHeight / 2) {
       const toLeft = anchor.left > window.innerWidth - anchor.right;
       left = toLeft ? anchor.left - BESIDE - width : anchor.right + BESIDE;
       top = (at ?? anchor.top + anchor.height / 2) - height / 2;

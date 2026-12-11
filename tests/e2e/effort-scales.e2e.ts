@@ -63,6 +63,21 @@ const onTop = (target: Locator) =>
     return at !== null && element.contains(at);
   });
 
+/** The choices of the open menu that the tip lies on, by a pixel or more. */
+const covered = (tip: Locator) =>
+  tip.evaluate((label: HTMLElement) => {
+    const box = label.getBoundingClientRect();
+    return [...document.querySelectorAll('[role="menu"] [role^="menuitem"]')]
+      .filter((choice) => {
+        const at = choice.getBoundingClientRect();
+        return (
+          Math.min(box.right, at.right) - Math.max(box.left, at.left) >= 1 &&
+          Math.min(box.bottom, at.bottom) - Math.max(box.top, at.top) >= 1
+        );
+      })
+      .map((choice) => choice.textContent);
+  });
+
 /** The names that do not show whole: past their element, or past the window. By more than a pixel. */
 const cut = (names: Locator) =>
   names.evaluateAll((cells) =>
@@ -118,8 +133,9 @@ test.describe("[A5.3.7.e2e.effort-scales] one level, ten levels and the longest 
           await level(said).hover();
           await expect(tooltip).toHaveText(tipOf(said, scale));
           await expect(level(said)).toHaveAccessibleDescription(tipOf(said, scale));
-          // The tip lies over the menu's other choices, not under them.
+          // The tip lies over everything and leaves the menu's choices clear, so the next one reads.
           expect(await onTop(tooltip)).toBe(true);
+          expect(await covered(tooltip)).toEqual([]);
           await picture(page, `effort-card-tip-${String(at)}-1440.png`);
           for (const name of earlier) {
             await level(name).hover();
@@ -162,6 +178,7 @@ test.describe("[A5.3.7.e2e.effort-scales] one level, ten levels and the longest 
             await page.keyboard.press("Enter");
             await expect(level(largest)).toBeFocused();
             await expect(tooltip).toHaveText(tipOf(largest, scale));
+            expect(await covered(tooltip), `tip on choices at ${String(width)} px`).toEqual([]);
             expect(
               await cut(levels.locator("span[dir]")),
               `menu cut at ${String(width)} px`,
