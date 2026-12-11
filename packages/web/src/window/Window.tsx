@@ -15,6 +15,7 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
+  useState,
   type ReactNode,
   type RefObject,
 } from "react";
@@ -22,6 +23,7 @@ import { Dialog, Modal, ModalOverlay } from "react-aria-components";
 import { classes } from "../app/css.ts";
 import { CrossIcon, ChevronIcon, PanelIcon, WindowIcon } from "../app/Icons.tsx";
 import { useT } from "../i18n/intl.tsx";
+import { windowOver } from "../keys/keymap.ts";
 import { useFocusReturn } from "../library/parts.tsx";
 import { PanelFocus } from "../panel/context.ts";
 import css from "./Window.module.css";
@@ -54,6 +56,12 @@ const TakesFocus = createContext(false);
 const TEXT_FIELDS =
   "textarea, input:not([type]), input:is([type='text'], [type='search'], [type='email'], " +
   "[type='url'], [type='tel'], [type='password'], [type='number'])";
+
+/**
+ * What had the focus outside every window when one opened. A window that follows another (an add
+ * that opens what it made) opens with the focus nowhere, and gives it back here as it closes.
+ */
+let openedFrom: HTMLElement | undefined;
 
 /** Focus is in a field where words are being typed. */
 function typing(): boolean {
@@ -107,6 +115,28 @@ export function WindowOverlay({
       window.removeEventListener("pointerdown", press, true);
     };
   }, []);
+  // Read as the window first renders: a field in it that takes the focus does so before any effect.
+  const [before] = useState(() => document.activeElement);
+  useLayoutEffect(() => {
+    if (
+      before instanceof HTMLElement &&
+      before !== document.body &&
+      !before.closest("[data-window]")
+    ) {
+      openedFrom = before;
+    }
+    const from = openedFrom;
+    return () => {
+      // Only a focus that went nowhere: the overlay and the list give it back where they can.
+      requestAnimationFrame(() => {
+        if (windowOver()) return;
+        openedFrom = undefined;
+        const now = document.activeElement;
+        const lost = now === null || now === document.body;
+        if (lost && from?.isConnected === true) from.focus();
+      });
+    };
+  }, [before]);
   const close = useRef(onClose);
   close.current = onClose;
   // On the window and after the page's own handlers: a key a field or a menu took is theirs.

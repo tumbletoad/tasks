@@ -1058,6 +1058,7 @@ A7.keys.press-focus
 A7.keys.reach-list.e2e
 A7.keys.views.e2e
 A7.keys.waiting
+A7.keys.window-chain.web
 A7.site.brand
 A7.site.demo
 A7.site.docs
