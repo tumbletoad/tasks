@@ -22,8 +22,11 @@ export type AdminJob =
       readonly kind: "backup";
       readonly folder: string;
       readonly backupDir: string;
-      /** The space's database is damaged: a copy that fails its check is made again from its tables. */
-      readonly rebuild?: boolean;
+      /**
+       * The space's database is damaged: a copy that fails its check is made again from its tables,
+       * whole or with every row that still reads (storage's rebuild).
+       */
+      readonly rebuild?: "whole" | "readable";
     }
   | {
       readonly kind: "export";
@@ -115,8 +118,10 @@ export type AdminResult =
       readonly backup: AdminBackup;
       /** The backup found the space's search index damaged (BackupRecord.searchIndexRemade). */
       readonly searchIndexDamaged?: true;
-      /** Made again from the damaged space's tables, with every row (BackupRecord.rebuilt). */
+      /** Made again from the damaged space's tables (BackupRecord.rebuilt). */
       readonly rebuilt?: true;
+      /** "readable": the tables that lost rows (BackupRecord.short). */
+      readonly short?: readonly string[];
       /** The files neither the space nor its backups hold, by name. */
       readonly missing?: readonly string[];
     }

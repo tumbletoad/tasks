@@ -427,6 +427,11 @@ const reasonFor = (error: unknown): SpaceReason => {
   }
 };
 
+/** SQLite named damage, itself or as the cause of a failure (a backup's, an upgrade's). */
+const isCorrupt = (error: unknown): boolean =>
+  error instanceof StorageError &&
+  (error.code === "STORAGE_CORRUPT" || error.causeCode === "STORAGE_CORRUPT");
+
 const codeOf = (error: unknown): string | undefined => {
   const code = (error as { code?: unknown } | null)?.code;
   return typeof code === "string" ? code : undefined;
@@ -1702,6 +1707,15 @@ export class SpaceManager {
       }
       return true;
     } catch (error) {
+      // A file SQLite names as damaged is damaged here too, with the way back by where it may be
+      // written (#serveDamaged).
+      if (isCorrupt(error) && !closing(space)) {
+        const reader = space.reader;
+        space.reader = undefined;
+        await reader?.close().catch(() => undefined);
+        await this.#serveDamaged(space, t0, "quick_check");
+        return true;
+      }
       await this.#release(space);
       if (!closing(space)) this.#unavailable(space, error);
       return true;
@@ -1726,9 +1740,7 @@ export class SpaceManager {
       conn = (await bounded(worker.openSpaceReader(folder), this.#openMs)).conn;
       return (await bounded(conn.pragma(check), this.#openMs)) === "ok" ? "sound" : "damaged";
     } catch (error) {
-      return error instanceof StorageError && error.code === "STORAGE_CORRUPT"
-        ? "damaged"
-        : undefined;
+      return isCorrupt(error) ? "damaged" : undefined;
     } finally {
       await conn?.close().catch(() => undefined);
     }
@@ -1823,6 +1835,8 @@ export class SpaceManager {
     space.suspected = true;
     const attempt = space.attempt;
     const verdict = await this.#checkLive(worker, space.folder, "integrity_check");
+    // A check that could not answer (a lock, the time bound) was no check: the next error asks again.
+    if (verdict === undefined && space.attempt === attempt) space.suspected = false;
     if (verdict !== "damaged") return false;
     space.damaged = true;
     this.#options.log.log("space.damaged", {
@@ -1968,8 +1982,7 @@ export class SpaceManager {
     if (error instanceof SpaceLockedElsewhere) space.holder = error.holder;
     // An open, or an upgrade's backup, that met damage: the live file's own check decides.
     if (
-      error instanceof StorageError &&
-      (error.code === "STORAGE_CORRUPT" || error.causeCode === "STORAGE_CORRUPT") &&
+      isCorrupt(error) &&
       worker !== undefined &&
       !space.stopping &&
       (await this.#checkLive(worker, space.folder, "integrity_check")) === "damaged"

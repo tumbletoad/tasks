@@ -28,7 +28,7 @@
 // after a restart. When it cannot, the answer's `not_remembered` line says why, on stderr.
 import { existsSync } from "node:fs";
 import { basename, isAbsolute, resolve } from "node:path";
-import { CLI_NAME } from "@ttasks/brand";
+import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
 import { AppError, type ErrorBody } from "@ttasks/contracts";
 import { findSpace, onlySpace } from "@ttasks/service/copies";
 import { claimable, isReplacedFolder } from "@ttasks/service/space-ways";
@@ -595,7 +595,7 @@ export async function spaceCommand(
             );
             if (result["rebuilt"] === true) {
               io.stdout(
-                "The space's database file is damaged: this backup holds every row it still has, with its indexes made again.\n",
+                `The space's database file is damaged: this backup was made again from its tables. ${PRODUCT_NAME} found nothing missing in it.\n`,
               );
             }
             printMissing(io, result["missing"], "The backup leaves out");
@@ -758,8 +758,10 @@ export async function spaceCommand(
             const backup = str(result["backup"]);
             io.stdout(
               result["whole"]
-                ? `  From a new backup of everything its database still held (${backup}): nothing was lost.\n`
-                : `  From the backup of ${local(str(result["made_at"]))} (${backup}). Changes made after it are not in it.\n`,
+                ? `  From a new backup of everything its database still held (${backup}). ${PRODUCT_NAME} found nothing missing in it.\n`
+                : result["readable"] === true
+                  ? `  No backup of this copy restores. From a new backup of what its database could still read (${backup}): some of the space could not be read and is not in it.\n`
+                  : `  From the backup of ${local(str(result["made_at"]))} (${backup}). Changes made after it are not in it.\n`,
             );
             const skipped = (result["skipped"] ?? []) as string[];
             if (skipped.length > 0) {

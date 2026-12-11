@@ -2,7 +2,8 @@
 // place would take (first a new backup of all the file still holds), the person agrees to that
 // backup by its date, and only then is it restored. A backup that does not restore brings the
 // question back for the one before it, never further back than the person agreed to without
-// asking. The dialog then says what happened, and opens the space.
+// asking. The dialog then says what happened, and opens the space. When the answer is lost, or
+// says the space did not open, the service's list says what is true.
 import { useState } from "react";
 import { Button, Dialog, Modal, ModalOverlay } from "react-aria-components";
 import { Refused, type RestoreOffer, type WayOutAnswer } from "../api.ts";
@@ -13,7 +14,7 @@ import { useFailure } from "./failure.ts";
 import { withFolders } from "./folders.tsx";
 import { useMachineApi } from "./session.tsx";
 import setup from "./Setup.module.css";
-import { commandWord } from "./spaces.ts";
+import { commandWord, listSpaces } from "./spaces.ts";
 import css from "./WayOut.module.css";
 
 const styles = classes(css, ["asked", "error", "status", "title", "words"]);
@@ -23,7 +24,8 @@ type Step =
   | { readonly kind: "asking"; readonly offer: RestoreOffer; readonly refused?: RestoreOffer }
   | { readonly kind: "working"; readonly offer: RestoreOffer }
   | { readonly kind: "done"; readonly offer: RestoreOffer; readonly answer: WayOutAnswer }
-  | { readonly kind: "failed"; readonly said: string };
+  /** `changed`: the space may be in another state than the place shows. */
+  | { readonly kind: "failed"; readonly said: string; readonly changed?: true };
 
 /** A refusal that says the backup it was given does not restore. */
 const doesNotRestore = (error: unknown): boolean =>
@@ -35,6 +37,7 @@ export function RestoreDialog({
   name,
   offer,
   onDone,
+  onChanged,
   onClose,
 }: {
   readonly space: string;
@@ -45,6 +48,8 @@ export function RestoreDialog({
   readonly offer: RestoreOffer;
   /** The space is open again. */
   readonly onDone: (answer: WayOutAnswer) => void;
+  /** The space may be in another state than the place shows: it reads the space again. */
+  readonly onChanged: () => void;
   /** Closed without a restore. */
   readonly onClose: () => void;
 }) {
@@ -56,13 +61,33 @@ export function RestoreDialog({
   const kept = `${folder}.replaced-`;
   const at = (made: RestoreOffer) => ({ at: made.madeAt });
 
+  /** The answer was lost: the list says whether the space was restored, and so open now. */
+  const settle = async (chosen: RestoreOffer, said: string) => {
+    const now = await listSpaces(api).then(
+      (list) => list.spaces.find((s) => s.id === space && s.folder === folder),
+      () => undefined,
+    );
+    if (now?.state === "open") {
+      setStep({ kind: "done", offer: chosen, answer: { id: space, state: "open" } });
+    } else if (now === undefined || now.action === "restore") {
+      setStep({ kind: "failed", said });
+    } else {
+      setStep({ kind: "failed", said: t("wayOut.still"), changed: true });
+    }
+  };
+
   const restore = (chosen: RestoreOffer) => {
     setStep({ kind: "working", offer: chosen });
     api.restore(space, folder, chosen.backup).then(
       (answer) => {
-        setStep({ kind: "done", offer: chosen, answer });
+        if (answer.state === "open") setStep({ kind: "done", offer: chosen, answer });
+        else setStep({ kind: "failed", said: t("wayOut.still"), changed: true });
       },
       async (error: unknown) => {
+        if (!(error instanceof Refused)) {
+          await settle(chosen, failure(error, t("wayOut.failed")) ?? "");
+          return;
+        }
         if (!doesNotRestore(error)) {
           setStep({ kind: "failed", said: failure(error, t("wayOut.failed")) ?? "" });
           return;
@@ -81,6 +106,7 @@ export function RestoreDialog({
   const close = () => {
     if (step.kind === "working") return;
     if (step.kind === "done") onDone(step.answer);
+    else if (step.kind === "failed" && step.changed === true) onChanged();
     else onClose();
   };
 
@@ -117,10 +143,12 @@ export function RestoreDialog({
                 <p className={sheet.lead} dir="auto">
                   {step.offer.whole
                     ? t("restore.whole", at(step.offer))
-                    : t("restore.older", {
-                        ...at(step.offer),
-                        space: name === undefined ? space : commandWord(name, space),
-                      })}
+                    : step.offer.readable
+                      ? t("restore.readable", at(step.offer))
+                      : t("restore.older", {
+                          ...at(step.offer),
+                          space: name === undefined ? space : commandWord(name, space),
+                        })}
                 </p>
                 <p className={sheet.lead} dir="auto">
                   {withFolders(t("restore.kept", { kept }))}
@@ -151,7 +179,7 @@ export function RestoreDialog({
                 {withFolders(
                   t("restore.done", {
                     name: named,
-                    whole: step.offer.whole ? "yes" : "no",
+                    holds: step.offer.whole ? "whole" : step.offer.readable ? "readable" : "older",
                     ...at(step.offer),
                     kept: step.answer.replaced ?? `${kept}…`,
                   }),

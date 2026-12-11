@@ -1062,6 +1062,16 @@ describe("[S5.link.told] everything a phone is told, answers, errors and the fee
       code: "internal",
       message: "The computer failed to do this.",
     });
+    // A damaged space says so, and where it is brought back.
+    const damaged = phoneError(
+      new AppError({
+        code: "read_only",
+        message: "Fixture refusal",
+        data: { reason: "damaged", retryable: false },
+      }),
+    );
+    expect(damaged.message).toContain("damaged");
+    expect(damaged.message).toContain("restored on the computer");
   });
 });
 

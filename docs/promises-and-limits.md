@@ -146,9 +146,10 @@ lists only what is built; each section ends with its limits.
   use, and copies each readable attached file beside them.
 - A space whose database file is damaged says so wherever you look, takes no more changes, and keeps
   its backups. Restore, or `ttasks space restore latest --in-place`, brings it back from a new
-  backup of all the file still holds when that is whole, else from this copy's newest backup that
-  restores, and says which. The page asks first. Nothing replaces the damaged file without your
-  word, and it is kept beside the space.
+  backup of all the file still holds when TTasks finds nothing missing in it, else from this copy's
+  newest backup that restores, else from a new backup of what the file can still read, and says
+  which. The page asks first. Nothing replaces the damaged file without your word, and it is kept
+  beside the space.
 - A restored copy cannot be edited until you make it the current copy, and says which backup it came
   from. A restore never resumes a run or an agent session the backup held open, and an agent opened
   before it changes nothing in the restored space.
@@ -179,6 +180,8 @@ lists only what is built; each section ends with its limits.
   Its existing backups still list and restore.
 - Damage to an index that still reads can pass the check at opening, until a full check or a read
   meets it.
+- TTasks finds rows missing from a damaged file by its indexes: rows gone from a table and from
+  every index of it alike are not seen.
 - When a damaged space comes back from an earlier backup, the work since that backup is only what
   `ttasks space rescue` can still read.
 

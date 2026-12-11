@@ -21,7 +21,7 @@ import type { ConnectionClass } from "../local/index.ts";
 import { defaultSpaceFolder, shownPath, type Layout } from "./paths.ts";
 import { spaceVerbs, type SpaceVerbsHost } from "./space-verbs.ts";
 import type { SpaceReason } from "./log.ts";
-import { isReplacedFolder, wayOutOf, type PageWay } from "./space-ways.ts";
+import { isReplacedFolder, pageWayOf, wayOutOf, type PageWay } from "./space-ways.ts";
 import { standardSpace } from "./standard-space.ts";
 import type { OpsHost } from "../ops/index.ts";
 import type { DefaultSpace } from "./default-space.ts";
@@ -89,17 +89,23 @@ function described(
 
 /**
  * A folder whose space the service took on its list but could not serve, such as one whose
- * database is damaged: the refusal says why and the way out, as the space menu says it.
+ * database is damaged: the refusal says why and the way out, as the space menu says it, and that
+ * the button is there: the place that asked has none.
  */
 function served(result: unknown): unknown {
   const { space } = result as { space?: { id?: unknown; state?: unknown; reason?: unknown } };
   if (typeof space?.id === "string") return result;
   const reason = typeof space?.reason === "string" ? (space.reason as SpaceReason) : undefined;
+  const state = typeof space?.state === "string" ? space.state : "unavailable";
+  const words = wayOutOf(state, reason, "page");
   throw new AppError({
     code: "space_unavailable",
     message:
-      wayOutOf(typeof space?.state === "string" ? space.state : "unavailable", reason, "page") ??
-      "The space could not be opened.",
+      words === undefined
+        ? "The space could not be opened."
+        : pageWayOf(state, reason) === undefined
+          ? words
+          : `${words} It is in the space menu now, with that button.`,
     data: { reason: reason ?? "not_served", retryable: false },
   });
 }

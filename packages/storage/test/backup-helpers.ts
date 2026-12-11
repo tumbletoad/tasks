@@ -7,6 +7,7 @@ import {
   openSync,
   readdirSync,
   readFileSync,
+  readSync,
   statSync,
   writeSync,
 } from "node:fs";
@@ -70,11 +71,61 @@ export async function writeCommits(
   }
 }
 
+/** Three notes on the space's first task. */
+export async function addNotes(folder: string): Promise<void> {
+  const opened = openSpace(await checkedDriver(), folder, { role: "writer" });
+  const tree = new TreeSpaceWriter(opened.conn, FIXTURE_MACHINE);
+  try {
+    const owner = opened.conn.prepare("SELECT id FROM actors WHERE kind = 'human'").get()?.["id"];
+    if (!isId(owner, "ac")) throw new Error("the fixture space has no owner");
+    const task = String(opened.conn.prepare("SELECT id FROM tasks").get()?.["id"]);
+    for (const body of ["First note", "Second note", "Third note"]) {
+      const done = tree.submit({
+        ...createRequest(opened.space.spaceId, ownerCredential(owner), "unused"),
+        command: "note.add",
+        input: { on: task, body },
+      });
+      expect(done.status, JSON.stringify(done.error)).toBe("applied");
+    }
+  } finally {
+    tree.close();
+  }
+}
+
 /**
  * Damages the space's database file as a disk does: the root page of `object` overwritten, with
  * nothing open on the file. The caller has closed every connection to it.
  */
 export async function damagePage(folder: string, object: string): Promise<void> {
+  const { page, size } = await rootPage(folder, object);
+  const fd = openSync(join(folder, DATABASE_FILE), "r+");
+  try {
+    writeSync(fd, Buffer.alloc(size, 0x5a), 0, size, (page - 1) * size);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/**
+ * Damages `object`, a table whose rows fit in its root page, so that it reads without an error but
+ * shows `hidden` rows fewer: the page's count of cells lowered, as one flipped bit can.
+ */
+export async function hideRows(folder: string, object: string, hidden: number): Promise<void> {
+  const { page, size } = await rootPage(folder, object);
+  const fd = openSync(join(folder, DATABASE_FILE), "r+");
+  try {
+    const header = Buffer.alloc(5);
+    readSync(fd, header, 0, 5, (page - 1) * size);
+    expect(header[0], "the table's rows fit in one leaf page").toBe(0x0d);
+    header.writeUInt16BE(header.readUInt16BE(3) - hidden, 3);
+    writeSync(fd, header, 3, 2, (page - 1) * size + 3);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/** The root page of `object` and the page size, with the file checkpointed and closed. */
+async function rootPage(folder: string, object: string): Promise<{ page: number; size: number }> {
   const conn = await rawWriter(folder);
   let page: number;
   let size: number;
@@ -90,12 +141,7 @@ export async function damagePage(folder: string, object: string): Promise<void> 
     conn.close();
   }
   expect(page).toBeGreaterThan(1);
-  const fd = openSync(join(folder, DATABASE_FILE), "r+");
-  try {
-    writeSync(fd, Buffer.alloc(size, 0x5a), 0, size, (page - 1) * size);
-  } finally {
-    closeSync(fd);
-  }
+  return { page, size };
 }
 
 /** What a sidecar records, read from a space folder's database through a reader. */

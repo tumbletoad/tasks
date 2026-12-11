@@ -21,12 +21,12 @@ const styles = classes(css, ["bar", "line"]);
 
 export function SpaceBar({ state }: { readonly state: LiveState }) {
   // Restore's question stands beside the bar, not in it: the restore replaces the copy the tab
-  // shows, and the bar then says so, while the question still says what happened.
+  // shows, and while the question is open it is the message, so the bar says nothing of that.
   const [offer, setOffer] = useState<RestoreOffer | undefined>();
   const head = state.space;
   return (
     <>
-      <Bar state={state} onOffered={setOffer} />
+      <Bar state={state} asking={offer !== undefined} onOffered={setOffer} />
       {offer === undefined || head?.folder === undefined ? null : (
         <RestoreDialog
           space={head.id}
@@ -36,6 +36,9 @@ export function SpaceBar({ state }: { readonly state: LiveState }) {
           onDone={(answer) => {
             // The space is open again, as a new copy: the tab loads it.
             openedFor(answer.id, answer.copy);
+            location.reload();
+          }}
+          onChanged={() => {
             location.reload();
           }}
           onClose={() => {
@@ -49,9 +52,12 @@ export function SpaceBar({ state }: { readonly state: LiveState }) {
 
 function Bar({
   state,
+  asking,
   onOffered,
 }: {
   readonly state: LiveState;
+  /** Restore's question is open. */
+  readonly asking: boolean;
   readonly onOffered: (offer: RestoreOffer) => void;
 }) {
   const t = useT();
@@ -61,6 +67,7 @@ function Bar({
   const name = head.name;
   const folder = head.folder ?? "";
   if (state.gone !== undefined) {
+    if (asking) return null;
     return (
       <div className={styles.bar} role="status" data-part="gone" dir="auto">
         {/* The words name a folder, but not of a closed space. */}

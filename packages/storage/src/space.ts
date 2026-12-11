@@ -640,8 +640,9 @@ const sameRead = (a: ManifestRead, b: ManifestRead): boolean =>
  *   connection plays a hot one back into the file and removes it, and a read-only connection
  *   fails on it. Any entry by that name is refused, an empty or cold one too. Recovery is
  *   restore/recover.ts's.
- * - An empty database file. A space database never is one: create writes its header. At the first
- *   read SQLite deletes a -wal beside an empty file, on a read-only connection too.
+ * - An empty database file. A space database never is one: create writes its header, so it is
+ *   damage (STORAGE_CORRUPT). At the first read SQLite deletes a -wal beside an empty file, on a
+ *   read-only connection too.
  * SQLite reaches a super-journal only through a rollback journal, so the first check covers it. A
  * -wal beside a database with content is read as that database's: at the first read SQLite
  * rebuilds the -shm from it and writes nothing else, which is what a crashed space's own -wal
@@ -656,7 +657,7 @@ function checkFilesBeforeSqlite(dbPath: string): void {
   }
   const db = fsCall(() => statSync(dbPath, { throwIfNoEntry: false }));
   if (db === undefined) throw notFound("the folder has no database");
-  if (db.size === 0) throw new StorageError("SPACE_INVALID", "The database file is empty");
+  if (db.size === 0) throw new StorageError("STORAGE_CORRUPT", "The database file is empty");
 }
 
 /** SQLite's file header: its magic string, and where it keeps user_version (the revision). */

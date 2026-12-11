@@ -125,6 +125,10 @@ export function WayOut({
           name={name}
           offer={offer}
           onDone={onDone}
+          onChanged={() => {
+            setOffer(undefined);
+            onChanged();
+          }}
           onClose={() => {
             setOffer(undefined);
           }}
