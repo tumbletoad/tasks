@@ -6,7 +6,7 @@
 // them since, nothing is written, the words are read again and Restore is there on the newest.
 // Where the words are only read (a read-only space, a task in the Trash or finished), a version is
 // shown and not restored.
-import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { formatWhen } from "@ttasks/client/today";
 import { actorName, IN_TEXT } from "../actor.ts";
 import { classes } from "../app/css.ts";
@@ -57,6 +57,8 @@ export interface VersionsOf {
 }
 
 export interface Versions {
+  /** The way to the list beside the words (VersionsPen), where the focus goes back. */
+  readonly pen: RefObject<HTMLButtonElement | null>;
   readonly open: boolean;
   readonly setOpen: (open: boolean) => void;
   /** The list, while it is open. */
@@ -85,9 +87,15 @@ export function useVersions({
   const [shown, setShown] = useState<{ readonly version: Version; readonly text: string }>();
   const [earlier, setEarlier] = useState(false);
   const banner = useRef<HTMLParagraphElement>(null);
+  const pen = useRef<HTMLButtonElement>(null);
+  const showing = shown !== undefined;
+  const wasShowing = useRef(false);
   useEffect(() => {
-    if (shown !== undefined) banner.current?.focus({ preventScroll: false });
-  }, [shown]);
+    // The version's line takes the focus; once it goes, its way back beside the words has it.
+    if (showing) banner.current?.focus({ preventScroll: false });
+    else if (wasShowing.current) pen.current?.focus({ preventScroll: true });
+    wasShowing.current = showing;
+  }, [showing, shown]);
   useEffect(() => {
     if (!probe) return;
     let current = true;
@@ -151,6 +159,7 @@ export function useVersions({
             );
         };
   return {
+    pen,
     open,
     setOpen,
     earlier,
@@ -209,6 +218,7 @@ export function VersionsPen({ versions }: { readonly versions: Versions }) {
   if (!versions.earlier && !versions.open) return null;
   return (
     <button
+      ref={versions.pen}
       type="button"
       className={styles.versionsPen}
       data-part="versions-toggle"

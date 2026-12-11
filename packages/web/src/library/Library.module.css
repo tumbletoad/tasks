@@ -846,8 +846,9 @@
   color: var(--k-text);
 }
 
-.shown:focus-visible {
-  outline: 2px solid var(--k-focus);
+/* It takes the focus only to be read out: no control, so no ring. */
+.shown:focus {
+  outline: none;
 }
 
 /* A page's Markdown, and a description's: a reading text, with its headings. */
