@@ -214,7 +214,7 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
         brief: "Every change an agent makes shows, with who made it and when.",
         description: [
           `${closeFirst} go to **Activity** in the side menu: one line for each change an agent made here, newest first, each naming the agent. Then open a step an agent finished, from **Completed** under **More**, and read its **Updates**: the run, what the agent logged, and its outcome.`,
-          "Notice what you did not have to do: approve anything before the agent wrote it. You see every change instead, and can take one back: Undo, or a page's **Versions**.",
+          "Notice what you did not have to do: approve anything before the agent wrote it. You see every change instead, and put back what was wrong: a page's **Versions** keeps each earlier text.",
           docLink("See what agents do", "agents-at-work"),
         ].join("\n\n"),
       },
