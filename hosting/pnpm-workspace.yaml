@@ -1,0 +1,15 @@
+# Wrangler and everything under it, kept out of the repository's workspace: only the job that
+# publishes the site installs them. The supply chain settings are the repository's own.
+# No install script runs. esbuild's and workerd's postinstall (install.js) each check and link the
+# binary of their platform package, which pnpm installs as an optional dependency, and fall back
+# to downloading it unverified. `wrangler deploy` of static assets runs neither binary.
+allowBuilds:
+  esbuild: false
+  workerd: false
+strictDepBuilds: true
+dangerouslyAllowAllBuilds: false
+saveExact: true
+minimumReleaseAge: 1440
+trustPolicy: no-downgrade
+verifyDepsBeforeRun: error
+engineStrict: true

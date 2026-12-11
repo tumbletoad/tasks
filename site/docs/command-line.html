@@ -24,15 +24,15 @@
   <body>
     <a class="skip" href="#page">Skip to the page</a>
     <header class="bar">
-      <a class="home" href="../index.html">
+      <a class="home" href="../">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../brand/wordmark-paper.svg" />
           <img src="../brand/wordmark-ink.svg" alt="TTasks" width="177" height="48" />
         </picture>
       </a>
       <nav aria-label="Site">
-        <a href="../install.html">Install</a>
-        <a href="index.html" aria-current="page">Docs</a>
+        <a href="../install">Install</a>
+        <a href="./" aria-current="page">Docs</a>
         <a href="https://github.com/tumbletoad/tasks">Source</a>
       </nav>
     </header>
@@ -40,12 +40,12 @@
       <details class="contents">
         <summary>Contents</summary>
         <nav aria-label="Docs">
-          <a class="top" href="index.html">TTasks docs</a>
-          <p class="group">Start</p><ul><li><a href="install.html">Install TTasks</a></li></ul>
-          <p class="group">Every day</p><ul><li><a href="add-tasks.html">Add a task</a></li><li><a href="views.html">Today and the other views</a></li><li><a href="tasks.html">Work on a task</a></li><li><a href="side-panel.html">Keep work beside the list</a></li><li><a href="search.html">Search</a></li><li><a href="projects.html">Projects</a></li><li><a href="routines.html">Routines</a></li><li><a href="library.html">The Library</a></li></ul>
-          <p class="group">Agents</p><ul><li><a href="agents.html">Connect your agent apps</a></li><li><a href="open-in-an-agent.html">Hand a task to an agent</a></li><li><a href="background-runs.html">Let an agent work in the background</a></li><li><a href="agents-at-work.html">See what agents do</a></li></ul>
-          <p class="group">Your data</p><ul><li><a href="your-data.html">Where your data is</a></li><li><a href="backups.html">Backups and restore</a></li></ul>
-          <p class="group">Reference</p><ul><li><a href="keys.html">Keys</a></li><li><a href="command-line.html" aria-current="page">The command line</a></li><li><a href="update-and-remove.html">Update or remove TTasks</a></li><li><a href="phone.html">Your phone</a></li><li><a href="promises-and-limits.html">What TTasks promises, and what it does not</a></li></ul>
+          <a class="top" href="./">TTasks docs</a>
+          <p class="group">Start</p><ul><li><a href="install">Install TTasks</a></li></ul>
+          <p class="group">Every day</p><ul><li><a href="add-tasks">Add a task</a></li><li><a href="views">Today and the other views</a></li><li><a href="tasks">Work on a task</a></li><li><a href="side-panel">Keep work beside the list</a></li><li><a href="search">Search</a></li><li><a href="projects">Projects</a></li><li><a href="routines">Routines</a></li><li><a href="library">The Library</a></li></ul>
+          <p class="group">Agents</p><ul><li><a href="agents">Connect your agent apps</a></li><li><a href="open-in-an-agent">Hand a task to an agent</a></li><li><a href="background-runs">Let an agent work in the background</a></li><li><a href="agents-at-work">See what agents do</a></li></ul>
+          <p class="group">Your data</p><ul><li><a href="your-data">Where your data is</a></li><li><a href="backups">Backups and restore</a></li></ul>
+          <p class="group">Reference</p><ul><li><a href="keys">Keys</a></li><li><a href="command-line" aria-current="page">The command line</a></li><li><a href="update-and-remove">Update or remove TTasks</a></li><li><a href="phone">Your phone</a></li><li><a href="promises-and-limits">What TTasks promises, and what it does not</a></li></ul>
         </nav>
       </details>
       <main id="page">
@@ -70,7 +70,7 @@ session: an agent cannot run them.</p>
 </tr>
 <tr>
 <td><code><span>ttasks</span> <span>find</span> <span>&quot;&lt;words&gt;&quot;</span></code></td>
-<td>Search the open tasks, with the same words and filters as the page. <code><span>--scope</span> <span>all</span></code> adds finished ones. See <a href="search.html">Search</a>.</td>
+<td>Search the open tasks, with the same words and filters as the page. <code><span>--scope</span> <span>all</span></code> adds finished ones. See <a href="search">Search</a>.</td>
 </tr>
 <tr>
 <td><code><span>ttasks</span> <span>doctor</span></code></td>
@@ -111,7 +111,7 @@ session: an agent cannot run them.</p>
 </tr>
 <tr>
 <td><code><span>ttasks</span> <span>space</span> <span>backup</span></code>, <code>backups</code></td>
-<td>Make a backup now, or list them; <code><span>backups</span> <span>--all</span></code> lists every space&#39;s. See <a href="backups.html">Backups and restore</a>.</td>
+<td>Make a backup now, or list them; <code><span>backups</span> <span>--all</span></code> lists every space&#39;s. See <a href="backups">Backups and restore</a>.</td>
 </tr>
 <tr>
 <td><code><span>ttasks</span> <span>space</span> <span>export</span></code></td>
@@ -119,7 +119,7 @@ session: an agent cannot run them.</p>
 </tr>
 <tr>
 <td><code><span>ttasks</span> <span>space</span> <span>restore</span> <span>latest</span> <span>--to</span> <span>&lt;folder&gt;</span></code></td>
-<td>Restore the newest backup into a new folder, as a read-only copy. Going back in place is in <a href="backups.html">Backups and restore</a>.</td>
+<td>Restore the newest backup into a new folder, as a read-only copy. Going back in place is in <a href="backups">Backups and restore</a>.</td>
 </tr>
 <tr>
 <td><code><span>ttasks</span> <span>view</span> <span>rebuild</span></code></td>
@@ -152,7 +152,7 @@ session: an agent cannot run them.</p>
 </tr>
 <tr>
 <td><code><span>ttasks</span> <span>run</span> <span>&lt;task&gt;</span></code></td>
-<td>Start a background run. <code><span>run</span> <span>list</span></code>, <code><span>run</span> <span>show</span></code> and <code><span>run</span> <span>stop</span></code> follow it. See <a href="background-runs.html">Let an agent work in the background</a>.</td>
+<td>Start a background run. <code><span>run</span> <span>list</span></code>, <code><span>run</span> <span>show</span></code> and <code><span>run</span> <span>stop</span></code> follow it. See <a href="background-runs">Let an agent work in the background</a>.</td>
 </tr>
 <tr>
 <td><code><span>ttasks</span> <span>skills</span></code></td>
@@ -181,7 +181,7 @@ session: an agent cannot run them.</p>
 </tr>
 <tr>
 <td><code><span>ttasks</span> <span>update</span></code></td>
-<td>Update TTasks. See <a href="update-and-remove.html">Update or remove TTasks</a>.</td>
+<td>Update TTasks. See <a href="update-and-remove">Update or remove TTasks</a>.</td>
 </tr>
 <tr>
 <td><code><span>ttasks</span> <span>uninstall</span></code></td>
@@ -195,8 +195,8 @@ finishes a task. In a shell TTasks did not start, an agent works in the one spac
 with more than one open, it names the space with <code>--space</code>.</p>
         </article>
         <nav class="pager" aria-label="Previous and next">
-          <a rel="prev" href="keys.html"><span>Previous</span> Keys</a>
-          <a rel="next" href="update-and-remove.html"><span>Next</span> Update or remove TTasks</a>
+          <a rel="prev" href="keys"><span>Previous</span> Keys</a>
+          <a rel="next" href="update-and-remove"><span>Next</span> Update or remove TTasks</a>
         </nav>
       </main>
     </div>

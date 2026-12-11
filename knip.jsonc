@@ -49,5 +49,7 @@
     "systemd-analyze",
     "systemd-run",
     "tasklist",
+    // Installed in hosting/ by the job that publishes the site, outside the workspace.
+    "wrangler",
   ],
 }
