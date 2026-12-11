@@ -355,6 +355,44 @@ describe("[A3.pages.service] the library through the request path", () => {
   });
 });
 
+describe("[A3.pages.task-versions] a task's description has its versions, as a page's body has", () => {
+  test("its words when added, an agent's rewrite with its why, read in the Trash too; a brief is no version", async () => {
+    const asOf = async () => String((await call("space.status", {}, USER))["as_of"]);
+    const added = await call(
+      "task.add",
+      {
+        tasks: [{ title: "Fixture repaint the shed", description: "Fixture blue." }],
+        request_id: rid(),
+      },
+      USER,
+    );
+    const ref = String((added["tasks"] as Json[])[0]?.["ref"]);
+    await call("task.update", {
+      task: ref,
+      description: { mode: "replace", text: "Fixture green, two coats." },
+      reason: "the owner chose green",
+      base: await asOf(),
+      request_id: rid(),
+    });
+    await call(
+      "task.update",
+      { task: ref, set: { brief: "Fixture green" }, base: await asOf(), request_id: rid() },
+      USER,
+    );
+    const versions = async () =>
+      (await call("page.history", { target: ref }, USER))["versions"] as Json[];
+    const listed = await versions();
+    expect(listed.map((v) => [v["by"], v["why"]])).toEqual([
+      ["script", "the owner chose green"],
+      ["user", undefined],
+    ]);
+    const first = await call("page.history", { target: ref, seq: listed[1]?.["seq"] }, USER);
+    expect(first["text"]).toBe("Fixture blue.");
+    await call("task.delete", { tasks: [ref], base: await asOf(), request_id: rid() }, USER);
+    expect((await versions()).length).toBe(2);
+  });
+});
+
 describe("[A3.pages.budget] an agent's write and search say how to keep the library", () => {
   let asOf = "";
   // A set writes from the as_of the last write gave.

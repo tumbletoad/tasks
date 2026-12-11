@@ -702,8 +702,10 @@
   color: var(--k-text);
 }
 
+/* The versions of a text (Versions.tsx), laid out by their own width: a page, a window, a phone. */
 .versions {
-  margin-top: 12px;
+  container: versions / inline-size;
+  margin: 12px 0;
 }
 
 .versions ol {
@@ -761,6 +763,51 @@
   margin-inline-start: 22px;
 }
 
+/* A version of a description, shown in its place under its line. */
+.shownVersion {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* The way to a description's versions, beside its pen: in sight while the pointer rests on the
+   text or the focus is in it, and always where there is no pointer to rest. */
+.versionsPen {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--k-muted);
+  opacity: 0;
+  cursor: pointer;
+}
+
+:hover > .versionsPen,
+:focus-within > .versionsPen,
+.versionsPen[data-always],
+.versionsPen[aria-expanded="true"] {
+  opacity: 1;
+}
+
+.versionsPen:hover,
+.versionsPen[aria-expanded="true"] {
+  background: var(--k-hover);
+  color: var(--k-text);
+}
+
+@media (hover: none) {
+  .versionsPen {
+    opacity: 1;
+  }
+}
+
 /* A page the person just made opens with its pen: room to write in. */
 .words:focus {
   outline: none;
@@ -800,8 +847,9 @@
   color: var(--k-text);
 }
 
-.shown:focus-visible {
-  outline: 2px solid var(--k-focus);
+/* It takes the focus only to be read out: no control, so no ring. */
+.shown:focus {
+  outline: none;
 }
 
 /* A page's Markdown, and a description's: a reading text, with its headings. */
@@ -983,7 +1031,9 @@
   .screen {
     padding: 8px 16px 48px;
   }
+}
 
+@container versions (max-width: 540px) {
   .version {
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas:

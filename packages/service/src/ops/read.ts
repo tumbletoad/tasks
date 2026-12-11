@@ -343,6 +343,7 @@ export const changeOf = (row: Row) => ({
   what: text(row["what"]),
   ...(typeof row["name"] === "string" ? { name: row["name"] } : {}),
   ...(typeof row["place"] === "string" ? { to: row["place"] } : {}),
+  ...(row["described"] === 1 ? { with_description: true } : {}),
 });
 
 function requestFor(value: unknown): { launch: string; instance: string }[] {

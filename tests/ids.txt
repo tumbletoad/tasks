@@ -505,12 +505,14 @@ A3.pages.budget
 A3.pages.contract
 A3.pages.render
 A3.pages.service
+A3.pages.task-versions
 A3.pages.trail
 A3.pages.trail-sections
 A3.routine.clock
 A3.rows.finished
 A3.source.detach
 A3.task.changes
+A3.task.changes-made-with
 A3.trash
 A3.trash.cli
 A4.3.11.5.run.answer
@@ -812,6 +814,7 @@ A5.note.retract.e2e
 A5.note.retract.e2e.screens
 A5.note.retract.web.thread
 A5.notes.e2e.nodes
+A5.pages.e2e.description-versions
 A5.pages.e2e.knowledge
 A5.pages.e2e.library
 A5.pages.web.activity
@@ -819,6 +822,7 @@ A5.pages.web.add-known
 A5.pages.web.build
 A5.pages.web.card
 A5.pages.web.card-known
+A5.pages.web.emptied
 A5.pages.web.library
 A5.pages.web.new-page
 A5.pages.web.page
@@ -826,6 +830,7 @@ A5.pages.web.store
 A5.pages.web.tidy
 A5.pages.web.today
 A5.pages.web.trash
+A5.pages.web.versions
 A5.place.picker.down.e2e
 A5.routines.capture
 A5.routines.e2e

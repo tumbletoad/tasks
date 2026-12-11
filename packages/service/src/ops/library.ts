@@ -101,6 +101,13 @@ const IN_GROUP =
   "p.deleted_at IS NULL AND n.deleted_at IS NULL " +
   `AND (${PROJECT_ID} = $id OR ${AREA_ID} = $id)`;
 
+/**
+ * A creation is a version: a page's always, a node's (a task added with its description) when it
+ * was made with the text.
+ */
+const MADE =
+  "(c.action = 'create' AND ($created OR coalesce(json_extract(c.after, $path), '') <> ''))";
+
 const SQL = {
   space: "SELECT * FROM space WHERE one = 1",
   pageByRef: `SELECT p.*, ${OWNER_KIND} AS owner_kind, ${PAGE_SHOWN} AS shown, ${WHO} FROM ${PAGES} ${BY_SEQ("p.version")} WHERE p.ref = $ref`,
@@ -131,14 +138,14 @@ const SQL = {
     "length(CASE c.action WHEN 'create' THEN json_extract(c.after, $path) " +
     "ELSE json_extract(c.after, '$') END) AS chars FROM main.changes c " +
     `${BY_SEQ("c.seq")} WHERE c.entity = $entity AND c.entity_id = $id ` +
-    "AND ((c.action = 'create' AND $created) OR c.field = $field) AND c.seq < $before " +
+    `AND (${MADE} OR c.field = $field) AND c.seq < $before ` +
     "ORDER BY c.seq DESC LIMIT $limit",
   version:
     `SELECT c.seq, ${WHO}, json_extract(k.ops, '$[0].input.from_seq') AS restored_from, ` +
     "CASE c.action WHEN 'create' THEN json_extract(c.after, $path) " +
     "ELSE json_extract(c.after, '$') END AS text FROM main.changes c " +
     `${BY_SEQ("c.seq")} WHERE c.entity = $entity AND c.entity_id = $id AND c.seq = $seq ` +
-    "AND ((c.action = 'create' AND $created) OR c.field = $field)",
+    `AND (${MADE} OR c.field = $field)`,
 } as const;
 
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
@@ -569,14 +576,16 @@ export async function nodePartView(
   };
 }
 
-/** `page.history`: the versions of a page's body or a node's description, or one version's words. */
+/**
+ * `page.history`: the versions of a page's body or of a node's description (a task's, a project's, the
+ * space's), or one version's words.
+ */
 export async function readHistory(
   reader: WorkerConnection,
   target: { entity: "pages" | "nodes"; id: string },
   input: { seq?: number | undefined; cursor?: string | undefined; limit: number },
 ): Promise<Record<string, unknown>> {
   const field = target.entity === "pages" ? "body" : "description";
-  // A page's first version is its creation; a node's texts are fields of its node, set later.
   const page = target.entity === "pages";
   const params = {
     entity: target.entity,
