@@ -217,6 +217,9 @@ describe("[A2.3.10.cli.space] ttasks space through the service", () => {
     expect(opened.stdout).toMatch(/^Opened Mira .* read_only: read_only_copy /u);
     expect(opened.stdout).toContain(`A copy restored `);
     expect(opened.stdout).toContain(`from ${name}.db.gz`);
+    // One way back to the person's own space, and the claim offered once.
+    expect(opened.stdout).toContain(`${CLI_NAME} space open <your space's folder>`);
+    expect(opened.stdout.split(`${CLI_NAME} space claim`)).toHaveLength(2);
     // The read-only copy answers reads, receipt.get among them: its receipts came with it, and
     // its ID names it now that the original is closed.
     const receipt = await world.tasks(["receipt", addId, "--space", miraId, "--json"]);

@@ -292,16 +292,10 @@ export function wayOut(row: Pick<SpaceRow, "state" | "reason"> & Partial<SpaceRo
   return row.reason === "network_filesystem" ? backup : [EXCLUDED, ...backup];
 }
 
-/**
- * What a restored copy is, whatever else keeps it from being written. A claim is offered only
- * where it is taken: a copy read-only for its folder (a synced one) says that way out instead.
- */
-function restoredLine(row: SpaceRow, restored: NonNullable<SpaceRow["restored"]>): string {
+/** What a restored copy is. Its way out, the claim among it, is the row's message. */
+function restoredLine(restored: NonNullable<SpaceRow["restored"]>): string {
   const from = restored.backup === undefined ? "" : ` from ${restored.backup}`;
-  const look = `A copy restored ${restored.at}${from}, to look inside.`;
-  return claimable(row)
-    ? `${look} Claim it to make it the space: ${CLI_NAME} space claim <folder>`
-    : look;
+  return `A copy restored ${local(restored.at)}${from}, to look inside.`;
 }
 
 /** What a claim did with the former owner's folders of projects and tasks, in a line. */
@@ -326,7 +320,7 @@ const stateOf = (row: SpaceRow, isDefault: boolean): string =>
 /** What a person must know of a space besides its row: what it is, what went wrong, the way out. */
 function spaceNotes(row: SpaceRow): string[] {
   return [
-    ...(row.restored === undefined ? [] : [restoredLine(row, row.restored)]),
+    ...(row.restored === undefined ? [] : [restoredLine(row.restored)]),
     ...(row.message === undefined ? [] : [row.message]),
     ...(row.migrated === undefined ? [] : [migratedLine(row.migrated)]),
     ...(row.backup?.message === undefined ? [] : [row.backup.message]),
@@ -791,11 +785,6 @@ export async function spaceCommand(
             io.stdout(`The space as it was is kept in ${shownFolder(io)(result["replaced"])}\n`);
           }
           printMissing(io, result["missing"], "Restored without");
-          if (result["read_only_copy"] === true && claimable(space)) {
-            io.stdout(
-              `This is a read-only copy. Claim it to write to it: ${CLI_NAME} space claim <folder>\n`,
-            );
-          }
           printNotRemembered(io, result);
         });
         return 0;
