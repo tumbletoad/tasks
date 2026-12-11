@@ -142,6 +142,11 @@ lists only what is built; each section ends with its limits.
   fails, it says so and restores no older one in its place.
 - `ttasks space rescue` writes every readable row saved before it began, also while the space is in
   use, and copies each readable attached file beside them.
+- A space whose database file is damaged says so wherever you look, takes no more changes, and keeps
+  its backups. Restore, or `ttasks space restore latest --in-place`, brings it back from a new
+  backup of all the file still holds when that is whole, else from this copy's newest backup that
+  restores, and says which. The page asks first. Nothing replaces the damaged file without your
+  word, and it is kept beside the space.
 - A restored copy cannot be edited until you make it the current copy, and says which backup it came
   from. A restore never resumes a run or an agent session the backup held open, and an agent opened
   before it changes nothing in the restored space.
@@ -170,6 +175,10 @@ lists only what is built; each section ends with its limits.
   the files without its folder.
 - A space that waits for its upgrade cannot be read, backed up or exported until the upgrade runs.
   Its existing backups still list and restore.
+- Damage to an index that still reads can pass the check at opening, until a full check or a read
+  meets it.
+- When a damaged space comes back from an earlier backup, the work since that backup is only what
+  `ttasks space rescue` can still read.
 
 ## Your spaces on this computer
 
@@ -181,9 +190,9 @@ lists only what is built; each section ends with its limits.
 - A space another computer used last says so. Use it on this computer (`ttasks space claim`) backs
   it up first and changes nothing when it cannot; a readable file you edited on the other computer
   is moved to `rescued/`, never lost.
-- A space that did not open says why and offers the fix: Try again, Try the upgrade again, or
+- A space that did not open says why and offers the fix: Try again, Try the upgrade again,
   Recover, which replays a crash's unfinished change into a checked copy and keeps the old folder
-  beside it. When the copy does not check out, nothing changes.
+  beside it, or Restore for a damaged one. When the copy does not check out, nothing changes.
 - A space that takes no change, such as a restored copy, says why before you act, keeps what you
   typed to copy, and never sends it later by itself. So does a tab whose space was closed or
   restored since it loaded.
