@@ -87,6 +87,27 @@ function levelsReport(result: Result): string[] {
   ];
 }
 
+/**
+ * Rows as aligned columns, two spaces apart: each column as wide as its widest cell, the columns
+ * in `right` aligned to the right. The last column is not padded.
+ */
+export function columns(
+  rows: readonly (readonly string[])[],
+  right: ReadonlySet<number>,
+): string[] {
+  const widths = (rows[0] ?? []).map((_, i) => Math.max(...rows.map((r) => (r[i] ?? "").length)));
+  return rows.map((row) =>
+    row
+      .map((cell, i) => {
+        const width = widths[i] ?? 0;
+        if (right.has(i)) return cell.padStart(width);
+        return i === row.length - 1 ? cell : cell.padEnd(width);
+      })
+      .join("  ")
+      .trimEnd(),
+  );
+}
+
 /** Any failure as the TTasks error body. A JSON-RPC protocol error is the service's `internal`. */
 export function bodyOf(error: unknown): ErrorBody {
   if (error instanceof AppError) return error.toBody();

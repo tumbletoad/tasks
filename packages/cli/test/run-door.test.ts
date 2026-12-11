@@ -24,7 +24,7 @@ import { newId, type Id } from "@ttasks/storage";
 import { seedMira } from "@ttasks/sample";
 import { afterAll, beforeAll, describe, expect, onTestFinished, test, vi } from "vitest";
 import { callTools, type ToolCall } from "../../runs/test/codex-server.ts";
-import { runLine } from "../src/runs.ts";
+import { runLine, runListText } from "../src/runs.ts";
 import { BIN, commandLines, fileTexts, runMain, WHOLE_RUN_MS } from "./cli-harness.ts";
 
 const windows = process.platform === "win32";
@@ -177,6 +177,12 @@ describe("[A4.3.11.run.door] ttasks run: a person starts a background run of a t
       "ru_00r5mfcw5rfzxb9enb2vg50z3g  M-14  claude-work  succeeded (2 refused)",
     );
     expect(runLine(run)).not.toContain("refused");
+    // In the list, each run's state starts in one column, however long its instance and model.
+    const listed = runListText([
+      run,
+      { ...run, task: null, instance: "codex", model: "orbit-5", effort: "medium" },
+    ]).split("\n");
+    expect(listed[0]?.indexOf("succeeded")).toBe(listed[1]?.indexOf("succeeded"));
   });
 
   test(

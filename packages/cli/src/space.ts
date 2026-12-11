@@ -36,7 +36,7 @@ import { UsageError, type Globals } from "./args.ts";
 import { connectService, type ConnectOptions, type Session } from "./connect.ts";
 import { currentFolder, shownFolder, type Io } from "./io.ts";
 import { local, migratedLine, type Migrated } from "./migrations.ts";
-import { bodyOf, printError, printUsage, str } from "./output.ts";
+import { bodyOf, columns, printError, printUsage, str } from "./output.ts";
 import { asAppError } from "./verbs.ts";
 
 /** `ttasks space --help` and `ttasks help space`. */
@@ -82,24 +82,6 @@ named by its folder. <backup> is a file, or a name ${CLI_NAME} space backups pri
 open or closed as you left it, also after a restart: the service records it in machine.toml.
 Only the user can run these, from a terminal; list and backups work everywhere.
 `;
-
-/**
- * Rows as aligned columns, two spaces apart: each column as wide as its widest cell, the columns
- * in `right` aligned to the right. The last column is not padded.
- */
-function columns(rows: readonly (readonly string[])[], right: ReadonlySet<number>): string[] {
-  const widths = (rows[0] ?? []).map((_, i) => Math.max(...rows.map((r) => (r[i] ?? "").length)));
-  return rows.map((row) =>
-    row
-      .map((cell, i) => {
-        const width = widths[i] ?? 0;
-        if (right.has(i)) return cell.padStart(width);
-        return i === row.length - 1 ? cell : cell.padEnd(width);
-      })
-      .join("  ")
-      .trimEnd(),
-  );
-}
 
 /** A size in the unit that fits it: 950 B, 9.5 kB, 312 kB, 3.1 MB. */
 function sizeText(bytes: number): string {

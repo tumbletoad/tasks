@@ -26,7 +26,7 @@ import {
 import { isRequestId, REQUEST_ID_RULE, UsageError, type Globals } from "./args.ts";
 import { connectService, type ConnectOptions, type Session } from "./connect.ts";
 import type { Io } from "./io.ts";
-import { bodyOf, printError, printUsage } from "./output.ts";
+import { bodyOf, columns, printError, printUsage } from "./output.ts";
 import { checkedSpace } from "./space.ts";
 import { asAppError, newRequestId, readInput } from "./verbs.ts";
 
@@ -85,6 +85,20 @@ function quiet(run: Shown, now: number): string {
 
 /** One line for a run: its ID, task, state and why, and how many of its requests were refused. */
 export function runLine(run: Shown, now = Date.now()): string {
+  return runCells(run, now).join("  ");
+}
+
+/** `run list` for a person: a run a line, in columns that line up. */
+export function runListText(runs: readonly Shown[], now = Date.now()): string {
+  if (runs.length === 0) return "No runs.\n";
+  return `${columns(
+    runs.map((run) => runCells(run, now)),
+    new Set(),
+  ).join("\n")}\n`;
+}
+
+/** A run as the columns of `run list`: its ID, its task, how it runs, and its state. */
+function runCells(run: Shown, now = Date.now()): string[] {
   const state = String(run["state"]);
   const reason = typeof run["reason"] === "string" ? ` (${run["reason"]})` : "";
   const waiting = typeof run["waiting"] === "string" ? ` (waits: ${run["waiting"]})` : "";
@@ -103,7 +117,12 @@ export function runLine(run: Shown, now = Date.now()): string {
   const given = `${options.join("")}${access}`;
   const count = run["refused"];
   const refused = typeof count === "number" && count > 0 ? ` (${String(count)} refused)` : "";
-  return `${String(run["id"])}  ${task}  ${String(run["instance"])}${model}${effort}${given}  ${state}${reason}${waiting}${quiet(run, now)}${refused}`;
+  return [
+    String(run["id"]),
+    task,
+    `${String(run["instance"])}${model}${effort}${given}`,
+    `${state}${reason}${waiting}${quiet(run, now)}${refused}`,
+  ];
 }
 
 const CLEANUP: Readonly<Record<string, string>> = {
@@ -308,10 +327,7 @@ export async function runCommand(
       });
       const runs = Array.isArray(listed["runs"]) ? (listed["runs"] as Shown[]) : [];
       if (globals.json) io.stdout(`${JSON.stringify(listed)}\n`);
-      else
-        io.stdout(
-          runs.length === 0 ? "No runs.\n" : `${runs.map((run) => runLine(run)).join("\n")}\n`,
-        );
+      else io.stdout(runListText(runs));
       return 0;
     }
     if (first === "show" || first === "stop") {
