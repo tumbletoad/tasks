@@ -181,7 +181,7 @@ function lines(stream: Readable, onLine: (text: string) => void, onTooLong: () =
 export class Monitor {
   readonly #command: () => Promise<MonitorCommand>;
   readonly #homes: () => Promise<readonly KnownHome[]>;
-  /** Homes told by homes() while a child starts: newer than those it read. */
+  /** Homes told by homes() for the child that starts next, or while it starts: it takes these. */
   #told: readonly KnownHome[] | undefined;
   readonly #times: MonitorTimes;
   readonly #log: MonitorLog;
@@ -264,6 +264,7 @@ export class Monitor {
     const child = this.#child;
     if (this.#closed || child === undefined || child.ending) return;
     if (JSON.stringify(givenHomes(homes).args) === child.homes) return;
+    this.#told = homes;
     const sent = child.sent;
     if (sent !== undefined) {
       for (const timer of sent.timers) clearTimeout(timer);
@@ -361,8 +362,12 @@ export class Monitor {
     let homes: readonly KnownHome[];
     try {
       await Promise.all([...this.#children].map((c) => c.gone));
+      const told = this.#told;
       this.#told = undefined;
-      [command, homes] = await Promise.all([this.#command(), this.#homes().catch(() => [])]);
+      [command, homes] = await Promise.all([
+        this.#command(),
+        told === undefined ? this.#homes().catch(() => []) : Promise.resolve(told),
+      ]);
     } catch {
       command = { ok: false };
       homes = [];
