@@ -6,19 +6,10 @@
 // space switcher's New space and Open folder. The tests run in order on one worker's install.
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import {
-  expect,
-  test as base,
-  type Locator,
-  type Page,
-  type Route,
-} from "@playwright/test";
+import { expect, test as base, type Locator, type Page, type Route } from "@playwright/test";
 import { CLI_NAME, PRODUCT_NAME } from "../../packages/brand/src/index.ts";
 import { newId } from "../../packages/storage/src/ids.ts";
-import {
-  createSpace,
-  createSpaceWith,
-} from "../../packages/storage/src/space.ts";
+import { createSpace, createSpaceWith } from "../../packages/storage/src/space.ts";
 import { TREE_STEP } from "../../packages/storage/src/tree/schema.ts";
 import { checkedDriver } from "../../packages/testkit/src/index.ts";
 import { startFresh, SLOW_MS, type FreshWorld } from "./first-run.ts";
@@ -43,8 +34,7 @@ const test = base.extend<object, { fresh: FreshWorld }>({
     // eslint-disable-next-line no-empty-pattern
     async ({}, use) => {
       const ui = process.env["E2E_UI_BUILD"];
-      if (ui === undefined)
-        throw new Error("global-setup.ts did not build the page");
+      if (ui === undefined) throw new Error("global-setup.ts did not build the page");
       const world = await startFresh(ui);
       try {
         await use(world);
@@ -61,27 +51,18 @@ test.describe.configure({ mode: "serial" });
 const nameField = (page: Page) => page.getByRole("textbox", { name: "Name" });
 /** The agent apps' heading: the first opening's step, or Settings' section. */
 const appsHeading = (page: Page) =>
-  page.getByRole("heading", {
-    name: /^(?:Agent apps|Hand tasks to your agents)$/u,
-  });
+  page.getByRole("heading", { name: /^(?:Agent apps|Hand tasks to your agents)$/u });
 /** The agent apps: the first opening's section, or Settings' window. */
 const apps = (page: Page) =>
-  page
-    .locator('[data-part="settings-apps"]')
-    .or(page.locator("section[data-first]"));
+  page.locator('[data-part="settings-apps"]').or(page.locator("section[data-first]"));
 const appsStatus = (page: Page) => apps(page).getByRole("status");
-const toggle = (page: Page, name: string) =>
-  page.getByRole("switch", { name, exact: true });
+const toggle = (page: Page, name: string) => page.getByRole("switch", { name, exact: true });
 const changes = (page: Page) => page.locator('[data-part="changes"]');
 const openIn = (app: string) => `Open tasks in ${app}`;
 const toolsFor = (app: string) => `Give ${app} the ${PRODUCT_NAME} tools`;
 /** The first opening's agent apps, opened to each app's two switches and what is written. */
 const everyChoice = (page: Page) =>
-  page
-    .getByRole("button", {
-      name: "See each choice and exactly what is written",
-    })
-    .click();
+  page.getByRole("button", { name: "See each choice and exactly what is written" }).click();
 
 /** Turns a switch over the way a person does: a press on its label. */
 async function flip(page: Page, name: string, on: boolean): Promise<void> {
@@ -100,11 +81,9 @@ async function widths(page: Page, name: string): Promise<void> {
 }
 
 /** The space a tab shows, from its route. */
-const spaceOf = (page: Page): string =>
-  /\/s\/([^/]+)\//u.exec(page.url())?.[1] ?? "";
+const spaceOf = (page: Page): string => /\/s\/([^/]+)\//u.exec(page.url())?.[1] ?? "";
 
-const welcome = (page: Page) =>
-  page.getByRole("heading", { name: `Welcome to ${PRODUCT_NAME}` });
+const welcome = (page: Page) => page.getByRole("heading", { name: `Welcome to ${PRODUCT_NAME}` });
 /** The welcome's way to a new space: second, in other words, when a space of the person's was found. */
 const begin = (page: Page) =>
   page.getByRole("button", { name: /^(?:Get started|Make a new space)$/u });
@@ -112,8 +91,7 @@ const begin = (page: Page) =>
 /** The first welcome's lines at their end, as if read: no test waits for them to fade in. */
 const linesRead = (page: Page): Promise<void> =>
   page.locator('[data-step="welcome"]').evaluate((step) => {
-    for (const animation of step.getAnimations({ subtree: true }))
-      animation.finish();
+    for (const animation of step.getAnimations({ subtree: true })) animation.finish();
   });
 
 /**
@@ -149,10 +127,7 @@ const lineTimes = (page: Page) =>
     [...step.querySelectorAll("h1, p")].flatMap((line) =>
       line.getAnimations().map((animation) => {
         const timing = animation.effect?.getComputedTiming();
-        return {
-          delay: Number(timing?.delay),
-          duration: Number(timing?.duration),
-        };
+        return { delay: Number(timing?.delay), duration: Number(timing?.duration) };
       }),
     ),
   );
@@ -180,27 +155,18 @@ async function firstStart(page: Page, fresh: FreshWorld): Promise<void> {
 
 /** The look left as it is, and past the tutorial a new space is advised: on to the list. */
 async function toList(page: Page): Promise<void> {
-  await expect(
-    page.getByRole("heading", { name: "Choose a look" }),
-  ).toBeVisible();
-  const next = page.getByRole("button", {
-    name: /^(?:Go to your list|Continue)$/u,
-  });
+  await expect(page.getByRole("heading", { name: "Choose a look" })).toBeVisible();
+  const next = page.getByRole("button", { name: /^(?:Go to your list|Continue)$/u });
   const advised = (await next.textContent()) === "Continue";
   await next.click();
-  if (advised)
-    await page
-      .getByRole("button", { name: "Skip it and go to your list" })
-      .click();
+  if (advised) await page.getByRole("button", { name: "Skip it and go to your list" }).click();
 }
 
 /** The page's animations that take any time at all, running or already done. */
 const moving = (page: Page): Promise<number> =>
   page.evaluate(
     () =>
-      document
-        .getAnimations()
-        .filter((a) => Number(a.effect?.getComputedTiming().endTime) > 0)
+      document.getAnimations().filter((a) => Number(a.effect?.getComputedTiming().endTime) > 0)
         .length,
   );
 
@@ -211,13 +177,9 @@ test.describe("[A7.3.12.welcome.e2e.tempo] The first welcome's lines come one af
     fresh,
   }) => {
     await holdWelcome(page);
-    const greeted = page.getByRole("region", {
-      name: `Welcome to ${PRODUCT_NAME}`,
-    });
+    const greeted = page.getByRole("region", { name: `Welcome to ${PRODUCT_NAME}` });
     const begin = page.getByRole("button", { name: "Get started" });
-    const haveOne = page.getByRole("button", {
-      name: "I already have a space",
-    });
+    const haveOne = page.getByRole("button", { name: "I already have a space" });
     await signIn(page, fresh, "/");
     await expect(greeted).toBeFocused({ timeout: SLOW_MS });
     await expect(begin).toBeDisabled();
@@ -265,23 +227,17 @@ test.describe("[A7.3.12.welcome.e2e.tempo] The first welcome's lines come one af
     await expect(greeted).toBeFocused({ timeout: SLOW_MS });
     await expect(begin).toBeDisabled();
     await haveOne.click();
-    await expect(
-      page.getByRole("heading", { name: "Open your space" }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Open your space" })).toBeVisible();
 
     // Reduced motion: every line is there and Get started can be pressed at once.
     const context = await browser.newContext({ reducedMotion: "reduce" });
     try {
       const still = await context.newPage();
       await signIn(still, fresh, "/");
-      await expect(
-        still.getByRole("region", { name: `Welcome to ${PRODUCT_NAME}` }),
-      ).toBeFocused({
+      await expect(still.getByRole("region", { name: `Welcome to ${PRODUCT_NAME}` })).toBeFocused({
         timeout: SLOW_MS,
       });
-      expect(
-        await still.getByRole("button", { name: "Get started" }).isEnabled(),
-      ).toBe(true);
+      expect(await still.getByRole("button", { name: "Get started" }).isEnabled()).toBe(true);
       expect(await moving(still)).toBe(0);
     } finally {
       await context.close();
@@ -347,9 +303,7 @@ test.describe("[A7.3.12.m5-12.e2e.first-keyboard] The first opening by keyboard 
     // The welcome takes the focus as it shows. Mira, made and forgotten before, is found: Enter
     // makes no new space beside it, and Tab reaches it first, then the way to a new one. While
     // the lines still come, Mira opens at once and the way to a new space waits.
-    const greeted = page.getByRole("region", {
-      name: `Welcome to ${PRODUCT_NAME}`,
-    });
+    const greeted = page.getByRole("region", { name: `Welcome to ${PRODUCT_NAME}` });
     await expect(greeted).toBeFocused({ timeout: SLOW_MS });
     await expect(begin(page)).toHaveText("Make a new space");
     await expect(begin(page)).toBeDisabled();
@@ -359,14 +313,10 @@ test.describe("[A7.3.12.m5-12.e2e.first-keyboard] The first opening by keyboard 
     await expect(page.getByRole("button", { name: "Open Mira" })).toBeFocused();
     await expect(page.getByRole("button", { name: "Open Mira" })).toBeEnabled();
     await page.keyboard.press("Tab");
-    await expect(
-      page.getByRole("button", { name: "I already have a space" }),
-    ).toBeFocused();
+    await expect(page.getByRole("button", { name: "I already have a space" })).toBeFocused();
     await linesRead(page);
     await expect(begin(page)).toBeEnabled();
-    expect(await waking(page)).toEqual([
-      expect.objectContaining({ progress: 0 }),
-    ]);
+    expect(await waking(page)).toEqual([expect.objectContaining({ progress: 0 })]);
     await page.keyboard.press("Shift+Tab");
     await expect(begin(page)).toBeFocused();
     await page.keyboard.press("Enter");
@@ -381,28 +331,18 @@ test.describe("[A7.3.12.m5-12.e2e.first-keyboard] The first opening by keyboard 
     await page.keyboard.press("Enter");
     await expect(appsHeading(page)).toBeVisible({ timeout: SLOW_MS });
     // The way on has the focus; the person passes it by and skips.
-    await expect(
-      page.getByRole("button", { name: "Turn on and continue" }),
-    ).toBeFocused();
+    await expect(page.getByRole("button", { name: "Turn on and continue" })).toBeFocused();
     await page.keyboard.press("Tab");
-    await expect(
-      page.getByRole("button", { name: "Skip for now" }),
-    ).toBeFocused();
+    await expect(page.getByRole("button", { name: "Skip for now" })).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(
-      page.getByRole("heading", { name: "Choose a look" }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Choose a look" })).toBeVisible();
     // Mira was on this computer before: the tutorial is offered in a line, and Enter goes on.
-    await expect(
-      page.getByRole("button", { name: "Go to your list" }),
-    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Go to your list" })).toBeVisible();
     await page.keyboard.press("Enter");
     await showsSpace(page, "Atlas");
     await expect(page.getByRole("button", { name: "New task" })).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(
-      page.locator('[data-ref="new"] [data-part="new-title"]'),
-    ).toBeFocused();
+    await expect(page.locator('[data-ref="new"] [data-part="new-title"]')).toBeFocused();
     await page.keyboard.type("Draft the spring newsletter");
     await page.keyboard.press("Enter");
     await expect(
@@ -423,13 +363,9 @@ test.describe("[A7.3.12.m5-12.e2e.first-open] The first opening opens a space th
     await page.getByRole("button", { name: "Make the space" }).click();
     await expect(page.getByRole("alert")).toContainText("~");
     // Another prefix is another choice: the refusal of the last one goes with its way out.
-    await page
-      .getByRole("button", { name: "Choose another prefix or folder" })
-      .click();
+    await page.getByRole("button", { name: "Choose another prefix or folder" }).click();
     await page.getByRole("textbox", { name: "Prefix" }).fill("AT");
-    await expect(
-      page.getByRole("button", { name: "Open that space" }),
-    ).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Open that space" })).toHaveCount(0);
     await page.getByRole("button", { name: "Make the space" }).click();
     await page.getByRole("button", { name: "Open that space" }).click();
     await expect(appsHeading(page)).toBeVisible({ timeout: SLOW_MS });
@@ -444,9 +380,7 @@ test.describe("[A7.3.12.m5-12.e2e.first-open] The first opening opens a space th
     const offered = page.getByRole("button", { name: "Open Atlas" });
     await signIn(page, fresh, "/");
     await expect(welcome(page)).toBeVisible({ timeout: SLOW_MS });
-    await expect(offered).toHaveAccessibleDescription(
-      `~${sep}.ttasks${sep}spaces${sep}atlas`,
-    );
+    await expect(offered).toHaveAccessibleDescription(`~${sep}.ttasks${sep}spaces${sep}atlas`);
     await offered.click();
     await expect(appsHeading(page)).toBeVisible({ timeout: SLOW_MS });
     await page.getByRole("button", { name: "Skip for now" }).click();
@@ -464,9 +398,7 @@ test.describe("[A7.3.12.m5-12.e2e.first-open] The first opening opens a space th
     const browser = page.locator('[data-part="folder-browser"]');
     await browser.getByRole("option", { name: /Spaces$/u }).click();
     await expect(folder).toHaveValue(/\.ttasks[\\/]spaces[\\/]$/u);
-    await expect(
-      browser.getByRole("option", { name: "atlas", exact: true }),
-    ).toBeVisible();
+    await expect(browser.getByRole("option", { name: "atlas", exact: true })).toBeVisible();
     await offered.click();
     await expect(appsHeading(page)).toBeVisible({ timeout: SLOW_MS });
     await page.getByRole("button", { name: "Skip for now" }).click();
@@ -480,12 +412,7 @@ test.describe("[A7.3.12.m5-12.e2e.first-open] The first opening opens a space th
 const theirsMade: string[] = [];
 
 /** A space another computer wrote in the spaces folder; `older`: at the tree's first revision. */
-async function theirs(
-  fresh: FreshWorld,
-  slug: string,
-  name: string,
-  older: boolean,
-) {
+async function theirs(fresh: FreshWorld, slug: string, name: string, older: boolean) {
   mkdirSync(fresh.spaces, { recursive: true });
   const options = { name, ownerLabel: "Fixture owner", machineId: newId("m") };
   const folder = join(fresh.spaces, slug);
@@ -497,11 +424,7 @@ async function theirs(
 }
 
 /** The page as it is now, in each theme, at 1,440 and 390 px. */
-async function shots(
-  page: Page,
-  fresh: FreshWorld,
-  name: string,
-): Promise<void> {
+async function shots(page: Page, fresh: FreshWorld, name: string): Promise<void> {
   const served = await page.locator("html").getAttribute("data-theme");
   await eachTheme(fresh, async (theme) => {
     // A tab without its space has no feed to learn the theme from: set as the feed would set it.
@@ -515,10 +438,7 @@ async function shots(
         Promise.all(
           document
             .getAnimations()
-            .filter(
-              (animation) =>
-                animation.effect?.getTiming().iterations !== Infinity,
-            )
+            .filter((animation) => animation.effect?.getTiming().iterations !== Infinity)
             .map((animation) => animation.finished.catch(() => undefined)),
         ),
       );
@@ -534,8 +454,7 @@ async function shots(
 test.describe("[A7.3.12.e2e.first-press] The welcome and Open folder show whole, with the spaces found: nothing arrives after them to move a button from under a press", () => {
   test.afterEach(async ({ fresh }) => {
     await fresh.forgetSpaces();
-    for (const folder of theirsMade.splice(0))
-      rmSync(folder, { recursive: true, force: true });
+    for (const folder of theirsMade.splice(0)) rmSync(folder, { recursive: true, force: true });
   });
 
   test("while the spaces found are on their way there is no welcome to press; once it shows, the first press acts", async ({
@@ -551,15 +470,11 @@ test.describe("[A7.3.12.e2e.first-press] The welcome and Open folder show whole,
     await expect.poll(() => held.length, { timeout: SLOW_MS }).toBe(1);
     // Shown now, the welcome's buttons would move down when the list comes, between a press and
     // its release, and the press would land on nothing.
-    const greeted = page.getByRole("region", {
-      name: `Welcome to ${PRODUCT_NAME}`,
-    });
+    const greeted = page.getByRole("region", { name: `Welcome to ${PRODUCT_NAME}` });
     await expect(greeted).toHaveCount(0);
     await shots(page, fresh, "first-press-asking");
     await held[0]?.fallback();
-    await expect(
-      page.getByRole("button", { name: "Open Harbor" }),
-    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Open Harbor" })).toBeVisible();
     await shots(page, fresh, "first-press-welcome");
     await page.getByRole("button", { name: "I already have a space" }).click();
     await expect(page.getByRole("combobox", { name: "Folder" })).toBeFocused();
@@ -603,8 +518,7 @@ test.describe("[A7.3.12.e2e.first-press] The welcome and Open folder show whole,
 test.describe("[A7.3.12.e2e.use-here] A space another computer used last is used on this computer from the page", () => {
   test.afterEach(async ({ fresh }) => {
     await fresh.forgetSpaces();
-    for (const folder of theirsMade.splice(0))
-      rmSync(folder, { recursive: true, force: true });
+    for (const folder of theirsMade.splice(0)) rmSync(folder, { recursive: true, force: true });
   });
 
   test("found on the welcome, an older space offers Use it on this computer and opens with a backup made first; a direct tab of one at this version shows it read-only with the same offer", async ({
@@ -627,14 +541,11 @@ test.describe("[A7.3.12.e2e.use-here] A space another computer used last is used
     );
     await expect(page.getByText("space list")).toHaveCount(0);
     // Nothing of it loads: the page between spaces offers it, with nothing of an open space.
-    await expect(
-      page.getByRole("navigation", { name: "Views and projects" }),
-    ).toHaveCount(0);
+    await expect(page.getByRole("navigation", { name: "Views and projects" })).toHaveCount(0);
     await shots(page, fresh, "use-here-older");
 
     // A backup that cannot be made: the service's words, and the offer stays.
-    const full =
-      "No backup could be made, so nothing was changed: the disk is nearly full.";
+    const full = "No backup could be made, so nothing was changed: the disk is nearly full.";
     await page.route("**/api/v1/space/claim", (route) =>
       route.fulfill({
         status: 409,
@@ -686,9 +597,7 @@ test.describe("[A7.3.12.e2e.use-here] A space another computer used last is used
       "This space waits for its upgrade: the upgrade failed (STORAGE_SQL) and was undone, so nothing in it changed. The backup from just before it is pre-migrate-20261203T020000.000Z-e2-s3.";
     await page.route("**/api/v1/space/list", async (route) => {
       const response = await answerOf(route);
-      const body = (await response.json()) as {
-        result: { spaces: Record<string, unknown>[] };
-      };
+      const body = (await response.json()) as { result: { spaces: Record<string, unknown>[] } };
       const spaces = body.result.spaces.map((s) =>
         s["id"] === studio.space.spaceId
           ? {
@@ -700,10 +609,7 @@ test.describe("[A7.3.12.e2e.use-here] A space another computer used last is used
             }
           : s,
       );
-      await route.fulfill({
-        response,
-        json: { ...body, result: { ...body.result, spaces } },
-      });
+      await route.fulfill({ response, json: { ...body, result: { ...body.result, spaces } } });
     });
     // An older space's snapshot cannot be read: the feed answers that it is not available.
     let unreadable = true;
@@ -721,9 +627,7 @@ test.describe("[A7.3.12.e2e.use-here] A space another computer used last is used
     await page.reload();
     const said = page.locator('[data-part="not-shown"]');
     await expect(said).toContainText(failed, { timeout: SLOW_MS });
-    await expect(
-      said.getByRole("button", { name: "Try the upgrade again" }),
-    ).toBeEnabled();
+    await expect(said.getByRole("button", { name: "Try the upgrade again" })).toBeEnabled();
     await expect(said).not.toContainText(`${CLI_NAME} space`);
     await expect(offer).toHaveCount(0);
     await shots(page, fresh, "use-here-upgrade-failed");
@@ -742,16 +646,11 @@ test.describe("[A7.3.12.e2e.use-here] A space another computer used last is used
     await toList(page);
     await signIn(page, fresh, `/s/${atelier.space.spaceId}/today`);
     await showsSpace(page, "Atelier");
-    await expect(offer).toContainText(
-      "Atelier was last used by another computer",
-      {
-        timeout: SLOW_MS,
-      },
-    );
+    await expect(offer).toContainText("Atelier was last used by another computer", {
+      timeout: SLOW_MS,
+    });
     await shots(page, fresh, "use-here-same-version");
-    await offer
-      .getByRole("button", { name: "Use it on this computer" })
-      .click();
+    await offer.getByRole("button", { name: "Use it on this computer" }).click();
     await showsSpace(page, "Atelier");
     await expect(offer).toHaveCount(0, { timeout: SLOW_MS });
     await expect(page.getByRole("textbox", { name: "Search" })).toBeEditable();
@@ -765,9 +664,7 @@ test.describe("[A7.3.12.m5-12.e2e.first-start] The first start: a space, two app
   }) => {
     await firstStart(page, fresh);
     await nameField(page).fill("Studio");
-    await page
-      .getByRole("button", { name: "Choose another prefix or folder" })
-      .click();
+    await page.getByRole("button", { name: "Choose another prefix or folder" }).click();
     await page.getByRole("textbox", { name: "Prefix" }).fill("st");
     await page.getByRole("button", { name: "Make the space" }).click();
     await expect(appsHeading(page)).toBeVisible({ timeout: SLOW_MS });
@@ -783,9 +680,7 @@ test.describe("[A7.3.12.m5-12.e2e.first-start] The first start: a space, two app
     await flip(page, openIn("Codex"), false);
     await expect(changes(page).locator("li")).toHaveCount(3);
     await expect(changes(page)).toContainText("Open offers Claude Code");
-    await expect(changes(page)).toContainText(
-      `Codex gets the ${PRODUCT_NAME} tools`,
-    );
+    await expect(changes(page)).toContainText(`Codex gets the ${PRODUCT_NAME} tools`);
     await expect(changes(page)).not.toContainText("Open offers Codex");
     const detail = changes(page).locator("pre");
     await expect(detail).toContainText("[[instance]]");
@@ -794,9 +689,7 @@ test.describe("[A7.3.12.m5-12.e2e.first-start] The first start: a space, two app
 
     await page.getByRole("button", { name: "Turn on and continue" }).click();
     // Back from the look shows what is in effect: Codex's Open, left off, is not proposed again.
-    await expect(
-      page.getByRole("heading", { name: "Choose a look" }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Choose a look" })).toBeVisible();
     await page.getByRole("button", { name: "Back" }).click();
     await expect(page.getByRole("button", { name: "Continue" })).toBeFocused();
     await expect(changes(page)).toHaveCount(0);
@@ -805,12 +698,7 @@ test.describe("[A7.3.12.m5-12.e2e.first-start] The first start: a space, two app
     await showsSpace(page, "Studio");
     const space = spaceOf(page);
     expect(fresh.claudeEntry()).toMatchObject({
-      args: expect.arrayContaining([
-        "--instance",
-        "claude",
-        "--app",
-        "claude-code",
-      ]),
+      args: expect.arrayContaining(["--instance", "claude", "--app", "claude-code"]),
     });
     expect(fresh.codexConfig()).toContain("[mcp_servers.ttasks]");
     expect(fresh.machineToml()).toContain('id = "claude"');
@@ -822,15 +710,10 @@ test.describe("[A7.3.12.m5-12.e2e.first-start] The first start: a space, two app
     });
     await page.goto(`${fresh.origin}/s/${space}/inbox`);
     await showsSpace(page, "Studio");
-    const row = page.locator("li[data-task]", {
-      hasText: "Draft the spring newsletter",
+    const row = page.locator("li[data-task]", { hasText: "Draft the spring newsletter" });
+    await expect(row.locator('[data-part="tile"]')).toHaveAccessibleName("Open in Claude Code", {
+      timeout: SLOW_MS,
     });
-    await expect(row.locator('[data-part="tile"]')).toHaveAccessibleName(
-      "Open in Claude Code",
-      {
-        timeout: SLOW_MS,
-      },
-    );
     // The prefix the person chose numbers its tasks.
     await expect(row).toHaveAttribute("data-task", "ST-1");
   });
@@ -849,13 +732,9 @@ test.describe("[M6.e2e.hidden-models] An account's models in Settings: the ones 
       const window = taskWindow(page, "ST-1");
       await expect(window).toBeVisible({ timeout: SLOW_MS });
       await window.locator('[data-part="agent"]').click();
-      const models = page
-        .getByRole("listbox", { name: "Model" })
-        .getByRole("option");
+      const models = page.getByRole("listbox", { name: "Model" }).getByRole("option");
       // The app is asked for its models when its account starts: they follow the default.
-      await expect(models.filter({ hasText: "Opus" })).toBeVisible({
-        timeout: SLOW_MS,
-      });
+      await expect(models.filter({ hasText: "Opus" })).toBeVisible({ timeout: SLOW_MS });
       for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: 900 });
         await atRest(page);
@@ -870,15 +749,11 @@ test.describe("[M6.e2e.hidden-models] An account's models in Settings: the ones 
     const modelsPage = async (shown: number, name?: string): Promise<void> => {
       await page.goto(`${fresh.origin}/s/${space}/settings/apps`);
       await expect(appsHeading(page)).toBeVisible();
-      const entry = apps(page).locator(
-        '[data-part="models-entry"][data-instance="claude"]',
-      );
+      const entry = apps(page).locator('[data-part="models-entry"][data-instance="claude"]');
       await expect(entry).toContainText(`${String(shown)} of 3 in the picker`);
       if (name !== undefined) await widths(page, name);
       await entry.click();
-      await expect(
-        page.getByRole("heading", { name: /Claude Code/u }),
-      ).toBeFocused();
+      await expect(page.getByRole("heading", { name: /Claude Code/u })).toBeFocused();
     };
 
     await eachTheme(fresh, async (theme) => {
@@ -887,21 +762,13 @@ test.describe("[M6.e2e.hidden-models] An account's models in Settings: the ones 
       await modelsPage(3, `settings-apps-models-${theme}`);
       // A model's switch is named by its name and its ID, and turned over by a press on its row.
       await page.locator('[data-model="fake-haiku-old"]').click();
-      await expect(
-        toggle(page, "Haiku (older) fake-haiku-old"),
-      ).not.toBeChecked();
+      await expect(toggle(page, "Haiku (older) fake-haiku-old")).not.toBeChecked();
       await expect(page.locator('[data-part="models-count"]')).toHaveText(
         "3 models, 1 left out of the picker",
       );
       await widths(page, `settings-models-hidden-${theme}`);
-      expect(await picker(`picker-after-${theme}`)).toEqual([
-        "Default model",
-        "Opus",
-        "Sonnet",
-      ]);
-      expect(fresh.machineToml()).toContain(
-        '"agents.hidden_models" = ["claude/fake-haiku-old"]',
-      );
+      expect(await picker(`picker-after-${theme}`)).toEqual(["Default model", "Opus", "Sonnet"]);
+      expect(fresh.machineToml()).toContain('"agents.hidden_models" = ["claude/fake-haiku-old"]');
       // A project's Run menu offers the same models.
       const made = (await fresh.op(space, "group.manage", {
         action: "create",
@@ -909,9 +776,7 @@ test.describe("[M6.e2e.hidden-models] An account's models in Settings: the ones 
       })) as { project: { id: string } };
       await page.goto(`${fresh.origin}/s/${space}/project/${made.project.id}`);
       await page.locator('[data-part="run-other"]').click();
-      await page
-        .getByRole("menuitem", { name: "Run with Claude Code" })
-        .click();
+      await page.getByRole("menuitem", { name: "Run with Claude Code" }).click();
       const runMenu = page.getByRole("menu", { name: "Run with Claude Code" });
       await expect(runMenu.getByRole("menuitemradio")).toHaveText([
         "Default model",
@@ -951,9 +816,7 @@ test.describe("[A7.3.12.m5-12.e2e.settings] A second visit in Settings: removing
     await expect(appsHeading(page)).toBeVisible();
     await expect(toggle(page, toolsFor("Claude Code"))).toBeChecked();
     await expect(toggle(page, toolsFor("Codex"))).toBeChecked();
-    await expect(
-      page.getByText(`An older ${PRODUCT_NAME} wrote its entry`),
-    ).toHaveCount(2);
+    await expect(page.getByText(`An older ${PRODUCT_NAME} wrote its entry`)).toHaveCount(2);
     await expect(changes(page)).toBeVisible();
     // The way to take an app's access away begins where the note above it does.
     const textLeft = (part: Locator) =>
@@ -963,9 +826,7 @@ test.describe("[A7.3.12.m5-12.e2e.settings] A second visit in Settings: removing
         return Math.round(range.getBoundingClientRect().left);
       });
     expect(await textLeft(page.locator('[data-part="turn-off"]').first())).toBe(
-      await textLeft(
-        page.getByText(`An older ${PRODUCT_NAME} wrote its entry`).first(),
-      ),
+      await textLeft(page.getByText(`An older ${PRODUCT_NAME} wrote its entry`).first()),
     );
     await picture(page, "settings-apps-older-1440.png");
     await page.getByRole("button", { name: "Apply" }).click();
@@ -978,9 +839,7 @@ test.describe("[A7.3.12.m5-12.e2e.settings] A second visit in Settings: removing
 
     // Removing: one switch, then Apply.
     await flip(page, toolsFor("Codex"), false);
-    await expect(changes(page)).toContainText(
-      `Codex no longer has the ${PRODUCT_NAME} tools`,
-    );
+    await expect(changes(page)).toContainText(`Codex no longer has the ${PRODUCT_NAME} tools`);
     await page.getByRole("button", { name: "Apply" }).click();
     await expect(appsStatus(page)).toContainText("Done.");
     expect(fresh.codexConfig()).not.toContain("[mcp_servers.ttasks]");
@@ -989,9 +848,7 @@ test.describe("[A7.3.12.m5-12.e2e.settings] A second visit in Settings: removing
     await flip(page, toolsFor("Codex"), true);
     fresh.addCodexServer();
     await page.getByRole("button", { name: "Apply" }).click();
-    await expect(page.getByRole("alert")).toContainText(
-      "Something changed on this computer",
-    );
+    await expect(page.getByRole("alert")).toContainText("Something changed on this computer");
     await picture(page, "settings-apps-changed-1440.png");
     const bare = fresh.codexConfig();
     expect(bare).not.toContain("[mcp_servers.ttasks]");
@@ -1035,9 +892,7 @@ test.describe("[A7.3.12.m5-12.e2e.settings] A second visit in Settings: removing
     await expect(toggle(page, toolsFor("Codex"))).not.toBeChecked();
     await expect(page.getByText(`${PRODUCT_NAME} cannot read ~`)).toBeVisible();
     await widths(page, "settings-apps-unreadable");
-    await page
-      .getByRole("button", { name: "Take Codex's access away" })
-      .click();
+    await page.getByRole("button", { name: "Take Codex's access away" }).click();
     await page.getByRole("button", { name: "Apply" }).click();
     await expect(appsStatus(page)).toContainText(
       `Codex no longer has the ${PRODUCT_NAME} tools. Its entry is still in ~`,
@@ -1049,9 +904,7 @@ test.describe("[A7.3.12.m5-12.e2e.settings] A second visit in Settings: removing
     await page.reload();
     await expect(appsHeading(page)).toBeVisible();
     await expect(toggle(page, toolsFor("Codex"))).not.toBeChecked();
-    await expect(
-      page.getByText("The tools are off. Its entry is still in ~"),
-    ).toBeVisible();
+    await expect(page.getByText("The tools are off. Its entry is still in ~")).toBeVisible();
     await widths(page, "settings-apps-entry-left");
     // Turning it on finishes the removal first, then adds the entry again.
     await flip(page, toolsFor("Codex"), true);
@@ -1080,9 +933,7 @@ test.describe("[A7.3.12.m5-12.e2e.settings] A second visit in Settings: removing
       await expect(toggle(page, toolsFor("Codex"))).not.toBeChecked();
       await expect(toggle(page, toolsFor("Codex"))).toBeDisabled();
       await widths(page, "settings-apps-record-unreadable");
-      await page
-        .getByRole("button", { name: "Take Codex's access away" })
-        .click();
+      await page.getByRole("button", { name: "Take Codex's access away" }).click();
       await page.getByRole("button", { name: "Apply" }).click();
       await expect(appsStatus(page)).toContainText("Done.");
       await expect(toggle(page, toolsFor("Codex"))).not.toBeChecked();
@@ -1095,9 +946,7 @@ test.describe("[A7.3.12.m5-12.e2e.settings] A second visit in Settings: removing
     await page.reload();
     await expect(appsHeading(page)).toBeVisible();
     await expect(page.locator('[data-part="record"]')).toHaveCount(0);
-    await expect(
-      page.getByText("The entry is in place and its access is off"),
-    ).toBeVisible();
+    await expect(page.getByText("The entry is in place and its access is off")).toBeVisible();
     await widths(page, "settings-apps-access-off");
     await flip(page, toolsFor("Codex"), true);
     await page.getByRole("button", { name: "Apply" }).click();
@@ -1109,14 +958,10 @@ test.describe("[A7.3.12.m5-12.e2e.settings] A second visit in Settings: removing
     await page.reload();
     await expect(appsHeading(page)).toBeVisible();
     await expect(toggle(page, toolsFor("Codex"))).not.toBeChecked();
-    await expect(
-      page.getByText("The entry is not in the app's settings"),
-    ).toBeVisible();
+    await expect(page.getByText("The entry is not in the app's settings")).toBeVisible();
     await widths(page, "settings-apps-missing");
     // Its access is still on: beside the switch it can be taken away, and that choice taken back.
-    await page
-      .getByRole("button", { name: "Take Codex's access away" })
-      .click();
+    await page.getByRole("button", { name: "Take Codex's access away" }).click();
     await expect(page.locator('[data-part="changes"]')).toContainText(
       `Codex no longer has the ${PRODUCT_NAME} tools`,
     );
@@ -1131,14 +976,10 @@ test.describe("[A7.3.12.m5-12.e2e.settings] A second visit in Settings: removing
     fresh.writeCodex(bare);
     await page.reload();
     await expect(appsHeading(page)).toBeVisible();
-    await page
-      .getByRole("button", { name: "Take Codex's access away" })
-      .click();
+    await page.getByRole("button", { name: "Take Codex's access away" }).click();
     await page.getByRole("button", { name: "Apply" }).click();
     await expect(appsStatus(page)).toContainText("Done.");
-    await expect(
-      page.getByRole("button", { name: "Take Codex's access away" }),
-    ).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Take Codex's access away" })).toHaveCount(0);
     await expect(toggle(page, toolsFor("Codex"))).not.toBeChecked();
     expect(fresh.codexConfig()).toBe(bare);
 
@@ -1172,13 +1013,9 @@ test.describe("[A7.3.12.m5-12.e2e.settings] A second visit in Settings: removing
       .getByRole("link", { name: /^Inbox/u })
       .first()
       .click();
-    const row = page.locator("li[data-task]", {
-      hasText: "Draft the spring newsletter",
-    });
+    const row = page.locator("li[data-task]", { hasText: "Draft the spring newsletter" });
     await expect(row.locator('[data-part="tile"]')).toBeVisible();
-    await expect(row.locator('[data-part="tile"]')).not.toHaveAccessibleName(
-      "Open in Claude Code",
-    );
+    await expect(row.locator('[data-part="tile"]')).not.toHaveAccessibleName("Open in Claude Code");
   });
 });
 
@@ -1204,9 +1041,7 @@ test.describe("[A7.3.12.m5-12.e2e.switcher] The space switcher's New space, Open
     await open.getByRole("button", { name: "Open", exact: true }).click();
     await expect(open.getByRole("alert")).toBeVisible();
     // Mira, made at the first start and forgotten since: its folder holds it still.
-    await open
-      .getByRole("combobox", { name: "Folder" })
-      .fill(join(fresh.spaces, "mira"));
+    await open.getByRole("combobox", { name: "Folder" }).fill(join(fresh.spaces, "mira"));
     await open.getByRole("button", { name: "Open", exact: true }).click();
     await showsSpace(page, "Mira");
 
@@ -1217,9 +1052,7 @@ test.describe("[A7.3.12.m5-12.e2e.switcher] The space switcher's New space, Open
     const toast = page.locator('[data-part="toast-text"]');
     const again = page.getByRole("button", { name: "Open again" });
     const close = async (shown: string, name: string) => {
-      const listed = page.waitForResponse("**/api/v1/space/list", {
-        timeout: SLOW_MS,
-      });
+      const listed = page.waitForResponse("**/api/v1/space/list", { timeout: SLOW_MS });
       await spaceSwitcher(page, shown).click();
       await listed;
       await list.getByRole("button", { name: `Close ${name}` }).click();
@@ -1231,9 +1064,7 @@ test.describe("[A7.3.12.m5-12.e2e.switcher] The space switcher's New space, Open
       }
       await page.setViewportSize({ width: 1440, height: 900 });
     };
-    const listed = page.waitForResponse("**/api/v1/space/list", {
-      timeout: SLOW_MS,
-    });
+    const listed = page.waitForResponse("**/api/v1/space/list", { timeout: SLOW_MS });
     await spaceSwitcher(page, "Mira").click();
     await listed;
     await widths("close-menu");
@@ -1242,14 +1073,9 @@ test.describe("[A7.3.12.m5-12.e2e.switcher] The space switcher's New space, Open
     // With background runs of the space working, Close asks first, and Cancel closes nothing. A
     // browser test starts no agent, so the service's first answer is stood in for.
     await page.route("**/api/v1/space/close", async (route) => {
-      const sent = route.request().postDataJSON() as {
-        space: string;
-        stop?: boolean;
-      };
+      const sent = route.request().postDataJSON() as { space: string; stop?: boolean };
       if (sent.stop === true) return route.fallback();
-      return route.fulfill({
-        json: { result: { id: sent.space, closed: false, runs: 2 } },
-      });
+      return route.fulfill({ json: { result: { id: sent.space, closed: false, runs: 2 } } });
     });
     const asked = page.getByRole("alertdialog", { name: "Close Garden" });
     await close("Mira", "Garden");
@@ -1260,24 +1086,18 @@ test.describe("[A7.3.12.m5-12.e2e.switcher] The space switcher's New space, Open
     await asked.getByRole("button", { name: "Cancel" }).click();
     await expect(asked).toHaveCount(0);
     await spaceSwitcher(page, "Mira").click();
-    await expect(list.getByRole("link", { name: "Garden" })).toBeVisible({
-      timeout: SLOW_MS,
-    });
+    await expect(list.getByRole("link", { name: "Garden" })).toBeVisible({ timeout: SLOW_MS });
     await page.keyboard.press("Escape");
     await close("Mira", "Garden");
     await asked.getByRole("button", { name: "Close", exact: true }).click();
     await expect(toast).toHaveText("Closed Garden.");
     await page.unroute("**/api/v1/space/close");
     await widths("close-toast");
-    expect(
-      readFileSync(join(fresh.spaces, "garden", "space.json"), "utf8"),
-    ).not.toBe("");
+    expect(readFileSync(join(fresh.spaces, "garden", "space.json"), "utf8")).not.toBe("");
     await again.click();
     await showsSpace(page, "Mira");
     await spaceSwitcher(page, "Mira").click();
-    await expect(list.getByRole("link", { name: "Garden" })).toBeVisible({
-      timeout: SLOW_MS,
-    });
+    await expect(list.getByRole("link", { name: "Garden" })).toBeVisible({ timeout: SLOW_MS });
     await page.keyboard.press("Escape");
 
     // Close of the tab's own space, two others open: the tab lands in the default, the person's
@@ -1305,25 +1125,15 @@ test.describe("[A7.3.12.m5-12.e2e.switcher] The space switcher's New space, Open
     await expect(toast).toHaveText("Closed Studio.");
     await close("Mira", "Mira");
     const closedLine = page.locator('[data-part="closed-space"]');
-    await expect(closedLine).toContainText("Closed Mira.", {
-      timeout: SLOW_MS,
-    });
-    await expect(
-      page.getByRole("button", { name: "Open Garden" }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Open Studio" }),
-    ).toBeVisible();
-    await expect(page.getByRole("button", { name: "Open Mira" })).toHaveCount(
-      0,
-    );
+    await expect(closedLine).toContainText("Closed Mira.", { timeout: SLOW_MS });
+    await expect(page.getByRole("button", { name: "Open Garden" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Open Studio" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Open Mira" })).toHaveCount(0);
     await widths("close-last");
     // The folder chooser offers it with the others.
     await page.getByRole("button", { name: "I already have a space" }).click();
     for (const name of ["Mira", "Garden", "Studio"]) {
-      await expect(
-        page.getByRole("button", { name: `Open ${name}` }),
-      ).toBeVisible();
+      await expect(page.getByRole("button", { name: `Open ${name}` })).toBeVisible();
     }
     await page.keyboard.press("Escape");
     await again.click();
@@ -1332,23 +1142,16 @@ test.describe("[A7.3.12.m5-12.e2e.switcher] The space switcher's New space, Open
 });
 
 test.describe("[A7.3.12.m5-12.e2e.screens] The first opening and the agent apps in both themes, wide and narrow, still with reduced motion", () => {
-  test("every step of the first opening, Settings' agent apps and New space in Sumi and Washi at 1,440 and 390 px, axe clean, no sideways scroll, nothing moving with reduced motion, and the apps still being looked for said in the middle", async ({
+  test("every step of the first opening, Settings' agent apps and New space in Sumi and Washi at 1,440 and 390 px, axe clean, no sideways scroll, nothing moving with reduced motion, the apps still being looked for said in the middle, and the looks equally tall on a phone", async ({
     browser,
     fresh,
   }) => {
-    const shoot = async (
-      page: Page,
-      name: string,
-      where: string,
-    ): Promise<void> => {
+    const shoot = async (page: Page, name: string, where: string): Promise<void> => {
       // Reduced motion: each step shows whole the moment it is there.
       expect(await moving(page), `moving on ${name}`).toBe(0);
       for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: 900 });
-        expect(
-          await sideScroll(page),
-          `sideways scroll at ${String(width)} px`,
-        ).toBe(0);
+        expect(await sideScroll(page), `sideways scroll at ${String(width)} px`).toBe(0);
         expect(await axeFound(page, [where]), `axe on ${name}`).toEqual([]);
         await picture(page, `${name}-${String(width)}.png`, { fullPage: true });
       }
@@ -1368,21 +1171,15 @@ test.describe("[A7.3.12.m5-12.e2e.screens] The first opening and the agent apps 
         await signIn(page, fresh, "/");
         await expect(welcome(page)).toBeVisible({ timeout: SLOW_MS });
         await shoot(page, `start-welcome-${theme}`, "main");
-        await page
-          .getByRole("button", { name: "I already have a space" })
-          .click();
-        await expect(
-          page.getByRole("heading", { name: "Open your space" }),
-        ).toBeVisible();
+        await page.getByRole("button", { name: "I already have a space" }).click();
+        await expect(page.getByRole("heading", { name: "Open your space" })).toBeVisible();
         await shoot(page, `start-open-${theme}`, "main");
         await page.getByRole("button", { name: "Back" }).click();
         await begin(page).click();
         await nameField(page).fill(space);
         await expect(page.getByText(/-1, .*-2 and on/u)).toBeVisible();
         await shoot(page, `start-${theme}`, "main");
-        await page
-          .getByRole("button", { name: "Choose another prefix or folder" })
-          .click();
+        await page.getByRole("button", { name: "Choose another prefix or folder" }).click();
         await shoot(page, `start-more-${theme}`, "main");
         // While the agent apps are looked for, the line that says so stands in the middle, as the
         // step's other lines do.
@@ -1395,9 +1192,7 @@ test.describe("[A7.3.12.m5-12.e2e.screens] The first opening and the agent apps 
           await route.continue();
         });
         await page.getByRole("button", { name: "Make the space" }).click();
-        const looking = page.getByText(
-          "Looking for agent apps on this computer.",
-        );
+        const looking = page.getByText("Looking for agent apps on this computer.");
         await expect(looking).toBeVisible({ timeout: SLOW_MS });
         const middles = await Promise.all(
           [looking, appsHeading(page)].map((line) =>
@@ -1416,10 +1211,20 @@ test.describe("[A7.3.12.m5-12.e2e.screens] The first opening and the agent apps 
         // The details name the fake agents' own paths in this run's scratch folder: not shot.
         await shoot(page, `start-apps-${theme}`, "main");
         await page.getByRole("button", { name: "Skip for now" }).click();
-        await expect(
-          page.getByRole("heading", { name: "Choose a look" }),
-        ).toBeVisible();
+        await expect(page.getByRole("heading", { name: "Choose a look" })).toBeVisible();
         await shoot(page, `start-look-${theme}`, "main");
+        // On a phone the three looks stand as tall as each other, though System's note takes two lines.
+        await page.setViewportSize({ width: 390, height: 900 });
+        const heights = await page
+          .getByRole("radio")
+          .evaluateAll((radios) =>
+            radios.map((radio) =>
+              Math.round(radio.closest("label")?.getBoundingClientRect().height ?? 0),
+            ),
+          );
+        expect(heights).toHaveLength(3);
+        expect(new Set(heights).size).toBe(1);
+        await page.setViewportSize({ width: 1440, height: 900 });
         await toList(page);
         await showsSpace(page, space);
         expect(await moving(page), "moving on the list").toBe(0);
@@ -1427,22 +1232,14 @@ test.describe("[A7.3.12.m5-12.e2e.screens] The first opening and the agent apps 
         await expect(appsHeading(page)).toBeVisible();
         await flip(page, toolsFor("Codex"), true);
         // The apps' lines stand flush with the heading, as every section's do.
-        const inset = await insetFromHeading(
-          page.locator('[data-part="settings-apps"]'),
-        );
+        const inset = await insetFromHeading(page.locator('[data-part="settings-apps"]'));
         expect(inset).toEqual({ first: 0, apart: [] });
-        await shoot(
-          page,
-          `settings-apps-${theme}`,
-          '[data-part="window-dialog"]',
-        );
+        await shoot(page, `settings-apps-${theme}`, '[data-part="window-dialog"]');
         await page.keyboard.press("Escape");
         await expect(appsHeading(page)).toHaveCount(0);
         await spaceSwitcher(page, space).click();
         await page.getByRole("button", { name: "New space" }).click();
-        await expect(
-          page.getByRole("dialog", { name: "Make a space" }),
-        ).toBeVisible();
+        await expect(page.getByRole("dialog", { name: "Make a space" })).toBeVisible();
         await shoot(page, `new-space-${theme}`, '[role="dialog"]');
       } finally {
         await context.close();
@@ -1467,9 +1264,7 @@ test.describe("[A7.3.12.m5-12.e2e.two-files] Claude Code's two settings files: o
       await expect(appsHeading(page)).toBeVisible({ timeout: SLOW_MS });
       const claude = page.locator('[data-app="claude-code"]');
       await everyChoice(page);
-      const innerLine = claude.locator('[data-part="file"]', {
-        hasText: inside,
-      });
+      const innerLine = claude.locator('[data-part="file"]', { hasText: inside });
       await expect(innerLine).toContainText(`${PRODUCT_NAME} cannot read it`);
       await widths(page, "two-files-first-start");
       await page.getByRole("button", { name: "Turn on and continue" }).click();
@@ -1478,9 +1273,9 @@ test.describe("[A7.3.12.m5-12.e2e.two-files] Claude Code's two settings files: o
       await expect(left).toContainText(inside);
       await expect(left).toContainText(`${PRODUCT_NAME} cannot read that file`);
       expect(fresh.claudeEntry()).toBeDefined();
-      expect(
-        readFileSync(join(fresh.agentHome, ".claude", ".claude.json"), "utf8"),
-      ).toBe('{"theme": "dark",}\n');
+      expect(readFileSync(join(fresh.agentHome, ".claude", ".claude.json"), "utf8")).toBe(
+        '{"theme": "dark",}\n',
+      );
       await widths(page, "two-files-left-out");
       expect(await violations(page)).toEqual([]);
       await page.getByRole("button", { name: "Continue" }).click();
@@ -1493,9 +1288,7 @@ test.describe("[A7.3.12.m5-12.e2e.two-files] Claude Code's two settings files: o
       await expect(appsHeading(page)).toBeVisible();
       await expect(toggle(page, toolsFor("Claude Code"))).toBeChecked();
       await expect(claude.locator('[data-part="file"]')).toHaveCount(1);
-      await expect(innerLine).toContainText(
-        `no entry of ${PRODUCT_NAME}'s there`,
-      );
+      await expect(innerLine).toContainText(`no entry of ${PRODUCT_NAME}'s there`);
       await widths(page, "two-files-lacking");
       await claude.locator('[data-part="more"]').click();
       await expect(changes(page)).toContainText(inside);
@@ -1527,8 +1320,6 @@ test.describe("[A7.3.12.m5-12.e2e.two-files] Claude Code's two settings files: o
 
 async function sideScroll(page: Page): Promise<number> {
   return page.evaluate(
-    () =>
-      document.documentElement.scrollWidth -
-      document.documentElement.clientWidth,
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
 }
