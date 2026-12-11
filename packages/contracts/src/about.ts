@@ -16,7 +16,7 @@ export interface AboutView {
   readonly service: AboutBuild;
   /** The operating system, its release and the processor, such as "Linux 6.8.0 x64". */
   readonly platform: string;
-  /** The Agent Monitor (TTAM): its build when found and fitting, or why not. */
+  /** The Agent Monitor (TTAM Core): its build when it answers and fits, or why not. */
   readonly monitor:
     | { readonly fits: true; readonly build: MonitorBuild }
     | { readonly fits: false; readonly problem: MonitorProblem };

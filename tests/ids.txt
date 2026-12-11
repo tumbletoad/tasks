@@ -175,6 +175,7 @@ A2.3.10.cli.space-needs-recovery
 A2.3.10.cli.space-use
 A2.3.10.cli.space-words
 A2.3.10.cli.space.older
+A2.3.12.1.build.monitor-core
 A2.3.12.1.build.node-download
 A2.3.12.1.build.runtime-gate
 A2.3.12.1.runtime.safe-exit

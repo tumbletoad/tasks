@@ -1,10 +1,11 @@
-// What the Agent Monitor (TTAM) sees. Under the Agents page's own rows, "On this computer": every
-// agent running here with its state that the rows above do not show already, each with a link to
-// the task TTasks started it for when it has one (in this space or another). It comes below the
-// rows so that its arrival never moves what the person reads. And "Plan usage", each account's
-// limits, in its own window from the side menu's foot. Without TTAM either shows one quiet line.
-// While one watches, the tab tells the service, which asks TTAM at the tab's pace; the picture
-// lives in memory only and is dropped when the last of them unmounts.
+// What the Agent Monitor (TTAM Core) sees. Under the Agents page's own rows, "On this computer":
+// every agent running here with its state that the rows above do not show already, each with a
+// link to the task TTasks started it for when it has one (in this space or another). It comes
+// below the rows so that its arrival never moves what the person reads. And "Plan usage", each
+// account's limits, in its own window from the side menu's foot. A monitor that is missing or does
+// not fit, which a damaged install has, shows one quiet line in either. While one watches, the tab
+// tells the service, which asks the monitor at the tab's pace; the picture lives in memory only
+// and is dropped when the last of them unmounts.
 //
 // Each state says what it is in words: what needs you first, then what works, then the rest in
 // the order they started, so a new agent joins at the end of its group. Unknown is shown as
@@ -129,19 +130,15 @@ function useNow(): number {
 }
 
 /**
- * Without TTAM, or with one that does not fit: the one quiet line that stands for what `part`
- * shows, the agents on this computer or the plans' usage.
+ * A monitor that is missing or does not fit, which a damaged install has: the one quiet line that
+ * stands for what `part` shows, the agents on this computer or the plans' usage.
  */
 function noteOf(view: AgentsView, t: Translate, part: "agents" | "usage"): string | undefined {
   const trouble = view.trouble;
   if (view.picture !== null || trouble === null) return undefined;
-  if (trouble.kind === "not_installed") {
-    return t("computer.notInstalled", { why: trouble.reason, part });
-  }
-  if (trouble.kind === "does_not_fit") {
-    return t("computer.doesNotFit", { side: trouble.monitor, part });
-  }
-  return undefined;
+  return trouble.kind === "missing" || trouble.kind === "does_not_fit"
+    ? t("computer.damaged", { problem: trouble.kind, part })
+    : undefined;
 }
 
 /**

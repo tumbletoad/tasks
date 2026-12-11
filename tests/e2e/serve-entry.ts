@@ -130,7 +130,7 @@ const code = await runServe({
           unseenMs: 0,
           command: () => {
             if (readFileSync(monitor, "utf8").trim() === "none") {
-              return Promise.resolve({ ok: false as const, reason: "not_found" as const });
+              return Promise.resolve({ ok: false as const });
             }
             // It lives as long as the world: a fake that ended by itself would be a failure.
             const fake = fakeTtam({

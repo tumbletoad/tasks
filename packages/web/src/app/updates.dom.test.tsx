@@ -46,7 +46,7 @@ const STATUS = {
 const ABOUT = {
   service: { version: "0.3.0", build: "b" },
   platform: "Linux 6.8.0 x64",
-  monitor: { fits: false, problem: { kind: "not_installed", reason: "not_found" } },
+  monitor: { fits: false, problem: { kind: "missing" } },
   places: { program: "~/.local/share/ttasks", data: "~/.ttasks" },
   links: { licence: "https://example.test/licence", website: "https://example.test" },
 };

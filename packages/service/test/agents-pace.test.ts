@@ -306,20 +306,20 @@ describe("[A5.agents.pace] the service asks the monitor at the pace of the most 
     SLOW,
     async () => {
       const p = await paced("pace-missing", {
-        command: () => ({ ok: false, reason: "not_found" }),
+        command: () => ({ ok: false }),
       });
       const feed = await p.tab(LOOKED);
       expect(await view(feed)).toMatchObject({ picture: null, trouble: null });
       expect(await view(feed)).toMatchObject({
         picture: null,
-        trouble: { kind: "not_installed", reason: "not_found" },
+        trouble: { kind: "missing" },
       });
       // The tasks' T3 threads are read on at the page's pace; the monitor is not looked for again.
       p.clock.advance(600_000);
       expect(p.looked()).toBe(1);
       feed.send({ type: "watch", ...VISIBLE });
       feed.send({ type: "watch", ...LOOKED });
-      expect(await view(feed)).toMatchObject({ trouble: { kind: "not_installed" } });
+      expect(await view(feed)).toMatchObject({ trouble: { kind: "missing" } });
       // A pass already on its way for the threads answers first; the look follows right after it.
       await expect.poll(() => p.looked(), SLOW).toBe(2);
     },

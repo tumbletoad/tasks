@@ -143,7 +143,7 @@ test.describe("[A5.agents.e2e.links] each agent shows once, with its task and it
         rowIn(page, "With an agent", ref).locator('[data-part="agent"] [data-state]');
       await expect(stateOf(refs.rests)).toHaveText("Idle");
       // The agent the monitor does not report is not seen after two of its answers.
-      await expect(stateOf(refs.gone)).toHaveText("Not seen by TTAM", { timeout: SLOW_MS });
+      await expect(stateOf(refs.gone)).toHaveText("Not seen by TTAM Core", { timeout: SLOW_MS });
       await expect(group(page, "With an agent").getByRole("group")).toHaveCount(0);
       // Each once: "On this computer" lists the agent of no task, and none of the three.
       const computer = page.locator('[data-part="computer"]');

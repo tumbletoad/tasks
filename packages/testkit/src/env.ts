@@ -2,11 +2,12 @@
 // CLI, a shim, the bridge, an install script or a program it installed. One place, so no launcher
 // can forget a part: every TTasks variable and agent app variable of the shell that runs the tests
 // is removed (a test run inside an agent app must not make every call an agent's), and the Agent
-// Monitor named is a file that does not exist, so no service a test starts runs the `ttam` of the
-// machine, and T3 Code's home is a folder that does not exist, so none reaches the T3 Code of the
-// machine. A test of the monitor names the test kit's fake in `extra`. Every variable that names a
-// home names this process's scratch home (scratch-home.ts), so no process a test starts can reach
-// the person's: a test that needs another home gives it in `extra`.
+// Monitor named is a file that does not exist, so no service a test starts, also from a built
+// version folder, runs a real TTAM Core, and T3 Code's home is a folder that does not exist, so
+// none reaches the T3 Code of the machine. A test of the monitor names the test kit's fake in
+// `extra`; a test of the core itself removes the name there. Every variable that names a home
+// names this process's scratch home (scratch-home.ts), so no process a test starts can reach the
+// person's: a test that needs another home gives it in `extra`.
 import { ENV_PREFIX, envVar } from "@ttasks/brand";
 import { isAgentMarker } from "@ttasks/bridge/protocol";
 import { NO_MONITOR, NO_T3_HOME } from "./no-monitor.ts";
