@@ -16,6 +16,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { PLAIN_STYLE } from "@ttasks/brand/terminal";
 import { renderPlist, renderUnit } from "../src/install/render.ts";
 import { applyPlan, planInstall, STATUS_ASK_MS } from "../src/install/commands.ts";
 import { serviceEntry } from "../src/install/entries.ts";
@@ -457,6 +458,16 @@ describe.skipIf(!posix)(
       );
       expect(status.io.text()).not.toContain("starts at boot");
       expect(status.io.text()).toContain("started by hand");
+      // At a terminal 80 columns wide, a long line wraps under its label, and no line is wider.
+      const narrow = captureIO();
+      const style = { ...PLAIN_STYLE, width: 80 };
+      await serviceEntry("status", {}, { ...narrow.io, style }, () => fake.ctx);
+      const text = narrow.out.join("");
+      expect(text.split("\n").filter((line) => line.length > 80)).toEqual([]);
+      expect(text).toContain(
+        "  Autostart: off: this install has no unit, so nothing starts the service at\n" +
+          "             sign-in or boot. To have it start by itself: ttasks service install\n",
+      );
 
       // Stop asks it over the endpoint; a second start runs it by hand again.
       const stopped = await run(fake, "stop", { json: true });

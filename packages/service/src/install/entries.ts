@@ -7,7 +7,13 @@
 // as something still to do. `--dry-run` shows the preview and changes nothing. A run that cannot
 // ask (no terminal, or `--json`) and has neither flag changes nothing and exits 2.
 import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
-import { askYesNo, PLAIN_STYLE, terminalStyle, type TerminalStyle } from "@ttasks/brand/terminal";
+import {
+  askYesNo,
+  PLAIN_STYLE,
+  terminalStyle,
+  wrapLine,
+  type TerminalStyle,
+} from "@ttasks/brand/terminal";
 import { blockedMessage, movedMessage, portUnsaved, unsavedMessage } from "../http/messages.ts";
 import {
   autostartLine,
@@ -328,16 +334,9 @@ function restartedText(outcome: RestartOutcome): string {
   return `${head}: ${s.state}, PID ${String(s.pid)}, build ${s.build}, ${startedBy(s.manager)}.\n${portText(s)}`;
 }
 
-/** A line of `ttasks service status`: its label in a column as wide as the widest. */
-const field = (label: string, text: string): string => `  ${`${label}:`.padEnd(11)}${text}`;
-
 /** Who started the service, in words: a service manager by its name, else "by hand". */
 const startedBy = (manager: string): string =>
   `started ${manager === "manual" ? "by hand" : `by ${manager}`}`;
-
-/** Status's line when the running service is not the version `current` names. */
-const installedLine = (installed: string): string =>
-  field("Installed", `${installed}, not yet running. To run it: ${CLI_NAME} service restart`);
 
 function stoppedText(outcome: StopOutcome): string {
   return outcome.outcome === "not_running"
@@ -389,8 +388,13 @@ function uiText(http: Extract<ServiceAnswer, { answers: true }>["http"]): string
   return portUnsaved(http) ? `${address}. ${unsavedMessage(http.port)}` : address;
 }
 
-/** `ttasks service status` for people. */
-function statusText(ctx: ServiceContext, report: StatusReport): string {
+/** `ttasks service status` for people: each line wrapped under its label at the terminal's width. */
+function statusText(ctx: ServiceContext, report: StatusReport, style: TerminalStyle): string {
+  // The home as `~`, as everywhere a person reads a path, before the line is measured.
+  const wrapped = (lead: string, hang: string, text: string): string =>
+    wrapLine(style, lead, hang, shownPaths(ctx.platform, ctx.home, text)).join("\n");
+  const field = (label: string, text: string): string =>
+    wrapped(`  ${`${label}:`.padEnd(11)}`, " ".repeat(13), text);
   const entry = report.entry;
   const where =
     entry.kind === "run-value" ? `the value "${entry.name}" in ${entry.where}` : entry.where;
@@ -403,7 +407,7 @@ function statusText(ctx: ServiceContext, report: StatusReport): string {
           ? "installed"
           : `installed, but not what install writes now: run ${CLI_NAME} service install to update it`;
   const lines = [
-    `${PRODUCT_NAME} service, for ${whichInstall(ctx)}`,
+    wrapped("", "", `${PRODUCT_NAME} service, for ${whichInstall(ctx)}`),
     field("Entry", `${where}: ${state}`),
   ];
   lines.push(field("Autostart", autostartLine(report.starts)));
@@ -422,7 +426,12 @@ function statusText(ctx: ServiceContext, report: StatusReport): string {
       : field("Service", REASONS[s.reason]),
   );
   if (s.answers && report.installed !== null && report.installed !== s.version) {
-    lines.push(installedLine(report.installed));
+    lines.push(
+      field(
+        "Installed",
+        `${report.installed}, not yet running. To run it: ${CLI_NAME} service restart`,
+      ),
+    );
   }
   if (s.answers) {
     lines.push(field("Spaces", spacesText(s.spaces)), field("Page", uiText(s.http)));
@@ -430,8 +439,7 @@ function statusText(ctx: ServiceContext, report: StatusReport): string {
     if (runs !== undefined) lines.push(field("Runs", runs));
   }
   if (!report.program_present) lines.push(field("Build", `missing at ${report.program}`));
-  // The home as `~`, as everywhere a person reads a path.
-  return shownPaths(ctx.platform, ctx.home, `${lines.join("\n")}\n`);
+  return `${lines.join("\n")}\n`;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -574,7 +582,9 @@ export async function serviceEntry(
       }
       case "status": {
         const report = await serviceStatus(ctx);
-        io.out(flags.json === true ? json(report) : statusText(ctx, report));
+        io.out(
+          flags.json === true ? json(report) : statusText(ctx, report, io.style ?? PLAIN_STYLE),
+        );
         return 0;
       }
     }
