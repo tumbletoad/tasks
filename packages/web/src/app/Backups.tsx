@@ -222,8 +222,12 @@ export function Backups() {
           );
           load();
         },
-        () => {
-          say(t("backups.notDeleted"));
+        (error: unknown) => {
+          say(
+            error instanceof Refused && error.said !== undefined
+              ? error.said
+              : t("backups.notDeleted"),
+          );
           load();
         },
       );
@@ -256,8 +260,8 @@ export function Backups() {
           <BackupsPill
             label={t("backups.folder")}
             path={defaultPath}
-            folder={view.folders.find((f) => f.path === defaultPath)?.key}
-            state={reads.get(view.folders.find((f) => f.path === defaultPath)?.key ?? "")?.state}
+            folder={view.key}
+            state={reads.get(view.key)?.state}
             onChoose={() => {
               setChoosing({});
             }}
@@ -623,6 +627,17 @@ function DeleteDialog({
   const clock = useClock(false);
   const day = (at: string) =>
     formatInstant(Date.parse(at), clock, { day: "numeric", month: "long", year: "numeric" });
+  // Its day, time and kind, as its line shows them, so two backups of one day read apart.
+  const named = (b: BackupRow) => {
+    const at = Date.parse(b.created_at);
+    const made = `${formatInstant(at, clock, { day: "numeric", month: "short" })}, ${formatInstant(
+      at,
+      clock,
+      { hour: "2-digit", minute: "2-digit", hourCycle: "h23" },
+    )}`;
+    const kind = b.kind === undefined ? t("backups.unknownKind") : t(KINDS[b.kind]);
+    return t("backups.confirmMade", { made, kind });
+  };
   const title = t("backups.confirmTitle", { count: deletion.count });
   return (
     <ModalOverlay
@@ -639,12 +654,18 @@ function DeleteDialog({
           <Heading slot="title" level={2} className={sheet.title}>
             {title}
           </Heading>
-          {deletion.spaces.map(({ group, made }) => (
+          {deletion.spaces.map(({ group, picked }) => (
             <p key={group.id} className={sheet.lead}>
               {t("backups.confirmOf", {
                 name: group.name ?? group.id,
-                count: made.length,
-                dates: datesOf(made, day, list, t),
+                count: picked.length,
+                dates:
+                  picked.length <= 4
+                    ? list(picked.map(named))
+                    : t("backups.fromTo", {
+                        from: day(picked[0]?.created_at ?? ""),
+                        to: day(picked[picked.length - 1]?.created_at ?? ""),
+                      }),
               })}
             </p>
           ))}
@@ -700,16 +721,4 @@ function DeleteDialog({
       </Modal>
     </ModalOverlay>
   );
-}
-
-/** The days backups were made: each of a few, or the first and the last of many. */
-function datesOf(
-  made: readonly string[],
-  day: (at: string) => string,
-  list: (items: readonly string[]) => string,
-  t: Translate,
-): string {
-  const days = [...new Set(made.map(day))];
-  if (days.length <= 4) return list(days);
-  return t("backups.fromTo", { from: days[0] ?? "", to: days[days.length - 1] ?? "" });
 }

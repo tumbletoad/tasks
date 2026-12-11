@@ -39,6 +39,7 @@ function read({ key, path }: { key: string; path: string }): FolderRead {
     return code === "ENOENT" || code === "ENOTDIR" ? { state: "away" } : { state: "unreadable" };
   }
   const spaces: BackupsOfSpace[] = [];
+  let incomplete = false;
   for (const space of names.sort()) {
     const dir = join(path, space);
     try {
@@ -51,10 +52,12 @@ function read({ key, path }: { key: string; path: string }): FolderRead {
         files_size: storeBytes(dir),
       });
     } catch {
-      // A space's folder that cannot be read holds back only itself.
+      // A space's folder that cannot be read holds back only itself, and the read says it is not
+      // whole: what it holds is not counted.
+      incomplete = true;
     }
   }
-  return { state: "read", spaces };
+  return { state: "read", spaces, ...(incomplete ? { incomplete: true as const } : {}) };
 }
 
 parentPort?.postMessage(read(workerData as { key: string; path: string }));

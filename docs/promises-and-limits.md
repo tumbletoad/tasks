@@ -147,8 +147,8 @@ lists only what is built; each section ends with its limits.
   keeps what was there before, and takes only a backup of that space.
 - `ttasks space restore latest` looks in TTasks's own backups folder, the one you chose and the
   space's own, and names the folder it restored from and any it could not look in. When they hold
-  none of this copy's, it takes another copy's newest and says which, so name a backup to choose it yourself. When the disk is full or
-  fails, it says so and restores no older one in its place.
+  none of this copy's, it takes another copy's newest and says which, so name a backup to choose it
+  yourself. When the disk is full or fails, it says so and restores no older one in its place.
 - `ttasks space rescue` writes every readable row saved before it began, also while the space is in
   use, and copies each readable attached file beside them.
 - A restored copy cannot be edited until you make it the current copy, and says which backup it came
@@ -181,6 +181,10 @@ lists only what is built; each section ends with its limits.
   space no longer uses. A single backup file is no copy of the files without its folder.
 - Changing a backups folder moves no backups. Once no space uses the earlier folder, Settings >
   Backups and `restore latest` no longer look in it.
+- A backups folder written into `machine.toml` by hand is compared as written: a link to another
+  backups folder is listed as a folder of its own.
+- A backup named to `ttasks space restore` that stands in two backups folders is taken from the
+  first of them that holds it.
 - A drive mounted on a folder that stays when the drive is gone looks connected, and backups go to
   that folder on this disk: choose a folder on the drive, not the folder it is mounted on.
 - A space that waits for its upgrade cannot be read, backed up or exported until the upgrade runs.

@@ -504,12 +504,18 @@ export function removeStore(root: string): { readonly freed: number; readonly wh
   }
   const folder = join(root, STORE_FOLDER);
   const hashes = join(folder, HASH_FOLDER);
-  if (ownFolder(folder) && ownFolder(hashes)) {
-    for (const prefix of list(hashes))
-      if (/^[0-9a-f]{2}$/.test(prefix)) removeIfEmpty(join(hashes, prefix));
+  // Only folders of the store's own: through a link, an empty folder elsewhere would go.
+  if (ownFolder(folder)) {
+    if (ownFolder(hashes)) {
+      for (const prefix of list(hashes)) {
+        if (/^[0-9a-f]{2}$/.test(prefix) && ownFolder(join(hashes, prefix))) {
+          removeIfEmpty(join(hashes, prefix));
+        }
+      }
+      removeIfEmpty(hashes);
+    }
+    removeIfEmpty(folder);
   }
-  removeIfEmpty(hashes);
-  removeIfEmpty(folder);
   return { freed, whole };
 }
 

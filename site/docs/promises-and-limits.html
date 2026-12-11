@@ -186,8 +186,8 @@ makes a backups folder you chose, only a space&#39;s folder in it.</li>
 keeps what was there before, and takes only a backup of that space.</li>
 <li><code><span>ttasks</span> <span>space</span> <span>restore</span> <span>latest</span></code> looks in TTasks&#39;s own backups folder, the one you chose and the
 space&#39;s own, and names the folder it restored from and any it could not look in. When they hold
-none of this copy&#39;s, it takes another copy&#39;s newest and says which, so name a backup to choose it yourself. When the disk is full or
-fails, it says so and restores no older one in its place.</li>
+none of this copy&#39;s, it takes another copy&#39;s newest and says which, so name a backup to choose it
+yourself. When the disk is full or fails, it says so and restores no older one in its place.</li>
 <li><code><span>ttasks</span> <span>space</span> <span>rescue</span></code> writes every readable row saved before it began, also while the space is in
 use, and copies each readable attached file beside them.</li>
 <li>A restored copy cannot be edited until you make it the current copy, and says which backup it came
@@ -220,6 +220,10 @@ there. Settings &gt; Backups deletes them, with the space&#39;s backups there, o
 space no longer uses. A single backup file is no copy of the files without its folder.</li>
 <li>Changing a backups folder moves no backups. Once no space uses the earlier folder, Settings &gt;
 Backups and <code><span>restore</span> <span>latest</span></code> no longer look in it.</li>
+<li>A backups folder written into <code>machine.toml</code> by hand is compared as written: a link to another
+backups folder is listed as a folder of its own.</li>
+<li>A backup named to <code><span>ttasks</span> <span>space</span> <span>restore</span></code> that stands in two backups folders is taken from the
+first of them that holds it.</li>
 <li>A drive mounted on a folder that stays when the drive is gone looks connected, and backups go to
 that folder on this disk: choose a folder on the drive, not the folder it is mounted on.</li>
 <li>A space that waits for its upgrade cannot be read, backed up or exported until the upgrade runs.

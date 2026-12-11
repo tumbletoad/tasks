@@ -61,9 +61,9 @@ const newestOf = (group: Group): string =>
  */
 export function groupsOf(view: BackupsView, reads: ReadonlyMap<string, BackupsRead>): Group[] {
   const listed = view.spaces.map((space): Group => {
-    const currentPath = space.folder ?? view.chosen ?? view.own;
     const folders = view.folders.flatMap((f) => {
-      const current = f.path === currentPath;
+      // By key, never by path: the service says which folder is the one in use.
+      const current = f.key === space.key;
       const folder = folderOf(f.key, f.path, current, reads.get(f.key), space.id);
       return current || holds(folder) ? [folder] : [];
     });
@@ -110,7 +110,7 @@ export interface Deletion {
   /** The bytes of the chosen backups, and of the attached files when they go too. */
   readonly size: number;
   /** Each space's chosen backups, by when they were made, oldest first. */
-  readonly spaces: readonly { readonly group: Group; readonly made: readonly string[] }[];
+  readonly spaces: readonly { readonly group: Group; readonly picked: readonly BackupRow[] }[];
   /** The spaces on this computer whose newest complete backup is in the choice. */
   readonly newest: readonly Group[];
   /** The spaces on this computer that keep no complete backup after it. */
@@ -131,11 +131,19 @@ export interface Unread {
   readonly state: "reading" | "away" | "unreadable";
 }
 
-/** The folders of the list that have not given their backups. */
+/** The folders of the list that have not given all their backups. */
 export const unreadOf = (view: BackupsView, reads: ReadonlyMap<string, BackupsRead>): Unread[] =>
   view.folders.flatMap((f) => {
-    const state = reads.get(f.key)?.state ?? "reading";
-    return state === "read" ? [] : [{ key: f.key, path: f.path, state }];
+    const read = reads.get(f.key);
+    const state =
+      read === undefined
+        ? "reading"
+        : read.state !== "read"
+          ? read.state
+          : read.incomplete === true
+            ? "unreadable"
+            : undefined;
+    return state === undefined ? [] : [{ key: f.key, path: f.path, state }];
   });
 
 export function deletionOf(
@@ -144,7 +152,7 @@ export function deletionOf(
   files: GroupFolder | undefined,
   unread: readonly Unread[] = [],
 ): Deletion {
-  const spaces: { group: Group; made: string[] }[] = [];
+  const spaces: { group: Group; picked: BackupRow[] }[] = [];
   const newest: Group[] = [];
   const all: Group[] = [];
   let count = 0;
@@ -157,7 +165,10 @@ export function deletionOf(
     if (picked.length === 0) continue;
     count += picked.length;
     size += picked.reduce((sum, b) => sum + b.size, 0);
-    spaces.push({ group, made: picked.map((b) => b.created_at).sort() });
+    spaces.push({
+      group,
+      picked: [...picked].sort((a, b) => a.created_at.localeCompare(b.created_at)),
+    });
     if (!group.listed) continue;
     claims = true;
     const complete = rows.filter((b) => b.state === "ok");

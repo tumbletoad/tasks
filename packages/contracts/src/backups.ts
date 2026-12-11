@@ -6,6 +6,8 @@
 /** A space on this computer, and the backups folder it has of its own, when it has one. */
 export interface BackupsSpace {
   readonly id: string;
+  /** The key of the backups folder its backups go to now (BackupsFolderRef). */
+  readonly key: string;
   readonly name?: string;
   readonly folder?: string;
   /** When its newest backup known to pass a trial restore was made, while it is open. */
@@ -24,6 +26,8 @@ export interface BackupsView {
   readonly own: string;
   /** The default backups folder the person chose. */
   readonly chosen?: string;
+  /** The key of the default backups folder: the chosen one, else TTasks' own. */
+  readonly key: string;
   readonly spaces: readonly BackupsSpace[];
   /** The spaces this computer no longer lists whose name it still knows, for their backups. */
   readonly removed: readonly { readonly id: string; readonly name: string }[];
@@ -59,7 +63,13 @@ export interface BackupsOfSpace {
 
 /** One backups folder as it was read. */
 export type BackupsRead =
-  | { readonly key: string; readonly state: "read"; readonly spaces: readonly BackupsOfSpace[] }
+  | {
+      readonly key: string;
+      readonly state: "read";
+      readonly spaces: readonly BackupsOfSpace[];
+      /** A space's folder in it could not be read: what it holds is not listed. */
+      readonly incomplete?: true;
+    }
   /** Not there: a drive that is not connected. */
   | { readonly key: string; readonly state: "away" }
   /** There, and it could not be read. */

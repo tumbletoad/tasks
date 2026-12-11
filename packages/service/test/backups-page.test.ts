@@ -1,8 +1,15 @@
 // Settings > Backups over the page's routes, with a real service and one open space: a change of
 // folder is proved by a backup there before it is kept, a refused one keeps the folder, a delete
 // removes only what was listed, and only the signed-in page reaches any of it.
-import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { join, sep } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import type {
   BackupsChanged,
@@ -10,7 +17,7 @@ import type {
   BackupsRead,
   BackupsView,
 } from "@ttasks/contracts/backups";
-import { listBackups } from "@ttasks/storage";
+import { listBackups, newId } from "@ttasks/storage";
 import { configOf } from "./harness.ts";
 import { post } from "./http-client.ts";
 import { httpWorld, signIn, type HttpWorld } from "./http-world.ts";
@@ -128,6 +135,7 @@ describe("[A1.5.backup.page] Settings > Backups: where backups go, and deleting 
         expect(answer.status, JSON.stringify(answer.error)).toBe(200);
         return answer.result as BackupsChanged;
       };
+      const toml = () => readFileSync(join(configOf(w.home), "machine.toml"), "utf8");
       const id = ((await page("backups", {})).result as BackupsView).spaces[0]?.id ?? "";
       const drive = join(w.root, "drive");
       const other = join(w.root, "other");
@@ -159,6 +167,24 @@ describe("[A1.5.backup.page] Settings > Backups: where backups go, and deleting 
         .result as BackupsDeleted;
       expect(all).toMatchObject({ removed: 0, freed: 5, files: true });
       expect(existsSync(join(drive, id))).toBe(false);
+      // Asked again, with the folder gone: the answer says so and claims nothing.
+      const gone = await page("backups_delete", { backups: [], files: `${key}/${id}` });
+      expect(gone.status).toBe(400);
+      expect(gone.error?.data?.["reason"]).toBe("not_there");
+      expect(gone.error?.message).toContain("nothing was deleted");
+
+      // A space's folder in it that cannot be read leaves the read incomplete, the rest listed.
+      if (process.platform !== "win32" && process.getuid?.() !== 0) {
+        const locked = join(drive, newId("sp"));
+        mkdirSync(locked);
+        chmodSync(locked, 0o000);
+        try {
+          const partial = (await page("backups_read", { key })).result as BackupsRead;
+          expect(partial).toMatchObject({ state: "read", incomplete: true });
+        } finally {
+          chmodSync(locked, 0o700);
+        }
+      }
 
       // The default becomes the space's own folder; the space set back to the default follows it,
       // its own setting gone, so a later change of the default takes it along.
@@ -169,10 +195,21 @@ describe("[A1.5.backup.page] Settings > Backups: where backups go, and deleting 
 
       // A link to the default is the default: no folder of the space's own, none listed twice.
       const link = join(w.root, "link");
-      symlinkSync(other, link);
+      // A junction on Windows, which needs no privilege.
+      symlinkSync(other, link, process.platform === "win32" ? "junction" : "dir");
       const linked = await change({ folder: link, space: id });
       expect(linked.view.spaces[0]?.folder).toBeUndefined();
       expect(linked.view.folders).toHaveLength(2);
+      // The page finds the folder in use by its key: the space's is the default's.
+      expect(linked.view.spaces[0]?.key).toBe(linked.view.key);
+
+      // A link chosen is kept as the folder it leads to, and shown so.
+      const toDrive = join(w.root, "to-drive");
+      symlinkSync(drive, toDrive, process.platform === "win32" ? "junction" : "dir");
+      const real = await change({ folder: toDrive });
+      expect(real.view.chosen?.endsWith(`${sep}drive`)).toBe(true);
+      expect(toml()).not.toContain("to-drive");
+      expect(real.view.spaces[0]?.key).toBe(real.view.key);
     },
   );
 });

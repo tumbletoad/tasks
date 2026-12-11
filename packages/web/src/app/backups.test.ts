@@ -16,9 +16,10 @@ const row = (id: string, created_at: string, state: BackupRow["state"] = "ok"): 
 const VIEW: BackupsView = {
   own: "~/.ttasks-backups",
   chosen: "/media/drive",
+  key: "drive",
   spaces: [
-    { id: "sp_work", name: "Work", checked: "2026-12-10T12:00:00.000Z" },
-    { id: "sp_life", name: "Life", folder: "/media/other" },
+    { id: "sp_work", key: "drive", name: "Work", checked: "2026-12-10T12:00:00.000Z" },
+    { id: "sp_life", key: "other", name: "Life", folder: "/media/other" },
   ],
   removed: [{ id: "sp_old", name: "Old" }],
   folders: [
@@ -122,6 +123,37 @@ describe("[A1.5.backup.page-model] the page's list and what a delete claims", ()
       ["own", "reading"],
       ["other", "reading"],
     ]);
+  });
+
+  test("the folder in use is found by its key, whatever text names it", () => {
+    const view: BackupsView = {
+      ...VIEW,
+      spaces: [{ id: "sp_life", key: "other", name: "Life", folder: "/Volumes/Other/" }],
+    };
+    const [life] = groupsOf(view, READS);
+    expect(life?.folders.map((f) => [f.key, f.current])).toEqual([["other", true]]);
+  });
+
+  test("a folder read only in part is named as not counted, and its backups still list", () => {
+    const reads = new Map(READS).set("own", {
+      key: "own",
+      state: "read",
+      incomplete: true,
+      spaces: [
+        { space: "sp_work", backups: [row("w1", "2026-12-01T12:00:00.000Z")], files_size: 500 },
+      ],
+    });
+    const unread = unreadOf(VIEW, reads);
+    expect(unread.map((f) => [f.key, f.state])).toEqual([
+      ["own", "unreadable"],
+      ["other", "reading"],
+    ]);
+    expect(groupsOf(VIEW, reads)[0]?.folders.find((f) => f.key === "own")?.backups).toHaveLength(1);
+  });
+
+  test("the confirmation lists each chosen backup itself, oldest first", () => {
+    const deletion = deletionOf(groupsOf(VIEW, READS), new Set(["w3", "w2"]), undefined);
+    expect(deletion.spaces.map((s) => s.picked.map((b) => b.id))).toEqual([["w2", "w3"]]);
   });
 
   test("sizes read in the unit that fits", () => {

@@ -163,23 +163,16 @@ export const backupHistories = (listing: BackupListing, spaceId: Id<"sp">): Back
 /**
  * The histories of the space `spaceId` across several folders' listings, the one written to last
  * first: one copy's backups can stand in two folders when its backups folder changed. A name found
- * in two folders (a folder copied whole) counts once: the complete one, else the folder listed
- * first.
+ * in two folders (a folder copied whole) stands twice, the folder listed first first: a restore
+ * that refuses one copy goes on to the other.
  */
-export function historiesAcross(
+export const historiesAcross = (
   listings: readonly BackupListing[],
   spaceId: Id<"sp">,
-): BackupHistory[] {
-  const byName = new Map<string, ListedBackup>();
-  for (const listing of listings) {
-    for (const b of listing.backups) {
-      if (b.sidecar?.space_id !== spaceId) continue;
-      const known = byName.get(b.name);
-      if (known === undefined || (known.state !== "ok" && b.state === "ok")) byName.set(b.name, b);
-    }
-  }
-  return groupHistories([...byName.values()]);
-}
+): BackupHistory[] =>
+  groupHistories(
+    listings.flatMap((listing) => listing.backups.filter((b) => b.sidecar?.space_id === spaceId)),
+  );
 
 /** What is at `path`, without following a link. */
 const look = (path: string): Stats | undefined =>

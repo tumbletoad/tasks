@@ -54,7 +54,11 @@ import type { SpaceView } from "./spaces.ts";
 
 /** One backups folder as the reader found it (backups-read-entry.ts). */
 export type FolderRead =
-  | { readonly state: "read"; readonly spaces: readonly BackupsOfSpace[] }
+  | {
+      readonly state: "read";
+      readonly spaces: readonly BackupsOfSpace[];
+      readonly incomplete?: true;
+    }
   | { readonly state: "away" | "unreadable" };
 
 export interface BackupsHost {
@@ -156,6 +160,19 @@ const writeCause = (error: unknown): { readonly reason: Refusal; readonly why: s
     : { reason: "not_writable", why: "it cannot be written" };
 };
 
+/**
+ * A folder as the file system names it, through any link, where it is there; else as written. Read
+ * only where a change or a Delete all is about to touch that disk anyway: a drive that answers
+ * slowly holds back only that request.
+ */
+function realOf(path: string): string {
+  try {
+    return realpathSync.native(path);
+  } catch {
+    return path;
+  }
+}
+
 /** The most backups one delete names: a page's whole list. */
 const MAX_DELETE = 10_000;
 
@@ -183,23 +200,14 @@ export class Backups {
     return createHash("sha256").update(this.#fold(path), "utf8").digest("hex").slice(0, 16);
   }
 
-  /** A folder as the file system names it, through any link, where it is there. */
-  #real(path: string): string {
-    try {
-      return this.#fold(realpathSync.native(path));
-    } catch {
-      return this.#fold(path);
-    }
-  }
-
-  /** One folder, also under two names (a link to it). */
+  /** Compared as written: a chosen folder is stored as the file system names it (realOf). */
   #same(a: string, b: string): boolean {
-    return this.#real(a) === this.#real(b);
+    return this.#fold(a) === this.#fold(b);
   }
 
   #within(outer: string, inner: string): boolean {
-    const o = this.#real(outer);
-    const i = this.#real(inner);
+    const o = this.#fold(outer);
+    const i = this.#fold(inner);
     return i === o || i.startsWith(o.endsWith(sep) ? o : `${o}${sep}`);
   }
 
@@ -247,12 +255,15 @@ export class Backups {
     return {
       own: shown(this.#o.own),
       ...(this.#chosen === undefined ? {} : { chosen: shown(this.#chosen) }),
+      key: this.#key(this.#chosen ?? this.#o.own),
       spaces: spaces.map((view) => {
         const id = (view.id ?? view.registered) as Id<"sp">;
-        const folder = readSpaceSettings(this.#o.state, id).backupsFolder;
+        const settings = readSpaceSettings(this.#o.state, id);
+        const folder = settings.backupsFolder;
         const checked = this.#o.lastGood(view.entry);
         return {
           id,
+          key: this.#key(backupsFolderOf(settings, this.roots(), id).root),
           ...(view.name === undefined ? {} : { name: view.name }),
           ...(folder === undefined ? {} : { folder: shown(folder) }),
           ...(checked === undefined ? {} : { checked: new Date(checked).toISOString() }),
@@ -340,11 +351,12 @@ export class Backups {
       const home = this.#o.home ?? this.#o.data;
       const form = storedForm(given.trim(), home, this.#o.platform);
       if (typeof form === "string") throw invalid("folder", "Expected a full path to a folder");
-      folder = form.absolute;
+      // Stored as the file system names it, so two names of one folder never stand in the settings.
+      folder = isFolder(form.absolute) ? realOf(form.absolute) : form.absolute;
     }
     // The folder that is the default anyway is no choice of its own.
     const fallback = space === undefined ? this.#o.own : (this.#chosen ?? this.#o.own);
-    if (folder !== undefined && this.#same(folder, fallback)) folder = undefined;
+    if (folder !== undefined && this.#same(folder, realOf(fallback))) folder = undefined;
 
     const concerned = (
       space === undefined
@@ -410,7 +422,8 @@ export class Backups {
   #refuseWhere(root: string): void {
     const shown = this.#o.shown(root);
     if (!isFolder(root)) this.#refused("not_there", `${shown} is not there`, root);
-    if (this.#within(this.#o.data, root) || this.#within(root, this.#o.data)) {
+    const data = realOf(this.#o.data);
+    if (this.#within(data, root) || this.#within(root, data)) {
       this.#refused(
         "inside_home",
         `${shown} holds ${PRODUCT_NAME}'s own folder or is inside it`,
@@ -418,12 +431,12 @@ export class Backups {
       );
     }
     for (const view of this.#o.spaces()) {
-      const folder = this.#o.folderOf(view.entry);
+      const folder = realOf(this.#o.folderOf(view.entry));
       if (this.#within(folder, root) || this.#within(root, folder)) {
         this.#refused("inside_space", `${shown} holds a space's folder or is inside one`, root);
       }
     }
-    for (const other of this.#folders()) {
+    for (const other of this.#folders().map(realOf)) {
       if (!this.#within(other, root) || this.#same(other, root)) continue;
       const [first] = this.#fold(root).slice(this.#fold(other).length).split(sep).filter(Boolean);
       if (isId(first, "sp")) {
@@ -479,13 +492,12 @@ export class Backups {
       } catch (error) {
         const { reason, why } = proofCause(error);
         const name = view.name === undefined ? "" : ` of ${view.name}`;
-        // Written, and then its trial restore failed: the backup is kept where it went.
-        const stayed =
-          reason === "proof_failed" && listBackups(dir).backups.some((b) => !there.has(b.name));
+        // Written, and then its trial restore failed, whatever the cause: it is kept where it went.
+        const stayed = listBackups(dir).backups.some((b) => !there.has(b.name));
         this.#refused(
           reason,
           stayed
-            ? `A backup${name} into ${shown} was written but did not read back whole, and stays there${after()}`
+            ? `A backup${name} into ${shown} failed after it was written: ${why}. It stays there${after()}`
             : `A backup${name} into ${shown} failed: ${why}${after()}`,
           root,
           proofs.length,
@@ -555,6 +567,14 @@ export class Backups {
         throw invalid("files", "Expected a folder the list shows");
       }
       files = join(root, space);
+      // A drive that went away lists as empty: nothing is claimed of a folder that is not there.
+      if (!isFolder(files)) {
+        throw new AppError({
+          code: "invalid_input",
+          message: `${this.#o.shown(files)} is not there, so nothing was deleted.`,
+          data: { reason: "not_there" },
+        });
+      }
     }
     if (
       !Array.isArray(ids) ||
@@ -589,7 +609,9 @@ export class Backups {
     }
     if (files !== undefined) {
       const current = [...this.#currentDirs().values()];
-      if (wanted.size > 1 || current.some((dir) => this.#same(dir, files))) {
+      // By the real path: a link to a folder in use is that folder.
+      const real = realOf(files);
+      if (wanted.size > 1 || current.some((dir) => this.#same(realOf(dir), real))) {
         throw invalid(
           "files",
           "Attached files go only with all of a space's backups in a folder it left",

@@ -718,18 +718,13 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
 
   /**
    * The file of the backup `name` of the space `of`, in whichever of its backups folders holds it,
-   * its folder now first; a complete one before one whose pair is not (a folder copied whole). Not
-   * found: the answer names the folders looked in.
+   * its folder now first. Not found: the answer names the folders looked in.
    */
   const backupNamed = (of: SpaceView, name: string): string => {
     const id = of.id ?? of.registered;
     if (id === undefined) throw invalid("of", "The space's ID is not known yet");
     const folders = host.backups.foldersOf(id).filter((f) => f.present);
-    const files = folders.map((f) => join(f.dir, name)).filter((file) => existsSync(file));
-    const whole = files.find((file) =>
-      listBackups(dirname(file)).backups.some((b) => b.file === file && b.state === "ok"),
-    );
-    const found = whole ?? files[0];
+    const found = folders.map((f) => join(f.dir, name)).find((file) => existsSync(file));
     if (found !== undefined) return found;
     throw new AppError({
       code: "not_found",

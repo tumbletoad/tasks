@@ -5,6 +5,7 @@ import {
   existsSync,
   mkdirSync,
   readdirSync,
+  readFileSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -158,7 +159,12 @@ describe("[A1.5.backup.remove] a backup a person deletes", () => {
     const hash = "ab".padEnd(64, "0");
     mkdirSync(join(elsewhere, "sha256", "ab"), { recursive: true });
     writeFileSync(join(elsewhere, "sha256", "ab", hash), "12345");
-    symlinkSync(elsewhere, join(dir, "attachments"));
+    // A junction on Windows, which needs no privilege.
+    symlinkSync(
+      elsewhere,
+      join(dir, "attachments"),
+      process.platform === "win32" ? "junction" : "dir",
+    );
     expect(storeBytes(dir)).toBe(0);
     removeStore(dir);
     expect(existsSync(join(elsewhere, "sha256", "ab", hash))).toBe(true);
@@ -192,7 +198,7 @@ describe("[A1.5.backup.latest-across] restore latest after the backups folder ch
     expect(restored.folder).toBe(first);
   });
 
-  test("a backup in two folders counts by its complete copy, not the one listed first", async () => {
+  test("a backup in two folders whose first copy does not restore leaves the other copy to try", async () => {
     const checked = await checkedDriver();
     const root = folders.make();
     const { folder, space } = await createFixtureSpace(root);
@@ -207,8 +213,12 @@ describe("[A1.5.backup.latest-across] restore latest after the backups folder ch
       kind: "daily",
       now: () => NOON + HOUR,
     });
-    // The folder was copied whole, and the copy in the folder listed first lost its data.
+    // The folder was copied whole, and one byte of the copy in the folder listed first changed.
     copyFileSync(newer.sidecarFile, join(first, basename(newer.sidecarFile)));
+    const data = readFileSync(newer.file);
+    const at = Math.floor(data.length / 2);
+    data[at] = (data[at] ?? 0) ^ 0xff;
+    writeFileSync(join(first, basename(newer.file)), data);
     const restored = await restoreLatest(
       checked,
       [first, second],
