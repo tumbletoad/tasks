@@ -105,5 +105,5 @@ Which changes Undo reaches is under
 ## The Trash
 
 To remove a task you no longer want, press Delete on its row, or choose **Move to Trash** in the
-`...` menu of its window. To bring it back, open the Trash and press
-**Restore**.
+`...` menu of its window. To bring it back, open the Trash under **More** in the side menu, and
+press **Restore**.
