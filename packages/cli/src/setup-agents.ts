@@ -583,7 +583,7 @@ export async function agentsCommand(
       }
     }
   } catch (error) {
-    if (error instanceof UsageError) return printUsage(io, globals.json, error.message);
+    if (error instanceof UsageError) return printUsage(io, globals.json, error.message, "setup");
     return printError(io, globals.json, bodyOf(asAppError(setupError(error))));
   } finally {
     session?.close();

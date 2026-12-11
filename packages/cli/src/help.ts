@@ -237,6 +237,14 @@ export const LOCAL_COMMANDS: readonly LocalCommand[] = [
 export const localCommand = (name: string): LocalCommand | undefined =>
   LOCAL_COMMANDS.find((c) => c.name === name);
 
+/** Whether `name` is a command, so that `ttasks help <name>` has its help. */
+export const isCommand = (name: string): boolean =>
+  localCommand(name) !== undefined || verbFaces(name).length > 0;
+
+/** The refusal of a word that is no command: the word, when it is shaped as one. */
+export const noCommand = (name: string): string =>
+  `${CLI_NAME} has no command ${/^[a-z][a-z0-9-]{0,30}$/.test(name) ? name : "like that"}`;
+
 /** The list of every command, one line each. */
 export function shortHelp(): string {
   const width = Math.max(
@@ -347,11 +355,8 @@ export function verbHelp(verb: VerbSpec): string {
   return `${lines.join("\n")}\n`;
 }
 
-/** The help of one command, or the list when the topic is none or no command. */
+/** The help of one command (isCommand), or the list when the topic is none. */
 export function helpText(topic: string | undefined): string {
   if (topic === undefined) return shortHelp();
-  const local = localCommand(topic);
-  if (local !== undefined) return local.help;
-  const faces = verbFaces(topic);
-  return faces.length === 0 ? shortHelp() : faces.map(verbHelp).join("\n");
+  return localCommand(topic)?.help ?? verbFaces(topic).map(verbHelp).join("\n");
 }

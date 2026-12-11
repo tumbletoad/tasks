@@ -170,6 +170,7 @@ async function diff(io: Io, globals: Globals, folder: string, name: string): Pro
       io,
       globals.json,
       `${CLI_NAME} skills diff takes a default skill: ${defaultNames()}`,
+      "skills",
     );
   }
   const [skill] = (await readSkills(folder, [name], LIST_WITHIN_MS)).skills;
@@ -278,6 +279,7 @@ function copy(io: Io, globals: Globals, folder: string, name: string): number {
       io,
       globals.json,
       `${CLI_NAME} skills copy takes a default skill: ${defaultNames()}. A skill of your own is a folder of its own in ${folder}`,
+      "skills",
     );
   }
   const path = join(folder, name, SKILL_FILE);
@@ -328,7 +330,7 @@ export async function skillsCommand(
   const [sub, name, ...rest] = args;
   const folder = skillsFolder(io);
   if (folder === undefined) {
-    return printUsage(io, globals.json, `${PRODUCT_NAME}'s folders cannot be found`);
+    return printUsage(io, globals.json, `${PRODUCT_NAME}'s folders cannot be found`, "skills");
   }
   if (sub === undefined) return await list(io, globals, folder);
   if (!["show", "copy", "diff"].includes(sub) || name === undefined || rest.length > 0) {
@@ -336,6 +338,7 @@ export async function skillsCommand(
       io,
       globals.json,
       `${CLI_NAME} skills takes nothing, show <name>, copy <name> or diff <name>`,
+      "skills",
     );
   }
   if (sub === "copy") return copy(io, globals, folder, name);

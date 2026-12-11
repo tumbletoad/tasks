@@ -129,6 +129,28 @@ describe("[A2.3.10.cli.help] help for every command", () => {
     expect(await main(io)).not.toBe(0);
     expect(io.err).toContain(`${CLI_NAME} has no command misspelled.`);
     expect(io.err.match(/\S*tasks\b/gi)).toEqual([CLI_NAME, CLI_NAME]);
+    // Its help is refused the same way, not answered with the list as a success.
+    const help = recorder(["help", "misspelled"]);
+    expect(await main(help)).toBe(2);
+    expect(help.out).toBe("");
+    expect(help.err).toContain(`${CLI_NAME} has no command misspelled.`);
+  });
+
+  test("a mistake in a command's words points to that command's help", async () => {
+    for (const [argv, command] of [
+      [["space", "lst"], "space"],
+      [["setup", "agent"], "setup"],
+      [["run", "stop"], "run"],
+      [["view"], "view"],
+      [["skills", "copy"], "skills"],
+      [["find", "--scope", "everything"], "find"],
+    ] as const) {
+      const io = recorder(argv);
+      expect(await main(io), argv.join(" ")).toBe(2);
+      expect(io.err, argv.join(" ")).toContain(
+        `Run ${CLI_NAME} help ${command} for what it takes.`,
+      );
+    }
   });
 
   test("the description column of each help lines up", () => {

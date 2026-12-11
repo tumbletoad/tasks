@@ -876,6 +876,7 @@ export async function doctor(
       io,
       globals.json,
       `${CLI_NAME} doctor takes --self-test, --live and --json only`,
+      "doctor",
     );
   }
   // stateDir names a layout that cannot be resolved; past it, the layout is this install's.

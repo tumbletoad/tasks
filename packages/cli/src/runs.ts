@@ -385,7 +385,7 @@ export async function runCommand(
       await new Promise((resolve) => setTimeout(resolve, WAIT_EVERY_MS));
     }
   } catch (error) {
-    if (error instanceof UsageError) return printUsage(io, globals.json, error.message);
+    if (error instanceof UsageError) return printUsage(io, globals.json, error.message, "run");
     return printError(io, globals.json, bodyOf(asAppError(error)));
   } finally {
     io.onInterrupt?.(undefined);

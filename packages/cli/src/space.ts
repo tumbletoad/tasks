@@ -866,7 +866,7 @@ export async function spaceCommand(
         );
     }
   } catch (error) {
-    if (error instanceof UsageError) return printUsage(io, globals.json, error.message);
+    if (error instanceof UsageError) return printUsage(io, globals.json, error.message, "space");
     return printError(io, globals.json, bodyOf(asAppError(error)));
   } finally {
     session?.close();

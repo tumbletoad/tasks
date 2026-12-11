@@ -176,17 +176,22 @@ function newerOf(data: Readonly<Record<string, unknown>> | undefined): string | 
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 /**
- * A usage error (exit 2): the message names options and verbs, never a value. `verb`: the
- * command whose help it points to.
+ * A usage error (exit 2): the message names options and verbs, never a value. `command`: the
+ * command whose help says what it takes, undefined only when no command was recognised.
  */
-export function printUsage(io: Io, json: boolean, message: string, verb?: string): number {
+export function printUsage(
+  io: Io,
+  json: boolean,
+  message: string,
+  command: string | undefined,
+): number {
   return printError(io, json, {
     code: "invalid_input",
     message,
     hint:
-      verb === undefined
+      command === undefined
         ? `Run ${CLI_NAME} help for the commands.`
-        : `Run ${CLI_NAME} help ${verb} for what it takes.`,
+        : `Run ${CLI_NAME} help ${command} for what it takes.`,
   });
 }
 

@@ -86,7 +86,7 @@ export async function updateCommand(
   // (version/trial.ts holds the contract). Not for people, so not in the usage.
   if (args.length === 1 && args[0] === "--trial") return trialCommand(io);
   const parsed = parse(args);
-  if (parsed === undefined) return printUsage(io, globals.json, UPDATE_USAGE);
+  if (parsed === undefined) return printUsage(io, globals.json, UPDATE_USAGE, "update");
   if (parsed.verb === "latest" && parsed.attempt !== undefined) {
     // Started by the service's Update (hub/updates.ts), which recorded the attempt as accepted:
     // however this ends before the updater takes the attempt over (no network, nothing newer, a
@@ -130,6 +130,7 @@ async function runUpdate(
       io,
       globals.json,
       `${CLI_NAME} update runs in an installed version, through the install's own command. From source there is nothing to update.`,
+      "update",
     );
   }
   const install = await import("@ttasks/service/install");

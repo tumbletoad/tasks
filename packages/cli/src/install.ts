@@ -140,7 +140,7 @@ export async function installCommand(
 ): Promise<number> {
   const { versionFolder } = options;
   const parsed = parse(args);
-  if (parsed === undefined) return printUsage(io, globals.json, INSTALL_USAGE);
+  if (parsed === undefined) return printUsage(io, globals.json, INSTALL_USAGE, "install");
   if (parsed.sample && loadSample === undefined) {
     return printError(io, globals.json, {
       code: "invalid_input",
@@ -153,6 +153,7 @@ export async function installCommand(
       io,
       globals.json,
       `${CLI_NAME} install --finish runs in a version folder, through its own launcher. From source there is nothing to install.`,
+      "install",
     );
   }
   const install = await import("@ttasks/service/version-install");
