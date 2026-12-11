@@ -30,8 +30,8 @@ import { anchorOf, docsPages } from "./site-docs.ts";
 import { repositoryFiles } from "./machine-facts.ts";
 import { repoRoot } from "./run.ts";
 import { checkSite } from "./site-check.ts";
-import { answer, isServed, serveSite, shortPath } from "./site-host.ts";
-import { cardFiles, docsFolderFiles, SITE, siteCopies } from "./site.ts";
+import { answer, isServed, serveSite, shortPath, SITE } from "./site-host.ts";
+import { cardFiles, docsFolderFiles, siteCopies } from "./site.ts";
 import { addressOf, CARD, SITE_URL } from "./site-share.ts";
 
 const REPOSITORY = `https://github.com/${RELEASE_REPOSITORY}`;
@@ -538,26 +538,18 @@ describe("[A7.site.host] the host answers a page at its short address, leads its
       "folder/index.html",
       "style.css",
       "404.html",
-      "folder/404.html",
     ]);
     const answers = Object.fromEntries(
       [
         "/",
-        "/index",
         "/index.html",
         "/file",
         "/file.html",
-        "/file/",
-        "/file/index",
-        "/file/index.html",
         "/folder",
-        "/folder.html",
         "/folder/",
-        "/folder/index",
         "/folder/index.html",
         "/style.css",
         "/style",
-        "/no/such",
         "/folder/no/such",
       ].map((path) => {
         const found = answer(files, path);
@@ -569,22 +561,15 @@ describe("[A7.site.host] the host answers a page at its short address, leads its
     );
     expect(answers).toEqual({
       "/": "200 index.html",
-      "/index": "307 /",
       "/index.html": "307 /",
       "/file": "200 file.html",
       "/file.html": "307 /file",
-      "/file/": "307 /file",
-      "/file/index": "307 /file",
-      "/file/index.html": "307 /file",
       "/folder": "307 /folder/",
-      "/folder.html": "307 /folder/",
       "/folder/": "200 folder/index.html",
-      "/folder/index": "307 /folder/",
       "/folder/index.html": "307 /folder/",
       "/style.css": "200 style.css",
       "/style": "404 404.html",
-      "/no/such": "404 404.html",
-      "/folder/no/such": "404 folder/404.html",
+      "/folder/no/such": "404 404.html",
     });
   });
 

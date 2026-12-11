@@ -6,6 +6,10 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+
+/** The site's folder, as the host serves it. */
+export const SITE = fileURLToPath(new URL("../site/", import.meta.url));
 
 /** Whether the host serves a file of the site, by its path there, or reads it as its settings. */
 export const isServed = (path: string): boolean =>
@@ -24,55 +28,31 @@ export const servedFiles = (root: string): Set<string> =>
 export const shortPath = (file: string): string =>
   `/${file.replace(/(^|\/)index\.html$/, "$1").replace(/\.html$/, "")}`;
 
-/**
- * The files that may be the page a path names by a page's form (its file, its folder's index, or
- * either without `.html`), in the order the host tries them; none for a path of another form.
- */
-function pageFiles(path: string): string[] | undefined {
-  if (/(^|\/)index\.html$/.test(path)) {
-    return [path, `${path.slice(0, -"/index.html".length)}.html`];
-  }
-  if (path.endsWith(".html")) return [path, `${path.slice(0, -".html".length)}/index.html`];
-  if (/(^|\/)index$/.test(path)) return [`${path}.html`, `${path.slice(0, -"/index".length)}.html`];
-  if (path === "" || path.endsWith("/")) return [`${path}index.html`, `${path.slice(0, -1)}.html`];
-  return undefined;
-}
-
 export type Answer =
   | { readonly status: 200 | 404; readonly file: string }
   | { readonly status: 307; readonly location: string };
 
 /**
  * The host's answer to an address's path, with `html_handling: "auto-trailing-slash"` and
- * `not_found_handling: "404-page"`. Limit: two pages with the same bytes are told apart here and
- * not by the host, which compares them by their hash.
+ * `not_found_handling: "404-page"`, for the addresses this site has: a file at its own path, a page
+ * at its short address, a page's file name and a folder without its slash leading there, and the
+ * root 404.html for the rest. Limit: forms the site never links (`/install/`, `/docs.html`, an
+ * encoded name, a folder's own 404.html) get the 404 page here and an answer of their own there.
  */
 export function answer(files: ReadonlySet<string>, pathname: string): Answer {
-  const path = pathname
-    .split("/")
-    .map((part) => {
-      try {
-        return decodeURIComponent(part);
-      } catch {
-        return part;
-      }
-    })
-    .join("/")
-    .replace(/\/+/g, "/")
-    .slice(1);
-  const named = pageFiles(path);
-  if (named === undefined && files.has(path)) return { status: 200, file: path };
-  const file = (named ?? [`${path}.html`, `${path}/index.html`]).find((f) => files.has(f));
-  if (file !== undefined) {
-    const short = shortPath(file);
-    return short === `/${path}` ? { status: 200, file } : { status: 307, location: short };
+  const path = pathname.slice(1);
+  if (files.has(path)) {
+    return path.endsWith(".html")
+      ? { status: 307, location: shortPath(path) }
+      : { status: 200, file: path };
   }
-  for (let folder = path; folder !== "";) {
-    folder = folder.slice(0, Math.max(0, folder.lastIndexOf("/")));
-    const notFound = folder === "" ? "404.html" : `${folder}/404.html`;
-    if (files.has(notFound)) return { status: 404, file: notFound };
+  const page = path === "" || path.endsWith("/") ? `${path}index.html` : `${path}.html`;
+  if (files.has(page)) {
+    const short = shortPath(page);
+    return short === pathname ? { status: 200, file: page } : { status: 307, location: short };
   }
-  return { status: 404, file: "" };
+  if (files.has(`${path}/index.html`)) return { status: 307, location: `${pathname}/` };
+  return { status: 404, file: "404.html" };
 }
 
 /**
@@ -119,7 +99,7 @@ export async function serveSite(
     const type = TYPES[extname(found.file)] ?? "application/octet-stream";
     response
       .writeHead(found.status, { ...headers, "content-type": type })
-      .end(found.file === "" ? "" : readFileSync(join(root, found.file)));
+      .end(readFileSync(join(root, found.file)));
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();

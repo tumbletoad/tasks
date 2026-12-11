@@ -6,13 +6,10 @@
 import { copyFileSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { docsPages } from "../../scripts/site-docs.ts";
-import { serveSite } from "../../scripts/site-host.ts";
+import { serveSite, SITE } from "../../scripts/site-host.ts";
 import { axeFound, linkTab } from "./page.ts";
-
-const SITE = fileURLToPath(new URL("../../site/", import.meta.url));
 
 const DOCS: Record<string, string> = {
   "README.md":

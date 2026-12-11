@@ -2,11 +2,11 @@ name: site
 
 # Publishes the site (site/) to Cloudflare Workers static assets, as hosting/wrangler.jsonc sets
 # it up, then asks the live site whether it answers as the tests' imitation of the host does
-# (pnpm site-check). It publishes site/ as of the release GitHub calls the latest, whatever
-# started the run, so the docs stay the manual of the version an install gets and the install
-# lines follow the same release: after a release run has finished with success, and by hand. By
-# hand it may publish main instead: for the first publish before any release, and for a fix to the
-# site alone, which brings main's docs along.
+# (pnpm site-check in hosting/). It publishes site/ as of the release GitHub calls the latest,
+# whatever started the run, so the docs stay the manual of the version an install gets and the
+# install lines follow the same release: after a release run has finished with success, and by
+# hand. By hand it may publish main instead: for the first publish before any release, and for a
+# fix to the site alone, which brings main's docs along.
 #
 # Only the publish job sees the token, in the `site` environment, which only main may use. It
 # installs Wrangler from hosting/'s own lockfile and nothing else.
@@ -107,17 +107,20 @@ jobs:
           ref: ${{ needs.plan.outputs.commit }}
           persist-credentials: false
 
+      # The check needs only Node and the site: hosting/'s install brings the pinned Node, and pnpm
+      # runs a script only in an installed project.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          cache: true
+          package_json_file: hosting/package.json
 
       - run: pnpm install --frozen-lockfile
+        working-directory: hosting
 
       # A new version takes a few seconds to answer everywhere.
-      - name: pnpm site-check
+      - name: pnpm --dir hosting run site-check
         run: |
           for attempt in 1 2 3; do
-            pnpm site-check && exit 0
+            pnpm --dir hosting run site-check && exit 0
             sleep 20
           done
           exit 1
