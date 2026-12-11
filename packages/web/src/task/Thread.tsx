@@ -19,7 +19,14 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { localDate } from "@ttasks/contracts/day";
 import type { Instance } from "@ttasks/contracts/runs";
-import { actorShown, initials, instanceName, whoValues, type ActorMark } from "../actor.ts";
+import {
+  actorShown,
+  actorStarting,
+  initials,
+  instanceName,
+  whoValues,
+  type ActorMark,
+} from "../actor.ts";
 import type { Receipt, Run } from "../api.ts";
 import { classes } from "../app/css.ts";
 import { useToast } from "../app/frame.ts";
@@ -462,7 +469,8 @@ export function Thread({
     items.push({
       key: `c:${like}:${String(count)}`,
       at: Date.parse(change.at),
-      who: actorShown(change.by, instances, t).who,
+      // The line is a sentence: "An agent created this task".
+      who: actorStarting(change.by, instances, t),
       mark: { letters: "" },
       text: "",
       markdown: false,

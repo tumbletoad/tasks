@@ -63,8 +63,8 @@ lists only what is built; each section ends with its limits.
 - One Undo opens again a task finished with its open subtasks, and all of them.
 - Wrapping up a task keeps its description, notes, activity and sources. Reopening keeps the earlier
   outcome and what was learned.
-- Every version of a page and of a description is kept; bringing back an earlier one is a new
-  change.
+- Every version of a page and of a description is kept; bringing back an earlier version of a page
+  is a new change.
 - Moving a task to the Trash deletes nothing, and nothing empties the Trash: Restore brings the task
   back as it was, with its subtasks and pages, in its project or the Inbox when its project is gone.
   A task someone changed since you looked is not moved, and a trashed task's window is read-only.
@@ -80,6 +80,8 @@ lists only what is built; each section ends with its limits.
   Undo.
 - A new project whose creation you undid is archived, not gone.
 - A task's updates show its newest 200 such changes; its history has every one.
+- Only a page lists its earlier versions. To put back a description or brief that an agent
+  rewrote, restore a backup to look inside and copy the words from there.
 
 ## Routines
 

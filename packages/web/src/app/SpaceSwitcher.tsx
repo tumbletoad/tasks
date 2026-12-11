@@ -193,7 +193,11 @@ export function SpaceSwitcher({
             setAsking({ item, runs: closed.runs });
             return;
           }
-          const named = { ...closed, name: closed.name || item.name };
+          const named = {
+            ...closed,
+            name: closed.name || item.name,
+            ...(item.restored === undefined ? {} : { copy: true as const }),
+          };
           if (item.id === space) {
             keepClosed(named);
             location.assign("/");

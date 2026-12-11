@@ -233,6 +233,8 @@ export interface ClosedSpace {
   readonly id: string;
   readonly name: string;
   readonly folder: string;
+  /** A restored copy: the person's own space is another folder, so the page says which closed. */
+  readonly copy?: true;
   /** A restart may open it again: why, and what to do. */
   readonly notRemembered?: string;
 }
@@ -242,15 +244,18 @@ export interface WayOutAnswer {
   readonly id: string;
   readonly state?: string;
   readonly copy?: string;
+  /** After a restore in place: the folder that keeps the space as it was, as the person reads it. */
+  readonly replaced?: string;
 }
 
 function wayOutAnswer(value: unknown): WayOutAnswer {
-  const { id, state, copy } = (value ?? {}) as Record<string, unknown>;
+  const { id, state, copy, replaced } = (value ?? {}) as Record<string, unknown>;
   if (typeof id !== "string") throw new Refused(200, "unknown");
   return {
     id,
     ...(typeof state === "string" ? { state } : {}),
     ...(typeof copy === "string" && /^[0-9a-f]{24}$/u.test(copy) ? { copy } : {}),
+    ...(typeof replaced === "string" && replaced.length <= 4096 ? { replaced } : {}),
   };
 }
 

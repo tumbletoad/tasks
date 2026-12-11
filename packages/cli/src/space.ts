@@ -27,11 +27,11 @@
 // The service records what create, open, close, restore and claim do in machine.toml, so it holds
 // after a restart. When it cannot, the answer's `not_remembered` line says why, on stderr.
 import { existsSync } from "node:fs";
-import { isAbsolute, resolve } from "node:path";
+import { basename, isAbsolute, resolve } from "node:path";
 import { CLI_NAME } from "@ttasks/brand";
 import { AppError, type ErrorBody } from "@ttasks/contracts";
 import { findSpace, onlySpace } from "@ttasks/service/copies";
-import { claimable } from "@ttasks/service/space-ways";
+import { claimable, isReplacedFolder } from "@ttasks/service/space-ways";
 import { defaultSpaceFolder, hostFacts, resolveLayout } from "@ttasks/service/paths";
 import { UsageError, type Globals } from "./args.ts";
 import { connectService, type ConnectOptions, type Session } from "./connect.ts";
@@ -285,16 +285,10 @@ export function wayOut(row: Pick<SpaceRow, "state" | "reason"> & Partial<SpaceRo
   return row.reason === "network_filesystem" ? backup : [EXCLUDED, ...backup];
 }
 
-/**
- * What a restored copy is, whatever else keeps it from being written. A claim is offered only
- * where it is taken: a copy read-only for its folder (a synced one) says that way out instead.
- */
-function restoredLine(row: SpaceRow, restored: NonNullable<SpaceRow["restored"]>): string {
+/** What a restored copy is. Its way out, the claim among it, is the row's message. */
+function restoredLine(restored: NonNullable<SpaceRow["restored"]>): string {
   const from = restored.backup === undefined ? "" : ` from ${restored.backup}`;
-  const look = `A copy restored ${restored.at}${from}, to look inside.`;
-  return claimable(row)
-    ? `${look} Claim it to make it the space: ${CLI_NAME} space claim <folder>`
-    : look;
+  return `A copy restored ${local(restored.at)}${from}, to look inside.`;
 }
 
 /** What a claim did with the former owner's folders of projects and tasks, in a line. */
@@ -309,9 +303,9 @@ function keptFolders(value: unknown): string | undefined {
   return `${String(kept)} of the projects' and tasks' folders came along; ${String(notHere)} ${notHere === 1 ? "is" : "are"} not on this computer.`;
 }
 
-// A space not served since the start (closed, or unavailable) has no name read yet.
+// A space whose space.json cannot be read, such as one whose folder is gone, is named by its folder.
 const nameOf = (row: SpaceRow): string =>
-  row.name ?? (row.state === "closed" ? "(not open)" : "(unnamed)");
+  row.name ?? (row.folder === undefined ? "" : basename(row.folder));
 
 const stateOf = (row: SpaceRow, isDefault: boolean): string =>
   `${row.reason === undefined ? row.state : `${row.state}: ${row.reason}`}${isDefault ? ", default" : ""}`;
@@ -319,7 +313,7 @@ const stateOf = (row: SpaceRow, isDefault: boolean): string =>
 /** What a person must know of a space besides its row: what it is, what went wrong, the way out. */
 function spaceNotes(row: SpaceRow): string[] {
   return [
-    ...(row.restored === undefined ? [] : [restoredLine(row, row.restored)]),
+    ...(row.restored === undefined ? [] : [restoredLine(row.restored)]),
     ...(row.message === undefined ? [] : [row.message]),
     ...(row.migrated === undefined ? [] : [migratedLine(row.migrated)]),
     ...(row.backup?.message === undefined ? [] : [row.backup.message]),
@@ -340,6 +334,17 @@ function printSpace(io: Io, row: SpaceRow, verb: string): void {
   for (const line of notes) io.stdout(`  ${line}\n`);
 }
 
+/**
+ * A folder or file beside a space or in it, by what it is: the space as a restore in place found it
+ * is the person's work, kept on purpose; the rest is what a crash left.
+ */
+const leftoverLine =
+  (shown: (path: string) => string) =>
+  (path: string): string =>
+    isReplacedFolder(path)
+      ? `The space as it was before a restore: ${shown(path)}`
+      : `Leftover: ${shown(path)}`;
+
 /** `space list`: a row per space in aligned columns, each followed by what to know of it. */
 function printSpaces(io: Io, spaces: readonly SpaceRow[], isDefault: (row: SpaceRow) => boolean) {
   const shown = shownFolder(io);
@@ -359,7 +364,7 @@ function printSpaces(io: Io, spaces: readonly SpaceRow[], isDefault: (row: Space
   io.stdout(`${lines[0] ?? ""}\n`);
   spaces.forEach((row, i) => {
     io.stdout(`${lines[i + 1] ?? ""}\n`);
-    for (const line of [...spaceNotes(row), ...(row.leftovers ?? []).map((l) => `Leftover: ${l}`)])
+    for (const line of [...spaceNotes(row), ...(row.leftovers ?? []).map(leftoverLine(shown))])
       io.stdout(`  ${line}\n`);
   });
 }
@@ -760,6 +765,9 @@ export async function spaceCommand(
             if (skipped.length > 0) {
               io.stdout(`  Newer backups that do not restore, kept: ${skipped.join(", ")}\n`);
             }
+            io.stdout(
+              `The space as it was is kept in ${shownFolder(io)(str(result["replaced"]))}\n`,
+            );
             printMissing(io, result["missing"], "Restored without");
             printNotRemembered(io, result);
             return;
@@ -791,12 +799,10 @@ export async function spaceCommand(
           }
           const space = result["space"] as SpaceRow;
           printSpace(io, space, "Restored ");
-          printMissing(io, result["missing"], "Restored without");
-          if (result["read_only_copy"] === true && claimable(space)) {
-            io.stdout(
-              `This is a read-only copy. Claim it to write to it: ${CLI_NAME} space claim <folder>\n`,
-            );
+          if (typeof result["replaced"] === "string") {
+            io.stdout(`The space as it was is kept in ${shownFolder(io)(result["replaced"])}\n`);
           }
+          printMissing(io, result["missing"], "Restored without");
           printNotRemembered(io, result);
         });
         return 0;

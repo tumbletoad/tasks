@@ -151,7 +151,7 @@ describe("[A3.3.7.actors.script-undo-note] ttasks undo after a script's change",
       );
       expect(interrupts.at(-1)).toBeUndefined();
       expect(undone.stdout).toBe(
-        "Undid your change to M-2 in Mira\n" +
+        "Undid your edit of M-2 in Mira\n" +
           "Not undone: a script completed M-3 after that, and a script's changes are not on your undo stack.\n",
       );
       const retryId = /--request-id (\S+)/u.exec(
@@ -174,7 +174,7 @@ describe("[A3.3.7.actors.script-undo-note] ttasks undo after a script's change",
       const yes = await tasks(["undo", "--yes"]);
       expect(yes.code, yes.stderr).toBe(0);
       expect(yes.stdout).toBe(
-        "Undid your change to M-2 in Mira\n" +
+        "Undid your edit of M-2 in Mira\n" +
           "Not undone: a script added M-4 after that, and a script's changes are not on your undo stack.\n",
       );
 

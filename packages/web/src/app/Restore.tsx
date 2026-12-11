@@ -153,7 +153,7 @@ export function RestoreDialog({
                     name: named,
                     whole: step.offer.whole ? "yes" : "no",
                     ...at(step.offer),
-                    kept,
+                    kept: step.answer.replaced ?? `${kept}…`,
                   }),
                 )}
               </p>

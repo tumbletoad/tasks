@@ -297,7 +297,7 @@ describe("[A5.web.actor-names] the card names who removed a source or a note as 
     );
     expect(source?.textContent).toContain("· removed by Codex ");
     expect(card()?.querySelector('[data-part="removed-note"] div div')?.textContent).toMatch(
-      /^Codex · removed by Agent /u,
+      /^Codex · removed by an agent /u,
     );
     expect(card()?.textContent).not.toContain("agent:");
   });

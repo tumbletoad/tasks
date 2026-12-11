@@ -20,6 +20,7 @@ import {
 } from "@ttasks/contracts";
 import { newerText, type NewerWorkEntry } from "@ttasks/contracts/newer-work";
 import type { Io } from "./io.ts";
+import { local } from "./migrations.ts";
 
 /** A scalar as text; anything else as nothing. */
 export const str = (value: unknown): string =>
@@ -321,33 +322,51 @@ function deleteLines(result: Result, space: string, restore: boolean): string[] 
 }
 
 /**
- * A page of the Trash: one heading per change, who made it and when, with how many of its tasks
- * are there and its ID for `ttasks restore --change`, then each task and where it was. The routines
- * in the Trash follow, each with its schedule and where it was.
+ * Whose change, as the page names it: an agent by its instance, and one that gave no name as "an
+ * agent". A session's part of the label is not a name.
+ */
+function changeBy(by: string): string {
+  if (by === "user") return "your change";
+  if (by === "import") return "the import's change";
+  const key = by.replace(/^agent:/u, "").split(":")[0] ?? "";
+  return key === "" || key === "unknown" || key === "manual"
+    ? "an agent's change"
+    : `${key}'s change`;
+}
+
+/**
+ * A page of the Trash: one heading per change, who made it and when, then each of its tasks there
+ * and where it was, and for a change with more than one, the command that brings them all back.
+ * The routines in the Trash follow, each with its schedule and where it was.
  */
 function trashLines(result: Result, space: string): string[] {
   const rows = (result["rows"] as Result[] | undefined) ?? [];
   const routines = (result["routines"] as Result[] | undefined) ?? [];
   if (rows.length === 0 && routines.length === 0) return [`Nothing in the Trash in ${space}`];
   const lines: string[] = [];
-  let change: string | undefined;
-  for (const row of rows) {
+  let all: string | undefined;
+  rows.forEach((row, i) => {
     const removed = (row["removed"] ?? {}) as Result;
-    if (removed["id"] !== change) {
-      change = str(removed["id"]);
+    const change = str(removed["id"]);
+    if (i === 0 || change !== str((rows[i - 1]?.["removed"] as Result | undefined)?.["id"])) {
+      if (all !== undefined) lines.push(all);
+      // How many of the change's tasks are here now: some may be back, or with a later change.
       const count = Number(removed["count"]);
       const why = typeof removed["reason"] === "string" ? ` · ${removed["reason"]}` : "";
-      // How many of the change's tasks are here now: some may be back, or with a later change.
-      const whose = removed["by"] === "user" ? "your change" : `${str(removed["by"])}'s change`;
+      const whose = changeBy(str(removed["by"]));
+      const at = typeof removed["at"] === "string" ? `, ${local(removed["at"])}` : "";
       lines.push(
-        `${String(count)} ${count === 1 ? "task" : "tasks"} here from ${whose}, ${str(removed["at"])}${why} · ${change}`,
+        `${String(count)} ${count === 1 ? "task" : "tasks"} here from ${whose}${at}${why}`,
       );
+      all =
+        count > 1 ? `  All ${String(count)}: ${CLI_NAME} restore --change ${change}` : undefined;
     }
     const under = row["under"];
     lines.push(
       `  ${str(row["ref"])}  ${str(row["title"])}${typeof under === "string" ? `  (${under})` : ""}`,
     );
-  }
+  });
+  if (all !== undefined) lines.push(all);
   if (routines.length > 0) lines.push("Routines:");
   for (const routine of routines) {
     const under = routine["under"];
@@ -355,6 +374,7 @@ function trashLines(result: Result, space: string): string[] {
       `  ${str(routine["ref"])}  ${str(routine["title"])} · ${str(routine["repeat"])}${typeof under === "string" ? `  (${under})` : ""}`,
     );
   }
+  lines.push(`Bring one back: ${CLI_NAME} restore <ref>`);
   const cursor = result["cursor"];
   if (typeof cursor === "string") lines.push(`More: ${CLI_NAME} trash --cursor ${cursor}`);
   return lines;
@@ -370,6 +390,33 @@ const SCRIPT_VERBS: Readonly<Record<string, string>> = {
   "task.move": "moved",
   "log.add": "logged on",
   "note.add": "added a note to",
+};
+
+/**
+ * What an undo did, by the kind of the change it took back, as the page's Undo names it: an undone
+ * check-off reopens its tasks. A change not named here is "your change".
+ */
+const UNDID: Readonly<Record<string, (tasks: string) => string>> = {
+  "task.complete": (tasks) => `Reopened ${tasks}`,
+  "task.archive": (tasks) => `Reopened ${tasks}`,
+  "task.wrap_up": (tasks) => `Reopened ${tasks}`,
+  "task.reopen": (tasks) => `Checked off ${tasks} again`,
+  "task.delete": (tasks) => `Brought ${tasks} back from the Trash`,
+  "task.restore": (tasks) => `Moved ${tasks} to the Trash again`,
+  "task.patch": (tasks) => `Undid your edit of ${tasks}`,
+  "task.move": (tasks) => `Moved ${tasks} back`,
+};
+
+/** What a redo did, by the kind of the change it made again. */
+const REDID: Readonly<Record<string, (tasks: string) => string>> = {
+  "task.complete": (tasks) => `Checked off ${tasks} again`,
+  "task.archive": (tasks) => `Dropped ${tasks} again`,
+  "task.wrap_up": (tasks) => `Checked off ${tasks} again`,
+  "task.reopen": (tasks) => `Reopened ${tasks}`,
+  "task.delete": (tasks) => `Moved ${tasks} to the Trash again`,
+  "task.restore": (tasks) => `Brought ${tasks} back from the Trash`,
+  "task.patch": (tasks) => `Redid your edit of ${tasks}`,
+  "task.move": (tasks) => `Moved ${tasks} again`,
 };
 
 /** What the command asked that a command it prints must ask again. */
@@ -439,7 +486,12 @@ export function render(entry: string, result: Result, space: string, asked: Aske
         );
         break;
       }
-      lines.push(`${redo ? "Redid" : "Undid"} your change${which} in ${space}${replay(result)}`);
+      const named = (redo ? REDID : UNDID)[str(result["change"])];
+      lines.push(
+        named === undefined || tasks.length === 0
+          ? `${redo ? "Redid" : "Undid"} your change${which} in ${space}${replay(result)}`
+          : `${named(`${tasks.join(", ")}${more}`)} in ${space}${replay(result)}`,
+      );
       // A newer change by a script of the same person, which no undo reaches.
       const scripted = result["script_change"] as Result | undefined;
       if (scripted !== undefined) {

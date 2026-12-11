@@ -20,7 +20,8 @@ import { defaultRefPrefix } from "@ttasks/storage";
 import type { ConnectionClass } from "../local/index.ts";
 import { defaultSpaceFolder, shownPath, type Layout } from "./paths.ts";
 import { spaceVerbs, type SpaceVerbsHost } from "./space-verbs.ts";
-import type { PageWay } from "./space-ways.ts";
+import type { SpaceReason } from "./log.ts";
+import { isReplacedFolder, wayOutOf, type PageWay } from "./space-ways.ts";
 import { standardSpace } from "./standard-space.ts";
 import type { OpsHost } from "../ops/index.ts";
 import type { DefaultSpace } from "./default-space.ts";
@@ -87,9 +88,22 @@ function described(
 }
 
 /**
- * A refusal as the page shows it: the folders it names under the person's home read with `~`, as
- * the page shows folders everywhere else.
+ * A folder whose space the service took on its list but could not serve, such as one whose
+ * database is damaged: the refusal says why and the way out, as the space menu says it.
  */
+function served(result: unknown): unknown {
+  const { space } = result as { space?: { id?: unknown; state?: unknown; reason?: unknown } };
+  if (typeof space?.id === "string") return result;
+  const reason = typeof space?.reason === "string" ? (space.reason as SpaceReason) : undefined;
+  throw new AppError({
+    code: "space_unavailable",
+    message:
+      wayOutOf(typeof space?.state === "string" ? space.state : "unavailable", reason, "page") ??
+      "The space could not be opened.",
+    data: { reason: reason ?? "not_served", retryable: false },
+  });
+}
+
 /** The page acted on a space as it showed it, and the space is not that any more. */
 const changed = (): AppError =>
   new AppError({
@@ -98,6 +112,10 @@ const changed = (): AppError =>
     data: { reason: "replaced", retryable: false },
   });
 
+/**
+ * A refusal as the page shows it: the folders it names under the person's home read with `~`, as
+ * the page shows folders everywhere else.
+ */
 function shownIn(error: unknown, home: string | undefined, platform: NodeJS.Platform): unknown {
   if (!(error instanceof AppError) || home === undefined || home === "") return error;
   const p = platform === "win32" ? win32 : posix;
@@ -282,7 +300,11 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
       const ids = new Set<string | undefined>(listed.flatMap((view) => [view.id, view.registered]));
       const found: { name: string; folder: string; shipped?: true }[] = [];
       for (const entry of entries.slice(0, FOUND_MAX)) {
-        if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
+        // The space as a restore in place found it is named in the restore's answer and the space
+        // list: offered here, it is a second space of the same name beside the person's own.
+        if (!entry.isDirectory() || entry.name.startsWith(".") || isReplacedFolder(entry.name)) {
+          continue;
+        }
         const folder = p.join(spaces, entry.name);
         if (here.has(keyOf(folder))) continue;
         const space = standardSpace(folder, entry.name);
@@ -346,7 +368,14 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
         throw invalid("backup", "Expected the backup the page showed");
       }
       const result = await run("space/restore", { backup, space: entryFolder(entry) }, cls);
-      return now(space, result);
+      // The folder that keeps the damaged space, as the person reads it.
+      const { replaced } = result as { replaced?: unknown };
+      return {
+        ...now(space, result),
+        ...(typeof replaced === "string"
+          ? { replaced: shownPath(platform, host.userHome, replaced) }
+          : {}),
+      };
     },
     close: async (params, cls) => {
       const space = spaceOf(params);
@@ -385,7 +414,7 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
       try {
         // Asked again, it is the one there: opened as it was left, or as it is when open.
         if (existsSync(path))
-          return described(await verb("space/open")({ path }, cls), host.copyOf);
+          return described(served(await verb("space/open")({ path }, cls)), host.copyOf);
         const made = described(
           await verb("space/create")({ name: TUTORIAL_SPACE, path }, cls),
           host.copyOf,
@@ -400,7 +429,7 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
       const path = folderOf(params, "folder");
       if (path === undefined) throw invalid("folder", "Expected a folder");
       try {
-        return described(await verb("space/open")({ path }, cls), host.copyOf);
+        return described(served(await verb("space/open")({ path }, cls)), host.copyOf);
       } catch (error) {
         throw shownIn(error, host.userHome, platform);
       }

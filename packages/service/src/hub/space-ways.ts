@@ -108,9 +108,9 @@ const WAYS: Partial<Record<SpaceReason, Way>> = {
   read_only_copy: {
     cause: "This is a restored copy, to look inside: nothing in it can be changed.",
     command:
-      `Close it when you are done (${CLI_NAME} space close <folder>), or make it the space from ` +
-      `now on: ${CLI_NAME} space claim <folder>. The folder the space was in before is then no ` +
-      "longer it.",
+      `To go back to your space, close the copy and open yours: ${CLI_NAME} space close <folder>, ` +
+      `then ${CLI_NAME} space open <your space's folder>. To work in the copy from now on, claim ` +
+      `it: ${CLI_NAME} space claim <folder>. The folder the space was in before is then no longer it.`,
   },
   other_copy_open: {
     cause:
@@ -119,6 +119,13 @@ const WAYS: Partial<Record<SpaceReason, Way>> = {
     command: `Close that one first (${CLI_NAME} space close <its folder>), then run: ${AGAIN}.`,
   },
 };
+
+/**
+ * Whether a folder is a space that a restore in place moved aside (storage names it
+ * `<folder>.replaced-<time>`): the space as it was before the restore.
+ */
+export const isReplacedFolder = (path: string): boolean =>
+  /\.replaced-\d{8}T\d{6}\.\d{3}Z$/u.test(path);
 
 /** A state a way out is said for: not open, and not on its way to open. */
 const notOpen = (state: string): boolean =>

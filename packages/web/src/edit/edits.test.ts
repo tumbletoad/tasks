@@ -1600,7 +1600,7 @@ describe("[A5.3.12.web.undo-steps] Undo for the steps worth it, and Redo beside 
     });
   });
 
-  test("a priority change after a check-off shows no toast, takes the check-off's Undo away, and Ctrl+Z then undoes nothing", async () => {
+  test("a priority change after a check-off shows no toast, takes the check-off's Undo away, and Ctrl+Z then undoes nothing and says where Undo stopped", async () => {
     const w = new World([task(1), task(2)]);
     await checkedOff(w, 1, 11);
     expect(w.lastToast()).toMatchObject({ text: { id: "toast.done" } });
@@ -1613,6 +1613,22 @@ describe("[A5.3.12.web.undo-steps] Undo for the steps worth it, and Redo beside 
     }));
     w.edits.edit(task(2), priorityChange(1));
     expect(w.lastToast()).toBeUndefined();
+    await flush();
+    await w.edits.undo();
+    expect(history(w)).toEqual([]);
+    expect(w.lastToast()?.text).toEqual({ id: "toast.undoStopped" });
+  });
+
+  test("a priority change in a tab that took no step leaves Ctrl+Z saying only that there is nothing to undo", async () => {
+    const w = new World([task(1)]);
+    w.answer("task.update", () => ({
+      result: "updated",
+      task: "M-1",
+      fields: ["priority"],
+      as_of: w.asOf(11),
+      warnings: [],
+    }));
+    w.edits.edit(task(1), priorityChange(1));
     await flush();
     await w.edits.undo();
     expect(history(w)).toEqual([]);

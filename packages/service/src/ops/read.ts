@@ -1474,6 +1474,28 @@ async function readCommitTasks(
   };
 }
 
+/** The kind of the first operation of commit `$commit` that changed a task. */
+const COMMIT_CHANGE: Statement = {
+  sql:
+    "SELECT json_extract(k.ops, '$[' || c.op || '].op') AS change " +
+    `FROM main.commits k JOIN ${TASK_CHANGES} c ON c.seq = k.seq WHERE k.id = $commit ` +
+    "ORDER BY c.n LIMIT 1",
+  mode: "get",
+};
+
+/**
+ * What kind of change commit `commit` was, such as task.complete, by the first operation that
+ * changed a task: a commit never changes, so an answer that names it is the same on a replay.
+ */
+export async function readCommitChange(
+  reader: WorkerConnection,
+  commit: string,
+): Promise<string | undefined> {
+  const [row] = await snapshot(reader, [COMMIT_CHANGE], { commit });
+  const change = (row as Row | null)?.["change"];
+  return typeof change === "string" ? change : undefined;
+}
+
 /**
  * The change an undo of `$principal` would take back (storage's UNDO_TARGET_SQL, which the writer
  * reads too), with the kind of the first operation that changed a task.

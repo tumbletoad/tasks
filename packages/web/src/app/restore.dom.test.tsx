@@ -47,7 +47,13 @@ beforeEach(() => {
           },
         });
       }
-      return reply(200, { result: { id: SPACE, state: "open" } });
+      return reply(200, {
+        result: {
+          id: SPACE,
+          state: "open",
+          replaced: "~/spaces/work.replaced-20261211T090000.000Z",
+        },
+      });
     }),
   );
   container = document.createElement("div");
@@ -136,7 +142,10 @@ describe("[A5.3.3.web.restore] Restore for a damaged space asks first", () => {
     await settle();
     expect(posted.at(-1)).toMatchObject({ action: "restore", body: { backup: OLDER.backup } });
     expect(asked()).toContain("Work is open again");
+    expect(asked()).toContain("kept in ~/spaces/work.replaced-20261211T090000.000Z");
     await press("Open Work");
-    expect(done).toEqual([{ id: SPACE, state: "open" }]);
+    expect(done).toEqual([
+      { id: SPACE, state: "open", replaced: "~/spaces/work.replaced-20261211T090000.000Z" },
+    ]);
   });
 });

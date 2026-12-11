@@ -40,7 +40,7 @@
 // folder serves a space at a time (spaces.ts): opening a copy while another is served is refused
 // with what is open and how to look at the copy instead, so an ID or a name always means the folder
 // that serves the space (ops/copies.ts).
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { CLI_NAME, PRODUCT_NAME, SHIPPED_FOLDERS } from "@ttasks/brand";
 import { AppError } from "@ttasks/contracts";
@@ -80,6 +80,7 @@ import {
 import { backupsFolderOf, readSpaceSettings, readyBackupsFolder } from "./space-settings.ts";
 import { OtherCopyOpen, restoredOf, type Restored } from "./restored.ts";
 import { claimable, DAMAGED_REFUSAL } from "./space-ways.ts";
+import { standardSpace } from "./standard-space.ts";
 import type { SpaceManager, SpaceView } from "./spaces.ts";
 import { newSpaceRefusal, type FolderCheck } from "./sync-folders.ts";
 
@@ -549,7 +550,15 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
   const describe = (view: SpaceView) => {
     const folder = manager.folderOf(view.entry);
     const leftovers = leftoversOf(folder);
-    return { ...view, folder, ...(leftovers.length === 0 ? {} : { leftovers }) };
+    // A space not served since the start has no name read yet: its space.json names it, as the
+    // page names it.
+    const name = view.name ?? standardSpace(folder, basename(folder))?.name;
+    return {
+      ...view,
+      ...(name === undefined ? {} : { name }),
+      folder,
+      ...(leftovers.length === 0 ? {} : { leftovers }),
+    };
   };
 
   /**
@@ -713,7 +722,7 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
     try {
       return await manager.restoreInPlace(view.entry, backup.file);
     } catch (error) {
-      if (backupFault(error, backup.file) !== "damaged") throw failure(error);
+      if (backupFault(error, backup.file) !== "damaged" || hasOwnWords(error)) throw failure(error);
       throw doesNotRestore(backup.name);
     }
   };
@@ -737,7 +746,12 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
     entry: number,
     backup: { name: string; createdAt: number },
     whole: boolean,
-    change: { epoch: number; incarnation: string; missing: readonly MissingFile[] },
+    change: {
+      epoch: number;
+      incarnation: string;
+      missing: readonly MissingFile[];
+      replaced: string;
+    },
   ) => {
     const restored = viewOf(entry);
     return {
@@ -747,6 +761,7 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
       whole,
       epoch: change.epoch,
       incarnation: change.incarnation,
+      replaced: change.replaced,
       ...missingNames(change.missing),
       ...remember(restored, true),
     };
@@ -899,6 +914,18 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
         throw new AppError({
           code: "not_found",
           message: `No folder is at ${manager.shown(folder)}.`,
+        });
+      }
+      // A backup or an export, carried from another computer or taken from the backups folder,
+      // is a file: it becomes a space by a restore into a new folder.
+      if (statSync(folder).isFile()) {
+        throw new AppError({
+          code: "invalid_input",
+          message: `${manager.shown(folder)} is a file. A space is a folder.`,
+          hint:
+            "If it is a backup or an export, restore it into a new folder and claim the copy " +
+            `to work in it: ${command(["space", "restore", folder], "space restore <file>")} ` +
+            `--to <new folder>, then ${CLI_NAME} space claim <new folder>.`,
         });
       }
       return oneAtATime(async () => {
@@ -1251,6 +1278,7 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
           space: describe(restored),
           epoch: change.epoch,
           incarnation: change.incarnation,
+          replaced: change.replaced,
           ...missingNames(change.missing),
           ...remember(restored, true),
         };

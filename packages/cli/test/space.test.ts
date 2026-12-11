@@ -164,6 +164,9 @@ describe("[A2.3.10.cli.space] ttasks space through the service", () => {
     const inPlace = await user(["space", "restore", name, "--in-place", "Mira", "--json"]);
     expect(inPlace.code, inPlace.stdout + inPlace.stderr).toBe(0);
     expect(parsed(inPlace.stdout)).toMatchObject({ epoch: 2, space: { state: "open" } });
+    // The answer names the folder that holds the space as it was, and it does.
+    const replaced = String(parsed(inPlace.stdout)["replaced"]);
+    expect(existsSync(join(replaced, "space.db"))).toBe(true);
     expect((await world.tasks(["show", "M-1", "--space", "Mira", "--json"])).code).toBe(0);
     // [A1.5.backup.histories] The restore in place started this copy's own history: its backups
     // are told apart from those of the copy it replaced, which came with the folder.
@@ -214,6 +217,9 @@ describe("[A2.3.10.cli.space] ttasks space through the service", () => {
     expect(opened.stdout).toMatch(/^Opened Mira .* read_only: read_only_copy /u);
     expect(opened.stdout).toContain(`A copy restored `);
     expect(opened.stdout).toContain(`from ${name}.db.gz`);
+    // One way back to the person's own space, and the claim offered once.
+    expect(opened.stdout).toContain(`${CLI_NAME} space open <your space's folder>`);
+    expect(opened.stdout.split(`${CLI_NAME} space claim`)).toHaveLength(2);
     // The read-only copy answers reads, receipt.get among them: its receipts came with it, and
     // its ID names it now that the original is closed.
     const receipt = await world.tasks(["receipt", addId, "--space", miraId, "--json"]);
@@ -396,6 +402,13 @@ describe("[A2.3.10.cli.space-export] ttasks space export writes a bundle that re
     expect(forked.stdout).toMatch(
       /^Exported to .+fork-[^ ]+\.zip \(seq \d+, \d+(\.\d)? [kM]B\)\nThe bundle is a plain, unencrypted copy of the space\./,
     );
+
+    // The bundle given where a space's folder goes: refused with the way it becomes one.
+    const asFolder = await user(["space", "open", bundle.file]);
+    expect(asFolder.code).toBe(2);
+    expect(asFolder.stderr).toContain(" is a file. A space is a folder.");
+    expect(asFolder.stderr).toContain(`${CLI_NAME} space restore `);
+    expect(asFolder.stderr).toContain(`${CLI_NAME} space claim <new folder>`);
 
     // The bundle holds the same space: restored while it is open, the copy is made, not opened.
     const copyFolder = join(world.root, "s", "exported-copy");
@@ -585,7 +598,7 @@ describe("[A1.5.sync.way-out] a space read-only for its synced or network folder
   });
 });
 
-describe("[A2.3.10.cli.space-needs-recovery] a space that needs recovery says what to run", () => {
+describe("[A2.3.10.cli.space-needs-recovery] a space that needs recovery says what to run, under its name", () => {
   test("space list and doctor name ttasks space recover, which then opens it", async () => {
     const folder = join(world.root, "s", "journal");
     const made = await user(["space", "create", "Journal", "--path", folder, "--json"]);
@@ -601,7 +614,8 @@ describe("[A2.3.10.cli.space-needs-recovery] a space that needs recovery says wh
 
     const way = `${CLI_NAME} space recover <folder>`;
     const listed = await user(["space", "list"]);
-    expect(listed.stdout).toContain("unavailable: needs_recovery");
+    // Not open, it is named as its space.json names it.
+    expect(listed.stdout).toMatch(/^Journal\s.*unavailable: needs_recovery/mu);
     expect(listed.stdout).toContain(way);
     const doctor = parsed((await world.tasks(["doctor", "--json"])).stdout) as {
       checks: { id: string; detail: string }[];
@@ -629,7 +643,11 @@ describe("[A2.3.10.cli.space-needs-recovery] a space that needs recovery says wh
     try {
       const opened = await user(["space", "open", folder, "--json"]);
       const space = parsed(opened.stdout)["space"] as Record<string, unknown>;
-      expect(space).toMatchObject({ state: "unavailable", reason: "linked_database" });
+      expect(space).toMatchObject({
+        name: "Linked",
+        state: "unavailable",
+        reason: "linked_database",
+      });
       expect(space).not.toHaveProperty("id");
       expect(String(space["message"])).toContain(`${CLI_NAME} space restore latest <folder>`);
 
