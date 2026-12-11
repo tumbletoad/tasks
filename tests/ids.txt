@@ -1101,6 +1101,7 @@ A7.site.demo
 A7.site.docs
 A7.site.host
 A7.site.install
+A7.site.licence
 A7.site.live
 A7.site.pages
 A7.site.pictures
