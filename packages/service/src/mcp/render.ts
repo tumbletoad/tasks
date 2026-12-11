@@ -93,7 +93,8 @@ function rowLine(row: RowLike): string {
   return join(
     row.ref,
     row.lifecycle !== "active" && row.lifecycle,
-    row.status,
+    // A finished task's status is the one it had: it waits for nothing now.
+    row.lifecycle === "active" && row.status,
     `P${String(row.priority)}`,
     row.effort,
     row.due !== undefined && `due ${dueText(row.due) ?? ""}`,

@@ -928,3 +928,17 @@ describe("[A3.answers.conflict-words] a conflict shows a task's state as a read 
     ]);
   });
 });
+
+describe("[A3.rows.finished] a finished task's row shows no status", () => {
+  test("a task finished while Open reads as completed, not as completed and open", () => {
+    const status = example("space.status", 0);
+    const finished = {
+      ...row(10, "Update the opening hours"),
+      lifecycle: "completed",
+      status: "open",
+    };
+    status["sections"] = [{ name: "unwrapped", total: 1, tasks: [finished] }];
+    const line = split(renderResult("space.status", status)).inside.find((l) => l.includes("M-10"));
+    expect(line).toMatch(/^ {2}M-10 · completed · P1 · /u);
+  });
+});
