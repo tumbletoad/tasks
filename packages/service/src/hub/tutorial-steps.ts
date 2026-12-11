@@ -75,6 +75,7 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
             "3. Type `My first note` in **Add a note or ask an agent** at the foot of the window and press Enter. Agents that work on a task read your notes.",
           ].join("\n"),
           `Notice your note under **Updates**, with who wrote it and when: what is said on a task stands there, yours and what agents log. ${docLink("Work on a task", "tasks", "what-a-task-holds")}`,
+          "When you check off this step, it asks about its open subtask: **This task and all its subtasks** finishes both.",
         ].join("\n\n"),
       },
       {
