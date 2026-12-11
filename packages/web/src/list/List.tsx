@@ -52,7 +52,7 @@ import {
 } from "../theme/motion.ts";
 import { InPanel } from "../panel/context.ts";
 import css from "./List.module.css";
-import { returnExpected } from "./reach.ts";
+import { paneOf, returnExpected } from "./reach.ts";
 import { scrollerOf, type Scroller } from "./scroller.ts";
 import {
   moveFrom,
@@ -415,25 +415,31 @@ export function List({
     shift(root.current, change.before, (key) => !change.was.index.has(key));
   }, [shown]);
 
-  // A row an undo or a redo brought back takes the focus, when the person is in this list, on the
-  // toast's Undo, or nowhere; focus elsewhere stays where it is.
+  // A row an undo or a redo brought back takes the focus, when the person is in this list or its
+  // pane, on the toast's Undo, or nowhere, and the row stands in view: focus elsewhere stays where
+  // it is, and the page does not scroll.
   useLayoutEffect(() => {
     const was = returned.current;
     returned.current = undefined;
     const list = root.current;
     if (was === undefined || list === null) return;
     const active = document.activeElement;
+    const pane = paneOf(list);
     const here =
       active === null ||
       active === document.body ||
       list.contains(active) ||
+      active === pane ||
+      (active.hasAttribute("data-panel-focus") && pane?.contains(active) === true) ||
       active.closest('[role="status"]') !== null;
     if (!here) return;
     const back = shown.items.find((item) => item.kind === "row" && !was.index.has(item.key));
-    if (back === undefined) return;
-    elementOf(list, back.key)
-      ?.querySelector<HTMLElement>('[data-part="title"]')
-      ?.focus({ preventScroll: true });
+    const row = back === undefined ? undefined : elementOf(list, back.key);
+    if (row === undefined) return;
+    const seen = scrollerOf(list, TOP).seen();
+    const { top, bottom } = row.getBoundingClientRect();
+    if (top < seen.top || bottom > seen.bottom) return;
+    row.querySelector<HTMLElement>('[data-part="title"]')?.focus({ preventScroll: true });
   }, [shown]);
 
   // Focus requested by a key: the row is mounted (it is current), focus it and bring it into view.

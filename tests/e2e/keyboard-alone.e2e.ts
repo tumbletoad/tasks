@@ -292,4 +292,59 @@ test.describe("[A7.keys.focus-follows.e2e] The focus goes where the change went"
     await page.keyboard.press("ControlOrMeta+z");
     await expect.poll(() => focusedTitle(page)).toBe(gone);
   });
+
+  test("Undo of a row out of sight leaves the focus where it is, and the view stays", async ({
+    page,
+    world,
+  }) => {
+    const tag = test.info().project.name;
+    // Ten at a time: an add takes no more.
+    for (const ten of [0, 10, 20, 30]) {
+      await world.op(world.mira.id, "task.add", {
+        tasks: Array.from({ length: 10 }, (_, i) => ({
+          title: `Rake leaf pile ${String(ten + i + 1)} (${tag})`,
+          inbox: true,
+        })),
+      });
+    }
+    await signIn(page, world, `/s/${world.mira.id}/inbox`);
+    await showsSpace(page, world.mira.name);
+    await expect(titles(page).nth(39)).toBeVisible({ timeout: SLOW_MS });
+    await page.keyboard.press("j");
+    const gone = await focusedTitle(page);
+    await page.keyboard.press("Delete");
+    await expect(titles(page).filter({ hasText: gone })).toHaveCount(0);
+    await page.keyboard.press("End");
+    const last = await focusedTitle(page);
+    await expect(page.locator(":focus")).toBeInViewport();
+    // The list keeps its reader's place: the focused row stands where it stood on the screen.
+    const y = () => page.evaluate(() => document.activeElement?.getBoundingClientRect().top);
+    const stood = await y();
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(titles(page).filter({ hasText: gone })).toHaveCount(1);
+    expect(await focusedTitle(page)).toBe(last);
+    expect(await y()).toBe(stood);
+  });
+
+  test("Undo of the only row in a view puts the focus on it", async ({ page, world }) => {
+    const tag = test.info().project.name;
+    const shed = `Shed ${tag}`;
+    await world.op(world.mira.id, "group.manage", { action: "create", path: shed });
+    await world.op(world.mira.id, "task.add", {
+      tasks: [{ title: `Sweep the shed (${tag})`, under: shed }],
+    });
+    const { projects } = (await world.op(world.mira.id, "group.manage", { action: "list" })) as {
+      projects: { id: string; path: string }[];
+    };
+    const project = projects.find((p) => p.path === shed)?.id ?? "";
+    await signIn(page, world, `/s/${world.mira.id}/project/${project}`);
+    await showsSpace(page, world.mira.name);
+    await expect(titles(page)).toHaveCount(1, { timeout: SLOW_MS });
+    await page.keyboard.press("j");
+    const gone = await focusedTitle(page);
+    await page.keyboard.press("Delete");
+    await expect(titles(page)).toHaveCount(0);
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(() => focusedTitle(page)).toBe(gone);
+  });
 });
