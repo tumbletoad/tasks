@@ -126,3 +126,17 @@ describe("[A3.task.changes] who made a task and changed it, for its thread", () 
     expect(await read(user, { task, sections: ["notes"] })).not.toHaveProperty("changes");
   });
 });
+
+describe("[A3.task.changes-made-with] a task's creation says whether it had a description", () => {
+  test("made with words, its creation says so; made without and written later, it does not", async () => {
+    const created = async (task: string) =>
+      (((await read(user, { task }))["changes"] ?? []) as Json[]).find(
+        (c) => c["what"] === "created",
+      );
+    const described = await create(user, { title: "Fixture with words", description: "Fixture" });
+    expect(await created(described)).toMatchObject({ with_description: true });
+    const bare = await create(user, { title: "Fixture without words" });
+    await update(agent, bare, { description: { mode: "replace", text: "Fixture later" } });
+    expect(await created(bare)).not.toHaveProperty("with_description");
+  });
+});

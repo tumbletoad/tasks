@@ -25,11 +25,6 @@ import { projectRoutines, routinePlace } from "./model.ts";
 import { promptField } from "../../test/prompt-field.ts";
 import { tabKept } from "../kept.ts";
 
-/** A description with no earlier version: its card offers no Versions. */
-const NO_VERSIONS = {
-  history: () => Promise.resolve({ view: "versions", as_of: "1.1.a", versions: [] }),
-};
-
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 /** Wednesday 9 December 2026, 10:00 in Amsterdam. */
@@ -270,7 +265,7 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
       return Promise.resolve();
     },
   };
-  const api = { client: { page: NO_VERSIONS }, unserved: new Unserved() } as unknown as Api;
+  const api = { client: {}, unserved: new Unserved() } as unknown as Api;
   const live = new Live({
     api,
     route: { space: "sp_0123456789abcdefghjkmnpqrs" },
@@ -617,7 +612,7 @@ describe("[A5.routines.web.card] an open routine's card whose read failed", () =
     const space = { id: "sp_0123456789abcdefghjkmnpqrs", name: "Mira", ref_prefix: "M" };
     let answer: () => Promise<unknown> = () => Promise.reject(new Error("offline"));
     const api = {
-      client: { task: { get: () => answer() }, page: NO_VERSIONS },
+      client: { task: { get: () => answer() } },
       unserved: new Unserved(),
     } as unknown as Api;
     const live = new Live({
@@ -681,7 +676,7 @@ function frame(
   instances: readonly Instance[] = [],
   key = "frame",
 ) {
-  const api = { client: { page: NO_VERSIONS }, unserved: new Unserved() } as unknown as Api;
+  const api = { client: {}, unserved: new Unserved() } as unknown as Api;
   const live = new Live({
     api,
     route: { space: SPACE },
@@ -946,7 +941,7 @@ describe("[A5.routines.web.choice] an agent's routine chooses its model and acce
 
   test("the window's chip names the routine's model; a pick is saved with its agent, and a model gone since is said under the chips", async () => {
     const changed: unknown[] = [];
-    const api = { client: { page: NO_VERSIONS }, unserved: new Unserved() } as unknown as Api;
+    const api = { client: {}, unserved: new Unserved() } as unknown as Api;
     const live = new Live({
       api,
       route: { space: "sp_0123456789abcdefghjkmnpqrs" },
