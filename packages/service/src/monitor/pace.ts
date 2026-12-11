@@ -13,7 +13,8 @@
 // that starts watching gets the newest picture, or why there is none, at once; the newest
 // snapshot is kept for 30 s after the last tab stopped watching, and an answer that comes later
 // is not kept at all. A monitor that is missing or does not fit is looked for again when an
-// Agents page opens or a tab showing one gets the focus back.
+// Agents page opens or a tab showing one gets the focus back; the tab is told why there was none
+// until the new answer says otherwise.
 //
 // Each answer is joined with the agent sessions TTasks holds, read after the answer came, so an
 // agent shows with the task TTasks started it for (links.ts). The tasks' T3 Code threads are read
@@ -137,14 +138,14 @@ export class MonitorPace {
         : (before?.lookedUntil ?? -Infinity);
     const entry: Watching = { facts, lookedUntil };
     this.#watching.set(watcher, entry);
-    if ((opened || focusBack) && verdict(this.#problem)) {
-      this.#problem = undefined;
-      this.#answeredAt = undefined;
-      this.#options.monitor.recheck();
-      // An answer on its way was the old verdict's: the monitor is looked for right after it.
-      if (this.#asking) this.#again = true;
-    }
+    const recheck = (opened || focusBack) && verdict(this.#problem);
+    if (recheck) this.#options.monitor.recheck();
     if (was === "none" && this.#attention(entry, now) !== "none") watcher.show(this.#view());
+    // An answer on its way was the old verdict's: the monitor is looked for right after it.
+    if (recheck && this.#level() !== "none") {
+      if (this.#asking) this.#again = true;
+      else this.#request();
+    }
     this.#plan();
   }
 
