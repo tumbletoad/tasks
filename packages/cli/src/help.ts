@@ -14,6 +14,7 @@ import { SKILLS_HELP } from "./skills.ts";
 import { SPACE_HELP } from "./space.ts";
 import { RUN_HELP } from "./runs.ts";
 import { VIEW_HELP } from "./view.ts";
+import { TEXT_WIDTH, wrapped } from "./output.ts";
 
 export interface LocalCommand {
   readonly name: string;
@@ -286,38 +287,11 @@ export function shortHelp(): string {
   return fitted(`${lines.join("\n")}\n`);
 }
 
-/** The width help is written for: a terminal's narrowest common width, and a file's. */
-const HELP_WIDTH = 80;
-
 /** The column a generated verb's descriptions start in, past the longest label that keeps it. */
 const LABEL_WIDTH = 26;
 
 /**
- * Splits text into words for wrapping. A bracketed group (`[--task <ref>]`, `<id or name>`) is one
- * word, so a usage line never breaks inside one.
- */
-const words = (text: string): string[] => text.match(/(?:\[[^\]\n]*\]|<[^>\n]*>|\S)+/gu) ?? [];
-
-/** `text` after `lead` on the first line and `hang` on the next, in lines of at most `width`. */
-function wrapped(lead: string, hang: string, text: string, width: number): string[] {
-  const lines: string[] = [];
-  let line = lead;
-  let empty = true;
-  for (const word of words(text)) {
-    if (!empty && line.length + 1 + word.length > width) {
-      lines.push(line);
-      line = hang + word;
-    } else {
-      line = empty ? line + word : `${line} ${word}`;
-    }
-    empty = false;
-  }
-  lines.push(line);
-  return lines;
-}
-
-/**
- * Generated help made to fit HELP_WIDTH. A paragraph whose lines all fit keeps its breaks. One
+ * Generated help made to fit TEXT_WIDTH. A paragraph whose lines all fit keeps its breaks. One
  * with a longer line is wrapped again: prose as a paragraph, a `label  text` row with its text in
  * the row's column, and each usage form on lines of its own. A line that ends a sentence ends its
  * line.
@@ -326,7 +300,7 @@ function fitted(text: string): string {
   const out: string[] = [];
   for (const block of text.split(/\n{2,}/u)) {
     const lines = block.split("\n");
-    if (lines.every((line) => line.length <= HELP_WIDTH)) {
+    if (lines.every((line) => line.length <= TEXT_WIDTH)) {
       out.push(block);
       continue;
     }
@@ -354,9 +328,7 @@ function fitted(text: string): string {
         items.push({ lead: indent, hang: indent, text: rest });
       }
     }
-    out.push(
-      items.flatMap((item) => wrapped(item.lead, item.hang, item.text, HELP_WIDTH)).join("\n"),
-    );
+    out.push(items.flatMap((item) => wrapped(item.lead, item.hang, item.text)).join("\n"));
   }
   return out.join("\n\n");
 }
@@ -469,7 +441,7 @@ export function verbHelp(verb: VerbSpec): string {
 
 /**
  * The help of one command (isCommand), or the list when the topic is none. A command's own help is
- * written to fit HELP_WIDTH; a generated verb's is made to fit.
+ * written to fit TEXT_WIDTH; a generated verb's is made to fit.
  */
 export function helpText(topic: string | undefined): string {
   if (topic === undefined) return shortHelp();

@@ -161,7 +161,7 @@ export async function httpCheck(
     status,
     detail:
       notes.length === 0
-        ? `Listening on 127.0.0.1:${String(port)}; Host and CSP self-test passed.`
+        ? `The page is at http://127.0.0.1:${String(port)}, and its safety self-test passed.`
         : notes.join(" "),
   };
 }

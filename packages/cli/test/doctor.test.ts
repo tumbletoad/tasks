@@ -72,6 +72,9 @@ describe("[A2.3.13.cli.doctor] ttasks doctor --self-test", () => {
       expect(text.stdout).toMatch(/^fail {2}paths:/m);
       // Where the spaces' backups go by default, outside the data folder.
       expect(text.stdout).toContain(join(temp.root, "h-backups"));
+      // Each line fits a terminal 80 columns wide; only a word longer than that stands alone.
+      const long = text.stdout.split("\n").filter((line) => line.length > 80);
+      expect(long.filter((line) => line.trimStart().includes(" "))).toEqual([]);
     } finally {
       temp.cleanup();
     }
@@ -165,7 +168,7 @@ describe("[A2.3.13.cli.doctor] ttasks doctor --self-test", () => {
     expect(status(report, "spaces")).toBe("ok");
     expect(report.checks.find((c) => c.id === "spaces")?.detail).toContain("Mira: open");
     expect(status(report, "requests")).toBe("ok");
-    expect(report.checks.find((c) => c.id === "requests")?.detail).toContain("for 1 space(s)");
+    expect(report.checks.find((c) => c.id === "requests")?.detail).toContain("your space answered");
     // A space the person closed is as they left it: listed, not warned about.
     const person = (argv: string[]) =>
       runMain(argv, { home: world.home, cwd: world.root, tty: true });
@@ -288,7 +291,7 @@ describe("[A2.3.13.cli.doctor] ttasks doctor --self-test", () => {
       open(2, "sp_b"),
     ]);
     expect(both.status).toBe("ok");
-    expect(both.detail).toContain("for 2 space(s)");
+    expect(both.detail).toContain("each of your 2 spaces answered");
     expect(asked).toEqual(["sp_a", "sp_b"]);
     expect((await requestCheck(session(broken), [open(2, "sp_b")])).status).toBe("fail");
     // No space served: op/call must still answer with the error body.

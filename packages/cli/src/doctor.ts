@@ -77,9 +77,9 @@ import {
 } from "./connect.ts";
 import { readAccounts, type AccountFacts } from "./accounts.ts";
 import { accountsCheck, httpCheck, type HttpStatusView } from "./doctor-http.ts";
-import { helperFolder, type Io } from "./io.ts";
+import { helperFolder, shownFolder, type Io } from "./io.ts";
 import { migratedLine, migratedSince, type Migrated } from "./migrations.ts";
-import { bodyOf, printUsage, RESTART_HINT } from "./output.ts";
+import { bodyOf, printUsage, RESTART_HINT, wrapped } from "./output.ts";
 import type { AgentsSetupOptions } from "./setup-agents.ts";
 import { asAppError } from "./verbs.ts";
 
@@ -194,12 +194,22 @@ export function configCheck(io: Pick<Io, "env" | "platform">): Check {
   return { id: "config", status: "ok", detail: "machine.toml is valid." };
 }
 
+/** How long the service has run, in the unit that fits it: 45 s, 12 min, 3 h, 2 days. */
+function uptime(ms: number): string {
+  const s = Math.round(ms / 1000);
+  if (s < 90) return `${String(s)} s`;
+  if (s < 90 * 60) return `${String(Math.round(s / 60))} min`;
+  if (s < 48 * 3600) return `${String(Math.round(s / 3600))} h`;
+  return `${String(Math.round(s / 86_400))} days`;
+}
+
 /** The checks that need no service. */
 function localChecks(io: Io, layout: Layout, now: number): Check[] {
   const checks: Check[] = [];
   const state = layout.state;
   // The data folder is hidden (`~/.ttasks`), so the row says where it is.
-  const where = `Data and configuration are in ${layout.data}. By default each space's backups are in a folder of its own in ${layout.backups}; ${CLI_NAME} space list shows each space's.`;
+  const shown = shownFolder(io);
+  const where = `Your data and settings are in ${shown(layout.data)}. By default each space's backups are in a folder of its own in ${shown(layout.backups)}; ${CLI_NAME} space list shows each space's.`;
   if (!existsSync(state)) {
     checks.push({
       id: "paths",
@@ -236,7 +246,7 @@ function localChecks(io: Io, layout: Layout, now: number): Check[] {
         ? {
             id: "paths",
             status: "ok",
-            detail: `${where} No other user can change the state folder.`,
+            detail: `${where} No other user can change ${PRODUCT_NAME}'s state, logs or crash files.`,
           }
         : {
             id: "paths",
@@ -430,7 +440,7 @@ export async function requestCheck(session: Session, spaces: Status["spaces"]): 
         (error: unknown) => bodyOf(asAppError(error)).code,
       );
       return code === "answered" || code === "space_unavailable" || code === "invalid_input"
-        ? { id: "requests", status: "ok", detail: "No space is served; op/call answered." }
+        ? { id: "requests", status: "ok", detail: "No space is open; the service answered." }
         : { id: "requests", status: "fail", detail: `op/call failed: ${code}.` };
     }
     // Copies of one space share its ID, which names the copy the service picks: each space
@@ -440,7 +450,7 @@ export async function requestCheck(session: Session, spaces: Status["spaces"]): 
     return {
       id: "requests",
       status: "ok",
-      detail: `Every verb has its operation; space.status answered for ${String(ids.length)} space(s).`,
+      detail: `The service knows every command, and ${ids.length === 1 ? "your space" : `each of your ${String(ids.length)} spaces`} answered.`,
     };
   } catch (error) {
     return {
@@ -539,9 +549,13 @@ async function serviceChecks(
     checks.push({
       id: "service",
       status: !speaks ? "fail" : sameBuild ? "ok" : "warn",
-      detail: `Running ${String(status.version)} (${String(status.build)}), up ${String(Math.round((status.uptime_ms ?? 0) / 1000))} s, protocol ${String(range?.min)}-${String(range?.max)}${sameBuild ? "." : `; this CLI is ${CLI_BUILD.version} (${CLI_BUILD.build}). ${RESTART_HINT}`}`,
+      detail: `Running ${String(status.version)} (${String(status.build)}), up ${uptime(status.uptime_ms ?? 0)}${speaks ? "" : `, protocol ${String(range?.min)}-${String(range?.max)}`}${sameBuild ? "." : `; this CLI is ${CLI_BUILD.version} (${CLI_BUILD.build}). ${RESTART_HINT}`}`,
     });
-    checks.push({ id: "endpoint", status: "ok", detail: "The handshake verified with ipc.key." });
+    checks.push({
+      id: "endpoint",
+      status: "ok",
+      detail: "The service answered and proved it is this install's own.",
+    });
     const spaces = status.spaces ?? [];
     // What this run of the service migrated: an update shows here until the next restart.
     checks.push(spacesCheck(spaces, Date.now() - (status.uptime_ms ?? 0)));
@@ -795,7 +809,7 @@ export async function candidateRows(
       {
         id: "candidate",
         status: "skip",
-        detail: `${CLI_NAME} doctor --self-test runs the candidate checks.`,
+        detail: `${CLI_NAME} doctor --self-test also tries this version in a temporary space, as an install and an update do.`,
       },
     ];
   }
@@ -910,8 +924,14 @@ export async function doctor(
   if (globals.json) {
     io.stdout(`${JSON.stringify({ ok: !failed, checks })}\n`);
   } else {
-    for (const check of checks)
-      io.stdout(`${check.status.padEnd(4)}  ${check.id}: ${check.detail}\n`);
+    for (const check of checks) {
+      const lines = wrapped(
+        `${check.status.padEnd(4)}  ${check.id}: `,
+        " ".repeat(6),
+        check.detail,
+      );
+      io.stdout(`${lines.join("\n")}\n`);
+    }
   }
   return failed ? 1 : 0;
 }

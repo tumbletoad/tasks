@@ -156,7 +156,7 @@ function envCheck(env: Env): Check {
     : {
         id: "claude.env",
         status: "ok",
-        detail: "Claude Code's environment passes the bridge what it needs.",
+        detail: "Claude Code lets an agent that Open starts know its task.",
       };
 }
 

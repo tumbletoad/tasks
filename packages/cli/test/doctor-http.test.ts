@@ -103,7 +103,7 @@ describe("[A2.3.13.cli.doctor-http] doctor's accounts and HTTP rows", () => {
       expect(row(report, "http")).toEqual({
         id: "http",
         status: "ok",
-        detail: `Listening on 127.0.0.1:${String(w.port())}; Host and CSP self-test passed.`,
+        detail: `The page is at http://127.0.0.1:${String(w.port())}, and its safety self-test passed.`,
       });
       expect(row(report, "accounts")?.status).toBe("ok");
       expect(report.ok).toBe(true);
