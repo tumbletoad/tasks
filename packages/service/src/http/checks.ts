@@ -77,8 +77,9 @@ const SPACE_ACTIONS: readonly string[] = [
 ];
 /**
  * This machine: the preferences the page sets, Open's terminal, the agent apps, the folder
- * chooser (the folders in a folder, a new folder, a project's folders), the paired phones, and
- * the update from inside the app (its status, Check again, the switch, Update).
+ * chooser (the folders in a folder, a new folder, a project's folders), the paired phones, the
+ * update from inside the app (its status, Check again, the switch, Update), and the backups
+ * (where they go, each folder's backups, a change, a delete, a folder in the file manager).
  */
 export const MACHINE_PREFIX = "/api/v1/machine/";
 const MACHINE_ACTIONS: readonly string[] = [
@@ -98,6 +99,11 @@ const MACHINE_ACTIONS: readonly string[] = [
   "updates_check",
   "updates_switch",
   "update",
+  "backups",
+  "backups_read",
+  "backups_folder",
+  "backups_delete",
+  "backups_show",
 ];
 /** The page's files: an upload of a file's bytes, and the bytes of a file attached (files.ts). */
 export const FILES_PREFIX = "/api/v1/files/";

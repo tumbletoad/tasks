@@ -11,6 +11,12 @@
 import { httpHeader } from "@ttasks/brand";
 import { createClient, type Client } from "@ttasks/contracts/generated/client.ts";
 import type { AboutBuild, AboutView } from "@ttasks/contracts/about";
+import type {
+  BackupsChanged,
+  BackupsDeleted,
+  BackupsRead,
+  BackupsView,
+} from "@ttasks/contracts/backups";
 import type { LastUsed, RunOptions, RunPermission } from "@ttasks/contracts/runs";
 import { TOKEN_SHAPE } from "./stored.ts";
 
@@ -783,6 +789,40 @@ export class Api {
     input: Record<string, unknown> = {},
   ): Promise<unknown> {
     return this.#result(`/api/v1/machine/${action}`, input);
+  }
+
+  /** Settings > Backups: where backups go, from the settings alone. */
+  async backups(): Promise<BackupsView> {
+    return this.#result("/api/v1/machine/backups", {});
+  }
+
+  /** One backups folder's backups, by the key the view names it by. */
+  async backupsRead(key: string): Promise<BackupsRead> {
+    return this.#result("/api/v1/machine/backups_read", { key });
+  }
+
+  /** The default backups folder (no `space`) or a space's, or back to the default with null. */
+  async backupsFolder(folder: string | null, space?: string): Promise<BackupsChanged> {
+    return this.#result("/api/v1/machine/backups_folder", {
+      folder,
+      ...(space === undefined ? {} : { space }),
+    });
+  }
+
+  /**
+   * Deletes backups by the IDs the list gave; with `files` (`<folder key>/<space ID>`), all of a
+   * space's in a folder it left, and their attached files.
+   */
+  async backupsDelete(backups: readonly string[], files?: string): Promise<BackupsDeleted> {
+    return this.#result("/api/v1/machine/backups_delete", {
+      backups,
+      ...(files === undefined ? {} : { files }),
+    });
+  }
+
+  /** Shows a backups folder in this computer's file manager. */
+  async backupsShow(key: string): Promise<void> {
+    await this.#result("/api/v1/machine/backups_show", { key });
   }
 
   /**

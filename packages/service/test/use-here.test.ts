@@ -128,7 +128,7 @@ describe("[A2.3.1.hub.use-here] a space another computer used last is made this 
 
       // Its backups folder is set to one that is not there: nothing is claimed.
       const away = join(w.root, "away");
-      writeSettings(w.home, studio.space.spaceId, { format: 1, backup: { dir: away } });
+      writeSettings(w.home, studio.space.spaceId, { format: 1, backups: { folder: away } });
       const refused = await user.call("space/claim", { space: studio.folder }, CALL).then(
         () => undefined,
         (error: unknown) => errorOf(error),

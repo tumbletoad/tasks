@@ -4,7 +4,8 @@
 // window, where No folder clears a folder of its own; a right click offers Copy path, Open folder and
 // No folder, each where it applies. A task's pill shows where the task opens here (its own folder or
 // its project's, or the work folder), and after an Open refused on the folder, words after the pill
-// are the ways on. A project's pill is folder/ProjectFolder.tsx's, from FolderPill.
+// are the ways on. A project's pill is folder/ProjectFolder.tsx's, and Settings > Backups has its
+// own, from FolderPill.
 import { useState, type ReactNode } from "react";
 import { Button } from "react-aria-components";
 import type { MenuEntry } from "../app/ContextMenu.tsx";
@@ -56,22 +57,24 @@ function FolderPath({ path, muted }: { readonly path: string; readonly muted: bo
 
 /**
  * The right click's entries for a folder: Copy path where there is one, Open folder where it is on
- * this machine, and No folder where an own folder can be cleared.
+ * this machine, and the way back (No folder) where a folder of its own can be cleared.
  */
 export function useFolderMenu({
   path,
-  owner,
+  onShow,
   onClear,
+  clearText,
 }: {
   readonly path: string | undefined;
-  /** The task or project whose folder the file manager shows: none where it is not here. */
-  readonly owner: string | undefined;
+  /** Shows the folder in the file manager: none where it is not here. */
+  readonly onShow: (() => void) | undefined;
   readonly onClear: (() => void) | undefined;
+  /** The way back's words, where it is not "No folder". */
+  readonly clearText?: string;
 }): readonly MenuEntry[] {
   const t = useT();
   const say = useToast();
   const { home } = useMachine();
-  const show = useShowFolder();
   return [
     ...(path === undefined
       ? []
@@ -93,7 +96,7 @@ export function useFolderMenu({
             },
           } as const,
         ]),
-    ...(owner === undefined
+    ...(onShow === undefined
       ? []
       : [
           {
@@ -101,9 +104,7 @@ export function useFolderMenu({
             id: "open",
             text: t("folder.open"),
             part: "show-folder",
-            run: () => {
-              show(owner);
-            },
+            run: onShow,
           } as const,
         ]),
     ...(onClear === undefined
@@ -112,7 +113,7 @@ export function useFolderMenu({
           {
             kind: "action",
             id: "none",
-            text: t("folder.noFolder"),
+            text: clearText ?? t("folder.noFolder"),
             part: "clear-folder",
             run: onClear,
           } as const,
@@ -125,6 +126,7 @@ export function useFolderMenu({
  * window, where the folder changes here; elsewhere the pill only reads.
  */
 export function FolderPill({
+  label,
   state,
   icon,
   path,
@@ -135,6 +137,8 @@ export function FolderPill({
   onChoose,
   menu,
 }: {
+  /** What the pill is, where it is not a task's or a project's folder. */
+  readonly label?: string | undefined;
   /** Here, missing, elsewhere, none, the work folder, or still being read. */
   readonly state: string;
   readonly icon: ReactNode;
@@ -151,12 +155,12 @@ export function FolderPill({
   readonly menu: readonly MenuEntry[];
 }) {
   const t = useT();
-  const label = t("folder.label");
+  const named = label ?? t("folder.label");
   const value = path ?? words ?? "";
-  const hover = value === "" ? undefined : (tip ?? chipTip(t, label, value, false, detail));
+  const hover = value === "" ? undefined : (tip ?? chipTip(t, named, value, false, detail));
   const description = detail ?? tip;
   const describe = description === undefined ? {} : { "aria-description": description };
-  const context = useChipMenu(label, menu);
+  const context = useChipMenu(named, menu);
   const shows = (
     <>
       {icon}
@@ -182,7 +186,7 @@ export function FolderPill({
           tabIndex={hover === undefined ? undefined : 0}
           {...context.props}
         >
-          <span className="visually-hidden">{t("fact.named", { label })}</span>
+          <span className="visually-hidden">{t("fact.named", { label: named })}</span>
           {shows}
         </span>
       ) : (
@@ -191,7 +195,7 @@ export function FolderPill({
           className={`${chipClass.value} ${chip.folder}`}
           data-part="place"
           data-state={state}
-          aria-label={t("fact.control", { label, value })}
+          aria-label={t("fact.control", { label: named, value })}
           data-tip={hover}
           {...describe}
           onPress={onChoose}
@@ -226,6 +230,7 @@ export function FolderChip({
 }) {
   const t = useT();
   const say = useToast();
+  const show = useShowFolder();
   const [choosing, setChoosing] = useState(false);
   // The toast's "Choose another folder" opens the chooser, once for each time it is asked.
   const [asked, setAsked] = useState<FolderRefusal>();
@@ -268,7 +273,12 @@ export function FolderChip({
   const missing = shown?.words !== undefined;
   const menu = useFolderMenu({
     path: shown?.path,
-    owner: folderHere(task, detail, launches) && !missing ? task.id : undefined,
+    onShow:
+      folderHere(task, detail, launches) && !missing
+        ? () => {
+            show(task.id);
+          }
+        : undefined,
     onClear: clear,
   });
   // No folder for this task here: Open and Run use the space's work folder, on a space that has them.

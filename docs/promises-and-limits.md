@@ -130,20 +130,27 @@ lists only what is built; each section ends with its limits.
 - While a space is open for changes it is backed up once a day, consistently while people and agents
   work. Seven daily and four weekly backups are kept; those you make, and the one before an upgrade,
   stay until you remove them.
-- Backups sit beside the TTasks home, not in it, so removing the home leaves them.
+- Backups sit beside the TTasks home or in a backups folder you choose, never in the home, so
+  removing the home leaves them. A new backups folder is used only after a backup into it passed
+  its trial restore; a refused change says what it left there.
 - A backup called verified has passed a trial restore, as has every backup made with
   `ttasks space backup`. When the daily backup fails or the newest does not restore, `ttasks doctor`
   and the space switcher say so until one succeeds.
 - Clean-up never removes the newest backup, nor the newest one that restores, and one copy's backups
-  never decide which of another copy's are kept.
+  never decide which of another copy's are kept: when two computers back up the same space into one
+  folder, it keeps the seven daily and four weekly backups of each computer's copy. It runs in
+  whichever folder a space's backups go to: a program that copies that folder elsewhere copies its
+  removals too.
 - A backups folder that is not there, such as one on a drive that is not connected, is said as
-  missing: nothing goes elsewhere, nothing is cleaned up, and an upgrade waits for it.
+  missing: nothing goes elsewhere, nothing is cleaned up, and an upgrade waits for it. TTasks never
+  makes a backups folder you chose, only a space's folder in it.
 - Making a backup or an export never overwrites an existing file.
 - A restore checks the backup first and never leaves a space half restored. Restoring over a space
   keeps what was there before, and takes only a backup of that space.
-- When the backups folder holds none of this copy's, `ttasks space restore latest` takes another
-  copy's newest and says which, so name a backup to choose it yourself. When the disk is full or
-  fails, it says so and restores no older one in its place.
+- `ttasks space restore latest` looks in TTasks's own backups folder, the one you chose and the
+  space's own, and names the folder it restored from and any it could not look in. When they hold
+  none of this copy's, it takes another copy's newest and says which, so name a backup to choose it
+  yourself. When the disk is full or fails, it says so and restores no older one in its place.
 - `ttasks space rescue` writes every readable row saved before it began, also while the space is in
   use, and copies each readable attached file beside them.
 - A restored copy cannot be edited until you make it the current copy, and says which backup it came
@@ -163,15 +170,25 @@ lists only what is built; each section ends with its limits.
 - An export that holds text shaped like a secret, such as an access token, is still written, and
   says what kind and where without printing it.
 - Apart from the clean-up of scheduled backups, TTasks never deletes your data or a backup as a side
-  effect of something else.
+  effect of something else. A backup you delete in Settings > Backups goes only while it is the one
+  the page listed, and the answer says what went, what stayed and the room it freed.
 
 **Limits**
 
-- Backups and exports are not encrypted, and sit on the same disk as the TTasks home: a lost disk
-  loses them with the space.
-- A space's backups share one copy of each attached file in their folder. Clean-up never removes
-  one, so the folder keeps every file the space ever held, and a single backup file is no copy of
-  the files without its folder.
+- Backups and exports are not encrypted. Unless you choose a backups folder on another drive,
+  backups sit on the same disk as the TTasks home: a lost disk loses them with the space.
+- A space's backups share one copy of each attached file in their folder. Neither clean-up nor
+  deleting a backup removes one, so the folder keeps every file the space held while backing up
+  there. Settings > Backups deletes them, with the space's backups there, only in a folder the
+  space no longer uses. A single backup file is no copy of the files without its folder.
+- Changing a backups folder moves no backups. Once no space uses the earlier folder, Settings >
+  Backups and `restore latest` no longer look in it.
+- A backups folder written into `machine.toml` by hand is compared as written: a link to another
+  backups folder is listed as a folder of its own.
+- A backup named to `ttasks space restore` that stands in two backups folders is taken from the
+  first of them that holds it.
+- A drive mounted on a folder that stays when the drive is gone looks connected, and backups go to
+  that folder on this disk: choose a folder on the drive, not the folder it is mounted on.
 - A space that waits for its upgrade cannot be read, backed up or exported until the upgrade runs.
   Its existing backups still list and restore.
 
@@ -563,7 +580,8 @@ lists only what is built; each section ends with its limits.
   stay. On Windows it ends only TTasks's own programs, once your work is saved. On macOS it removes
   the app in `~/Applications` only while it is exactly the one the install put there, and from
   `~/.zprofile` only the line with TTasks's mark, also when you put it back yourself.
-- `--delete-data` deletes your spaces and their backups. `--delete-settings` deletes TTasks's
+- `--delete-data` deletes your spaces and their backups beside the home; backups in a folder you
+  chose stay and are named. `--delete-settings` deletes TTasks's
   settings and what it knows of this computer, and keeps your spaces, backups, skills and this
   computer's identity. Each names what goes and asks first, defaulting to no, and deletes nothing
   while the service runs. Neither touches a space outside TTasks's `spaces` folder or what a link

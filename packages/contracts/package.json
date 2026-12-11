@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./about": "./src/about.ts",
+    "./backups": "./src/backups.ts",
     "./limits": "./src/limits.ts",
     "./file-references": "./src/file-references.ts",
     "./preferences": "./src/preferences.ts",

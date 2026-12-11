@@ -122,7 +122,7 @@ test.describe("[A7.3.12.settings.e2e.about] Settings > About names what runs her
             );
             await expect(fact(page, "TTAM Core")).not.toBeEmpty();
             await expect(fact(page, "System")).not.toBeEmpty();
-            for (const place of ["Program", "Data", "Backups"]) {
+            for (const place of ["Program", "Data"]) {
               await expect(fact(page, place)).not.toBeEmpty();
             }
             await expect(

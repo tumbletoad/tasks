@@ -1,6 +1,6 @@
 // Settings > About's answer (contracts/about.ts): the build this service runs, the Agent Monitor's,
-// the platform, where the program, the data and the backups are, with the home folder as `~`, and
-// the links to the licence and the website.
+// the platform, where the program and the data are, with the home folder as `~`, and the links to
+// the licence and the website.
 import { posix, win32 } from "node:path";
 import { RELEASE_REPOSITORY, WEBSITE } from "@ttasks/brand";
 import type { AboutView } from "@ttasks/contracts/about";
@@ -48,7 +48,6 @@ export function aboutView(facts: AboutFacts, monitor: AboutView["monitor"]): Abo
     places: {
       program: here(facts.places.program),
       data: here(facts.places.data),
-      backups: here(facts.places.backups),
     },
     links: LINKS,
   };

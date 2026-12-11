@@ -3,7 +3,7 @@
 //
 // - restoreLatest: `ttasks space restore latest --to <folder>` restores the newest complete backup
 //   of the space that restores into a new folder, as a read-only copy. The candidates are one
-//   history's (backup/list.ts backupHistories), restored directly, newest first by the work they
+//   history's (backup/list.ts historiesAcross), restored directly, newest first by the work they
 //   hold, never by the clock alone: a restore checks its backup in full and runs its first write
 //   (restore.ts), so a newer one that does not restore, or that went away before the restore held
 //   its files (retention, the person), is skipped and kept, never removed, and nothing is unpacked
@@ -65,7 +65,7 @@ import { checkSpacePath } from "../space-path.ts";
 import type { CheckedDriver } from "../startup-check.ts";
 import { SCHEMA_STEPS } from "../../migrations/index.ts";
 import { makeDurableFolder } from "../backup/backup.ts";
-import { backupHistories, listBackups, type BackupHistory } from "../backup/list.ts";
+import { historiesAcross, listBackups, type BackupHistory } from "../backup/list.ts";
 import { BUNDLE_POLICY, checkFreeSpace, existingFolder, freeBytes } from "../backup/policy.ts";
 import { utcStamp } from "../backup/sidecar.ts";
 import { productTables, type ProductTable } from "../backup/snapshot.ts";
@@ -84,6 +84,8 @@ export interface LatestRestored {
   restored: RestoredSpace;
   /** The backup's name. */
   backup: string;
+  /** The folder it is in. */
+  folder: string;
   /** The history it is of: the served copy's own, or else the one written to last. */
   history: BackupHistory;
   /** Whether that history is the served copy's (`incarnation`). */
@@ -93,12 +95,14 @@ export interface LatestRestored {
 }
 
 /**
- * Restores the newest complete backup of `spaceId` in `backupDir` that restores into the new folder
- * `target` (see the header), and names it. Its candidates are one history's (list.ts
- * backupHistories): that of the copy this machine serves (`incarnation`), whenever the folder
- * holds a backup of it, whole or not, never another's in its place; else, a choice the result
- * names along with the histories it passed over, the one written to last, then the next. Only a damaged candidate
- * (fault.ts) moves on to the next older one. Any other failure stops the restore with its own
+ * Restores the newest complete backup of `spaceId` in the folders `backupDirs` that restores into
+ * the new folder `target` (see the header), and names it and its folder. A copy's history can stand
+ * in several folders, when its backups folder changed: its backups are taken together, newest
+ * first. Its candidates are one history's (list.ts historiesAcross): that of the copy this machine
+ * serves (`incarnation`), whenever a folder holds a backup of it, whole or not, never another's in
+ * its place; else, a choice the result names along with the histories it passed over, the one
+ * written to last, then the next. Only a damaged candidate (fault.ts) moves on to the next older
+ * one. Any other failure stops the restore with its own
  * code, and nothing older is tried: the candidate may be whole, and an older one would bring back
  * older work as if it were the newest (BUNDLE_LIMIT_EXCEEDED for the free space or a size limit,
  * DURABILITY_FAILED for a failing disk, STORAGE_SQL for SQLite out of memory). BACKUP_INVALID when
@@ -106,7 +110,7 @@ export interface LatestRestored {
  */
 export async function restoreLatest(
   checked: CheckedDriver,
-  backupDir: string,
+  backupDirs: readonly string[],
   spaceId: Id<"sp">,
   target: string,
   options: RestoreOptions & { incarnation?: Id<"ai"> } = {},
@@ -123,7 +127,10 @@ export async function restoreLatest(
     throw new StorageError("SPACE_EXISTS", "A space folder is already there");
   }
   const { incarnation, ...restoreOptions } = options;
-  const all = backupHistories(listBackups(backupDir, seams.policy), spaceId);
+  const all = historiesAcross(
+    backupDirs.map((dir) => listBackups(dir, seams.policy)),
+    spaceId,
+  );
   const histories = all.filter((h) => h.backups.some((b) => b.state === "ok"));
   // Found before the incomplete ones are left out: a served copy whose backups are all cut short
   // has none that restores, which is not the same as having none.
@@ -159,6 +166,7 @@ export async function restoreLatest(
       return {
         restored,
         backup: backup.name,
+        folder: dirname(backup.file),
         history,
         own: history === own,
         others: histories.filter((h) => h !== history),

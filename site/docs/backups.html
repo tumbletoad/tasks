@@ -53,11 +53,23 @@
 <h1 id="backups-and-restore">Backups and restore</h1>
 <p>TTasks backs up each space that is open for changes once a day, by itself. This page is for the
 day you want a backup of your own, or want to go back.</p>
-<p>Backups and restores run from a terminal, in your own session: an agent cannot run them.</p>
+<p>You make and restore backups in a terminal, and choose where they go and delete them in
+<strong>Settings &gt; Backups</strong>, in your own session: an agent can do none of these.</p>
 <h2 id="where-backups-are">Where backups are</h2>
 <p>Backups go to <code>~/.ttasks-backups</code>, beside TTasks&#39;s own folder, in a folder for each space.
 <code><span>ttasks</span> <span>doctor</span></code> says when the last backup failed.</p>
-<p><code><span>ttasks</span> <span>space</span> <span>backups</span></code> lists a space&#39;s backups in their folder, newest first: when each was made,
+<p>To keep them on another drive, press the backups folder in <strong>Settings &gt; Backups</strong> and choose
+another, or press a space&#39;s folder there to give it a folder of its own. TTasks makes a backup into
+the new folder first, to check that it works. Backups already made stay where they are: the page
+says whether it still lists them. A right click on a folder copies its path, opens it, or goes
+back.</p>
+<p><strong>Settings &gt; Backups</strong> lists every backup TTasks finds, by space, in its own folder, the one you
+chose and each space&#39;s own, also those of a space you removed. &quot;Checked by a restore&quot; marks the
+newest backup whose trial restore passed; &quot;Incomplete&quot; one whose files are not whole. Tick backups
+to delete them. The files attached to notes stay in the folder, unless you delete all the backups
+of a removed space, or of a space whose backups now go elsewhere, with the bin at the end of the
+folder&#39;s path.</p>
+<p><code><span>ttasks</span> <span>space</span> <span>backups</span></code> lists a space&#39;s backups in each folder, newest first: when each was made,
 its kind, the size of its file, its state and its name. <code><span>ttasks</span> <span>space</span> <span>backups</span> <span>--all</span></code> lists every
 space&#39;s, also those of a space you removed, under its name or, once TTasks no longer knows the
 name, its ID.</p>
@@ -78,8 +90,9 @@ ttasks space claim ~/.ttasks/spaces/&lt;name&gt;
 <h2 id="look-inside-an-older-backup">Look inside an older backup</h2>
 <pre><code class="language-sh">ttasks space restore latest --to restored-space
 </code></pre>
-<p>This restores the newest backup that restores well into a new folder, <code>restored-space</code> in the
-folder you are in, as a read-only copy; your space is not touched. Give a backup&#39;s name from
+<p>This restores the newest backup that restores well, from any of the space&#39;s backups folders, into
+a new folder, <code>restored-space</code> in the folder you are in, as a read-only copy; your space is not
+touched. Give a backup&#39;s name from
 <code><span>ttasks</span> <span>space</span> <span>backups</span></code> instead of <code>latest</code> to choose an older one.</p>
 <p>Only one copy of a space is open at a time, so the copy stays closed while your space is open.
 To look inside it, run the two commands the restore prints: the first closes your space, the

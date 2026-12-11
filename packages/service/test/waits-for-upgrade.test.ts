@@ -4,7 +4,7 @@
 // The space is a real file of format 1.2 (`fixtures/older-waiting`, see blocked-since.test.ts).
 // Services run in this process on temporary homes; fixture data only.
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { StorageWorker } from "@ttasks/storage";
 import { afterEach, describe, expect, test } from "vitest";
 import { SPACES_FOLDER } from "../src/hub/space-settings.ts";
@@ -70,7 +70,7 @@ describe("[A2.3.1.hub.waits-for-upgrade] a space whose upgrade waits is not open
       mkdirSync(join(stateOf(w.home), SPACES_FOLDER), { recursive: true, mode: 0o700 });
       writeFileSync(
         join(stateOf(w.home), SPACES_FOLDER, `${id}.json`),
-        JSON.stringify({ format: 1, backup: { dir: join(drive, "backups") } }),
+        JSON.stringify({ format: 1, backups: { folder: drive } }),
         { mode: 0o600 },
       );
 
@@ -98,7 +98,7 @@ describe("[A2.3.1.hub.waits-for-upgrade] a space whose upgrade waits is not open
       expect(row?.message).toMatch(
         /^This space waits for its upgrade, which makes a backup first, and its backups folder \((~|\/|[A-Z]:\\).+\) is missing\. Reconnect the drive it is on\.$/u,
       );
-      expect(row?.message).toContain(`${join("drive", "backups")}) is missing`);
+      expect(row?.message).toContain(`${sep}drive) is missing`);
 
       // A person's call and an agent's get one refusal with the words, never a query error.
       const search = (s: typeof user) =>
@@ -127,7 +127,7 @@ describe("[A2.3.1.hub.waits-for-upgrade] a space whose upgrade waits is not open
       await user.call("space/open", { path: folder }, CALL);
 
       // The drive is back: Try the upgrade again opens it, upgraded, with its tasks.
-      mkdirSync(join(drive, "backups"), { recursive: true });
+      mkdirSync(drive);
       const upgraded = await page("again", { space: id, folder: row?.folder, action: "upgrade" });
       expect(upgraded.error).toBeUndefined();
       expect(upgraded.result).toMatchObject({ id, state: "open" });
