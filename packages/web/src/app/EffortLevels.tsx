@@ -64,6 +64,7 @@ const styles = classes(css, [
   "head",
   "input",
   "item",
+  "label",
   "lead",
   "level",
   "levels",
@@ -441,6 +442,9 @@ function LevelRow(props: RowProps) {
   return (
     <li className={styles.level} data-level={key}>
       <div className={`${styles.cell} ${styles.name}`}>
+        <span className={styles.label} aria-hidden="true">
+          {t("levels.name")}
+        </span>
         <Cell
           part="level-name"
           label={t("levels.nameOf", { n })}
@@ -473,6 +477,9 @@ function LevelRow(props: RowProps) {
         />
       </div>
       <div className={`${styles.cell} ${styles.time}`}>
+        <span className={styles.label} aria-hidden="true">
+          {t("levels.time")}
+        </span>
         <Cell
           part="level-amount"
           label={t("levels.amountOf", { n })}
@@ -514,6 +521,9 @@ function LevelRow(props: RowProps) {
         </Select>
       </div>
       <div className={`${styles.cell} ${styles.about}`}>
+        <span className={styles.label} aria-hidden="true">
+          {t("levels.about")}
+        </span>
         <Cell
           part="level-about"
           label={t("levels.aboutOf", { n })}

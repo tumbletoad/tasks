@@ -27,10 +27,16 @@
   column-gap: 10px;
 }
 
-.head {
+.head,
+.label {
   color: var(--k-muted);
   font-size: 0.75rem;
   line-height: 1rem;
+}
+
+/* A field's name above it, where the head is not shown. */
+.label {
+  display: none;
 }
 
 .list {
@@ -273,6 +279,27 @@
 @container (max-width: 600px) {
   .head {
     display: none;
+  }
+
+  .label {
+    display: block;
+  }
+
+  .time .label {
+    grid-column: 1 / -1;
+  }
+
+  .time .unit {
+    grid-row: 2;
+  }
+
+  /* Each level a block of named fields, its More beside the fields, under their names. */
+  .list {
+    gap: 16px;
+  }
+
+  .actions {
+    margin-block-start: calc(1rem + 2px);
   }
 
   .level {
