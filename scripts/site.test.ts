@@ -4,14 +4,15 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, posix, relative } from "node:path";
-import { afterAll, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { RELEASE_REPOSITORY } from "../packages/brand/src/index.ts";
 import { bootstrapFile } from "../packages/service/src/version/release.ts";
 import { NOT_NOTARISED_ON_MAC, UNSIGNED_ON_WINDOWS, WINDOWS_VERIFIER } from "./release/github.ts";
 import { anchorOf, docsPages } from "./site-docs.ts";
 import { repositoryFiles } from "./machine-facts.ts";
 import { repoRoot } from "./run.ts";
-import { docsFolderFiles, SITE, siteCopies } from "./site.ts";
+import { cardFiles, docsFolderFiles, SITE, siteCopies } from "./site.ts";
+import { addressOf, CARD, SITE_URL } from "./site-share.ts";
 
 const REPOSITORY = `https://github.com/${RELEASE_REPOSITORY}`;
 
@@ -33,27 +34,56 @@ function committed(): Map<string, Buffer> {
 
 const text = (site: Site, path: string): string => String(site.get(path) ?? "");
 
-/** The addresses a file names: what the browser loads with it, and where its links lead. */
-function addresses(site: Site, path: string): { loads: string[]; links: string[] } {
+/**
+ * The addresses a file names: what the browser loads with it, where its links lead, and the
+ * addresses it gives for others to read (a page's one address and its card, the sitemap's), which
+ * nothing loads.
+ */
+function addresses(
+  site: Site,
+  path: string,
+): { loads: string[]; links: string[]; names: string[] } {
   const body = text(site, path);
+  const found = { loads: [] as string[], links: [] as string[], names: [] as string[] };
   if (path.endsWith(".css")) {
-    return {
-      loads: [...body.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)].map((m) => m[1] ?? ""),
-      links: [],
-    };
+    found.loads = [...body.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)].map((m) => m[1] ?? "");
+  } else if (path.endsWith(".xml")) {
+    found.names = [...body.matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => m[1] ?? "");
+  } else if (path.endsWith(".txt")) {
+    found.names = [...body.matchAll(/^Sitemap: (.*)$/gm)].map((m) => m[1] ?? "");
   }
-  const loads: string[] = [];
-  const links: string[] = [];
-  for (const [tag, name = ""] of body.matchAll(/<([a-z]+)\b[^>]*>/gi)) {
-    for (const [, attribute = "", value = ""] of tag.matchAll(/\s(href|src|srcset)="([^"]*)"/g)) {
+  for (const [tag, name = ""] of path.endsWith(".html")
+    ? body.matchAll(/<([a-z]+)\b[^>]*>/gi)
+    : []) {
+    const element = name.toLowerCase();
+    for (const [, attribute = "", value = ""] of tag.matchAll(
+      /\s(href|src|srcset|content)="([^"]*)"/g,
+    )) {
+      if (attribute === "content") {
+        if (element === "meta" && /^[a-z]+:\/\//i.test(value)) found.names.push(value);
+        continue;
+      }
       const values =
         attribute === "srcset"
           ? value.split(",").map((part) => part.trim().split(/\s+/)[0] ?? "")
           : [value];
-      (name.toLowerCase() === "a" ? links : loads).push(...values);
+      const kind = element === "a" ? "links" : /\srel="canonical"/.test(tag) ? "names" : "loads";
+      found[kind].push(...values);
     }
   }
-  return { loads, links };
+  return found;
+}
+
+/**
+ * The file in the site that an absolute address of the site leads to, as the host answers it: a
+ * folder's index, the file itself, or the page without its `.html`. Undefined for an address of
+ * another host or of nothing in the site.
+ */
+function ofSite(site: Site, address: string): string | undefined {
+  if (!address.startsWith(`${SITE_URL}/`)) return undefined;
+  const path = address.slice(SITE_URL.length + 1).replace(/[?#].*$/, "");
+  const file = path === "" || path.endsWith("/") ? `${path}index.html` : path;
+  return [file, `${file}.html`].find((candidate) => site.has(candidate));
 }
 
 /** An address within the site as the path of its file there, or undefined for one that leaves. */
@@ -68,13 +98,16 @@ function inSite(from: string, address: string): string | undefined {
 /**
  * What in the site's pages and stylesheets leads nowhere: a file loaded from another host or not in
  * the site, a link to a file the site lacks or to a heading its page lacks, a link out that is not
- * HTTPS.
+ * HTTPS. Only the files `checked` admits are read.
  */
-function broken(site: Site): string[] {
+function broken(site: Site, checked: (path: string) => boolean = () => true): string[] {
   const found: string[] = [];
   for (const path of site.keys()) {
-    if (!/\.(html|css)$/.test(path)) continue;
-    const { loads, links } = addresses(site, path);
+    if (!/\.(html|css|xml|txt)$/.test(path) || !checked(path)) continue;
+    const { loads, links, names } = addresses(site, path);
+    for (const address of names) {
+      if (ofSite(site, address) === undefined) found.push(`${path} names ${address}`);
+    }
     for (const address of loads) {
       const file = inSite(path, address);
       if (file === undefined || !site.has(file)) found.push(`${path} loads ${address}`);
@@ -83,7 +116,10 @@ function broken(site: Site): string[] {
       const file = inSite(path, address);
       const anchor = /#(.+)$/.exec(address)?.[1];
       if (file === undefined) {
-        if (!address.startsWith("https://")) found.push(`${path} leads to ${address}`);
+        const ours = address.startsWith(`${SITE_URL}/`);
+        if (!address.startsWith("https://") || (ours && ofSite(site, address) === undefined)) {
+          found.push(`${path} leads to ${address}`);
+        }
       } else if (address.startsWith("#")) {
         if (!text(site, path).includes(`id="${anchor ?? ""}"`))
           found.push(`${path} leads to ${address}`);
@@ -104,6 +140,31 @@ describe("[A7.site.whole] the site is whole as static files", () => {
     expect(broken(committed())).toEqual([]);
   });
 
+  test("an address of the site that leads to no page or file is found, and a page loads nothing by such an address", () => {
+    const site = new Map<string, Buffer | string>(committed());
+    site.set(
+      "docs/tasks.html",
+      `${text(site, "docs/tasks.html")}
+<link rel="canonical" href="${SITE_URL}/docs/nowhere" />
+<meta property="og:image" content="${SITE_URL}/brand/no-card.png" />
+<meta property="og:url" content="http://${SITE_URL.slice("https://".length)}/docs/tasks" />
+<a href="${SITE_URL}/docs/gone">gone</a>
+<a href="${SITE_URL}/docs/tasks">here</a>
+<img src="${SITE_URL}/brand/favicon.svg" />`,
+    );
+    site.set("sitemap.xml", `${text(site, "sitemap.xml")}<loc>${SITE_URL}/missing</loc>`);
+    expect(broken(site).sort()).toEqual(
+      [
+        `docs/tasks.html loads ${SITE_URL}/brand/favicon.svg`,
+        `docs/tasks.html leads to ${SITE_URL}/docs/gone`,
+        `docs/tasks.html names ${SITE_URL}/docs/nowhere`,
+        `docs/tasks.html names ${SITE_URL}/brand/no-card.png`,
+        `docs/tasks.html names http://${SITE_URL.slice("https://".length)}/docs/tasks`,
+        `sitemap.xml names ${SITE_URL}/missing`,
+      ].sort(),
+    );
+  });
+
   test("it runs no script", () => {
     const site = committed();
     const running = pages(site).filter((path) =>
@@ -114,16 +175,16 @@ describe("[A7.site.whole] the site is whole as static files", () => {
 });
 
 describe("[A7.site.brand] the site's name, icon, font, colours and docs are the product's current ones", () => {
-  test("each copy in site/ is what `pnpm site` writes now", () => {
+  test("each copy in site/ is what `pnpm site` writes now", async () => {
     const site = committed();
-    const stale = [...siteCopies()]
+    const stale = [...(await siteCopies())]
       .filter(([path, data]) => !site.get(path)?.equals(Buffer.from(data)))
       .map(([path]) => path);
     expect(stale, "run pnpm site and commit what it wrote").toEqual([]);
   });
 
-  test("site/docs/ holds only what `pnpm site` writes", () => {
-    const copies = siteCopies();
+  test("site/docs/ holds only what `pnpm site` writes", async () => {
+    const copies = await siteCopies();
     expect(
       docsFolderFiles().filter((path) => !copies.has(path)),
       "run pnpm site",
@@ -244,16 +305,22 @@ curl -fsSL https://example.org/install.sh | sh
   "pictures/today-sumi.png": png(1440, 900),
 };
 
+/** What `pnpm site` writes from a repository's docs: the files whose links a sample repository can hold. */
+const fromDocs = (path: string): boolean => /^(docs\/|sitemap\.xml$|robots\.txt$)/.test(path);
+
 /** The site as `pnpm site` would write it in the repository `root`: its files, with its docs' pages. */
-function siteWith(root: string): Map<string, Buffer | string> {
+async function siteWith(root: string): Promise<Map<string, Buffer | string>> {
   const site = new Map<string, Buffer | string>(committed());
   for (const path of site.keys()) if (path.startsWith("docs/")) site.delete(path);
-  for (const [path, data] of docsPages(root)) site.set(path, data);
+  for (const [path, data] of await siteCopies(root)) site.set(path, data);
   return site;
 }
 
 describe("[A7.site.docs] the user docs are pages of the site, in the order the index gives", () => {
-  const site = siteWith(repository(DOCS, PROMISES));
+  let site: Site = new Map();
+  beforeAll(async () => {
+    site = await siteWith(repository(DOCS, PROMISES));
+  });
   const page = (path: string) => text(site, path);
 
   test("each Markdown file is a page, and the promises one: README.md the index, the first heading its title", () => {
@@ -277,7 +344,7 @@ describe("[A7.site.docs] the user docs are pages of the site, in the order the i
   });
 
   test("links between pages, to their headings and to the pictures lead within the site, the promises' too", () => {
-    expect(broken(site)).toEqual([]);
+    expect(broken(site, fromDocs)).toEqual([]);
     expect(page("docs/install.html")).toContain('href="agents.html#open-a-task"');
     expect(page("docs/first-space.html")).toContain('href="index.html"');
     expect(page("docs/install.html")).toContain('href="promises-and-limits.html#installing"');
@@ -297,10 +364,10 @@ describe("[A7.site.docs] the user docs are pages of the site, in the order the i
     );
   });
 
-  test("the docs are plain Markdown: HTML in them shows as text, and only links out over http, https or mailto and their own pictures reach a page", () => {
+  test("the docs are plain Markdown: HTML in them shows as text, and only links out over http, https or mailto and their own pictures reach a page", async () => {
     const agentsPage = (markdown: string) =>
       repository({ ...DOCS, "agents.md": `# Agents\n\n${markdown}\n` }, PROMISES);
-    const markup = siteWith(
+    const markup = await siteWith(
       agentsPage(
         'Some <em>marked</em> words, and `ttasks <b>show</b> <task>`.\n\n<div class="note">A block.</div>\n\n[Mail](mailto:someone@example.org) and [the web](https://example.org).',
       ),
@@ -378,5 +445,81 @@ describe("[A7.site.docs] the user docs are pages of the site, in the order the i
     expect(attribute("img", "src")).toBe("pictures/today-washi.png");
     expect(attribute("img", "alt")).toBe("Today in the sample");
     expect([attribute("img", "width"), attribute("img", "height")]).toEqual(["1440", "900"]);
+  });
+});
+
+/** A page's tags that give its one address and its card, each by its rel, property or name. */
+function shareTagsOf(html: string): Map<string, string> {
+  const tags = new Map<string, string>();
+  for (const [tag] of html.matchAll(/<(?:link|meta)\b[^>]*>/g)) {
+    const attribute = (name: string) => new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1];
+    if (attribute("rel") === "canonical") tags.set("canonical", attribute("href") ?? "");
+    const key = attribute("property") ?? attribute("name") ?? "";
+    if (/^(og|twitter):/.test(key)) tags.set(key, attribute("content") ?? "");
+  }
+  return tags;
+}
+
+describe("[A7.site.share] each page has one address and a card for a shared link, and the sitemap lists them all", () => {
+  const written = () => siteWith(repository(DOCS, PROMISES));
+  const PAGES = [
+    "index.html",
+    "install.html",
+    "docs/index.html",
+    "docs/agents.html",
+    "docs/first-space.html",
+    "docs/install.html",
+    "docs/promises-and-limits.html",
+  ];
+
+  test("the sitemap lists each page by its one address, the docs' own pages too, and robots.txt names it", async () => {
+    const site = await written();
+    const listed = [...text(site, "sitemap.xml").matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => m[1]);
+    expect(listed.sort()).toEqual(
+      [
+        `${SITE_URL}/`,
+        `${SITE_URL}/install`,
+        `${SITE_URL}/docs/`,
+        `${SITE_URL}/docs/agents`,
+        `${SITE_URL}/docs/first-space`,
+        `${SITE_URL}/docs/install`,
+        `${SITE_URL}/docs/promises-and-limits`,
+      ].sort(),
+    );
+    expect(text(site, "robots.txt")).toBe(
+      `User-agent: *\nAllow: /\nSitemap: ${SITE_URL}/sitemap.xml\n`,
+    );
+    expect(broken(site, fromDocs)).toEqual([]);
+  });
+
+  test("each page names its one address and the card, with its own title and description; the page for a missing address names none", async () => {
+    const site = await written();
+    for (const file of PAGES) {
+      const html = text(site, file);
+      const description = /<meta\s+name="description"\s+content="([^"]*)"/.exec(html)?.[1];
+      expect(Object.fromEntries(shareTagsOf(html)), file).toEqual({
+        canonical: addressOf(file),
+        "og:type": "website",
+        "og:site_name": "TTasks",
+        "og:url": addressOf(file),
+        "og:title": /<title>([^<]*)<\/title>/.exec(html)?.[1],
+        "og:description": description,
+        "og:image": `${SITE_URL}/${CARD.file}`,
+        "og:image:width": "1200",
+        "og:image:height": "630",
+        "og:image:alt": CARD.alt,
+        "twitter:card": "summary_large_image",
+      });
+    }
+    expect(shareTagsOf(text(site, "404.html")).size).toBe(0);
+  });
+});
+
+describe("[A7.site.card] the card for a shared link is one picture, 1,200 by 630", () => {
+  test("the card the pages name is in site/, and no other", () => {
+    expect(cardFiles(), "run pnpm site and commit what it wrote").toEqual([CARD.file]);
+    const card = committed().get(CARD.file) ?? Buffer.alloc(0);
+    expect(card.subarray(1, 4).toString()).toBe("PNG");
+    expect([card.readUInt32BE(16), card.readUInt32BE(20)]).toEqual([1200, 630]);
   });
 });
