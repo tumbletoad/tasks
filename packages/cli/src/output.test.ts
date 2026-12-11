@@ -16,6 +16,7 @@ import {
 } from "@ttasks/contracts";
 import { RpcError, LocalError } from "@ttasks/bridge/protocol";
 import { SLOTS, main, type Io } from "./main.ts";
+import { local } from "./migrations.ts";
 import { bodyOf, exitCodeOf, printError, render } from "./output.ts";
 import { asAppError, printsServiceText } from "./verbs.ts";
 
@@ -161,7 +162,31 @@ describe("[A2.3.10.cli.exit-codes] exit codes and output", () => {
       removed: { id: "op_1", at: "2026-12-05T10:00:00.000Z", by: "user", count: 1 },
     };
     expect(render("task.trash", { rows: [], routines: [routine] }, "Mira")).toBe(
-      "Routines:\n  M-21  Water the plants · Every Saturday  (Home)\n",
+      "Routines:\n  M-21  Water the plants · Every Saturday  (Home)\n" +
+        "Bring one back: ttasks restore <ref>\n",
+    );
+  });
+
+  test("the Trash says when each change was made in local time, and the command that brings back all of a change", () => {
+    const at = "2026-12-05T10:00:00.000Z";
+    const two = { id: "op_2", at, by: "user", count: 2 };
+    const one = { id: "op_3", at, by: "claude", count: 1 };
+    const rows = [
+      { ref: "M-12", title: "Pay the rent", removed: two },
+      { ref: "M-13", title: "Book the dentist", under: "Home", removed: two },
+      { ref: "M-14", title: "Old draft", removed: one },
+    ];
+    expect(render("task.trash", { rows, routines: [] }, "Mira")).toBe(
+      [
+        `2 tasks here from your change, ${local(at)}`,
+        "  M-12  Pay the rent",
+        "  M-13  Book the dentist  (Home)",
+        "  All 2: ttasks restore --change op_2",
+        `1 task here from claude's change, ${local(at)}`,
+        "  M-14  Old draft",
+        "Bring one back: ttasks restore <ref>",
+        "",
+      ].join("\n"),
     );
   });
 

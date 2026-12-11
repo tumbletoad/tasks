@@ -20,6 +20,7 @@ import {
 } from "@ttasks/contracts";
 import { newerText, type NewerWorkEntry } from "@ttasks/contracts/newer-work";
 import type { Io } from "./io.ts";
+import { local } from "./migrations.ts";
 
 /** A scalar as text; anything else as nothing. */
 export const str = (value: unknown): string =>
@@ -321,33 +322,38 @@ function deleteLines(result: Result, space: string, restore: boolean): string[] 
 }
 
 /**
- * A page of the Trash: one heading per change, who made it and when, with how many of its tasks
- * are there and its ID for `ttasks restore --change`, then each task and where it was. The routines
- * in the Trash follow, each with its schedule and where it was.
+ * A page of the Trash: one heading per change, who made it and when, then each of its tasks there
+ * and where it was, and for a change with more than one, the command that brings them all back.
+ * The routines in the Trash follow, each with its schedule and where it was.
  */
 function trashLines(result: Result, space: string): string[] {
   const rows = (result["rows"] as Result[] | undefined) ?? [];
   const routines = (result["routines"] as Result[] | undefined) ?? [];
   if (rows.length === 0 && routines.length === 0) return [`Nothing in the Trash in ${space}`];
   const lines: string[] = [];
-  let change: string | undefined;
-  for (const row of rows) {
+  let all: string | undefined;
+  rows.forEach((row, i) => {
     const removed = (row["removed"] ?? {}) as Result;
-    if (removed["id"] !== change) {
-      change = str(removed["id"]);
+    const change = str(removed["id"]);
+    if (i === 0 || change !== str((rows[i - 1]?.["removed"] as Result | undefined)?.["id"])) {
+      if (all !== undefined) lines.push(all);
+      // How many of the change's tasks are here now: some may be back, or with a later change.
       const count = Number(removed["count"]);
       const why = typeof removed["reason"] === "string" ? ` · ${removed["reason"]}` : "";
-      // How many of the change's tasks are here now: some may be back, or with a later change.
       const whose = removed["by"] === "user" ? "your change" : `${str(removed["by"])}'s change`;
+      const at = typeof removed["at"] === "string" ? `, ${local(removed["at"])}` : "";
       lines.push(
-        `${String(count)} ${count === 1 ? "task" : "tasks"} here from ${whose}, ${str(removed["at"])}${why} · ${change}`,
+        `${String(count)} ${count === 1 ? "task" : "tasks"} here from ${whose}${at}${why}`,
       );
+      all =
+        count > 1 ? `  All ${String(count)}: ${CLI_NAME} restore --change ${change}` : undefined;
     }
     const under = row["under"];
     lines.push(
       `  ${str(row["ref"])}  ${str(row["title"])}${typeof under === "string" ? `  (${under})` : ""}`,
     );
-  }
+  });
+  if (all !== undefined) lines.push(all);
   if (routines.length > 0) lines.push("Routines:");
   for (const routine of routines) {
     const under = routine["under"];
@@ -355,6 +361,7 @@ function trashLines(result: Result, space: string): string[] {
       `  ${str(routine["ref"])}  ${str(routine["title"])} · ${str(routine["repeat"])}${typeof under === "string" ? `  (${under})` : ""}`,
     );
   }
+  lines.push(`Bring one back: ${CLI_NAME} restore <ref>`);
   const cursor = result["cursor"];
   if (typeof cursor === "string") lines.push(`More: ${CLI_NAME} trash --cursor ${cursor}`);
   return lines;
