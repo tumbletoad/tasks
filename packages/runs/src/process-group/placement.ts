@@ -50,7 +50,7 @@ export function placement(selfCgroup: string, uid: number): Placement {
 export function unavailableMessage(reason: UnavailableReason, detail?: string): string {
   switch (reason) {
     case "unsupported_platform":
-      return "Background runs are not available on this operating system yet.";
+      return "Background runs are not available on this operating system yet: open the task in an agent app instead.";
     case "no_systemd":
       return "Background runs need systemd, which is not running here (WSL without systemd, or a container).";
     case "no_cgroup_v2":

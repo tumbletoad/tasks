@@ -380,9 +380,9 @@ function spacesText(spaces: readonly { readonly state: string }[]): string {
 function runsText(runs: Extract<ServiceAnswer, { answers: true }>["runs"]): string | undefined {
   if (runs === null) return undefined;
   if (runs.available === null) return "not checked yet";
-  return runs.available
-    ? "each in a process group"
-    : `without a process group, so Stop ends what ${PRODUCT_NAME} can find. ${runs.message}`;
+  if (runs.available) return "each in a process group";
+  if (runs.reason === "unsupported_platform") return runs.message;
+  return `without a process group, so Stop ends what ${PRODUCT_NAME} can find. ${runs.message}`;
 }
 
 /**

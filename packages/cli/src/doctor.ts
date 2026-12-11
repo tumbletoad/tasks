@@ -595,9 +595,12 @@ function runsCheck(runs: Status["runs"]): Check {
   if (runs.available) {
     return { id: "runs", status: "ok", detail: "Background runs each get a process group here." };
   }
+  if (runs.reason === "unsupported_platform") {
+    return { id: "runs", status: "skip", detail: runs.message ?? "" };
+  }
   return {
     id: "runs",
-    status: runs.reason === "unsupported_platform" ? "skip" : "warn",
+    status: "warn",
     detail:
       `Background runs get no process group here, so Stop ends what ${PRODUCT_NAME} can find of a run. ${runs.message ?? ""}`.trimEnd(),
   };
