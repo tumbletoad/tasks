@@ -7,6 +7,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { TUTORIAL_SPACE, WEBSITE } from "@ttasks/brand";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { KEYMAP, type Binding } from "../../web/src/keys/keymap.ts";
 import {
   TUTORIAL_CHAPTERS,
   TUTORIAL_LAST,
@@ -137,6 +138,21 @@ describe("[S7.tutorial.links] Every link of the tutorial reaches a page of the d
       const html = readFileSync(new URL(`${page ?? ""}.html`, docs), "utf8");
       if (at !== undefined) expect(html, `${page ?? ""}#${at}`).toContain(`id="${at}"`);
     }
+  });
+});
+
+describe("[S7.tutorial.keys] Every key a step tells the person to press is a key of the page", () => {
+  test("each single character a step puts in code is a key in the page's keymap", () => {
+    const pressed = new Set(
+      KEYMAP.flatMap((action) =>
+        action.keys.flatMap((binding: Binding) => [binding.key, ...(binding.after ?? [])]),
+      ),
+    );
+    const named = [...TUTORIAL_CHAPTERS.flatMap((chapter) => chapter.steps), TUTORIAL_LAST]
+      .flatMap((step) => [...step.description.matchAll(/`(.)`/gu)])
+      .map(([, key]) => key ?? "");
+    expect(named.length).toBeGreaterThan(5);
+    for (const key of named) expect(pressed, key).toContain(key);
   });
 });
 
