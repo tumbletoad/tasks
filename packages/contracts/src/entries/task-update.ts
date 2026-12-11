@@ -46,11 +46,11 @@ export const TaskUpdateInput = z.strictObject({
       title: TitleInput.describe("Title: read skill writing-tasks first").optional(),
       brief: BriefInput.describe("One line: what the task is now").optional(),
       status: safeLine(40)
-        .describe("open, review, blocked or backlog; without inbox it ends New")
+        .describe("open, review, blocked or backlog; it ends New unless inbox is true")
         .optional(),
       inbox: z
         .boolean()
-        .describe('New, for the user to sort; left where it is; under "space" ends it')
+        .describe("New: in the Inbox for the user to sort, wherever the task sits")
         .optional(),
       priority: Priority.describe("1 highest, 4 none").optional(),
       effort: safeLine(EFFORT_KEY_MAX)
@@ -61,7 +61,7 @@ export const TaskUpdateInput = z.strictObject({
         .describe("Who or what blocks it; give status blocked with it")
         .optional(),
       under: UnderInput.describe(
-        'Move: project path or ID, "space", or a task to be a subtask of (alone)',
+        'Move: a project\'s path or ID; alone: "space", or a task to be a subtask of',
       ).optional(),
       folder: FolderInput.describe('"cwd", an absolute folder or one under ~').optional(),
       focus: z
