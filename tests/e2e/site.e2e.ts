@@ -129,15 +129,15 @@ test("[A7.site.pages] on a phone the start page shows the app as a phone shows i
   }
 });
 
-test("[A7.site.pages] the footer's two links stay together on one line", async ({ page }) => {
+test("[A7.site.pages] the footer's links stay together on one line", async ({ page }) => {
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     for (const path of PAGES) {
       await page.goto(`${origin}${path}`);
-      const [licence, source] = await page.locator("footer a").all();
-      expect((await licence?.boundingBox())?.y, `${path} at ${String(width)} px`).toBe(
-        (await source?.boundingBox())?.y,
-      );
+      const links = await page.locator("footer a").all();
+      const tops = await Promise.all(links.map(async (link) => (await link.boundingBox())?.y));
+      expect(tops, `${path} at ${String(width)} px`).toEqual(tops.map(() => tops[0]));
+      expect(tops).toHaveLength(3);
     }
   }
 });

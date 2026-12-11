@@ -1076,11 +1076,13 @@ A7.keys.views.e2e
 A7.keys.waiting
 A7.keys.window-chain.web
 A7.site.brand
+A7.site.card
 A7.site.demo
 A7.site.docs
 A7.site.install
 A7.site.pages
 A7.site.pictures
+A7.site.share
 A7.site.whole
 A7.testkit.clean-env
 A7.testkit.scratch-home
