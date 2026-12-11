@@ -555,13 +555,13 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
       });
       // Without a base the shell is refused in the tools' words, and told the read that gives one.
       const plain = await shell(["set", ref, "brief=Fixture try the dry rack."]);
-      expect(plain.code, plain.stdout).toBe(4);
+      expect(plain.code, plain.stdout).toBe(2);
       const toolText = await tool("update_task", {
         task: "M-1",
         set: { brief: "Fixture try the dry rack." },
         request_id: id(),
       });
-      const said = (text: string) => /^error conflict: [^.]*\./u.exec(text)?.[0];
+      const said = (text: string) => /^error invalid_input: [^.]*\./u.exec(text)?.[0];
       expect(said(plain.stderr)).toBe(said(toolText));
       expect(plain.stderr).toContain(`Read it: ttasks show ${ref} --space ${shellWorld.space}.`);
       // With the base of the earlier read: refused, the person's words shown.

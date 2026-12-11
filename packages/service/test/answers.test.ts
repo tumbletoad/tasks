@@ -1475,7 +1475,7 @@ describe("[A3.answers.delete-base] delete_tasks says when it takes a base, and w
     const ref = (added["tasks"] as { ref: string }[])[0]?.ref ?? "";
     const text = await tool("delete_tasks", { tasks: [ref], request_id: rid() });
     expect(text).toMatch(
-      /^error conflict: .*Send base: the as_of of the get_task or list_tree that showed the tasks\.$/mu,
+      /^error invalid_input: .*Send base: the as_of of the get_task or list_tree that showed the tasks\.$/mu,
     );
     expect(text).toContain("- base: ");
   });

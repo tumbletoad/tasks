@@ -42,7 +42,7 @@ export const ERROR_CODES = {
   conflict: {
     class: "conflict",
     http: 409,
-    when: "No base, one older than a touched field, or a state that refuses the change",
+    when: "A base older than a touched field, or a state that refuses the change",
   },
   wrong_tool: { class: "usage", http: 400, when: "Completing or reopening with the wrong tool" },
   forbidden: { class: "forbidden", http: 403, when: "User-only, grant or limit rule" },

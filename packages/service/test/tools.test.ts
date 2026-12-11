@@ -884,7 +884,7 @@ describe("[A3.3.4.tools.five] update_task, add_entry and complete_task", () => {
     await setFolder();
     expect(
       await refusal("task.update", { task: ref, clear: ["folder"], request_id: rid() }),
-    ).toMatchObject({ code: "conflict", data: { cause: "BASE_REQUIRED" } });
+    ).toMatchObject({ code: "invalid_input", data: { cause: "BASE_REQUIRED" } });
   });
   test("a description append needs no base, two land, and a stale replace conflicts", async () => {
     const [task] = await add("Fixture append task");
