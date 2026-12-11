@@ -41,7 +41,9 @@ const START = new URL("../site/index.html", import.meta.url);
 
 /** What TTasks is, in one line: the start page's lead. */
 function cardLine(): string {
-  const lead = /<p class="lead">([^<]+)<\/p>/.exec(readFileSync(START, "utf8"))?.[1];
+  const lead = /<p class="(?:[^"]* )?lead(?: [^"]*)?">([^<]+)<\/p>/.exec(
+    readFileSync(START, "utf8"),
+  )?.[1];
   if (lead === undefined)
     throw new Error('site/index.html has no <p class="lead">: the card\'s line');
   return unescape(lead.replace(/\s+/g, " ").trim());

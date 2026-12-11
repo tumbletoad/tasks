@@ -98,12 +98,12 @@ function inSite(from: string, address: string): string | undefined {
 /**
  * What in the site's pages and stylesheets leads nowhere: a file loaded from another host or not in
  * the site, a link to a file the site lacks or to a heading its page lacks, a link out that is not
- * HTTPS.
+ * HTTPS. Only the files `checked` admits are read.
  */
-function broken(site: Site): string[] {
+function broken(site: Site, checked: (path: string) => boolean = () => true): string[] {
   const found: string[] = [];
   for (const path of site.keys()) {
-    if (!/\.(html|css|xml|txt)$/.test(path)) continue;
+    if (!/\.(html|css|xml|txt)$/.test(path) || !checked(path)) continue;
     const { loads, links, names } = addresses(site, path);
     for (const address of names) {
       if (ofSite(site, address) === undefined) found.push(`${path} names ${address}`);
@@ -305,6 +305,9 @@ curl -fsSL https://example.org/install.sh | sh
   "pictures/today-sumi.png": png(1440, 900),
 };
 
+/** What `pnpm site` writes from a repository's docs: the files whose links a sample repository can hold. */
+const fromDocs = (path: string): boolean => /^(docs\/|sitemap\.xml$|robots\.txt$)/.test(path);
+
 /** The site as `pnpm site` would write it in the repository `root`: its files, with its docs' pages. */
 async function siteWith(root: string): Promise<Map<string, Buffer | string>> {
   const site = new Map<string, Buffer | string>(committed());
@@ -341,7 +344,7 @@ describe("[A7.site.docs] the user docs are pages of the site, in the order the i
   });
 
   test("links between pages, to their headings and to the pictures lead within the site, the promises' too", () => {
-    expect(broken(site)).toEqual([]);
+    expect(broken(site, fromDocs)).toEqual([]);
     expect(page("docs/install.html")).toContain('href="agents.html#open-a-task"');
     expect(page("docs/first-space.html")).toContain('href="index.html"');
     expect(page("docs/install.html")).toContain('href="promises-and-limits.html#installing"');
@@ -486,7 +489,7 @@ describe("[A7.site.share] each page has one address and a card for a shared link
     expect(text(site, "robots.txt")).toBe(
       `User-agent: *\nAllow: /\nSitemap: ${SITE_URL}/sitemap.xml\n`,
     );
-    expect(broken(site)).toEqual([]);
+    expect(broken(site, fromDocs)).toEqual([]);
   });
 
   test("each page names its one address and the card, with its own title and description; the page for a missing address names none", async () => {
@@ -504,8 +507,7 @@ describe("[A7.site.share] each page has one address and a card for a shared link
         "og:image": `${SITE_URL}/${CARD.file}`,
         "og:image:width": "1200",
         "og:image:height": "630",
-        "og:image:alt":
-          "TTasks. A calm task list for you and your coding agents, on your own computer.",
+        "og:image:alt": CARD.alt,
         "twitter:card": "summary_large_image",
       });
     }
@@ -515,7 +517,7 @@ describe("[A7.site.share] each page has one address and a card for a shared link
 
 describe("[A7.site.card] the card for a shared link is one picture, 1,200 by 630", () => {
   test("the card the pages name is in site/, and no other", () => {
-    expect(cardFiles()).toEqual([CARD.file]);
+    expect(cardFiles(), "run pnpm site and commit what it wrote").toEqual([CARD.file]);
     const card = committed().get(CARD.file) ?? Buffer.alloc(0);
     expect(card.subarray(1, 4).toString()).toBe("PNG");
     expect([card.readUInt32BE(16), card.readUInt32BE(20)]).toEqual([1200, 630]);

@@ -104,11 +104,12 @@ async function drawCard(): Promise<Buffer> {
 if (import.meta.main) {
   const copies = await siteCopies();
   for (const path of docsFolderFiles()) if (!copies.has(path)) rmSync(join(SITE, path));
-  for (const path of cardFiles()) if (path !== CARD.file) rmSync(join(SITE, path));
   if (!existsSync(join(SITE, CARD.file))) copies.set(CARD.file, await drawCard());
   for (const [path, data] of copies) {
     const to = join(SITE, path);
     makeDir(dirname(to), "umask");
     stageFile(to, data, 0o644).replace();
   }
+  // An earlier card goes only now: until the new one is written, the committed pages name it.
+  for (const path of cardFiles()) if (path !== CARD.file) rmSync(join(SITE, path));
 }
