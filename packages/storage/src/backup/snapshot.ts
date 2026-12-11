@@ -304,7 +304,7 @@ export function requireOwnSchema(
 }
 
 /** A table name TTasks can quote safely: the names its schema steps create. */
-const TABLE_NAME = /^[a-z_][a-z0-9_]{0,63}$/;
+export const TABLE_NAME = /^[a-z_][a-z0-9_]{0,63}$/;
 
 /**
  * Rows per table of the main schema. SQLite's own tables are left out by their literal prefix, and
