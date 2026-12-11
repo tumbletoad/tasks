@@ -278,4 +278,18 @@ test.describe("[A7.keys.focus-follows.e2e] The focus goes where the change went"
     );
     await expect(page.locator('#main [data-part="crumbs"] [aria-current="page"]')).toBeFocused();
   });
+
+  test("Undo of a delete puts the focus on the row that came back", async ({ page, world }) => {
+    await signIn(page, world, `/s/${world.mira.id}/open`);
+    await showsSpace(page, world.mira.name);
+    await expect(titles(page).first()).toBeVisible({ timeout: SLOW_MS });
+    await page.keyboard.press("j");
+    await page.keyboard.press("j");
+    const gone = await focusedTitle(page);
+    await page.keyboard.press("Delete");
+    await expect(titles(page).filter({ hasText: gone })).toHaveCount(0);
+    expect(await focusedTitle(page)).not.toBe(gone);
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(() => focusedTitle(page)).toBe(gone);
+  });
 });
