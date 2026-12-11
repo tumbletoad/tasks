@@ -489,6 +489,7 @@ A3.bulk.shared-key
 A3.bulk.small
 A3.cli.service-text
 A3.digest.blocked-on
+A3.digest.more
 A3.entry.correct
 A3.note.retract
 A3.note.retract.cli

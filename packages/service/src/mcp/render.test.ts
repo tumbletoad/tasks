@@ -856,7 +856,7 @@ describe("[A3.cli.service-text] a next call in the words of the surface that ask
     const digest = example("task.get", 0);
     const text = renderResult("task.get", digest, cli("linux", "Second space"));
     const ref = String((digest["task"] as Json)["ref"]);
-    expect(text).toContain(`More: ttasks show ${ref} --section description`);
+    expect(text).toContain(`More: ttasks show ${ref} --section `);
     expect(text).toContain("--space 'Second space'");
     expect(text).not.toContain("get_task");
   });
@@ -953,6 +953,28 @@ describe("[A3.page.on-space] a page on the space says so once", () => {
     read["owner"] = { ...(read["owner"] as Json), kind: "space", read: "space" };
     expect(renderResult("page.read", read).split("\n")[0]).toMatch(
       /^M-\d+ · page on the space · as_of /u,
+    );
+  });
+});
+
+describe("[A3.digest.more] a digest's next read names only what it left out", () => {
+  test("history always, a section only when the digest did not show it whole", () => {
+    const digest = example("task.get", 0);
+    const task = digest["task"] as Json;
+    const ref = String(task["ref"]);
+    Object.assign(task, {
+      more: { instructions: 0, notes: 0, log: 0, sources: 0, learnings: 0 },
+      cut: undefined,
+    });
+    expect(renderResult("task.get", digest)).toContain(
+      `More: get_task task "${ref}" sections ["history"]`,
+    );
+    Object.assign(task, {
+      more: { instructions: 0, notes: 2, log: 0, sources: 0, learnings: 0 },
+      cut: { description: 400 },
+    });
+    expect(renderResult("task.get", digest)).toContain(
+      `More: get_task task "${ref}" sections ["description","notes","history"]`,
     );
   });
 });

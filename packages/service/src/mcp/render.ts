@@ -544,6 +544,21 @@ const storedFolder = ({ folder, other_folders: above = [] }: DigestTask): string
 
 const SECTION_NAMES = ["description", "notes", "log", "sources", "outcome", "history"];
 
+/** The sections a digest left out or cut: history always, the others when they hold more. */
+function digestLeftOut(task: DigestTask): string[] {
+  const { more } = task;
+  const cut = task.cut ?? {};
+  const left: Record<string, boolean> = {
+    description: cut.description !== undefined,
+    notes: more.notes > 0,
+    log: more.log > 0,
+    sources: more.sources > 0,
+    outcome: cut.outcome !== undefined || more.learnings > 0,
+    history: true,
+  };
+  return SECTION_NAMES.filter((name) => left[name]);
+}
+
 /** A command's --log-limit as it was given, which its next page gives again. */
 const logLimit = (surface: Surface): string[] => {
   const limit = surface.face === "cli" ? surface.input?.["log_limit"] : undefined;
@@ -1380,7 +1395,7 @@ function digestRendered(result: Digest, calls: Calls, map?: readonly Part[]): Re
     ...(task.outcome === undefined
       ? []
       : [{ data: true, units: [[`Outcome: ${withCut(task.outcome, cut.outcome)}`]] }]),
-    fixed(`More: ${calls.task(task.ref, SECTION_NAMES)}`),
+    fixed(`More: ${calls.task(task.ref, digestLeftOut(task))}`),
   ];
   return {
     parts,
