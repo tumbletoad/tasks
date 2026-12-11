@@ -138,8 +138,11 @@ test.describe("[A2.3.10.5.copies.e2e] a person looks inside a backup on the page
     // Closed there, it is named as the copy, not as the person's space, and opens again.
     await list.getByRole("button", { name: `Close ${name}` }).click();
     await expect(
-      page.getByRole("heading", { name: `Closed the restored copy of ${name}.` }),
+      page.getByRole("heading", {
+        name: `The restored copy of ${name} is closed on this computer`,
+      }),
     ).toBeVisible({ timeout: SLOW_MS });
+    await pictures(page, "copy-closed");
     await page.getByRole("button", { name: "Open again" }).click();
     await showsSpace(page, name);
     await expect(page.locator('[data-part="read-only"]')).toContainText(
