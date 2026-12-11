@@ -2,12 +2,12 @@
 // the platform, where the program and the data are, with the home folder as `~`, and the links to
 // the licence and the website.
 import { posix, win32 } from "node:path";
-import { RELEASE_REPOSITORY, WEBSITE } from "@ttasks/brand";
 import type { AboutView } from "@ttasks/contracts/about";
+import { LICENCE_PATH, PUBLIC_ORIGIN } from "../version/release.ts";
 
 const LINKS: AboutView["links"] = {
-  licence: `https://github.com/${RELEASE_REPOSITORY}/blob/main/LICENSE`,
-  website: `https://${WEBSITE}`,
+  licence: `${PUBLIC_ORIGIN}${LICENCE_PATH}`,
+  website: PUBLIC_ORIGIN,
 };
 
 const OS_NAMES: Partial<Record<NodeJS.Platform, string>> = {

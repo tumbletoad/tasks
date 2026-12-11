@@ -101,6 +101,9 @@ export function releaseAssets(version: string): string[] {
 
 export const PUBLIC_ORIGIN = `https://${WEBSITE}`;
 
+/** The licence, written on the site from `LICENSE` word for word. */
+export const LICENCE_PATH = "/licence";
+
 /** The newest release's update feed. */
 export const FEED_PATH = `/updates/${FEED_FILE}`;
 
