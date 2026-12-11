@@ -1717,7 +1717,9 @@ export class SpaceManager {
   ): Promise<"sound" | "damaged" | undefined> {
     let conn: WorkerConnection | undefined;
     try {
-      conn = await bounded(worker.open(join(folder, DATABASE_FILE), "reader"), this.#openMs);
+      // Through the space's reader, which refuses a format this build does not open before it
+      // makes or changes a file in the folder.
+      conn = (await bounded(worker.openSpaceReader(folder), this.#openMs)).conn;
       return (await bounded(conn.pragma(check), this.#openMs)) === "ok" ? "sound" : "damaged";
     } catch (error) {
       return error instanceof StorageError && error.code === "STORAGE_CORRUPT"
@@ -1734,17 +1736,17 @@ export class SpaceManager {
    */
   async #damagedAtOpen(space: Hosted, t0: number): Promise<boolean> {
     if (!space.damaged) {
+      let worker: StorageWorker;
       try {
-        const worker = space.worker ?? (await this.#startWorkerBounded());
-        space.worker = worker;
-        if (await this.#stopped(space)) return true;
-        if ((await this.#checkLive(worker, space.folder, "quick_check")) !== "damaged") {
-          return false;
-        }
-      } catch {
-        // No worker now: the writer's open starts one, and decides as it did before.
-        return false;
+        worker = space.worker ?? (await this.#startWorkerBounded());
+      } catch (error) {
+        // No worker: the open fails as the writer's would.
+        await this.#refused(space, error, undefined);
+        return true;
       }
+      space.worker = worker;
+      if (await this.#stopped(space)) return true;
+      if ((await this.#checkLive(worker, space.folder, "quick_check")) !== "damaged") return false;
     }
     await this.#serveDamaged(space, t0, "quick_check");
     return true;

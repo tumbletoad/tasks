@@ -1,21 +1,21 @@
 // The one button that gets a space out of a state that is not open, where one press does: Try
 // again, Try the upgrade again, Recover, or Restore, which asks first (Restore.tsx), bound to the
 // space's ID and its folder as the list shows it. While it works it says so; a refusal says why in
-// the service's words. And the service's words with the folders in them marked, wherever the page
-// shows them.
-import { useState, type ReactNode } from "react";
+// the service's words.
+import { useState } from "react";
 import { Button } from "react-aria-components";
 import type { RestoreOffer, WayOutAnswer } from "../api.ts";
 import { useT } from "../i18n/intl.tsx";
 import { classes } from "./css.ts";
 import { useFailure } from "./failure.ts";
+import { withFolders } from "./folders.tsx";
 import { RestoreDialog } from "./Restore.tsx";
 import { useMachineApi } from "./session.tsx";
 import setup from "./Setup.module.css";
 import { listSpaces, type PageWay } from "./spaces.ts";
 import css from "./WayOut.module.css";
 
-const styles = classes(css, ["error", "folder", "status", "way"]);
+const styles = classes(css, ["error", "status", "way"]);
 const buttons = classes(setup, ["primary", "secondary"]);
 
 export function WayOut({
@@ -131,21 +131,5 @@ export function WayOut({
         />
       )}
     </div>
-  );
-}
-
-/**
- * The service's words with each folder in them marked as this machine's, kept left to right. The
- * parentheses around a folder are the words', not the folder's.
- */
-export function withFolders(text: string): ReactNode[] {
-  return text.split(/([^\s()]*[\\/][^\s()]*)/u).map((part, i) =>
-    i % 2 === 1 ? (
-      <span key={i} className={styles.folder} data-machine="" dir="ltr">
-        {part}
-      </span>
-    ) : (
-      part
-    ),
   );
 }

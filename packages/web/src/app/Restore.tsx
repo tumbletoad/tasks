@@ -10,11 +10,11 @@ import { useT } from "../i18n/intl.tsx";
 import { dimMotion } from "../theme/motion.ts";
 import { classes } from "./css.ts";
 import { useFailure } from "./failure.ts";
+import { withFolders } from "./folders.tsx";
 import { useMachineApi } from "./session.tsx";
 import setup from "./Setup.module.css";
 import { commandWord } from "./spaces.ts";
 import css from "./WayOut.module.css";
-import { withFolders } from "./WayOut.tsx";
 
 const styles = classes(css, ["asked", "error", "status", "title", "words"]);
 const sheet = classes(setup, ["dialog", "modal", "overlay", "lead", "primary", "secondary"]);

@@ -216,6 +216,13 @@ function damagedBackup(words: string | undefined): AppError {
 }
 
 /** A backup a restore in place found damaged: the page offers the one before it. */
+/** A backup refused for its format, which its own words name (space-errors.ts). */
+const hasOwnWords = (error: unknown): boolean =>
+  error instanceof StorageError &&
+  (error.code === "SPACE_VERSION_UNKNOWN" ||
+    error.code === "SPACE_TOO_NEW" ||
+    error.code === "SPACE_SCHEMA_FOREIGN");
+
 function doesNotRestore(backup: string): AppError {
   return new AppError({
     code: "invalid_input",
@@ -1234,7 +1241,8 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
           });
         } catch (error) {
           // A backup that does not restore is said as such, so the page can offer the one before.
-          if (backupFault(error, file) !== "damaged") throw error;
+          // A format this build does not restore keeps its own words: the one before is the same.
+          if (backupFault(error, file) !== "damaged" || hasOwnWords(error)) throw error;
           throw doesNotRestore(backup);
         }
         // The space opens again after a restore in place, whatever it was before.

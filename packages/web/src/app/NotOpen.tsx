@@ -8,7 +8,8 @@ import { classes } from "./css.ts";
 import css from "./NotOpen.module.css";
 import type { NotOpen } from "./spaces.ts";
 import { UseHere } from "./UseHere.tsx";
-import { WayOut, withFolders } from "./WayOut.tsx";
+import { withFolders } from "./folders.tsx";
+import { WayOut } from "./WayOut.tsx";
 
 const styles = classes(css, ["text"]);
 
