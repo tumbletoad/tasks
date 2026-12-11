@@ -284,10 +284,10 @@ const REASON: Readonly<Record<OutcomeReason, string>> = {
     "the app has not made this file yet (Claude Desktop: open its Settings, then Developer, once; Claude Code: start it that way once), and setup never creates it: run setup again then",
   read_only: "its file or its folder is read-only, so no entry can go into it",
   access_unknown: `${PRODUCT_NAME}'s service did not say whether its access is on, so nothing that needs it was done: run this again while the service runs`,
-  older: `its entry runs ${PRODUCT_NAME} where it was installed before, which is still there: apply writes it again with the command installed now`,
+  older: `its entry runs ${PRODUCT_NAME} where it was installed before, which is still there`,
   no_program: "its entry names no program, so its tools do not start",
   unbound: `its entry's arguments are not the home's access, so its tools do not start: ${CLI_NAME} setup agents --remove takes it out`,
-  outdated: `its entry was written by an older ${PRODUCT_NAME} and does not start: apply writes it again`,
+  outdated: `its entry was written by an older ${PRODUCT_NAME} and does not start`,
   ambiguous: `there are several Claude Desktop configuration files: pass --home <folder> for the one the app uses`,
   edited: "the entry was changed after setup wrote it",
   interrupted: `an earlier setup did not finish there: the next ${CLI_NAME} setup agents --apply or --remove settles it first`,
@@ -358,6 +358,9 @@ const NOTE: Readonly<Record<string, string>> = {
   file_gone: "Its file is gone, so only setup's record of it was taken out.",
 };
 
+/** Reasons whose words already say what --remove does there: a status line adds nothing after them. */
+const SAYS_REMOVE: ReadonlySet<OutcomeReason | undefined> = new Set(["unbound", "entry_left"]);
+
 const STATE_TEXT: Readonly<Record<HomeView["state"], string>> = {
   not_registered: "not registered",
   registered: "registered",
@@ -392,7 +395,7 @@ function toolsLine(view: HomeView, answer: ToolsAnswer, live: boolean | undefine
     return `${said}: apply writes it again with the command installed now${access}${still}`;
   }
   if (answer.on === "add") return `${said}: apply writes it${still}`;
-  if (answer.status === "off" && answer.off) {
+  if (answer.status === "off" && answer.off && !SAYS_REMOVE.has(why)) {
     const still = live === true ? "its access is still on, and " : "";
     return `${said}: ${still}${CLI_NAME} setup agents --remove turns its access off`;
   }
