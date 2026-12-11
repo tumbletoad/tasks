@@ -19,6 +19,7 @@ import { pathText } from "../task/PlacePath.tsx";
 import { PlacePicker } from "../task/PlacePicker.tsx";
 import taskCss from "../task/Task.module.css";
 import { moverOf } from "../task/WindowPath.tsx";
+import { NewFoot } from "../window/NewFoot.tsx";
 import { formClass, WindowFrame, WindowOverlay } from "../window/Window.tsx";
 import { chosenFolder } from "./chooser.ts";
 import { refusalText } from "./FolderDialog.tsx";
@@ -26,7 +27,7 @@ import type { FolderLook } from "./FolderField.tsx";
 import { OptionalFolder } from "./OptionalFolder.tsx";
 import { useFolderWrites } from "./writes.ts";
 
-const task = classes(taskCss, ["titleEdit", "strip", "button"]);
+const task = classes(taskCss, ["titleEdit"]);
 const sheet = classes(setup, ["error"]);
 
 /** How long the page waits for the feed to bring a new project before it stays where it is. */
@@ -203,11 +204,12 @@ export function NewProjectWindow({
             </>
           }
           foot={
-            <div className={task.strip}>
-              <button type="submit" className={task.button} data-default="" aria-disabled={busy}>
-                {t("project.add")}
-              </button>
-            </div>
+            <NewFoot
+              part="new-project"
+              label={t("project.add")}
+              ready={!busy}
+              onDiscard={undefined}
+            />
           }
         />
       </form>

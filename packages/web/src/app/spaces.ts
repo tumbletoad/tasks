@@ -191,7 +191,7 @@ export async function listSpaces(api: Api): Promise<SpaceList> {
       ...(typeof copy === "string" && COPY.test(copy) ? { copy } : {}),
     };
   };
-  const spaces = value["spaces"].flatMap((s): SpaceItem[] =>
+  const listed = value["spaces"].flatMap((s): SpaceItem[] =>
     isRecord(s) &&
     typeof s["id"] === "string" &&
     SPACE_ID.test(s["id"]) &&
@@ -211,6 +211,11 @@ export async function listSpaces(api: Api): Promise<SpaceList> {
         ]
       : [],
   );
+  // The person's own spaces before those that come with the app, on every screen that lists them.
+  const spaces = [
+    ...listed.filter((s) => s.shipped !== true),
+    ...listed.filter((s) => s.shipped === true),
+  ];
   const unopened = (Array.isArray(value["unopened"]) ? value["unopened"] : []).flatMap(
     (s): UnopenedSpace[] =>
       isRecord(s) && typeof s["state"] === "string"

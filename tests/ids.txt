@@ -711,6 +711,7 @@ A5.3.3.e2e.sidebar-folds
 A5.3.3.e2e.sidebar-foot
 A5.3.3.e2e.sidebar-projects
 A5.3.3.e2e.sidebar-width
+A5.3.3.e2e.switcher-order
 A5.3.3.e2e.top-row
 A5.3.3.e2e.ways-out
 A5.3.3.web.folds
@@ -821,6 +822,7 @@ A5.routines.capture
 A5.routines.e2e
 A5.routines.e2e.agent
 A5.routines.e2e.agent-activity
+A5.routines.e2e.from-project
 A5.routines.e2e.refresh
 A5.routines.e2e.undo
 A5.routines.e2e.window
@@ -1067,6 +1069,7 @@ A7.testkit.scratch-home
 A7.toast.place.e2e
 A7.top.e2e.search-first
 A7.undo.move.e2e
+A7.windows.e2e.family
 M6.e2e.hidden-models
 M6.e2e.open-choice
 M6.page.busy-read

@@ -36,6 +36,7 @@ import { RoutineItem } from "../routine/Routine.tsx";
 import { projectRoutines } from "../routine/model.ts";
 import { useRoutineWindow } from "../routine/address.ts";
 import routineCss from "../routine/Routine.module.css";
+import { useNewWindow } from "../window/history.ts";
 import { refusalText } from "../folder/FolderDialog.tsx";
 import { PlacePicker } from "../task/PlacePicker.tsx";
 import { ArchivedLine, useArchive } from "./Archived.tsx";
@@ -47,10 +48,10 @@ import { ArchiveIcon, MoveIcon, PlusIcon } from "./Icons.tsx";
 import { classes } from "./css.ts";
 import { useTitle } from "./frame.ts";
 import css from "./ProjectScreen.module.css";
+import taskCss from "../task/Task.module.css";
 
 const styles = classes(css, [
   "head",
-  "brief",
   "quiet",
   "crumbs",
   "far",
@@ -66,7 +67,9 @@ const styles = classes(css, [
   "done",
   "acts",
 ]);
-const routineStyles = classes(routineCss, ["aligned", "alignedHead"]);
+const routineStyles = classes(routineCss, ["aligned", "alignedHead", "add"]);
+// The brief reads as a task's and a routine's do, on the screen and in the window.
+const { brief: briefClass } = classes(taskCss, ["brief"]);
 
 /** A tab is current only on its own address: the task list's is not current under `/library`. */
 const EXACT = { exact: true, includeSearch: false } as const;
@@ -196,12 +199,12 @@ export function Brief({ node }: { readonly node: NodeRow }) {
       }
       view={(text, pen) =>
         text === "" && pen === null ? null : (
-          <p className={styles.brief} data-part="project-brief">
+          <div className={briefClass} data-part="project-brief">
             <span className={text === "" ? styles.quiet : undefined} dir="auto">
               {text === "" ? t("text.addBrief") : text}
             </span>
             {pen}
-          </p>
+          </div>
         )
       }
     />
@@ -576,7 +579,7 @@ export function ProjectScreen({
               </Link>
             </p>
           )}
-          <ProjectRoutines project={project} clock={clock} />
+          <ProjectRoutines project={project} clock={clock} adds={holds} />
         </>
       )}
     </>
@@ -585,18 +588,31 @@ export function ProjectScreen({
 
 /**
  * The project's routines and those of the projects in it, after its open tasks under a quiet line:
- * they count in none of its views.
+ * they count in none of its views. New routine closes it, also while it holds none, and the window
+ * it opens starts in this project.
  */
-function ProjectRoutines({ project, clock }: { readonly project: string; readonly clock: Clock }) {
+function ProjectRoutines({
+  project,
+  clock,
+  adds,
+}: {
+  readonly project: string;
+  readonly clock: Clock;
+  /** The project takes new work: New routine is offered. */
+  readonly adds: boolean;
+}) {
   const t = useT();
   const state = useLive();
   const actions = useRoutineActions();
   const windows = useRoutineWindow();
+  const newRoutine = useNewWindow("routine");
   const routines = projectRoutines(state.nodes, state.routines.values(), project);
-  if (routines.length === 0) return null;
+  if (routines.length === 0 && !adds) return null;
   return (
     <section data-part="project-routines" className={routineStyles.aligned}>
-      <h2 className={routineStyles.alignedHead}>{t("project.routines")}</h2>
+      {routines.length === 0 ? null : (
+        <h2 className={routineStyles.alignedHead}>{t("project.routines")}</h2>
+      )}
       {routines.map(({ routine, place }) => (
         <RoutineItem
           key={routine.id}
@@ -610,6 +626,17 @@ function ProjectRoutines({ project, clock }: { readonly project: string; readonl
           }}
         />
       ))}
+      {adds ? (
+        <button
+          type="button"
+          className={routineStyles.add}
+          data-part="routine-new"
+          onClick={newRoutine.open}
+        >
+          <PlusIcon />
+          {t("routine.new")}
+        </button>
+      ) : null}
     </section>
   );
 }

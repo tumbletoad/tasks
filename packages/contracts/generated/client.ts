@@ -38,7 +38,7 @@ export function createClient(transport: ClientTransport) {
       undo: (input: InputOf<"history.undo">): Promise<OutputOf<"history.undo">> => call("history.undo", input),
     },
     launch: {
-      /** Open a task, a project or the space in an agent app on this machine, or Copy its pointer. */
+      /** Open a task, a project or the space in an agent app on this computer, or Copy its pointer. */
       open: (input: InputOf<"launch.open">): Promise<OutputOf<"launch.open">> => call("launch.open", input),
     },
     node: {

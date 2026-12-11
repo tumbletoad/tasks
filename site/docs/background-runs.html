@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Let an agent work in the background · TTasks docs</title>
-    <meta name="description" content="A background run hands a task to an agent that works on it alone, in the task's folder, while you do something else. Its answer comes back to the task's notes and log. Claude Code and Codex can run in the background, once Open is set up for them: see Connect your agent apps." />
+    <meta name="description" content="A background run hands a task to an agent that works on it alone, in the task's folder, while you do something else. Its answer comes back to the task's updates. Claude Code and Codex can run in the background, once Open is set up for them: see Connect your agent apps." />
     <link rel="icon" href="../brand/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="../brand/icon-192.png" />
     <link rel="stylesheet" href="../theme.css" />
@@ -41,7 +41,7 @@
         <article class="prose">
 <h1 id="let-an-agent-work-in-the-background">Let an agent work in the background</h1>
 <p>A background run hands a task to an agent that works on it alone, in the task&#39;s folder, while you do
-something else. Its answer comes back to the task&#39;s notes and log. Claude Code and Codex can run in
+something else. Its answer comes back to the task&#39;s updates. Claude Code and Codex can run in
 the background, once Open is set up for them: see <a href="agents.html">Connect your agent apps</a>.</p>
 <p>A run has full access unless you give it less: the agent does what it decides without asking you,
 also when you keep the same app on a shorter leash in your own sessions. <strong>Edits only</strong> lets it
@@ -49,8 +49,7 @@ change files in the task&#39;s folder, and do anything else only as the app&#39;
 <strong>Read only</strong> changes no file. A Claude Code run reads and searches files but runs no commands,
 whatever your own setup allows. A Codex run may run commands, in a sandbox that lets them read and
 change nothing. A Claude Code run stops at a step its access does not allow and asks you; a Codex
-run is refused the step and carries on. A <code>run_permission</code> left in <code>machine.toml</code> no longer has
-effect: the settings check names it as a key it does not know.</p>
+run is refused the step and carries on.</p>
 <h2 id="start-a-run">Start a run</h2>
 <ol>
 <li>Open the task&#39;s window.</li>
@@ -74,7 +73,7 @@ and its effort level as the app names them, and <code>--wait</code> prints its a
 app&#39;s faster service, on a model that has it, which uses more of your plan, and <code>--no-fast</code> for the
 standard one; <code>--ultracode</code> lets Claude Code plan the work as workflows of agents; <code>--access auto-edit</code> or <code>--access read-only</code> narrows what it may do.</p>
 <h2 id="while-it-works">While it works</h2>
-<p>The task&#39;s notes and log say the agent is working, and it goes on when you close the page. When the
+<p>The task&#39;s updates say the agent is working, and it goes on when you close the page. When the
 agent has said nothing for a while, they say for how long. <strong>Stop</strong> ends the agent and what it
 started. A task&#39;s run also shows in the Agents view; a project&#39;s run shows on the project&#39;s screen,
 and the space&#39;s in its Library.</p>
@@ -83,7 +82,7 @@ their turn. The <code>[runs]</code> table in <code>machine.toml</code> changes t
 <code>per_task</code>), and <code>max_minutes</code> and <code>max_quiet_minutes</code> stop a run that takes too long. Without them,
 no time limit ends a run.</p>
 <h2 id="when-it-ends">When it ends</h2>
-<p>The run&#39;s answer shows in the task&#39;s notes and log, under a line that names the model it ran on,
+<p>The run&#39;s answer shows in the task&#39;s updates, under a line that names the model it ran on,
 and Fast, Ultracode or a narrower access when the run had them. A run that needs you stops with
 its question: type your answer under it and press <strong>Reply</strong>, and the agent works on with it in a
 new run, with the same model and options, and the narrower of its access and the chip&#39;s. When its conversation can be picked up,

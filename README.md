@@ -39,7 +39,7 @@ The other commands are in `package.json`.
 Three spaces come with TTasks, none of them a person's own work:
 
 - **The tutorial**: steps a person follows to learn TTasks, agents at work included. Every release carries it: the first opening offers it, and the space menu makes it any time ([`tutorial-steps.ts`](packages/service/src/hub/tutorial-steps.ts)).
-- **The demo**: Maren's week as an independent developer, written by hand, with projects under projects, pages, agents' runs, a question waiting and two routines. The site's pictures are taken from it.
+- **The demo**: Maren's week as an independent developer, written by hand, with projects under projects, pages, agents' runs, a question waiting and four routines, two of them an agent's. The site's pictures are taken from it.
 - **The test sample**: Mira's work, generated from a seed at any size up to 2,000 tasks, with the awkward rows tests need.
 
 The demo and the sample never go into a release. With the service running, `pnpm seed --out <folder>` makes both as this computer's, dated around today, in `<folder>/maren` and `<folder>/mira` (`--seed` and `--tasks` size the sample); `pnpm ttasks space open <folder>/maren` opens one. A test build's install script makes both with `--sample` (`-Sample` on Windows), and the window offers them under "Found on this computer".

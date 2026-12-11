@@ -7,8 +7,8 @@ Back still closes it. To keep a task open beside the list instead, see
 Drag either side edge of the window to make it narrower or wider: every window opens at that
 width from then on, in this browser. Double-click the edge for the usual width.
 
-Right-click a task or a routine in a list to change its status, star it, copy its link or move it
-to the Trash without opening it.
+Right-click a task or a routine in a list to change its status or priority, star it, copy its link
+or move it to the Trash without opening it.
 
 A reference such as M-14 in a description, a note, a page or an agent's words is a link to that
 task, page or routine when this space holds it, and shows its title when you point at it. Another

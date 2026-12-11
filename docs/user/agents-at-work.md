@@ -13,11 +13,10 @@ The Agents view lists the tasks agents work on, in groups:
   **Dismiss**.
 - **Working**: the tasks a background run or an agent works on now.
 - **With an agent**: tasks whose agents are in any other state.
-- **Recent**: what agents and routines changed, or what their runs ended with, in the last seven
-  days, by day. A run that changed nothing still says what came of it.
+Under them, a heading for each of the last seven days lists the tasks agents and routines changed
+that day, or whose runs ended then. A run that changed nothing still says what came of it.
 
-Each row is an ordinary task: open it to see its notes and log, with its runs, **Stop** and what
-changed.
+Each row is an ordinary task: open it to see its updates, with its runs, **Stop** and what changed.
 
 Below them, **On this computer** shows the other agents running here. The gauge beside
 **Settings** at the foot of the side menu opens **Plan usage**: how much of each account's limits
