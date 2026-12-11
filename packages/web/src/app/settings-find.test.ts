@@ -41,6 +41,7 @@ describe("[A7.3.12.settings.find] a word finds its setting, on whichever page it
 
   test("a label that begins with the words comes first, then one that holds them", () => {
     expect(found("show")[0]).toBe("keys");
+    expect(found("backups")[0]).toBe("folder");
     expect(found("effort")[0]).toBe("levels");
   });
 
@@ -60,7 +61,6 @@ describe("[A7.3.12.settings.find] a word finds its setting, on whichever page it
     expect(found("licence")).toEqual(["terms"]);
     expect(found("license")).toEqual(["terms"]);
     expect(found("privacy")).toEqual(["terms"]);
-    expect(found("backups")).toContain("places");
     expect(found("about")).toEqual(["versions", "terms"]);
   });
 

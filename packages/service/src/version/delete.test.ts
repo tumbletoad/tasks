@@ -90,9 +90,9 @@ function register(layout: Layout, spaces: readonly { id: string; folder: string 
   writeFileSync(join(layout.config, "machine.toml"), text, { mode: 0o600 });
 }
 
-/** A backup folder the person chose for a space on this machine. */
-function chooseBackups(layout: Layout, id: string, dir: string): void {
-  put(join(layout.state, "spaces", `${id}.json`), JSON.stringify({ backup: { dir } }));
+/** A backups folder the person chose for a space on this computer. */
+function chooseBackups(layout: Layout, id: string, folder: string): void {
+  put(join(layout.state, "spaces", `${id}.json`), JSON.stringify({ backups: { folder } }));
 }
 
 /** A space of this machine, with a file in it and one backup in its default backups folder. */
@@ -235,14 +235,14 @@ describe("[A2.uninstall.delete] --delete-data on a test install", () => {
     expect(readdirSync(layout.spaces).sort()).toEqual(["broken", "lists"]);
   });
 
-  test("a space elsewhere keeps its folder and backups; a chosen backup folder, also inside the backups folder, stays whole; other backups stay and are named", async () => {
+  test("a space elsewhere keeps its folder and backups; a chosen backups folder, also inside the backups folder, stays whole; other backups stay and are named", async () => {
     const person = home();
     const layout = daily(person);
     const inside = await space(layout, join(layout.spaces, "work"), "Work");
     const outside = await space(layout, join(person, "Documents", "life"), "Life");
     register(layout, [inside, outside]);
     const archive = join(layout.backups, "archive");
-    put(join(archive, "backup-2.db"), "chosen");
+    put(join(archive, inside.id, "backup-2.db"), "chosen");
     chooseBackups(layout, inside.id, archive);
     put(join(layout.backups, "sp_0000000000000000000000000z", "backup-1.db"), "an old space's");
     const before = {
@@ -253,7 +253,7 @@ describe("[A2.uninstall.delete] --delete-data on a test install", () => {
     };
     const { plan, went } = await all(layout, "data");
     expect(plan.elsewhere).toMatchObject([{ id: outside.id, name: "Life" }]);
-    expect(plan.chosen).toEqual([{ name: "Work", dir: archive }]);
+    expect(plan.chosen).toEqual([{ name: "Work", dir: join(archive, inside.id) }]);
     expect(plan.backupsLeft).toBe(true);
     expect(went.failed).toBeUndefined();
     expect(existsSync(inside.folder)).toBe(false);
@@ -282,20 +282,30 @@ describe("[A2.uninstall.delete] --delete-data on a test install", () => {
     expect({ backups: tree(join(layout.backups, old.id)), copy: tree(moved) }).toEqual(before);
   });
 
-  test("a backup folder chosen around the backups (the backups folder itself): nothing in it goes, and no space's backups are named", async () => {
+  test("a default backups folder the person chose: each space's backups in it stay and are named, and nothing else there is kept or touched for them", async () => {
     const person = home();
     const layout = daily(person);
     const work = await space(layout, join(layout.spaces, "work"), "Work");
     const life = await space(layout, join(layout.spaces, "life"), "Life");
-    chooseBackups(layout, life.id, layout.backups);
-    put(join(layout.backups, "backup-2.db"), "chosen");
-    const before = tree(layout.backups);
+    register(layout, [work, life]);
+    const chosen = join(person, "Backups");
+    writeFileSync(
+      join(layout.config, "machine.toml"),
+      `${readFileSync(join(layout.config, "machine.toml"), "utf8")}\n[backups]\nfolder = '${chosen}'\n`,
+    );
+    put(join(chosen, work.id, "backup-2.db"), "chosen");
+    put(join(chosen, "notes.txt"), "the person's own");
+    const before = tree(chosen);
     const { plan, went } = await all(layout, "data");
-    expect(plan.spaces.map((s) => s.backups)).toEqual([undefined, undefined]);
+    expect(plan.chosen).toEqual(
+      expect.arrayContaining([
+        { name: "Work", dir: join(chosen, work.id) },
+        { name: "Life", dir: join(chosen, life.id) },
+      ]),
+    );
     expect(went.failed).toBeUndefined();
     expect(existsSync(work.folder)).toBe(false);
-    expect(existsSync(life.folder)).toBe(false);
-    expect(tree(layout.backups)).toEqual(before);
+    expect(tree(chosen)).toEqual(before);
   });
 
   test("a run again after the registration went still keeps a space elsewhere and its backups", async () => {

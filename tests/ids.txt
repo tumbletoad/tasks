@@ -48,11 +48,16 @@ A1.5.backup.free-reserve
 A1.5.backup.held-files
 A1.5.backup.histories
 A1.5.backup.kept-unknown
+A1.5.backup.latest-across
 A1.5.backup.list
 A1.5.backup.newest-work
 A1.5.backup.no-replace
 A1.5.backup.outside-home
 A1.5.backup.own-folder
+A1.5.backup.page
+A1.5.backup.page-e2e
+A1.5.backup.page-model
+A1.5.backup.remove
 A1.5.backup.retention
 A1.5.backup.rotation
 A1.5.backup.trial-restore

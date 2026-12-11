@@ -38,11 +38,6 @@
 //
 // Local time is the UTC offset the caller passes for `now`, so the result is the same on every
 // machine for the same inputs. Across a daylight-saving change a day boundary moves by the change.
-import { createHash } from "node:crypto";
-import { createReadStream, lstatSync, rmSync, type BigIntStats } from "node:fs";
-import { join } from "node:path";
-import { isDeepStrictEqual } from "node:util";
-import { fsyncFolder } from "../files.ts";
 import type { Id } from "../ids.ts";
 import type { CheckedDriver } from "../startup-check.ts";
 import {
@@ -53,8 +48,8 @@ import {
   type ListedBackup,
   type VerifyOptions,
 } from "./list.ts";
-import { BUNDLE_POLICY, type BundlePolicy } from "./policy.ts";
-import { DATA_SUFFIX, readSidecar, SIDECAR_SUFFIX } from "./sidecar.ts";
+import { BUNDLE_POLICY } from "./policy.ts";
+import { removeListedBackup, type RemoveSeams } from "./remove.ts";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -222,76 +217,7 @@ export interface RetentionOptions extends VerifyOptions {
 }
 
 /** What tests inject. Not part of the package's interface. */
-export interface RetentionSeams {
-  /** Runs after a removal candidate's data was read and hashed, before it is checked again. */
-  hashed?: (name: string) => void;
-}
-
-/** A regular file's identity and state, or undefined when there is none at `path`. */
-function fileState(path: string): BigIntStats | undefined {
-  try {
-    const stats = lstatSync(path, { bigint: true, throwIfNoEntry: false });
-    return stats?.isFile() === true ? stats : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-const unchanged = (before: BigIntStats, path: string): boolean => {
-  const now = fileState(path);
-  return (
-    now !== undefined &&
-    now.dev === before.dev &&
-    now.ino === before.ino &&
-    now.size === before.size &&
-    now.mtimeNs === before.mtimeNs
-  );
-};
-
-/**
- * Whether a listed backup's files on disk are still that backup: both are regular files, its
- * sidecar reads the same as the listing's, and its data has the sidecar's compressed size and
- * SHA-256. The data is read through a stream, which keeps reading the file it opened even when
- * another file takes its name meanwhile, so afterwards both names must still be the files that
- * were checked (identity, size and modification time) and the sidecar must still read the same.
- * Removal then follows at once, by name: no file system offers "remove this file if it is still
- * that one", so a replacement in that last moment is not seen.
- */
-async function stillListed(
-  listed: ListedBackup,
-  sidecarFile: string,
-  dataFile: string,
-  policy: BundlePolicy,
-  seams: RetentionSeams,
-): Promise<boolean> {
-  const expected = listed.sidecar;
-  if (expected === undefined) return false;
-  const sidecarBefore = fileState(sidecarFile);
-  const dataBefore = fileState(dataFile);
-  if (sidecarBefore === undefined || dataBefore === undefined) return false;
-  const reads = (): boolean => {
-    const read = readSidecar(sidecarFile, policy.maxOtherFileBytes);
-    return read.state === "ok" && isDeepStrictEqual(read.sidecar, expected);
-  };
-  if (!reads()) return false;
-  try {
-    const hash = createHash("sha256");
-    let size = 0;
-    for await (const chunk of createReadStream(dataFile)) {
-      const bytes = chunk as Buffer;
-      size += bytes.length;
-      if (size > expected.compressed_size) return false;
-      hash.update(bytes);
-    }
-    if (size !== expected.compressed_size || hash.digest("hex") !== expected.compressed_sha256) {
-      return false;
-    }
-  } catch {
-    return false;
-  }
-  seams.hashed?.(listed.name);
-  return unchanged(sidecarBefore, sidecarFile) && unchanged(dataBefore, dataFile) && reads();
-}
+export type RetentionSeams = RemoveSeams;
 
 /**
  * The newest of a history's complete backups `backups` (newest first) that verifies in full, with
@@ -369,14 +295,13 @@ export async function applyRetentionWith(
     const kept = [...plan.keep, ...plan.ahead, verdict.verified, ...verdict.unverified];
     const removable = new Set(backups.filter((b) => planned.has(b.name)).map((b) => b.name));
     for (const name of kept) removable.delete(name);
-    removed.push(...(await removeBackups(listing, backups, removable, options, seams)));
+    removed.push(...(await removeBackups(backups, removable, options, seams)));
   }
   return { removed, ...report };
 }
 
 /** Removes the `removable` ones of `backups`, each only while it is still as listed. */
 async function removeBackups(
-  listing: BackupListing,
   backups: readonly ListedBackup[],
   removable: ReadonlySet<string>,
   options: VerifyOptions,
@@ -385,27 +310,10 @@ async function removeBackups(
   const removed: string[] = [];
   for (const b of backups) {
     if (!removable.has(b.name)) continue;
-    const sidecarFile = join(listing.folder, `${b.name}${SIDECAR_SUFFIX}`);
-    const dataFile = join(listing.folder, `${b.name}${DATA_SUFFIX}`);
     // The listing may be stale (a verification takes time, and a synced folder changes under
     // it): a backup goes only while its two files are still the ones the plan was made from.
-    const policy = options.policy ?? BUNDLE_POLICY;
-    if (!(await stillListed(b, sidecarFile, dataFile, policy, seams))) continue;
-    try {
-      // Not recursive: each is one file.
-      rmSync(sidecarFile, { force: true });
-      // The sidecar's removal is durable before the data goes, so a power loss cannot bring back
-      // a sidecar whose data is gone.
-      fsyncFolder(listing.folder);
-    } catch {
-      continue;
-    }
-    try {
-      rmSync(dataFile, { force: true });
-    } catch {
-      // Without its sidecar the data is listed as `missing_sidecar` now, for a person.
-    }
-    removed.push(b.name);
+    const gone = await removeListedBackup(b, options.policy ?? BUNDLE_POLICY, seams);
+    if (gone !== undefined) removed.push(b.name);
   }
   return removed;
 }

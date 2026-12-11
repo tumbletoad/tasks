@@ -61,6 +61,7 @@ export const findable = (here: Here): readonly Findable[] => [
   { section: "phones", label: "phones.title", words: ["phones.lead", "find.phones"] },
   { section: "levels", label: "levels.heading", words: ["levels.lead", "find.levels"] },
   { section: "files", label: "files.heading", words: ["files.lead", "find.files"] },
+  { section: "backups", setting: "folder", label: "backups.folder", words: ["find.backups"] },
   {
     section: "about",
     setting: "versions",
@@ -89,7 +90,7 @@ export const findable = (here: Here): readonly Findable[] => [
     section: "about",
     setting: "places",
     label: "about.places",
-    words: ["about.program", "about.data", "about.backups", "find.places"],
+    words: ["about.program", "about.data", "find.places"],
   },
   {
     section: "about",

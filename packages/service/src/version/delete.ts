@@ -140,14 +140,25 @@ function spacesIn(folder: string): { folder: string; id: Id<"sp"> | undefined; n
   });
 }
 
-/** The backup folder each space's settings on this machine name (`backup.dir`), by space ID. */
-function chosenFolders(state: string): Map<string, string> {
-  const chosen = new Map<string, string>();
+/**
+ * The folder of each space's backups in a backups folder the person chose, for the space or as the
+ * default, by space ID. Only the space's own folder in it: a chosen folder that is a home or a
+ * drive's root would otherwise keep the install's own data.
+ */
+function chosenFolders(
+  state: string,
+  chosenDefault: string | undefined,
+  known: Iterable<string | undefined>,
+): Map<string, string> {
+  const ids = new Set(known);
   for (const file of entries(join(state, SPACES_FOLDER))) {
-    const id = file.endsWith(".json") ? file.slice(0, -".json".length) : "";
+    ids.add(file.endsWith(".json") ? file.slice(0, -".json".length) : undefined);
+  }
+  const chosen = new Map<string, string>();
+  for (const id of ids) {
     if (!isId(id, "sp")) continue;
-    const dir = readSpaceSettings(state, id).backupDir;
-    if (dir !== undefined) chosen.set(id, dir);
+    const root = readSpaceSettings(state, id).backupsFolder ?? chosenDefault;
+    if (root !== undefined) chosen.set(id, join(root, id));
   }
   return chosen;
 }
@@ -175,12 +186,17 @@ export function planDeletion(
   const platform = layout.platform;
   const own = layout.home === undefined || created.has(".");
   const data = what === "data";
-  const chosenById = own ? chosenFolders(layout.state) : new Map<string, string>();
-  const chosenDirs = [...chosenById.values()];
-
   // The registration names what stays elsewhere: a copy there keeps its backups. Which folders in
   // `spaces/` go never depends on it.
   const loaded = own ? loadMachineConfig(layout.config, platform) : undefined;
+  const inSpaces = own ? spacesIn(layout.spaces) : [];
+  const chosenById = own
+    ? chosenFolders(layout.state, loaded?.config.backups.folder, [
+        ...inSpaces.map((s) => s.id),
+        ...(loaded?.config.spaces ?? []).map((s) => s.id),
+      ])
+    : new Map<string, string>();
+  const chosenDirs = [...chosenById.values()];
   const unreadable =
     loaded !== undefined &&
     (loaded.unsafe !== undefined || fatalProblems(loaded.problems).length > 0)
@@ -200,7 +216,7 @@ export function planDeletion(
             return { id: s.id, name, folder: s.path };
           });
 
-  const spaces: FoundSpace[] = (own ? spacesIn(layout.spaces) : []).map((s) => {
+  const spaces: FoundSpace[] = inSpaces.map((s) => {
     const backups = s.id === undefined ? undefined : join(layout.backups, s.id);
     const stat = backups === undefined ? undefined : lstatOf(backups);
     const keep =

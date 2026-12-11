@@ -34,7 +34,6 @@ describe("[A7.3.12.settings.about] what the service tells Settings > About", () 
         places: {
           program: "/home/mira/.local/share/ttasks/1.2.3",
           data: "/home/mira/.ttasks",
-          backups: "/home/mira/.ttasks-backups",
         },
       },
       { fits: false, problem: { kind: "missing" } },
@@ -46,7 +45,6 @@ describe("[A7.3.12.settings.about] what the service tells Settings > About", () 
       places: {
         program: "~/.local/share/ttasks/1.2.3",
         data: "~/.ttasks",
-        backups: "~/.ttasks-backups",
       },
       links: {
         licence: `https://github.com/${RELEASE_REPOSITORY}/blob/main/LICENSE`,

@@ -9,7 +9,10 @@ import { useMemo, type AnchorHTMLAttributes, type MouseEvent } from "react";
 import type { MessageId } from "../i18n/intl.tsx";
 import { useAddressWindow, withWindow } from "../window/address.ts";
 
-/** In the order a person looks for them: this machine's, the agents', the space's, then About. */
+/**
+ * In the order a person looks for them: this machine's, the agents', the space's, where backups go,
+ * then About.
+ */
 export const SECTIONS = [
   "appearance",
   "keyboard",
@@ -18,6 +21,7 @@ export const SECTIONS = [
   "phones",
   "levels",
   "files",
+  "backups",
   "about",
 ] as const;
 
@@ -32,6 +36,7 @@ export const SECTION_NAMES: Readonly<Record<Section, MessageId>> = {
   phones: "phones.title",
   levels: "levels.heading",
   files: "files.heading",
+  backups: "backups.title",
   about: "about.title",
 };
 

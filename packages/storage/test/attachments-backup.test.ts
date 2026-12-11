@@ -240,7 +240,7 @@ describe("[A1.5.attachments.backup] the attached files in backups and restores",
     });
     rmSync(storedPath(backups, sha(INVOICE)));
     const target = join(folders.make(), "latest");
-    const latest = await restoreLatest(checked, backups, newest.sidecar.space_id, target);
+    const latest = await restoreLatest(checked, [backups], newest.sidecar.space_id, target);
     expect(latest.backup).toBe(newest.name);
     expect(latest.restored.missing).toEqual([{ name: "invoice.txt", sha256: sha(INVOICE) }]);
     expect(readFileSync(storedPath(target, sha(SCAN)))).toEqual(Buffer.from(SCAN));

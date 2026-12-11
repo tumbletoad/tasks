@@ -3,8 +3,8 @@
 // (the key and a fixed code, never the value), never rewrites it on its own, and changes it only
 // through edit.ts, which keeps every other byte.
 //
-// Sections have owners. The service owns `[service]`, `[http]`, `[ui]`, `[updates]`, `[log]`
-// and `[[spaces]]`, checked here. Launching owns `[terminal]`, `[[instance]]` and `[approvals]`:
+// Sections have owners. The service owns `[service]`, `[http]`, `[ui]`, `[updates]`, `[backups]`,
+// `[log]` and `[[spaces]]`, checked here. Launching owns `[terminal]`, `[[instance]]` and `[approvals]`:
 // @ttasks/launch checks those. `[runs]`, background runs' guidelines, is checked here, and
 // `[preferences]` with the preferences registry of @ttasks/contracts.
 // `[[custom_target]]`, `[override.*]`, `[remote]` and `[security]` are reserved: the steps that use
@@ -69,6 +69,8 @@ export interface MachineConfig {
   readonly ui: { readonly openMode: "tab" | "app" };
   /** `[updates] check`: whether the service looks for a newer release by itself. */
   readonly updates: { readonly check: boolean };
+  /** `[backups] folder`: the backups folder the person chose, an absolute path. */
+  readonly backups: { readonly folder: string | undefined };
   readonly log: { readonly level: Level };
   readonly spaces: readonly SpaceRegistration[];
   readonly terminal: TerminalSettings;
@@ -136,6 +138,7 @@ export const DEFAULT_CONFIG: MachineConfig = {
   http: { port: undefined },
   ui: { openMode: "tab" },
   updates: { check: true },
+  backups: { folder: undefined },
   log: { level: "info" },
   spaces: [],
   terminal: DEFAULT_TERMINAL,
@@ -289,6 +292,10 @@ function checkMachineConfig(
   const check = updates?.bool("check", true) ?? true;
   updates?.done();
 
+  const backups = tableOf(doc, "backups", problems);
+  const backupsFolder = backups?.path("folder", platform);
+  backups?.done();
+
   const log = tableOf(doc, "log", problems);
   const level = log?.oneOf("level", LOG_LEVELS, "info") ?? "info";
   log?.done();
@@ -298,6 +305,7 @@ function checkMachineConfig(
     http: { port },
     ui: { openMode },
     updates: { check },
+    backups: { folder: backupsFolder },
     log: { level },
     spaces: readSpaces(doc["spaces"], platform, problems),
     terminal: readTerminal(doc["terminal"], platform, problems),

@@ -163,6 +163,13 @@ const SECTION_SHAPES: Readonly<Record<Section, ReactNode>> = {
       <path d="M14 3v4h4M9 12h6M9 16h4" />
     </>
   ),
+  // A box with a lid: what is kept.
+  backups: (
+    <>
+      <rect x="4" y="5" width="16" height="4" rx="1" />
+      <path d="M5.5 9v9a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9M10 13h4" />
+    </>
+  ),
   // An i in a ring.
   about: (
     <>

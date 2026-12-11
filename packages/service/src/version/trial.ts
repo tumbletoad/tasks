@@ -88,7 +88,9 @@ export function readTrialInput(text: string): TrialInput | undefined {
  */
 export async function runTrial(input: TrialInput, facts: HostFacts): Promise<TrialAnswer> {
   const layout = resolveLayout(facts);
-  const stop = configStop(loadMachineConfig(layout.config, facts.platform));
+  const loaded = loadMachineConfig(layout.config, facts.platform);
+  const stop = configStop(loaded);
+  const roots = { own: layout.backups, chosen: loaded.config.backups.folder };
   const machine = readMachine(layout.state, facts.platform);
   const checked = await CheckedDriver.check(await loadDriver(DEFAULT_DRIVER));
   const spaces: TrialVerdict[] = [];
@@ -101,7 +103,7 @@ export async function runTrial(input: TrialInput, facts: HostFacts): Promise<Tri
       );
       continue;
     }
-    const backups = backupsFolderOf(settings, layout.backups, id as Id<"sp">);
+    const backups = backupsFolderOf(settings, roots, id as Id<"sp">);
     let outcome: RehearsalOutcome;
     try {
       outcome = await rehearseMigration(checked, writes, {

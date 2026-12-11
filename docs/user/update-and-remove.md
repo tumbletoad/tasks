@@ -65,7 +65,8 @@ The second also removes TTasks's settings and working files (`config/`, `state/`
 identity, your spaces and their backups.
 
 The third also removes your skills, the agent work folders, each space in `~/.ttasks/spaces` and
-that space's backups. Anything else you put in `~/.ttasks` is named, not deleted.
+that space's backups in `~/.ttasks-backups`. Its backups in a folder you chose stay, and are named.
+Anything else you put in `~/.ttasks` is named, not deleted.
 
 Whichever you choose, a space in a folder elsewhere stays with its backups. Each command names
 what it will remove and asks once. On Windows, uninstalling TTasks in Settings > Apps is the plain

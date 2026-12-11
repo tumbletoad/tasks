@@ -2,6 +2,7 @@
 // schemas, their metadata, error codes and the generated faces.
 export * from "./a1-errors.ts";
 export type * from "./about.ts";
+export type * from "./backups.ts";
 export * from "./define.ts";
 export * from "./errors.ts";
 export * from "./files.ts";
