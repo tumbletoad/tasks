@@ -214,7 +214,7 @@ export const EVENTS = {
     lvl: "info",
     c: "hub",
     fields: {
-      why: ["idle", "missing", "does_not_fit", ...MONITOR_FAILURES],
+      why: ["idle", "renewed", "missing", "does_not_fit", ...MONITOR_FAILURES],
       killed: "bool",
     },
   },
@@ -292,7 +292,10 @@ export const EVENTS = {
   "config.preference_set": {
     lvl: "info",
     c: "hub",
-    fields: { key: ["ui.theme", "ui.single_keys", "agents.hidden_models"], reset: "bool" },
+    fields: {
+      key: ["ui.theme", "ui.single_keys", "agents.hidden_models", "agents.ask_usage"],
+      reset: "bool",
+    },
   },
   "config.terminal_set": { lvl: "info", c: "hub", fields: { app: ["auto", ...TERMINAL_ADAPTERS] } },
   // Settings > About turned the check for a newer release on or off (`[updates] check`).
