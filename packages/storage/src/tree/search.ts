@@ -46,11 +46,11 @@ const SQL = {
   notes:
     `SELECT e.id, e.kind, e.body, ${AUTHOR} AS author FROM notes e ` +
     "JOIN actors x ON x.id = e.author_id WHERE e.owner_id = $id AND e.deleted_at IS NULL",
-  /** The tasks below a node, at any depth. */
+  /** The tasks and routines below a node, at any depth. */
   tasksBelow:
     "WITH RECURSIVE down(id) AS (SELECT id FROM nodes WHERE parent_id = $id UNION ALL " +
     "SELECT n.id FROM nodes n JOIN down ON n.parent_id = down.id) " +
-    "SELECT d.id FROM down d JOIN nodes n ON n.id = d.id WHERE n.kind = 'task'",
+    "SELECT d.id FROM down d JOIN nodes n ON n.id = d.id WHERE n.kind IN ('task', 'routine')",
   /** The titles of the nodes above a node, the space's left out, from the top. */
   titlesAbove:
     "WITH RECURSIVE up(id, depth) AS (SELECT parent_id, 1 FROM nodes WHERE id = $id UNION ALL " +

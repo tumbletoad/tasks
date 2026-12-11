@@ -34,7 +34,9 @@ import { formatDay, LANDING } from "@ttasks/client/today";
 import { useT, type Translate } from "../i18n/intl.tsx";
 import { tabKept } from "../kept.ts";
 import { TYPED_MAX } from "../unsent.ts";
+import { madeTask } from "../edit/edits.ts";
 import { readOnlyReason, readOnlyWhy } from "../edit/read-only.ts";
+import { useEdits } from "../edit/useEdits.ts";
 import { searchQueryOf } from "../route.ts";
 import { Refresh } from "../routine/Refresh.tsx";
 import { keepDraft, readDraft } from "../task/newDraft.ts";
@@ -223,6 +225,7 @@ export function TopBar({
   const t = useT();
   const say = useToast();
   const { api, live: feed } = useContext(Session);
+  const edits = useEdits();
   const state = useLive();
   const clock = useClock(false);
   const navigate = useNavigate();
@@ -492,6 +495,7 @@ export function TopBar({
       undefined,
       requestFor(space, submitted, kept, description),
     );
+    edits.added(sent, "add", madeTask);
     void sent.settled.then((settled) => {
       sending.current.delete(submitted);
       taken.current.delete(submitted);

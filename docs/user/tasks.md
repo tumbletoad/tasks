@@ -101,7 +101,8 @@ back.
 
 ## Undo and Redo
 
-Ctrl+Z undoes, and Ctrl+Shift+Z or Ctrl+Y redoes; the message after a change has **Undo** too.
+Ctrl+Z takes back your last change, and Ctrl+Shift+Z or Ctrl+Y makes it again; the message after a
+check-off, a move or new words has **Undo** too.
 Which changes Undo reaches is under
 [Undo, history and the Trash](../promises-and-limits.md#undo-history-and-the-trash).
 

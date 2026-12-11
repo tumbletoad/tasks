@@ -8,14 +8,11 @@
 //   field, with the person's value ready to apply again with one click: after a conflict ("Changed
 //   by Codex just now · Apply mine") and after a failed call ("Not saved · Try again"). Nothing is
 //   overwritten silently: "Apply mine" is the person's explicit choice.
-// - Undo is for what is a nuisance to put back by hand: a check-off or a reopen, a move to the
-//   Trash or out of it, a removed note, a text, out of the Inbox, a move into another project or
-//   the top, questions set aside, a new group or an unarchive, a routine's choices (`#stepped`,
-//   STEP_FIELDS, `write`'s `undo`): the steps the service takes back (storage's undo-rule.ts).
-//   Every other change saves without Undo. The history is one line, so a change without Undo made
-//   in this tab ends the Undo and Redo of what came before it (`#moved`). A change made elsewhere
-//   ends nothing here: each Undo names its own commit, and the service keeps a step that newer
-//   work stands in the way of, saying whose it was.
+// - Undo takes back the person's changes to their work one at a time, newest first: every edit of
+//   a task, and each write the service counts as a step (`#stepped`, `write`'s `undo`, `added`;
+//   storage's undo-rule.ts). What is no step (Settings, a folder) is passed over. A change made
+//   elsewhere ends nothing here: each Undo names its own commit, and the service keeps a step that
+//   newer work stands in the way of, saying whose it was.
 // - A check-off by mistake is undone with one action. The row shows checked and struck through for
 //   a moment, then leaves at once; its toast's Undo names its own commit.
 // - Two windows, or a person and an agent, on one task: every edit carries a base, so the
@@ -240,15 +237,22 @@ interface Again {
 /** An undo's commit: named, or the commit of the tab's own write, resolved in the undo's turn. */
 export type Named = string | Pick<Sent<unknown>, "commit" | "request">;
 
-/** A check-off, a reopen, the Trash and out of it: what Undo and Redo of one say they did. */
-type Act = "finish" | "reopen" | "trash" | "restore";
+/**
+ * A check-off, a reopen, the Trash and out of it, a new task or note: what Undo and Redo of one say
+ * they did.
+ */
+type Act = "finish" | "reopen" | "trash" | "restore" | "add" | "note";
 
-/** The task a step changed, as its row was when the person acted, and what the step did to it. */
+/**
+ * The task a step changed, as its row was when the person acted, and what the step did to it: an
+ * act, or the one field it set.
+ */
 interface StepOn {
   readonly task: string;
   readonly ref: string;
   readonly title?: string;
   readonly act?: Act;
+  readonly field?: Field;
 }
 
 /** The call that carries a request once it is sent (none when it was not). */
@@ -437,20 +441,32 @@ function backIn(task: Restored, title: string, nodes: Nodes): Msg {
     : { id: "toast.restoredInGroup", values: { thing: title, place, group } };
 }
 
-/**
- * The fields whose edit is an undoable step: words the person would have to type again, and a
- * place they would not remember.
- */
-const STEP_FIELDS: ReadonlySet<string> = new Set(["title", "brief", "under"]);
+/** The fields whose edit says so in a toast: words, and a place the person would not remember. */
+const TOAST_FIELDS: ReadonlySet<string> = new Set(["title", "brief", "under"]);
 
 /**
- * Whether an edit of `task` is an undoable step, as the service decides it: words, a move, or the
- * end of New (a status chosen ends it too), whose old value the page offers no way to choose
- * again. Any other value is put back by choosing it again.
+ * Whether an edit of `task` says so in a toast with its Undo: words, a move, or the end of New (a
+ * status chosen ends it too), which takes the task out of the Inbox. Any other value shows on the
+ * row at once, and Ctrl+Z takes it back.
  */
-function isStep(task: Pick<TaskRow, "inbox">, change: Change): boolean {
-  if (change.fields.every((field) => STEP_FIELDS.has(field))) return true;
+function toasted(task: Pick<TaskRow, "inbox">, change: Change): boolean {
+  if (change.fields.every((field) => TOAST_FIELDS.has(field))) return true;
   return task.inbox && change.overlay.set["inbox"] === false;
+}
+
+/** The task a `task.add` made, by its answer: what its Undo names. */
+export function madeTask(answer: {
+  readonly tasks: readonly {
+    readonly result: string;
+    readonly id?: string | undefined;
+    readonly ref?: string | undefined;
+    readonly title?: string | undefined;
+  }[];
+}): (Pick<TaskRow, "id" | "ref"> & { readonly title: string }) | undefined {
+  const [made] = answer.tasks;
+  if (made?.result !== "created" || made.id === undefined || made.ref === undefined)
+    return undefined;
+  return { id: made.id, ref: made.ref, title: made.title ?? "" };
 }
 
 /** The key of a task's field in the maps of unsaved edits and others' changes. */
@@ -580,11 +596,9 @@ export class Edits {
   readonly #stepTask = new Map<Named, StepOn>();
   /** What the Undo of a step says instead of naming it, when its write gave words for it. */
   readonly #undoneWords = new Map<Named, Msg>();
-  /** This tab's undoable steps since the person's last other change, oldest first. */
+  /** This tab's undoable steps, oldest first. */
   #undoable: Named[] = [];
-  /** A change Undo does not cover took this tab's steps away: Ctrl+Z says where Undo stopped. */
-  #stopped = false;
-  /** The steps undone from here since then, oldest first: Redo brings back the last. */
+  /** The steps undone from here since the last new one, oldest first: Redo brings back the last. */
   #redoable: string[] = [];
   /**
    * Counts the person's changes: an answer offers its Undo, Redo or a retry only while none came
@@ -729,11 +743,11 @@ export class Edits {
       }
     };
     void sent.settled.then(shown, shown);
-    // Any other change shows its value at once and needs no toast: it is put back by choosing again.
-    const step = isStep(task, change);
-    if (!step) this.#moved();
-    const saved: Omit<Toast, "key"> | undefined = step
-      ? { kind: "undo", text: change.said, action: this.#stepped(sent, task) }
+    // Every edit is a step; one that shows on its row needs no toast.
+    const field = change.fields.length === 1 ? change.fields[0] : undefined;
+    const action = this.#stepped(sent, task, field === undefined ? {} : { field });
+    const saved: Omit<Toast, "key"> | undefined = toasted(task, change)
+      ? { kind: "undo", text: change.said, action }
       : undefined;
     const toast = saved === undefined ? undefined : this.#toast(saved);
     // The parts kept for want of an answer, each with its line: a later decision settles only the
@@ -880,7 +894,7 @@ export class Edits {
     const done: Omit<Toast, "key"> = {
       kind: "undo",
       text: { id: "toast.done", values: { thing: task.title } },
-      action: this.#stepped(sent, task, "finish"),
+      action: this.#stepped(sent, task, { act: "finish" }),
     };
     const toast = this.#toast(done);
     void this.#outcome(
@@ -924,7 +938,7 @@ export class Edits {
     const reopened: Omit<Toast, "key"> = {
       kind: "undo",
       text: { id: "toast.reopened" },
-      action: this.#stepped(sent, task, "reopen"),
+      action: this.#stepped(sent, task, { act: "reopen" }),
     };
     const toast = this.#toast(reopened);
     void this.#outcome(
@@ -965,7 +979,7 @@ export class Edits {
         id: task.run?.state === "working" ? "toast.trashedWorking" : "toast.trashed",
         values: { thing: task.title },
       },
-      action: this.#stepped(sent, task, "trash"),
+      action: this.#stepped(sent, task, { act: "trash" }),
     };
     const toast = this.#toast(moved);
     void this.#outcome(
@@ -1003,7 +1017,7 @@ export class Edits {
    */
   restore(task: Pick<TaskRow, "id" | "ref" | "title" | "version">, again?: Again): void {
     const sent = this.#trashing("restore", task, again ?? { base: this.seen(task, ["deleted"]) });
-    const undo = this.#stepped(sent, task, "restore");
+    const undo = this.#stepped(sent, task, { act: "restore" });
     const toast = this.#toast({
       kind: "undo",
       text: { id: "toast.restoredTask", values: { thing: task.title } },
@@ -1149,10 +1163,7 @@ export class Edits {
    */
   undo(commit?: Named, again?: Pick<Again, "request">): Promise<void> {
     if (commit === undefined && this.#undoable.length === 0 && this.#gate === undefined) {
-      this.#toast({
-        kind: "info",
-        text: { id: this.#stopped ? "toast.undoStopped" : "toast.nothingToUndo" },
-      });
+      this.#toast({ kind: "info", text: { id: "toast.nothingToUndo" } });
       return Promise.resolve();
     }
     const era = this.#era;
@@ -1311,8 +1322,9 @@ export class Edits {
       if (this.#gate === turn) this.#gate = undefined;
     });
     const action = options.undo === true ? this.#stepped(sent) : undefined;
-    if (action === undefined) this.#moved();
-    else if (options.undone !== undefined) this.#undoneWords.set(sent, options.undone);
+    if (action !== undefined && options.undone !== undefined) {
+      this.#undoneWords.set(sent, options.undone);
+    }
     const era = this.#era;
     return sent.answer.then((value) => {
       // A write that changed nothing has nothing to undo.
@@ -1327,6 +1339,26 @@ export class Edits {
       }
       return value;
     });
+  }
+
+  /**
+   * A new task or note the person sent through the live store: the newest step, without a toast of
+   * its own. Its Undo takes it back, and names it by the task `on` finds in the answer.
+   */
+  added<T>(
+    sent: Pick<Sent<T>, "commit" | "request" | "answer">,
+    act: "add" | "note",
+    on: (answer: T) => (Pick<TaskRow, "id" | "ref"> & { readonly title: string }) | undefined,
+  ): void {
+    this.#stepped(sent);
+    sent.answer.then(
+      (answer) => {
+        const task = on(answer);
+        if (task === undefined) return;
+        this.#stepTask.set(sent, { task: task.id, ref: task.ref, title: task.title, act });
+      },
+      () => undefined,
+    );
   }
 
   /**
@@ -1486,15 +1518,19 @@ export class Edits {
     const on = step === undefined ? undefined : this.#stepTask.get(step);
     const title = on === undefined ? undefined : (on.title ?? this.#deps.rowOf(on.ref)?.title);
     if (title === undefined) return { id: kind === "undo" ? "toast.undone" : "toast.redone" };
+    const thing: Msg = {
+      id: "toast.thingMore",
+      values: { title, others: Math.max(0, result.task_count - 1) },
+    };
+    if (on?.act === undefined && on?.field !== undefined) {
+      return {
+        id: kind === "undo" ? "toast.undidField" : "toast.redidField",
+        values: { field: { id: fieldWords(on.field) }, thing },
+      };
+    }
     return {
       id: kind === "undo" ? "toast.undid" : "toast.redid",
-      values: {
-        act: on?.act ?? "other",
-        thing: {
-          id: "toast.thingMore",
-          values: { title, others: Math.max(0, result.task_count - 1) },
-        },
-      },
+      values: { act: on?.act ?? "other", thing },
     };
   }
 
@@ -2075,18 +2111,26 @@ export class Edits {
   #stepped(
     sent: Pick<Sent<unknown>, "commit" | "request" | "answer">,
     task?: Pick<TaskRow, "id" | "ref"> & { readonly title?: string },
-    act?: Act,
+    did: Pick<StepOn, "act" | "field"> = {},
   ): ToastAction {
     this.#era += 1;
     this.#undoable.push(sent);
-    this.#stopped = false;
     this.#redoable = [];
+    // A toast's Undo names its own step, which is no longer the newest: its words stay, its
+    // buttons go. Ctrl+Z still reaches it.
+    const offer = this.#offer;
+    this.#offer = undefined;
+    if (offer !== undefined && offer.key === this.#toasts) {
+      for (const listener of this.#toastListeners) {
+        listener({ key: offer.key, kind: "info", text: offer.text });
+      }
+    }
     if (task !== undefined) {
       this.#stepTask.set(sent, {
         task: task.id,
         ref: task.ref,
         ...(task.title === undefined ? {} : { title: task.title }),
-        ...(act === undefined ? {} : { act }),
+        ...did,
       });
     }
     const leave = () => {
@@ -2106,20 +2150,6 @@ export class Edits {
         void this.undo(sent);
       },
     };
-  }
-
-  /**
-   * The person changed something that is no step: the history's newest change is that one, so
-   * nothing before it is offered for Undo or Redo any more, and a toast that offered it goes.
-   */
-  #moved(): void {
-    this.#era += 1;
-    if (this.#undoable.length > 0) this.#stopped = true;
-    this.#undoable = [];
-    this.#undoneWords.clear();
-    this.#redoable = [];
-    if (this.#offer !== undefined) this.#untoast(this.#offer);
-    this.#offer = undefined;
   }
 
   /**

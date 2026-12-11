@@ -5,7 +5,7 @@
 // is one by this check's own predicate. Making them one rule would change which commit a warning
 // names; the two stay as they are. Its statements run on a reader whose `tasks`, `notes` and
 // others may be views, so the tree's own tables are named `main.`.
-import { ROUTINE_ROWS, undoRule, type KindRows } from "../undo-rule.ts";
+import { ROUTINE_ROWS, SETTINGS, undoRule, type KindRows } from "../undo-rule.ts";
 
 /** The kind of the node change row `a` is of. */
 const kindOf = (a: string): string => `(SELECT kind FROM main.nodes WHERE id = ${a}.entity_id)`;
@@ -77,10 +77,16 @@ const KINDS: KindRows = {
   note: `${note("note")} AND c.field = 'deleted'`,
   words:
     `${taskField("c", "title")} OR ${taskField("c", "brief")} ` +
+    `OR (${project("c")} AND c.field = 'title') ` +
     `OR (${note("entry")} AND c.field = 'body') ` +
     // A page's words; a node's texts, the words alone.
     `OR (c.entity = 'pages' AND c.field IN ('title', 'brief', 'body')) OR ${TEXTS}`,
-  inbox: `${taskField("c", "inbox")} OR (${taskField("c", "status")} AND ${sameTask("inbox")})`,
+  setting: `c.entity = 'tasks' AND c.field IN (${SETTINGS}) AND ${kindOf("c")} = 'task'`,
+  add:
+    `(c.entity IN ('nodes', 'tasks') AND c.action = 'create' AND ${kindOf("c")} = 'task') ` +
+    "OR (c.entity = 'notes' AND c.action = 'create' AND json_extract(c.after, '$.kind') = 'note') " +
+    "OR (c.entity = 'attachments' AND c.action = 'create' AND EXISTS (SELECT 1 FROM main.changes d " +
+    "WHERE d.seq = c.seq AND d.action = 'create' AND d.entity IN ('nodes', 'notes')))",
   // A routine's move too, as the writer takes it.
   move:
     `${taskField("c", "under")} OR (c.entity = 'nodes' AND c.field = 'place' ` +

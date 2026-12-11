@@ -2504,8 +2504,8 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     { op: "task.add", input: { tasks: [{ title: "A", focus: true }] } },
   ],
   // Undo and Redo: each refusal, and an Undo then a Redo after each kind of change a person makes,
-  // those Undo passes over among them (a task made, a priority, sources, a folder, a preference);
-  // and where the writer's rule and the service's script check differ.
+  // those Undo passes over among them (sources, a folder, a preference); and where the writer's
+  // rule and the service's script check differ.
   "undo-redo": [
     { op: "history.undo", input: {}, user: true },
     { op: "history.redo", input: {}, user: true },
@@ -2521,8 +2521,8 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     },
     { op: "history.undo", input: {}, user: true },
     { op: "history.redo", input: {}, user: true },
-    // The level above a new project is there first, by the script, so the person's Undo below
-    // still has nothing of theirs: an add makes only the last level.
+    // The level above a new project is there first, by the script: the person's add makes only
+    // the last level and the task, and Undo takes back both.
     { op: "group.manage", input: { action: "create", path: "Farm" } },
     {
       op: "task.add",

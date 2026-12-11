@@ -26,7 +26,9 @@ import { PickPictures, usePictureField } from "../files/textPictures.tsx";
 import { useToast } from "../app/frame.ts";
 import { useSettings } from "../app/settings-address.tsx";
 import { Session } from "../context.ts";
+import { madeTask } from "../edit/edits.ts";
 import { readOnlyReason, readOnlyWhy } from "../edit/read-only.ts";
+import { useEdits } from "../edit/useEdits.ts";
 import { refusalText } from "../folder/FolderDialog.tsx";
 import { useT } from "../i18n/intl.tsx";
 import { EffortIcon, FlagIcon, PersonIcon, StarIcon, StatusIcon } from "../row/icons.tsx";
@@ -89,6 +91,7 @@ export function NewTaskWindow({
   const t = useT();
   const say = useToast();
   const { api, live: feed } = useContext(Session);
+  const edits = useEdits();
   const state = useLive();
   const clock = useClock(false);
   const windows = useNewWindow("task");
@@ -182,6 +185,7 @@ export function NewTaskWindow({
       undefined,
       sent.request,
     );
+    edits.added(write, "add", madeTask);
     write.answer.then(
       (answer) => {
         if (kept.letGo(sent)) pictures.clear();
