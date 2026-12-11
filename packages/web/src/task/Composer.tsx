@@ -47,6 +47,7 @@ import type { AskField, RowActions } from "../row/actions.ts";
 import { ReturnIcon, RunIcon } from "../row/icons.tsx";
 import { sayMsg } from "../row/say.ts";
 import { readOnlyReason, readOnlyWhy } from "../edit/read-only.ts";
+import { useEdits } from "../edit/useEdits.ts";
 import { runners } from "./runs.ts";
 import {
   ACCESS_WORDS,
@@ -316,6 +317,7 @@ function useSendNote(owner: string, answers: () => number): (id: string) => void
   const t = useT();
   const say = useToast();
   const { api, live } = useContext(Session);
+  const edits = useEdits();
   const space = live.spaceId ?? "";
   const post = (id: string, answered: number): Promise<"again" | undefined> => {
     const notes = readNotes(space, owner);
@@ -347,6 +349,7 @@ function useSendNote(owner: string, answers: () => number): (id: string) => void
       undefined,
       id,
     );
+    edits.added(posted, "note", () => live.getState().tasks.get(owner));
     return posted.answer.then(
       () => {
         letGo(space, { kind: "note", task: owner, id });

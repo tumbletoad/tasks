@@ -34,7 +34,7 @@ export function createClient(transport: ClientTransport) {
     history: {
       /** Redo the change you undid last, unless someone changed it since. */
       redo: (input: InputOf<"history.redo">): Promise<OutputOf<"history.redo">> => call("history.redo", input),
-      /** Undo your newest check-off, Trash, removed note, text edit or filing, unless someone changed it since. */
+      /** Undo your newest change to your work, such as a new task, a date or a check-off, unless someone changed it since. */
       undo: (input: InputOf<"history.undo">): Promise<OutputOf<"history.undo">> => call("history.undo", input),
     },
     launch: {

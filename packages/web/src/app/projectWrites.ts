@@ -1,7 +1,6 @@
 // A tree project's name and place, changed from its screen through organize, in turn with the
 // page's other edits and from the base the screen read: a change made elsewhere since is a
-// conflict, never overwritten. A move is a step Undo takes back, as the service counts it; a rename
-// is put back by renaming again.
+// conflict, never overwritten. Both are steps Undo takes back.
 import { useContext, useMemo } from "react";
 import { Session } from "../context.ts";
 import { useEdits } from "../edit/useEdits.ts";
@@ -39,7 +38,7 @@ export function useProjectWrites(): ProjectWrites {
             ...(sent === undefined ? {} : { base: sent }),
           }),
         (result) => (result.result === "no_change" ? undefined : done),
-        { base, ...(undone === undefined ? {} : { undo: true, undone }) },
+        { base, undo: true, ...(undone === undefined ? {} : { undone }) },
       );
     return {
       rename: (project, name, base) =>

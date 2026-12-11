@@ -272,6 +272,7 @@ function NoteField({
   const t = useT();
   const say = useToast();
   const { api, live } = useContext(Session);
+  const edits = useEdits();
   const space = live.spaceId ?? "";
   const [text, setText] = useState(() => readDraft(space, owner));
   const [sending, setSending] = useState(false);
@@ -294,7 +295,15 @@ function NoteField({
     const id = readNotes(space, owner).find((kept) => kept.words === words)?.id ?? requestId();
     keepNote(space, owner, { words, id });
     setSending(true);
-    api.client.entry.add({ on: target, kind: "note", text: words, request_id: id }).then(
+    // Through the store, so its Undo takes it back as the newest step.
+    const sent = live.write(
+      (request) =>
+        api.client.entry.add({ on: target, kind: "note", text: words, request_id: request }),
+      undefined,
+      id,
+    );
+    edits.added(sent, "note", () => undefined);
+    sent.answer.then(
       () => {
         letGo(space, { kind: "note", task: owner, id });
         if (wordsOf(readDraft(space, owner)) === words) keepDraft(space, owner, "");

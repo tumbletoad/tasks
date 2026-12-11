@@ -16,6 +16,7 @@ import {
   choose,
   picture,
   promptField,
+  quickAdd,
   showsSpace,
   signIn,
   violations,
@@ -129,7 +130,7 @@ async function openArea(page: Page, world: World, name: string): Promise<void> {
 }
 
 test.describe("[A7.3.12.m5-08.e2e.flow] Edit due, priority and effort, check off, undo and redo, by keyboard alone", () => {
-  test("the facts change at once with no toast, the check-off leaves at once, F6, Undo and Redo side by side, Ctrl+Z and Ctrl+Shift+Z, and after a priority Ctrl+Z says where Undo stopped and undoes nothing", async ({
+  test("the facts change at once with no toast, the check-off leaves at once, F6, Undo and Redo side by side, Ctrl+Z and Ctrl+Shift+Z, and a priority chosen after a check-off is the first Ctrl+Z takes back", async ({
     page,
     world,
   }) => {
@@ -169,7 +170,7 @@ test.describe("[A7.3.12.m5-08.e2e.flow] Edit due, priority and effort, check off
     await page.keyboard.press("Enter");
     await expect(priority).toHaveText("P2");
     await expect(priority).toBeFocused();
-    // A priority is chosen again by hand: it saves without a toast or an Undo.
+    // A priority shows on its chip and needs no toast.
     await expect(toast(page)).toHaveCount(0);
 
     // Effort: L, the fourth of the default levels.
@@ -266,8 +267,8 @@ test.describe("[A7.3.12.m5-08.e2e.flow] Edit due, priority and effort, check off
     // The rows below move up once the redone check-off has left: the next press waits for that.
     await expect(rowOf(page, ref)).toHaveCount(0, { timeout: SLOW_MS });
 
-    // A priority chosen after a check-off takes the check-off's Undo away: Ctrl+Z then takes back
-    // neither, and the person is told where Undo stopped.
+    // A priority chosen after a check-off is the newer step: the check-off's toast keeps its words
+    // and loses its Undo, the first Ctrl+Z puts back the priority and says so, the next reopens.
     const other = rowOf(page, next);
     await other.locator('[data-part="check"]').click();
     await expect(toast(page)).toHaveText("Checked off");
@@ -281,21 +282,36 @@ test.describe("[A7.3.12.m5-08.e2e.flow] Edit due, priority and effort, check off
     await expect(taskWindow(page, third)).toBeVisible();
     await choose(taskWindow(page, third), "priority", "P1");
     await expect(chip(taskWindow(page, third), "priority")).toHaveText("P1");
-    await expect(toast(page)).toHaveCount(0);
+    await expect(toast(page)).toHaveText("Checked off");
+    await expect(toastAction(page)).toHaveCount(0);
+    await bothWidths(page, "done-toast-after-a-priority");
     await expect.poll(async () => (await read(world, third)).task.priority).toBe(1);
     await page.keyboard.press("Escape");
     await expect(taskWindow(page, third)).toBeHidden();
     await page.locator("main").focus();
     await page.keyboard.press("ControlOrMeta+z");
-    await expect(toast(page)).toContainText("Undo stops at a change it does not cover");
+    await expect(toast(page)).toHaveText("Put back the priority");
+    await expect(thing(page)).toHaveText(`Fix the gate latch (${tag})`);
+    await bothWidths(page, "priority-put-back");
+    await expect.poll(async () => (await read(world, third)).task.priority).not.toBe(1);
     expect((await read(world, next)).task.lifecycle).toBe("completed");
-    expect((await read(world, third)).task.priority).toBe(1);
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(async () => (await read(world, next)).task.lifecycle).toBe("active");
     expect(await violations(page)).toEqual([]);
   });
 });
 
 /** The page now at 1,440 and 390 px wide, for the pull request, and back to 1,440. */
 async function bothWidths(page: Page, name: string): Promise<void> {
+  // A menu or a window that is closing still fades: the picture shows where it settles.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => Number.isFinite(Number(a.effect?.getComputedTiming().endTime)))
+        .map((a) => a.finished.catch(() => a)),
+    ),
+  );
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await picture(page, `${name}-${String(width)}.png`);
@@ -368,6 +384,88 @@ test.describe("[A7.3.12.m5-08.e2e.conflict] Undo and Apply mine: an agent change
   });
 });
 
+/** Counts the undo and redo requests the page sends. */
+function historyCalls(page: Page): () => number {
+  let n = 0;
+  page.on("request", (request) => {
+    if (/\/api\/v1\/op\/history\.(undo|redo)$/u.test(request.url())) n += 1;
+  });
+  return () => n;
+}
+
+test.describe("[A5.3.12.e2e.undo-quick-add] Ctrl+Z right after quick add takes back the new task; in words the person deleted, it brings them back", () => {
+  test("type, Enter, Ctrl+Z with the focus still in the emptied field: the task goes to the Trash, and Ctrl+Shift+Z brings it back", async ({
+    page,
+    world,
+  }) => {
+    const tag = test.info().project.name;
+    const title = `Order the lamps (${tag})`;
+    await openArea(page, world, "Home");
+    const field = await quickAdd(page);
+    await field.fill(title);
+    await field.press("Enter");
+    const row = page.locator("main li[data-task]").filter({ hasText: title });
+    await expect(row).toBeVisible({ timeout: SLOW_MS });
+    await expect(field).toHaveValue("");
+    await expect(field).toBeFocused();
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(toast(page)).toHaveText("Moved to the Trash");
+    await expect(thing(page)).toHaveText(title);
+    await expect(row).toHaveCount(0, { timeout: SLOW_MS });
+    await page.keyboard.press("ControlOrMeta+Shift+z");
+    await expect(toast(page)).toHaveText("Restored");
+    await expect(row).toBeVisible({ timeout: SLOW_MS });
+  });
+
+  test.describe("the field's own undo", () => {
+    test.skip(
+      ({ browserName }) => browserName === "webkit",
+      "Playwright's WebKit runs no text box's own undo for a pressed Cmd+Z, on any page",
+    );
+
+    test("type, Enter, type again, delete it, Ctrl+Z: the words are back and the task stays", async ({
+      page,
+      world,
+    }) => {
+      const tag = test.info().project.name;
+      const title = `Order the light bulbs (${tag})`;
+      await openArea(page, world, "Home");
+      const field = await quickAdd(page);
+      await field.fill(title);
+      await field.press("Enter");
+      const row = page.locator("main li[data-task]").filter({ hasText: title });
+      await expect(row).toBeVisible({ timeout: SLOW_MS });
+      await expect(field).toHaveValue("");
+      const calls = historyCalls(page);
+      await page.keyboard.type("Fix the gate");
+      await page.keyboard.press("ControlOrMeta+a");
+      await page.keyboard.press("Backspace");
+      await expect(field).toHaveValue("");
+      await page.keyboard.press("ControlOrMeta+z");
+      await expect(field).toHaveValue("Fix the gate");
+      await expect(row).toBeVisible();
+      expect(calls()).toBe(0);
+    });
+
+    test("type, select all, delete, Ctrl+Z: the words are back and no task changed", async ({
+      page,
+      world,
+    }) => {
+      await openArea(page, world, "Home");
+      const calls = historyCalls(page);
+      const field = await quickAdd(page);
+      await field.click();
+      await page.keyboard.type("Call the plumber about the boiler");
+      await page.keyboard.press("ControlOrMeta+a");
+      await page.keyboard.press("Delete");
+      await expect(field).toHaveValue("");
+      await page.keyboard.press("ControlOrMeta+z");
+      await expect(field).toHaveValue("Call the plumber about the boiler");
+      expect(calls()).toBe(0);
+    });
+  });
+});
+
 test.describe("[A5.3.12.e2e.redo-passed-over] Redo of a step an agent added to since is refused, and the next Redo brings back the step behind it", () => {
   test("Redo after an agent's note on a task taken out of the Trash says who changed which task and keeps the task; the next Redo brings back the title", async ({
     page,
@@ -418,7 +516,7 @@ test.describe("[A5.3.12.e2e.redo-passed-over] Redo of a step an agent added to s
     // The next Redo brings back the title behind it.
     await page.locator("main").focus();
     await page.keyboard.press("ControlOrMeta+Shift+z");
-    await expect(toast(page)).toHaveText("Redone");
+    await expect(toast(page)).toHaveText("Set the title again");
     await expect(thing(page)).toHaveText(`Order the printer ink (${tag})`);
     await expect.poll(titleOf).toBe(renamed);
     expect((await read(world, removed)).task.deleted).toBeUndefined();
@@ -506,7 +604,7 @@ test.describe("[A5.3.11.e2e.unanswered] An undo that gets no answer does not hol
     await star.click();
     await expect(star).toHaveAttribute("aria-pressed", "true");
     // The page asks for the undo's outcome by its ID, sends it again, and then the star.
-    await expect(toast(page)).toHaveText("Undone", {
+    await expect(toast(page)).toHaveText("Put back the title", {
       timeout: SLOW_MS,
     });
     await expect(thing(page)).toHaveText(`Book the boiler service (${tag})`);

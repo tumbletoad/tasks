@@ -78,18 +78,16 @@ describe("[A3.3.2.3.history] undo and redo through the request path", () => {
         task_count: 1,
       });
       expect((await show(task))["brief"]).toBe("Fixture summary");
-      // A priority is no step: it neither ends the redo nor is undone.
+      // A priority is a step too: it ends the redo, and the next undo takes it back first.
       await call("history.undo", { request_id: rid() });
       await set(task, { priority: 2 });
-      await call("history.redo", { request_id: rid() });
-      expect(await show(task)).toMatchObject({ brief: "Fixture summary", priority: 2 });
-      // A new step of the user's ends the redo.
-      await call("history.undo", { request_id: rid() });
-      await set(task, { brief: "Fixture other summary" });
       expect(await refusal("history.redo", { request_id: rid() })).toMatchObject({
         code: "not_found",
         data: { cause: "NOTHING_TO_REDO", op: 0 },
       });
+      await call("history.undo", { request_id: rid() });
+      expect(await show(task)).toMatchObject({ brief: "" });
+      expect((await show(task))["priority"]).not.toBe(2);
     },
     LONG,
   );
@@ -141,7 +139,12 @@ describe("[A3.3.2.3.history] undo and redo through the request path", () => {
       const moved = await under();
       expect(moved).not.toEqual(home);
       // The service's own reading of the stack takes the move as the step an undo takes back.
-      await add("Fixture script's own task").then((other) => set(other, { priority: 1 }, SCRIPT));
+      const other = await call(
+        "task.add",
+        { tasks: [{ title: "Fixture script's own task" }], request_id: rid() },
+        SCRIPT,
+      );
+      await set(String((other["tasks"] as Json[])[0]?.["ref"]), { priority: 1 }, SCRIPT);
       expect(
         await refusal("history.undo", { check_script: true, request_id: rid() }),
       ).toMatchObject({ code: "conflict", data: { reason: "script_change_after", tasks: [task] } });

@@ -966,6 +966,70 @@ describe("[A5.pages.web.add-known] the person adds a source and links a page in 
     expect(typeof writes()[1]?.["base"]).toBe("string");
   });
 
+  test("after Add source's Undo, Ctrl+Z puts the source back, and the next one reaches the removal before it", async () => {
+    nodeRead = () => ({
+      ...nodeExample,
+      sources: [{ ref: "M-402", kind: "doc", title: "Old sheet" }],
+    });
+    const edits = editsOf(live, api);
+    await mount(
+      withToasts(<NodeLibrary node={{ kind: "project", id: PROJECT }} />),
+      "/",
+      undefined,
+      snapshot,
+    );
+    const confirm = (seq: number, request: unknown) => {
+      feed(
+        batchOf(CURSOR.seq + seq - 11, [
+          {
+            seq: CURSOR.seq + seq - 10,
+            op_id: `op_${String(seq).padStart(26, "0")}`,
+            request_id: request,
+            actor: { kind: "human", label: "user" },
+            kind: "ops",
+            entities: [
+              {
+                type: "source",
+                id: `s_${String(seq)}`,
+                row: null,
+                changed: ["deleted"],
+                created: false,
+              },
+            ],
+          },
+        ]),
+      );
+    };
+    written = () => Promise.resolve({ result: "trashed", target: "M-402", as_of: AS_OF });
+    await click(named("Remove Old sheet"));
+    confirm(11, writes()[0]?.["request_id"]);
+    await settle();
+    await click(part("add-source"));
+    fill("title", "Spacing sheet");
+    fill("url", "example.com/sheet");
+    written = () =>
+      Promise.resolve({ result: "created", target: "M-400", on: "Lumen", as_of: AS_OF });
+    await submit();
+    written = () => Promise.resolve({ result: "trashed", target: "M-400", as_of: AS_OF });
+    act(() => {
+      toasts.at(-1)?.action?.run();
+    });
+    await settle();
+    expect(writes()[2]).toMatchObject({ action: "trash", target: "M-400" });
+    confirm(12, writes()[2]?.["request_id"]);
+    await settle();
+    const undos = () => calls.filter(([name]) => name === "history.undo").map(([, input]) => input);
+    await act(() => edits.undo());
+    confirm(13, undos()[0]?.["request_id"]);
+    await settle();
+    await act(() => edits.undo());
+    await settle();
+    expect(undos()).toEqual([
+      expect.objectContaining({ commit: `op_${"12".padStart(26, "0")}` }),
+      expect.objectContaining({ commit: `op_${"11".padStart(26, "0")}` }),
+    ]);
+  });
+
   test("a source whose key the space holds is linked here, and its Undo removes that link; a refused key keeps what was typed", async () => {
     await mount(
       withToasts(<NodeLibrary node={{ kind: "project", id: BILLING }} />),

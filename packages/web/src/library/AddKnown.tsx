@@ -55,17 +55,31 @@ export function useKnownWrites(on: string, onDone: () => void) {
     if (live.failed(error)) return;
     say(t(id, { title, why: refusalText(error, "") }).trim());
   };
-  /** `based`: held to what the screen shows, as a source's removal and its way back are. */
-  const write = (input: WriteInput, based = false) =>
+  const write = (input: WriteInput) =>
     edits.write(
-      (request, base) =>
-        api.client.page.write({
-          ...input,
-          ...(based && base !== undefined ? { base } : {}),
-          request_id: request,
-        }),
+      (request) => api.client.page.write({ ...input, request_id: request }),
       () => undefined,
     );
+  /** A source of this Library removed: a step of Undo, whose toast offers it. */
+  const remove = (target: string, title: string) =>
+    edits
+      .write(
+        (request, base) =>
+          api.client.page.write({
+            action: "trash",
+            target,
+            on,
+            ...(base === undefined ? {} : { base }),
+            request_id: request,
+          }),
+        () => ({ id: "known.removed", values: { title } }),
+        { undo: true },
+      )
+      .then(onDone, (error: unknown) => {
+        // A source that moved meanwhile: the Library shows where it lies now.
+        onDone();
+        failed("known.removeFailed", title)(error);
+      });
   const link = (target: string, remove: boolean) =>
     write({ action: remove ? "unlink" : "link", on, target });
   /**
@@ -116,7 +130,8 @@ export function useKnownWrites(on: string, onDone: () => void) {
       }).then(async (said) => {
         const ref = "target" in said ? said.target : "";
         if (said.result === "created") {
-          const back = () => write({ action: "trash", target: ref, on }, true);
+          // Its Undo is the removal, a step of Undo like any other.
+          const back = () => remove(ref, source.title);
           offer(
             said,
             t("known.added", { title: source.title }),
@@ -137,26 +152,7 @@ export function useKnownWrites(on: string, onDone: () => void) {
           title,
         );
       }),
-    /** A source of this Library removed: a step of Undo, whose toast offers it. */
-    remove: (target: string, title: string) =>
-      edits
-        .write(
-          (request, base) =>
-            api.client.page.write({
-              action: "trash",
-              target,
-              on,
-              ...(base === undefined ? {} : { base }),
-              request_id: request,
-            }),
-          () => ({ id: "known.removed", values: { title } }),
-          { undo: true },
-        )
-        .then(onDone, (error: unknown) => {
-          // A source that moved meanwhile: the Library shows where it lies now.
-          onDone();
-          failed("known.removeFailed", title)(error);
-        }),
+    remove,
   };
 }
 

@@ -135,8 +135,7 @@ function requests(n: number): TreePlanned[] {
       base: "stale",
       send: { command: "task.patch", input: { task: parent, set: { title: "Stale" } } },
     },
-    // The person's Undo takes back their edit of the title. An edit of words alone is a step; a
-    // finish that also makes a follow-up is none, and after it Undo would find nothing to take.
+    // The person's Undo takes back their edit of the title, their newest step.
     { request_id: id(6), agent: false, base: "none", send: { command: "undo", input: {} } },
     {
       request_id: id(5),

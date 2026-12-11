@@ -94,7 +94,7 @@ export const HistoryUndoResult = z.strictObject({
 export const historyUndo = defineEntry({
   name: "history.undo",
   summary:
-    "Undo your newest check-off, Trash, removed note, text edit or filing, unless someone changed it since.",
+    "Undo your newest change to your work, such as a new task, a date or a check-off, unless someone changed it since.",
   kind: "write",
   actors: "user",
   scope: "space:write",

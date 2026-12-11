@@ -213,7 +213,13 @@ export function useMakeRoutine(): (
               }
             : undefined,
         // "Repeat…" on a task is taken back as any change is; a new routine goes to the Trash.
-        { ...(base === undefined ? {} : { base }), ...("task" in made ? { undo: true } : {}) },
+        {
+          ...(base === undefined ? {} : { base }),
+          undo: true,
+          ...("task" in made
+            ? {}
+            : { undone: { id: "toast.undid", values: { act: "add", thing: made.title } } }),
+        },
       )
       .then(
         (result) => (result.routine === undefined ? {} : { ref: result.routine.ref }),

@@ -30,7 +30,6 @@ lists only what is built; each section ends with its limits.
   through both the tools and the shell of an agent TTasks did not open, can be written twice. Chats
   of one app share request IDs: a change sent with an ID another chat used counts as already done
   when it is the same, and is refused when it differs.
-- Settings are not on Undo: you change them back by changing them again.
 - A file attached to a note or to a run's request, or a picture placed in a description or a page,
   is at most 25 MB. It stays in the space as long as the space does, also after its note is taken
   back or its text no longer names it: that frees no room.
@@ -46,20 +45,20 @@ lists only what is built; each section ends with its limits.
 
 ## Undo, history and the Trash
 
-- Undo and Redo cover what is a nuisance to put back by hand: checking off and reopening, the Trash,
-  removing a note, the words of any text, moves, setting questions aside, a new project, archiving,
-  turning a task into a routine or back, and a routine's pause, schedule and who does it. Anything
-  else you change back by doing it again.
-- Undo and Redo never write over a change made since, by anyone, you included: nothing changes, you
-  are told who changed what, and that step leaves your history.
+- Undo takes back your last change to your work, one at a time, and Redo makes it again: a new task,
+  routine or note, anything you set on a task, checking off, the Trash, words, moves, a project's
+  name, and a routine's settings. Settings, a folder set or cleared, a new page, a source or link added or
+  moved, and emptying the Trash are not on Undo: it passes over them to the change before.
+- Undo and Redo never write over a change made since, by anyone, you included: the newer change
+  stays, you are told who made it, and that step leaves your history, so the next Undo reaches the
+  one before.
 - A task's history (`ttasks show <task> --section history`) names each Undo and Redo, and the change
   it took back or made again.
 - A task's updates in its window start with who made it and when, and say who changed its title,
   brief or description, added a source or a page, or moved it to another project.
 - Your undo history survives a restart and an upgrade of the data format, and is shared by your
-  windows and the command line. In the page, Undo reaches only what that tab did since it opened
-  and since your last change Undo does not cover, so it never takes back something you did not
-  expect; `ttasks undo` reaches the rest.
+  windows and the command line. In the page, Undo reaches only what that tab did since it opened,
+  so it never takes back something you did not expect; `ttasks undo` reaches the rest.
 - One Undo opens again a task finished with its open subtasks, and all of them.
 - Wrapping up a task keeps its description, notes, activity and sources. Reopening keeps the earlier
   outcome and what was learned.
@@ -78,8 +77,7 @@ lists only what is built; each section ends with its limits.
 **Limits**
 
 - Undo steps back through your own changes only.
-- A finish that also adds a follow-up task, or gives an outcome to a task already finished, has no
-  Undo.
+- An outcome given to a task already finished has no Undo.
 - A new project whose creation you undid is archived, not gone.
 - A task's updates show its newest 200 such changes; its history has every one.
 - A brief's earlier lines are kept, and nothing lists them. A description brought back is listed
@@ -243,7 +241,7 @@ lists only what is built; each section ends with its limits.
 - Projects may share a folder: setting it tells you which others have it, and an agent working there
   sees the tasks of all of them.
 - Projects move with everything under them. A move beside a project of the same name, or a rename to
-  a neighbour's name, is refused. A move is on Undo; a rename is not.
+  a neighbour's name, is refused. A move and a rename are on Undo.
 - A renamed project answers to its new name only, for you and for agents. Until you refresh the
   readable files, a call that uses its former name is told the new one and files nothing. You can
   still make a new project of that name, unless it is another spelling of the new one, as Work-Plan

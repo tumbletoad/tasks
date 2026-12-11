@@ -11,10 +11,12 @@ const UNDO_KINDS = [
   "trash",
   /** A note removed or put back. */
   "note",
-  /** Words: a task's title, brief or description, a note's or a page's. */
+  /** Words: a task's title, brief or description, a note's or a page's, a project's name. */
   "words",
-  /** Out of the Inbox or into it, with the status set with it. */
-  "inbox",
+  /** A task's own setting: its status, New, priority, effort, due date, star and what blocks it. */
+  "setting",
+  /** A new task, routine or note, with the pictures it placed. */
+  "add",
   /** A task's or a project's move to another parent, with the free name a project took there. */
   "move",
   /** A new group or project, and its archive and unarchive. */
@@ -59,6 +61,9 @@ export const newerSql = (of: string, runs: string): string =>
   "AND ((c.entity = $entity AND c.entity_id = $id AND ($field IS NULL OR c.field = $field)) " +
   `OR ($task IS NOT NULL AND (${of} = $task${runs}))) ` +
   "GROUP BY 1, 2, k.author_id, k.origin";
+
+/** A task's own settings, by the names its change rows give them in either writer's schema. */
+export const SETTINGS = "'status', 'inbox', 'priority', 'effort', 'due', 'focus', 'blocked_on'";
 
 /** For each kind, an SQL condition on change row `c`: that row is of the kind. */
 export type KindRows = Readonly<Record<UndoKind, string>>;

@@ -223,7 +223,7 @@ describe("[S2.tree.undo] Undo and Redo of the steps a person takes back, on the 
     expect(children(work, "task")).toEqual([moved]);
   });
 
-  test("the reader that names the next step for the command line names the writer's, after a routine's, a task's and a project's move", () => {
+  test("the reader that names the next step for the command line names the writer's, after a move, a setting, a new task, a new note, a project's name and a new routine", () => {
     const garden = project("Garden");
     const next = (): unknown =>
       fx.conn.prepare(UNDO_TARGET_SQL).get({ principal: fx.human.principal_id })?.["id"];
@@ -239,6 +239,14 @@ describe("[S2.tree.undo] Undo and Redo of the steps a person takes back, on the 
       ["task.move", { task: routine, under: garden }],
       ["task.move", { task: id, under: garden }],
       ["project.move", { project: project("Shed"), under: garden }],
+      ["task.patch", { task: id, set: { due: { date: "2026-12-14" }, priority: 2 } }],
+      ["tasks.add", { tasks: [{ title: "Book a photo" }] }],
+      ["note.add", { task: id, body: "The old one expires in March" }],
+      ["project.set", { project: garden, title: "Back garden" }],
+      [
+        "routine.set",
+        { title: "Sweep the porch", rule: "FREQ=WEEKLY;BYDAY=SU", tz: "Europe/Amsterdam" },
+      ],
     ] as Call[]) {
       const moved = send(move).commit;
       expect(next()).toBe(moved);
@@ -272,16 +280,148 @@ describe("[S2.tree.undo] Undo and Redo of the steps a person takes back, on the 
     expect(children(garden, "task")).toEqual([step]);
   });
 
-  test("any other change is no step: Undo passes over it to the step below", () => {
+  /** A task's settings as its row holds them. */
+  const settings = (id: string): unknown =>
+    fx.conn
+      .prepare(
+        "SELECT status, inbox, priority, effort, due_date, due_at, due_tz, focus_on, blocked_on " +
+          "FROM tasks WHERE id = $id",
+      )
+      .get({ id });
+
+  test("a priority, a status and a due date: three Undos put back each, newest first, and three Redos set them again", () => {
     const id = task();
-    send(["task.finish", { task: id }]);
-    send(["task.reopen", { task: id }]);
+    send(["task.patch", { task: id, set: { status: "review" } }]);
+    const before = settings(id);
     send(["task.patch", { task: id, set: { priority: 1 } }]);
+    send(["task.patch", { task: id, set: { status: "blocked" } }]);
+    send(["task.patch", { task: id, set: { due: { date: "2026-12-14" } } }]);
+    const after = settings(id);
     applied(undo());
-    expect(seen(id)).toMatchObject({ lifecycle: "completed" });
+    expect(settings(id)).toMatchObject({ due_date: null, status: "blocked", priority: 1 });
+    applied(undo());
+    expect(settings(id)).toMatchObject({ status: "review", priority: 1 });
+    applied(undo());
+    expect(settings(id)).toEqual(before);
+    for (let n = 0; n < 3; n += 1) applied(redo());
+    expect(settings(id)).toEqual(after);
+  });
+
+  test("a due time with its zone, a star, what blocks it and an effort each come back exactly", () => {
+    const id = task();
+    const at = Date.UTC(2026, 11, 14, 8, 30);
+    send(["task.patch", { task: id, set: { due: { at, tz: "Europe/Amsterdam" } } }]);
+    const before = settings(id);
+    send(["task.patch", { task: id, set: { due: { date: "2026-12-20" } } }]);
+    send(["task.patch", { task: id, set: { focus: "2026-12-11", blocked_on: "The photo" } }]);
+    send(["task.patch", { task: id, set: { effort: "S" } }]);
+    for (let n = 0; n < 3; n += 1) applied(undo());
+    expect(settings(id)).toEqual(before);
+    expect(settings(id)).toMatchObject({ due_at: at, due_tz: "Europe/Amsterdam", due_date: null });
+  });
+
+  test("a new task: Undo moves it to the Trash and leaves the check-off before it, Redo brings it back with its reference", () => {
+    const checked = task();
+    send(["task.finish", { task: checked }]);
+    const added = task();
+    const ref = fx.conn.prepare("SELECT ref FROM tasks WHERE id = $id").get({ id: added })?.["ref"];
+    applied(undo());
+    expect(seen(added)).toMatchObject({ trash: true });
+    expect(seen(checked)).toMatchObject({ lifecycle: "completed" });
+    applied(redo());
+    expect(seen(added)).toMatchObject({ trash: false, lifecycle: "active" });
     expect(
-      fx.conn.prepare("SELECT priority FROM tasks WHERE id = $id").get({ id })?.["priority"],
-    ).toBe(1);
+      fx.conn.prepare("SELECT ref FROM tasks WHERE id = $id").get({ id: added })?.["ref"],
+    ).toBe(ref);
+  });
+
+  test("a new task an agent worked on since, or added a subtask to, keeps its Undo and the task", () => {
+    const noted = task();
+    byAgent("note.add", { task: noted, body: "Booked the photo" });
+    const kept = undo();
+    expect(kept.status).toBe("unchanged");
+    expect(seen(noted)).toMatchObject({ trash: false });
+    const parent = task();
+    byAgent("tasks.add", { tasks: [{ title: "Find the old one", under: parent }] });
+    expect(undo().status).toBe("unchanged");
+    expect(seen(parent)).toMatchObject({ trash: false });
+  });
+
+  test("a new note: Undo removes it, Redo puts it back", () => {
+    const id = task();
+    send(["note.add", { task: id, body: "The old one expires in March" }]);
+    applied(undo());
+    expect(seen(id)).toMatchObject({ note: { gone: true } });
+    applied(redo());
+    expect(seen(id)).toMatchObject({ note: { body: "The old one expires in March", gone: false } });
+  });
+
+  test("a project's new name: Undo puts back the old one, Redo the new", () => {
+    const id = project("Garden");
+    send(["project.set", { project: id, title: "Back garden" }]);
+    const title = () =>
+      fx.conn.prepare("SELECT title FROM nodes WHERE id = $id").get({ id })?.["title"];
+    applied(undo());
+    expect(title()).toBe("Garden");
+    applied(redo());
+    expect(title()).toBe("Back garden");
+  });
+
+  test("a Settings change is no step: Undo passes over it to the change before", () => {
+    const id = task();
+    send(["task.patch", { task: id, set: { priority: 2 } }]);
+    send(["pref.set", { key: "tasks.effort_scale", value: [{ key: "Quick" }] }]);
+    applied(undo());
+    expect(settings(id)).toMatchObject({ priority: 4 });
+  });
+
+  test("a date an agent changed since keeps the step: the agent's date stays, and the next Undo reaches the change before", () => {
+    const id = task();
+    send(["task.patch", { task: id, set: { priority: 1 } }]);
+    send(["task.patch", { task: id, set: { due: { date: "2026-12-14" } } }]);
+    byAgent("task.patch", { task: id, set: { due: { date: "2026-12-21" } } });
+    const kept = undo();
+    expect(kept.status).toBe("unchanged");
+    const work = (kept.result as { kept: { work: { by: { label: string } }[] } }).kept.work;
+    expect(work.map((w) => w.by.label)).toEqual(["agent:codex"]);
+    applied(undo());
+    expect(settings(id)).toMatchObject({ due_date: "2026-12-21", priority: 4 });
+  });
+
+  test("a new routine: Undo moves it to the Trash, Redo brings it back running, and an agent's work on it since keeps the step", () => {
+    const made = (title: string): string =>
+      (
+        send(["routine.set", { title, rule: "FREQ=WEEKLY;BYDAY=SA", tz: "Europe/Amsterdam" }])
+          .result as { routine: { id: string } }
+      ).routine.id;
+    const state = (id: string) =>
+      fx.conn
+        .prepare(
+          "SELECT n.deleted_at IS NOT NULL AS trashed, r.paused FROM nodes n " +
+            "JOIN routines r ON r.id = n.id WHERE n.id = $id",
+        )
+        .get({ id });
+    const id = made("Water the plants");
+    applied(undo());
+    expect(state(id)).toEqual({ trashed: 1, paused: 1 });
+    applied(redo());
+    expect(state(id)).toEqual({ trashed: 0, paused: 0 });
+
+    const other = made("Sweep the porch");
+    byAgent("note.add", { task: other, body: "The broom is in the shed" });
+    expect(undo().status).toBe("unchanged");
+    expect(state(other)).toEqual({ trashed: 0, paused: 0 });
+  });
+
+  test("a status put back leaves New as it is now: an agent's New since stays", () => {
+    const id = task();
+    send(["task.patch", { task: id, set: { status: "review" } }]);
+    send(["task.patch", { task: id, set: { status: "blocked" } }]);
+    byAgent("task.patch", { task: id, set: { inbox: true } });
+    applied(undo());
+    expect(settings(id)).toMatchObject({ status: "review", inbox: 1 });
+    applied(redo());
+    expect(settings(id)).toMatchObject({ status: "blocked", inbox: 1 });
   });
 
   test("someone else's newer work keeps the step, takes it off the stack and names them", () => {
