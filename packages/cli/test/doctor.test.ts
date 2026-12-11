@@ -327,7 +327,30 @@ describe("[A1.5.attachments.doctor] doctor names the files a space lost for good
     );
     expect(check.status).toBe("warn");
     expect(check.detail).toBe(
-      "Work: open. Neither the space nor its backups hold 2 files its notes attach: scan.png, notes.pdf",
+      "Work: open. Neither the space nor its backups hold 2 files its notes attach: scan.png, notes.pdf.",
+    );
+  });
+});
+
+describe("[A2.3.13.cli.doctor-spaces] doctor's spaces row reads as sentences", () => {
+  test("each space and each of its messages is a sentence, one after another", () => {
+    const check = spacesCheck(
+      [
+        {
+          entry: 0,
+          name: "Work",
+          state: "unavailable",
+          reason: "open_failed",
+          message: "The space could not be opened. Try again with: ttasks space open <folder>.",
+        },
+        { entry: 1, name: "Home", state: "open", backup: { message: "Backups stopped" } },
+      ],
+      0,
+    );
+    expect(check.detail).toBe(
+      "Work: unavailable (open_failed). The space could not be opened. Try again with: " +
+        "ttasks space open <folder>. Home: open. Backups stopped. Run ttasks space list to see " +
+        "each space's folder.",
     );
   });
 });

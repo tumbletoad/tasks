@@ -386,23 +386,31 @@ export function spacesCheck(spaces: NonNullable<Status["spaces"]>, startedMs: nu
             .map((s) => {
               const name = s.name ?? s.id ?? `entry ${String(s.entry)}`;
               const reason = s.reason === undefined ? "" : ` (${s.reason})`;
-              const message = s.message === undefined ? "" : `. ${s.message}`;
-              const migrated =
+              return [
+                `${name}: ${s.state}${reason}`,
+                s.message,
                 s.migrated !== undefined && migratedSince(s.migrated, startedMs)
-                  ? `. ${migratedLine(s.migrated)}`
-                  : "";
-              const backup = s.backup?.message === undefined ? "" : `. ${s.backup.message}`;
-              return `${name}: ${s.state}${reason}${message}${migrated}${backup}${lostLine(s.lost_files)}`;
+                  ? migratedLine(s.migrated)
+                  : undefined,
+                s.backup?.message,
+                lostLine(s.lost_files),
+              ]
+                .filter((part) => part !== undefined)
+                .map(sentence)
+                .join(" ");
             })
-            .join("; ") + folders,
+            .join(" ") + folders,
   };
 }
 
+/** `text` ending as a sentence ends, so that the next one follows it with a space. */
+const sentence = (text: string): string => (/[.!?]$/u.test(text) ? text : `${text}.`);
+
 /** The files a space lost for good: their notes keep them by name, without their bytes. */
-function lostLine(names: readonly string[] | undefined): string {
-  if (names === undefined || names.length === 0) return "";
+function lostLine(names: readonly string[] | undefined): string | undefined {
+  if (names === undefined || names.length === 0) return undefined;
   const files = names.length === 1 ? "a file" : `${String(names.length)} files`;
-  return `. Neither the space nor its backups hold ${files} its notes attach: ${names.join(", ")}`;
+  return `Neither the space nor its backups hold ${files} its notes attach: ${names.join(", ")}`;
 }
 
 /**
