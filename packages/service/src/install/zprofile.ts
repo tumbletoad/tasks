@@ -2,8 +2,9 @@
 // there by itself. It goes into `~/.zprofile`, which a new Terminal window reads, once, and only
 // when that file is absent or an ordinary file: a profile that is a link is someone's own setup,
 // and another shell's profile is left alone. Then the install names the command by its full path.
-// `ttasks uninstall` removes exactly this line, and the file when nothing else is in it.
-import { lstatSync, readFileSync, rmSync } from "node:fs";
+// `ttasks uninstall` removes exactly this line and keeps the file, even when it is left empty: the
+// install keeps no record of whether it made the file or the person did.
+import { lstatSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { PRODUCT_NAME } from "@ttasks/brand";
 import { appendPrivate, atomicWrite } from "@ttasks/files";
@@ -65,8 +66,8 @@ export function hasPathLine(home: string): boolean {
 }
 
 /**
- * Removes every line with TTasks's mark from an ordinary `~/.zprofile`, its mode kept, and the file
- * when nothing else is in it; true when one was there. A file it cannot read or write throws.
+ * Removes every line with TTasks's mark from an ordinary `~/.zprofile`, its mode kept; true when
+ * one was there. A file it cannot read or write throws.
  */
 export function removePathLine(home: string): boolean {
   const file = zprofilePath(home);
@@ -80,8 +81,6 @@ export function removePathLine(home: string): boolean {
   if (!stat.isFile()) return false;
   const lines = readFileSync(file, "utf8").split("\n");
   if (!lines.includes(PATH_LINE)) return false;
-  const rest = lines.filter((line) => line !== PATH_LINE).join("\n");
-  if (rest.trim() === "") rmSync(file);
-  else atomicWrite(file, rest, stat.mode & 0o777);
+  atomicWrite(file, lines.filter((line) => line !== PATH_LINE).join("\n"), stat.mode & 0o777);
   return true;
 }

@@ -655,8 +655,7 @@ holding a file TTasks did not put there.</li>
 installer placed: your data, your backups, your files and entries you changed in an agent app
 stay. On Windows it ends only TTasks&#39;s own programs, once your work is saved. On macOS it removes
 the app in <code>~/Applications</code> only while it is exactly the one the install put there, and from
-<code>~/.zprofile</code> only the line with TTasks&#39;s mark, also when you put it back yourself, and the file
-only when nothing else is in it.</li>
+<code>~/.zprofile</code> only the line with TTasks&#39;s mark, also when you put it back yourself.</li>
 <li><code>--delete-data</code> deletes your spaces and their backups beside the home; backups in a folder you
 chose stay and are named. <code>--delete-settings</code> deletes TTasks&#39;s
 settings and what it knows of this computer, and keeps your spaces, backups, skills and this
@@ -676,6 +675,8 @@ puts there opens, but macOS refuses a copy downloaded in a browser or received b
 <li>On macOS, an app you changed or put at <code>~/Applications/TTasks.app</code> yourself is left as it is,
 and <code><span>ttasks</span> <span>open</span></code> opens the app in TTasks&#39;s program folder instead. One TTasks put there that
 you changed by hand still opens until the next update.</li>
+<li>On macOS, <code><span>ttasks</span> <span>uninstall</span></code> keeps <code>~/.zprofile</code>, also when it is left empty because the install
+made it for its one line.</li>
 <li>On a Windows account whose programs always run as administrator (User Account Control off, or the
 built-in Administrator), the service refuses to run and <code><span>ttasks</span> <span>uninstall</span></code> stops at its service
 step: TTasks neither runs nor uninstalls there.</li>

@@ -262,11 +262,11 @@ describe.skipIf(process.platform === "win32")(
       expect(removePathLine(home)).toBe(false);
     });
 
-    test("a ~/.zprofile that held only the line goes with it", () => {
+    test("a ~/.zprofile that held only the line stays, empty", () => {
       const home = scratch();
       expect(addPathLine(home, bin, zsh)).toBe("added");
       expect(removePathLine(home)).toBe(true);
-      expect(existsSync(zprofilePath(home))).toBe(false);
+      expect(readFileSync(zprofilePath(home), "utf8")).toBe("");
     });
   },
 );
