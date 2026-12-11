@@ -12,6 +12,9 @@
     "updates": {
       "check": true
     },
+    "backups": {
+      "folder": null
+    },
     "log": {
       "level": "info"
     },
