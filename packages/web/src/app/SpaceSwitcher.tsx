@@ -1,7 +1,8 @@
 // The space switcher: the space's name and a chevron, which open a small popover with the
-// spaces on this machine. Choosing one navigates this tab only: its route takes the new space, the
-// tab takes a fresh snapshot and moves its feed to it, and every other tab keeps its own space,
-// view, feed and drafts. Each space has Make default, and the machine's default carries a mark.
+// spaces on this computer, the person's own before those that come with the app, which say so.
+// Choosing one navigates this tab only: its route takes the new space, the tab takes a fresh
+// snapshot and moves its feed to it, and every other tab keeps its own space, view, feed and
+// drafts. Each space has Make default, and the computer's default carries a mark.
 // The default decides only what a new tab (`/`) and an unbound CLI call open.
 //
 // Close is `ttasks space close`: the space leaves the list and its folder stays as it is, and a
@@ -244,6 +245,8 @@ export function SpaceSwitcher({
                                 </span>
                               ) : item.state === "read_only" ? (
                                 <span className={styles.state}>{t("space.readOnly")}</span>
+                              ) : item.shipped === true ? (
+                                <span className={styles.state}>{t("space.shipped")}</span>
                               ) : null}
                             </Link>
                           ) : (

@@ -1066,6 +1066,45 @@ test.describe("[A5.3.3.e2e.backup-trouble] A space whose backups fail says so ca
   });
 });
 
+test.describe("[A5.3.3.e2e.switcher-order] The switcher lists the person's spaces before those that come with the app", () => {
+  test("a space that comes with the app stands after the person's own, and says so", async ({
+    page,
+    world,
+  }) => {
+    const { mira, studio, quiet } = world;
+    // The service's answer as it stands when the first space it lists is the tutorial's.
+    await page.route("**/api/v1/space/list", async (route) => {
+      const response = await answerOf(route);
+      const body = (await response.json()) as {
+        result: { spaces: { id: string }[] } & Record<string, unknown>;
+      };
+      await route.fulfill({
+        response,
+        json: {
+          ...body,
+          result: {
+            ...body.result,
+            spaces: body.result.spaces.map((s) => (s.id === mira.id ? { ...s, shipped: true } : s)),
+          },
+        },
+      });
+    });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await signIn(page, world, `/s/${studio.id}/inbox`);
+    await spaceSwitcher(page, studio.name).click();
+    // The mark stands in the space's row, after its name.
+    await expect(spaces(page).getByRole("listitem").getByRole("link")).toHaveText([
+      studio.name,
+      quiet.name,
+      `${mira.name}Comes with ${PRODUCT_NAME}`,
+    ]);
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await picture(page, `switcher-shipped-${String(width)}.png`);
+    }
+  });
+});
+
 test.describe("[A5.3.3.e2e.installed] A newer installed version, and the restart into it", () => {
   test("the page names the installed version and the restart; after the restart it offers a reload and does not call the service down", async ({
     page,
