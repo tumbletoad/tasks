@@ -66,7 +66,7 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
       },
       {
         title: "Work in a task's window",
-        brief: "Give this task a date, a subtask and a note, and find each under Updates.",
+        brief: "Give this task a date, a subtask and a note, each from its window.",
         description: [
           "You are reading this in the task's window. Try what it holds:",
           [
@@ -74,7 +74,7 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
             "2. Press **Subtask** and add `A smaller step`. A subtask is checked off by itself.",
             "3. Type `My first note` in **Add a note or ask an agent** at the foot of the window and press Enter. Agents that work on a task read your notes.",
           ].join("\n"),
-          `Notice **Updates**: each change has its line there, saying who made it and when. ${docLink("Work on a task", "tasks", "what-a-task-holds")}`,
+          `Notice your note under **Updates**, with who wrote it and when: what is said on a task stands there, yours and what agents log. ${docLink("Work on a task", "tasks", "what-a-task-holds")}`,
         ].join("\n\n"),
       },
       {
