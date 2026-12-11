@@ -20,7 +20,9 @@ Each row is an ordinary task: open it to see its updates, with its runs, **Stop*
 
 Below them, **On this computer** shows the other agents running here. The gauge beside
 **Settings** at the foot of the side menu opens **Plan usage**: how much of each account's limits
-is used, and when each resets. Each account has the name its home has in Settings > Agent apps.
+is used, and when each resets. An account in a Claude Code or Codex home that Settings > Agent
+apps lists has the name Settings gives that home; one in a home the monitor found itself has the
+monitor's name for it.
 Both come from TTasks's Agent Monitor, TTAM Core; when the view says
 it is missing, see [Mend TTasks](./update-and-remove.md#mend-ttasks).
 What the monitor reads, and what it never passes on, is under
