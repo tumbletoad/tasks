@@ -1,5 +1,5 @@
 // The new routine's window: a routine's frame before the routine exists, laid out as the new task's.
-// Where it goes ends the header's path; its title, brief and chips: its schedule in words, read back
+// Where it goes ends the header's path, and starts as the project the page shows; its title, brief and chips: its schedule in words, read back
 // under them as the person types ("Every Saturday"), and who does it: you, or an agent of this
 // computer that runs in the background, with the prompt bar's picker for what its runs start with.
 // An agent's words lead the main column, as in the routine's window, and its description follows.
@@ -89,7 +89,14 @@ export interface RoutineMade {
 }
 
 /** Shown while the space is live: its projects and agents are known. */
-export function NewRoutineWindow({ space }: { readonly space: string }) {
+export function NewRoutineWindow({
+  space,
+  place,
+}: {
+  readonly space: string;
+  /** Where a routine goes from here: the project the page shows, else none (the top level). */
+  readonly place: string | undefined;
+}) {
   const t = useT();
   const windows = useNewWindow("routine");
   const make = useMakeRoutine();
@@ -105,6 +112,7 @@ export function NewRoutineWindow({ space }: { readonly space: string }) {
     >
       <NewRoutineFrame
         space={space}
+        place={place}
         clock={clock}
         instances={instances}
         onClose={windows.close}
@@ -125,12 +133,15 @@ export function NewRoutineWindow({ space }: { readonly space: string }) {
 /** The window's frame: see NewRoutineWindow. */
 export function NewRoutineFrame({
   space,
+  place,
   clock,
   instances,
   onClose,
   onMake,
 }: {
   readonly space: string;
+  /** Where it goes until the person picks another place; none: the top level. */
+  readonly place?: string | undefined;
   readonly clock: Clock;
   /** This computer's agents: those that run in the background can do a routine. */
   readonly instances: readonly Instance[];
@@ -149,7 +160,7 @@ export function NewRoutineFrame({
   const kept = useWindowDraft({
     name: `new.routine.${space}`,
     read: draftOf,
-    blank: BLANK,
+    blank: place === undefined ? BLANK : { ...BLANK, place },
     start: title,
   });
   const { draft, setDraft } = kept;
