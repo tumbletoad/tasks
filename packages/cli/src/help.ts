@@ -97,7 +97,7 @@ in the service's words and the way back. With the service not running, it says t
 checked and what to run once it runs.
 
   --check           Say whether a newer release is out, and change nothing
-  --from <archive>  The release archive to update from, for a machine without a network
+  --from <archive>  The release archive to update from, for a computer without a network
   --rollback        Go back to the version before the last update
   --repair          Finish an update that was cut off
   --yes             Restart the service without asking (for a script)
@@ -193,7 +193,7 @@ export const LOCAL_COMMANDS: readonly LocalCommand[] = [
   {
     name: "setup",
     summary:
-      "Connect this machine's agent apps: Open's instances (setup instances), their MCP entries (setup agents), T3 Code (setup t3)",
+      "Connect this computer's agent apps: Open's instances (setup instances), their MCP entries (setup agents), T3 Code (setup t3)",
     help: SETUP_HELP,
     subcommands: ["agents", "instances", "t3"],
   },

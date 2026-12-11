@@ -270,7 +270,7 @@
         {
           "field": "instance",
           "flag": "--instance",
-          "help": "The instance to open in, from this machine's; leave out to Copy",
+          "help": "The instance to open in, from this computer's; leave out to Copy",
           "repeat": false,
           "required": false,
           "type": "string"
@@ -335,7 +335,7 @@
           "type": "string"
         }
       ],
-      "summary": "Open a task, a project or the space in an agent app on this machine, or Copy its pointer.",
+      "summary": "Open a task, a project or the space in an agent app on this computer, or Copy its pointer.",
       "verb": "brief"
     },
     {

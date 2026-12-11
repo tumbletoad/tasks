@@ -61,7 +61,7 @@ export const SPACE_HELP = `Usage: ${CLI_NAME} space <command> [arguments] [--jso
   backups --all                            The backups of every space, also of spaces no longer
                                            listed
   export [<space>] [--mode backup|fork]    Write an export bundle into the space's exports folder,
-         [--with-jsonl]                    the copy to keep off this machine; --with-jsonl adds
+         [--with-jsonl]                    the copy to keep off this computer; --with-jsonl adds
                                            every table as JSON lines
   restore <backup> [<space>] --to <folder> Restore a backup or a bundle into a new folder: a
                                            read-only copy. A <backup> given by its name is one of
@@ -74,7 +74,7 @@ export const SPACE_HELP = `Usage: ${CLI_NAME} space <command> [arguments] [--jso
   rescue [<space>]                         Write the rows that can still be read into the space's
                                            exchange/rescued folder
   claim [<space>]                          Make a restored copy, or a space another computer
-                                           used last, this machine's where it is, behind a
+                                           used last, this computer's where it is, behind a
                                            backup
   recover [<space>]                        Play back a space's rollback journal (also: ${CLI_NAME} recover)
   use <space>                              Make it the default: what a new tab and a command

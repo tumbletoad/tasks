@@ -50,6 +50,8 @@ describe("[A2.3.10.cli.help] help for every command", () => {
       const help = await helpOf(["help", command]);
       expect(help, command).not.toBe(list);
       expect(help, command).toMatch(new RegExp(`^Usage: ttasks ${command}\\b`));
+      // The person's computer has one name, as the page's catalogue holds it.
+      expect(`${list}${help}`, command).not.toMatch(/\bmachines?\b(?!\.toml)/i);
       expect(await helpOf([command, "--help"]), command).toBe(help);
       expect(await helpOf([command, "-h"]), command).toBe(help);
     }
