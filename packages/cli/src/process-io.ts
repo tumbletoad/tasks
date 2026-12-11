@@ -1,6 +1,7 @@
 // The real process as the CLI's Io (io.ts): argv, environment, terminals, stdout and stderr.
 import { writeSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { askYesNo } from "@ttasks/brand/terminal";
 import type { Io } from "./io.ts";
 
 /** A stream that is no terminal has no `isTTY` at run time, whatever its type says. */
@@ -13,6 +14,12 @@ function currentOrNone(): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** The terminal's width, from the stream that is one. */
+function terminalColumns(): { columns?: number } {
+  const stream = [process.stdout, process.stderr].find((s) => isTty(s));
+  return stream === undefined ? {} : { columns: stream.columns };
 }
 
 /** The process's Io, and what Ctrl+C prints before the process ends (run.ts). */
@@ -29,6 +36,7 @@ export function processIo(): Io & { readonly interrupted: () => void } {
       stdout: isTty(process.stdout),
       stderr: isTty(process.stderr),
     },
+    ...terminalColumns(),
     pid: process.pid,
     stdout: (text) => {
       process.stdout.write(text);
@@ -43,7 +51,7 @@ export function processIo(): Io & { readonly interrupted: () => void } {
         return Buffer.concat(chunks).toString("utf8");
       })()),
     readFile: (path) => readFile(path, "utf8"),
-    ...(isTty(process.stdin) ? { ask: terminalAsk } : {}),
+    ...(isTty(process.stdin) ? { ask: (question: string) => askYesNo(question) } : {}),
     onInterrupt: (text) => {
       note = text;
     },
@@ -57,21 +65,4 @@ export function processIo(): Io & { readonly interrupted: () => void } {
       }
     },
   };
-}
-
-/** A yes-or-no question: on stderr, so output piped elsewhere stays clean. No is the default. */
-async function terminalAsk(question: string): Promise<boolean> {
-  const { createInterface } = await import("node:readline/promises");
-  const rl = createInterface({ input: process.stdin, output: process.stderr });
-  // The terminal's Ctrl+C reaches the question, not the process: it ends the command as anywhere
-  // else.
-  rl.on("SIGINT", () => {
-    rl.close();
-    process.emit("SIGINT", "SIGINT");
-  });
-  try {
-    return /^(y|yes)$/i.test((await rl.question(question)).trim());
-  } finally {
-    rl.close();
-  }
 }

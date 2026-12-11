@@ -2,6 +2,7 @@
   "app.starting": "Starting.",
   "app.signedOut": "Run {cli} open to sign in this browser.",
   "app.offline": "{product}'s service is not running. Trying again.",
+  "app.restarting": "{product} is restarting for its update. This page reconnects on its own.",
   "app.updated": "{product} was updated. This page still runs the old version.",
   "app.windowUpdated": "{product} was updated. This window still runs the old version.",
   "app.installed": "{product} {version} is installed, and the service still runs {running}: run {cli} service restart to switch.",

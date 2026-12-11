@@ -27,14 +27,18 @@ export function currentFolder(io: Pick<Io, "cwd">): string {
   });
 }
 
+/** The person's home folder, or undefined when it cannot be read. */
+export function homeOf(io: Pick<Io, "env" | "platform">): string | undefined {
+  try {
+    return homeFolder(hostFacts(io.env, io.platform));
+  } catch {
+    return undefined;
+  }
+}
+
 /** A folder as the person reads it: the home folder as `~`. */
 export function shownFolder(io: Pick<Io, "env" | "platform">): (folder: string) => string {
-  let home: string | undefined;
-  try {
-    home = homeFolder(hostFacts(io.env, io.platform));
-  } catch {
-    home = undefined;
-  }
+  const home = homeOf(io);
   return (folder) => shownPath(io.platform, home, folder);
 }
 
@@ -53,6 +57,8 @@ export interface Io {
    * person when any one is, so output piped or redirected still counts as theirs.
    */
   readonly tty: { readonly stdin: boolean; readonly stdout: boolean; readonly stderr: boolean };
+  /** How wide the person's terminal is, when it says: their lines wrap there. */
+  readonly columns?: number;
   readonly pid: number;
   stdout(text: string): void;
   stderr(text: string): void;

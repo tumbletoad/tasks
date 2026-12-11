@@ -123,6 +123,27 @@ export function shownPath(
 }
 
 /**
+ * A line as the person reads it: every path in it below the home folder, and the home itself, with
+ * the home as `~`. A home that is the root folder stays as it is.
+ */
+export function shownPaths(
+  platform: NodeJS.Platform,
+  home: string | undefined,
+  text: string,
+): string {
+  const p = pathFor(platform);
+  const base = home === undefined ? "" : p.resolve(home);
+  if (base === "" || base === p.parse(base).root) return text;
+  const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  // The home, where a separator, a space, punctuation, a colour code or the end follows it.
+  const at = new RegExp(
+    `${escaped(base)}(?=${escaped(p.sep)}|[\\s,:;)'"\\u001b]|\\.(?:\\s|$)|$)`,
+    platform === "win32" ? "gi" : "g",
+  );
+  return text.replace(at, "~");
+}
+
+/**
  * The home a test gives in place of the account's. A release's bundle has this read removed
  * (scripts/build/bundle.ts noTestHome), so no variable in a person's shell moves their data.
  */

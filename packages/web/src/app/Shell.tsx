@@ -40,6 +40,7 @@ import { useTaskWindow } from "../window/history.ts";
 import { ProjectAt } from "./ProjectWindow.tsx";
 import { settingsOf } from "./settings-address.tsx";
 import { staleWay } from "./stale.ts";
+import { updating, useUpdates } from "./updates.ts";
 import { Tasks } from "../task/Tasks.tsx";
 import { useLive } from "../store/hooks.ts";
 import { showsNothing } from "../store/store.ts";
@@ -458,25 +459,12 @@ function Frame({ space }: { readonly space: string }) {
                   <div className={styles.end} data-slot="top-end">
                     <PanelButtons host={panel} onToggle={togglePanel} />
                   </div>
-                  {state.stale ? <StaleBar /> : null}
+                  {/* Settings > About says these two itself, where a person who updates looks: a bar
+                      would say them twice, and behind its window, out of reach. */}
+                  {state.stale && settings !== "about" ? <StaleBar /> : null}
                   {/* A page of an older build is refused by the service, which runs: it is not offline. */}
-                  {state.phase === "offline" && !state.stale ? (
-                    <div className={styles.bar} data-tone="late" role="status">
-                      <span>{t("app.offline")}</span>
-                      {/* The window signs in again: a service that moved to another port is found. */}
-                      {desktop === undefined ? null : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            desktop?.signIn();
-                          }}
-                        >
-                          {t("app.reconnect")}
-                        </button>
-                      )}
-                    </div>
-                  ) : null}
-                  {state.installed !== undefined && !state.stale ? (
+                  {state.phase === "offline" && !state.stale ? <OfflineBar /> : null}
+                  {state.installed !== undefined && !state.stale && settings !== "about" ? (
                     <div className={styles.bar} role="status" data-part="installed">
                       {t("app.installed", {
                         version: state.installed.version,
@@ -557,6 +545,53 @@ function Frame({ space }: { readonly space: string }) {
         </Tasks>
       </PanelContext>
     </ToastContext.Provider>
+  );
+}
+
+/** How long a restart for an update may keep the service away before the page calls it not running. */
+const RESTART_MS = 120_000;
+
+/**
+ * The service does not answer. While an update the page saw runs, that is its restart, said calmly;
+ * past the restart's time, or with no update, it is the alarm.
+ */
+function OfflineBar() {
+  const t = useT();
+  const updates = useUpdates(useMachine().api);
+  const updatingNow = updating(updates.view) || updates.pressed !== undefined;
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (!updatingNow) return;
+    const timer = setTimeout(() => {
+      setLate(true);
+    }, RESTART_MS);
+    return () => {
+      clearTimeout(timer);
+      setLate(false);
+    };
+  }, [updatingNow]);
+  if (updatingNow && !late) {
+    return (
+      <div className={styles.bar} role="status" data-part="restarting">
+        <span>{t("app.restarting")}</span>
+      </div>
+    );
+  }
+  return (
+    <div className={styles.bar} data-tone="late" role="status">
+      <span>{t("app.offline")}</span>
+      {/* The window signs in again: a service that moved to another port is found. */}
+      {desktop === undefined ? null : (
+        <button
+          type="button"
+          onClick={() => {
+            desktop?.signIn();
+          }}
+        >
+          {t("app.reconnect")}
+        </button>
+      )}
+    </div>
   );
 }
 

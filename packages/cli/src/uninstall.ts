@@ -41,8 +41,8 @@ import type {
 } from "@ttasks/service/version-uninstall";
 import type { Globals } from "./args.ts";
 import type { ConnectOptions } from "./connect.ts";
-import { personAtTerminal, type Io } from "./io.ts";
-import { printUsage } from "./output.ts";
+import { homeOf, personAtTerminal, type Io } from "./io.ts";
+import { laidOut, printUsage } from "./output.ts";
 import { macProgram, windowApp } from "./window.ts";
 import type { HomesRemoved } from "./setup-agents.ts";
 import {
@@ -72,6 +72,11 @@ interface StepSaid {
 }
 
 export interface UninstallSteps {
+  /**
+   * For the plan: whether this install has a service entry of its own, and whether setup wrote an
+   * entry or a block into an agent app. What cannot be read counts as there.
+   */
+  readonly present: () => Promise<{ readonly service: boolean; readonly agents: boolean }>;
   /** The agent apps' entries and instruction blocks taken back, as `setup agents --remove`. */
   readonly agents: () => Promise<AgentsTaken>;
   /** The window closed, when one is open. */
@@ -205,6 +210,26 @@ function closeWindow(versionFolder: string | undefined, io: Io): Promise<void> {
 
 function defaultSteps(io: Io, globals: Globals, options: UninstallOptions): UninstallSteps {
   return {
+    present: async () => {
+      const install = await import("@ttasks/service/install");
+      const setup = await import("@ttasks/service/setup");
+      const state = resolveLayout(hostFacts(io.env, io.platform)).state;
+      let service = true;
+      try {
+        service = await install.entryIsOurs(install.defaultServiceContext({ env: io.env }));
+      } catch {
+        // The service step says what is wrong.
+      }
+      let agents = true;
+      try {
+        const records = setup.setupRecords(state);
+        agents =
+          records.blind || records.all.length > 0 || setup.readBlockRecords(state).length > 0;
+      } catch {
+        // The agents step says what is wrong.
+      }
+      return { service, agents };
+    },
     agents: async () => {
       const done = await (await import("./setup-agents.ts")).takeBackAll(io, globals, options);
       if ("error" in done) {
@@ -257,16 +282,9 @@ function defaultSteps(io: Io, globals: Globals, options: UninstallOptions): Unin
         resolveLayout(hostFacts(io.env, io.platform)),
         created,
       ),
-    deleteData: async (plan, layout) => {
-      // A marker's folder is recorded with `~` for the person's home; without one, those stay.
-      let home: string | undefined;
-      try {
-        home = homeFolder(hostFacts(io.env, io.platform));
-      } catch {
-        home = undefined;
-      }
-      return (await import("@ttasks/service/version-uninstall")).deleteData(plan, layout, home);
-    },
+    // A marker's folder is recorded with `~` for the person's home; without one, those stay.
+    deleteData: async (plan, layout) =>
+      (await import("@ttasks/service/version-uninstall")).deleteData(plan, layout, homeOf(io)),
     macFacts: () => {
       const facts = hostFacts(io.env, io.platform);
       const layout = resolveLayout(facts);
@@ -353,9 +371,9 @@ export async function uninstallCommand(
 
 /** A step that failed: what it said, then why the uninstall stopped there. */
 function stopped(io: Io, said: string, why: string): number {
-  const style = terminalStyle(io.tty.stderr, io.env);
+  const style = terminalStyle(io.tty.stderr, io.env, io.columns);
   io.stderr(`${said.trimEnd()}${said.trim() === "" ? "" : "\n"}`);
-  io.stderr(`${style.fail(`${CLI_NAME} uninstall:`)} ${why}\n`);
+  io.stderr(laidOut(io, "stderr", `${style.fail(`${CLI_NAME} uninstall:`)} ${why}\n`));
   return 1;
 }
 
@@ -375,14 +393,22 @@ async function uninstall(
   const flag = deletion === "data" ? DELETE_DATA : DELETE_SETTINGS;
   if (io.platform !== "linux" && io.platform !== "win32" && io.platform !== "darwin") {
     io.stderr(
-      `${PRODUCT_NAME}'s installer is for Linux, macOS and Windows, so on this system there is nothing of an installer's for this command to remove.\n`,
+      laidOut(
+        io,
+        "stderr",
+        `${PRODUCT_NAME}'s installer is for Linux, macOS and Windows, so on this system there is nothing of an installer's for this command to remove.\n`,
+      ),
     );
     return 2;
   }
   const windows = io.platform === "win32";
   if (!personAtTerminal(io)) {
     io.stderr(
-      `Only a person at a terminal uninstalls ${PRODUCT_NAME}: run ${CLI_NAME} uninstall there.\n`,
+      laidOut(
+        io,
+        "stderr",
+        `Only a person at a terminal uninstalls ${PRODUCT_NAME}: run ${CLI_NAME} uninstall there.\n`,
+      ),
     );
     return 5;
   }
@@ -402,7 +428,7 @@ async function uninstall(
     plan = files.planUninstall(layout, io.platform);
   } catch (error) {
     if (error instanceof install.InstallError) {
-      io.stderr(`${error.message}\n`);
+      io.stderr(laidOut(io, "stderr", `${error.message}\n`));
       return error.exitCode;
     }
     throw error;
@@ -425,12 +451,16 @@ async function uninstall(
     unproven: plan.unproven,
     windowsEntries: windows ? plan.windowsEntries : { startMenu: false, path: false, apps: false },
     data: plan.kept[0] ?? "",
-    backups: plan.kept[1] ?? "",
+    backups: plan.kept[1] !== undefined && existsSync(plan.kept[1]) ? plan.kept[1] : undefined,
+    home: homeOf(io),
+    service: false,
+    agents: false,
     ...(deletionPlan === undefined ? {} : { deletion: deletionPlan }),
   };
   const deleting = deletionPlan?.own === true ? deletionPlan : undefined;
-  const style = terminalStyle(io.tty.stdout, io.env);
+  const style = terminalStyle(io.tty.stdout, io.env, io.columns);
   const steps = { ...defaultSteps(io, globals, options), ...options.uninstallSteps };
+  facts = { ...facts, ...(await steps.present()) };
   const mac = io.platform === "darwin" ? await steps.macFacts() : undefined;
   if (mac !== undefined) facts = { ...facts, mac };
   io.stdout(uninstallPlanMessage(facts, windows ? await steps.elsewhere() : [], style));
@@ -510,6 +540,7 @@ async function uninstall(
           { ...went, failed: went.failed },
           flag,
           io.platform,
+          facts.home,
           style,
         ),
       );

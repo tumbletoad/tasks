@@ -3,6 +3,7 @@
 // it, stdout holds plain text for a person and every write names its space. Diagnostics go to
 // stderr. The exit code follows the error's class.
 import { CLI_NAME } from "@ttasks/brand";
+import { terminalStyle, wrapLine } from "@ttasks/brand/terminal";
 import { RpcError } from "@ttasks/bridge/protocol";
 import { shellLine } from "@ttasks/launch";
 import {
@@ -108,31 +109,13 @@ export function columns(
   );
 }
 
-/** The width help and doctor are written for: a terminal's narrowest common width, and a file's. */
-export const TEXT_WIDTH = 80;
-
-/**
- * Splits text into words for wrapping. A bracketed group (`[--task <ref>]`, `<id or name>`) is one
- * word, so a usage line never breaks inside one.
- */
-const words = (text: string): string[] => text.match(/(?:\[[^\]\n]*\]|<[^>\n]*>|\S)+/gu) ?? [];
-
-/** `text` after `lead` on the first line and `hang` on the next, in lines of at most `width`. */
-export function wrapped(lead: string, hang: string, text: string, width = TEXT_WIDTH): string[] {
-  const lines: string[] = [];
-  let line = lead;
-  let empty = true;
-  for (const word of words(text)) {
-    if (!empty && line.length + 1 + word.length > width) {
-      lines.push(line);
-      line = hang + word;
-    } else {
-      line = empty ? line + word : `${line} ${word}`;
-    }
-    empty = false;
-  }
-  lines.push(line);
-  return lines;
+/** Text for a person on `stream`: each line wrapped at words at a terminal, whole in a pipe. */
+export function laidOut(io: Io, stream: "stdout" | "stderr", text: string): string {
+  const style = terminalStyle(io.tty[stream], io.env, io.columns);
+  return text
+    .split("\n")
+    .map((line) => wrapLine(style, "", "", line).join("\n"))
+    .join("\n");
 }
 
 /** Any failure as the TTasks error body. A JSON-RPC protocol error is the service's `internal`. */
@@ -173,10 +156,16 @@ export function printError(io: Io, json: boolean, body: ErrorBody): number {
     );
   } else if (typeof body.data?.["text"] === "string" && newerOf(body.data) === undefined) {
     // The service's refusal as an agent's tools read it. An undo's explanation is the command's.
-    io.stderr(`${body.data["text"]}\n`);
+    io.stderr(laidOut(io, "stderr", `${body.data["text"]}\n`));
   } else {
     // The text form: error <code>: <one sentence>. <hint>
-    io.stderr(`error ${body.code}: ${messageWithHint(body.message, body.hint, CLI_NAME)}\n`);
+    io.stderr(
+      laidOut(
+        io,
+        "stderr",
+        `error ${body.code}: ${messageWithHint(body.message, body.hint, CLI_NAME)}\n`,
+      ),
+    );
     const issues = body.data?.["issues"];
     if (Array.isArray(issues)) {
       for (const issue of issues.slice(0, 5) as { path?: unknown; message?: unknown }[]) {

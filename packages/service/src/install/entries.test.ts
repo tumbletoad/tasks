@@ -233,7 +233,7 @@ describe("[A2.3.3.5.service-install.commands] ttasks service install, uninstall,
     expect(registry.writes).toEqual([]);
   });
 
-  test("status shows the UI's listener: its address, a moved port's line, a blocked port's message", async () => {
+  test("status shows the UI's listener: its address, a moved port's line, a blocked port's message; and the home as ~", async () => {
     expect(await run("install", { yes: true }, captureIO())).toBe(0);
     const statusOf = async (http: typeof fake.service.http) => {
       fake.service.http = http;
@@ -253,6 +253,11 @@ describe("[A2.3.3.5.service-install.commands] ttasks service install, uninstall,
     expect(blocked.text).toContain(`  Page:      ${blockedMessage(7713)}`);
     expect(blocked.json.service).toMatchObject({ http: { blocked: "foreign_port_holder" } });
     expect((await statusOf(null)).text).toContain("  Page:      no listener");
+    // A path below the home shows it as `~`, as everywhere a person reads one.
+    if (fake.ctx.platform !== "win32") {
+      expect(served.text).toMatch(/^ {2}Entry: +~\//mu);
+      expect(served.text).not.toContain(fake.ctx.home);
+    }
     // Every label's text starts in one column, Autostart's included.
     const starts = served.text
       .split("\n")

@@ -14,7 +14,7 @@ import { SKILLS_HELP } from "./skills.ts";
 import { SPACE_HELP } from "./space.ts";
 import { RUN_HELP } from "./runs.ts";
 import { VIEW_HELP } from "./view.ts";
-import { TEXT_WIDTH, wrapped } from "./output.ts";
+import { TEXT_WIDTH, wrapText } from "@ttasks/brand/terminal";
 
 export interface LocalCommand {
   readonly name: string;
@@ -329,7 +329,7 @@ function fitted(text: string): string {
         items.push({ lead: indent, hang: indent, text: rest });
       }
     }
-    out.push(items.flatMap((item) => wrapped(item.lead, item.hang, item.text)).join("\n"));
+    out.push(items.flatMap((item) => wrapText(item.lead, item.hang, item.text)).join("\n"));
   }
   return out.join("\n\n");
 }

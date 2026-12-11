@@ -138,7 +138,7 @@ describe("[A2.3.12.6.update.latest] ttasks update finds the newest stable releas
     expect(served.seen).toEqual([{ path: "/api/latest", headers: ASKED }]);
   });
 
-  test("a release that is not complete, a draft, a pre-release, a tag that is no version, a limit and a missing release are refused in words", async () => {
+  test("a release that is not complete, a draft, a pre-release, a tag that is no version, and a limit are refused in words; with no release published, none is found", async () => {
     const incomplete = release("0.4.0", { assets: [{ name: "SHA256SUMS" }] });
     const cases: [{ status: number; body: unknown }, RegExp][] = [
       [{ status: 200, body: incomplete }, /0\.4\.0 is not complete on GitHub yet/],
@@ -150,19 +150,19 @@ describe("[A2.3.12.6.update.latest] ttasks update finds the newest stable releas
       [{ status: 200, body: release("../0.4.0") }, /does not name a stable version/],
       [{ status: 200, body: { tag_name: "latest" } }, /does not name a stable version/],
       [{ status: 403, body: {} }, /limits how often one address may ask/],
-      [{ status: 404, body: {} }, /No release has been published yet/],
       [{ status: 500, body: {} }, /GitHub answered 500/],
     ];
     for (const [answer, words] of cases) {
       const served = await serve(answer);
       expect(await refusal(findLatest(served.source)), JSON.stringify(answer)).toMatch(words);
     }
+    expect(await findLatest((await serve({ status: 404, body: {} })).source)).toBeUndefined();
     // A page somewhere else is not offered.
     const elsewhere = await serve({
       status: 200,
       body: release("0.4.0", { html_url: "https://example.org/x" }),
     });
-    expect((await findLatest(elsewhere.source)).page).toBeUndefined();
+    expect((await findLatest(elsewhere.source))?.page).toBeUndefined();
     // Nothing listens: the network is named, not a crash.
     expect(
       await refusal(

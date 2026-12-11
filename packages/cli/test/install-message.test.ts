@@ -14,6 +14,7 @@ const daily: InstalledFacts = {
   command: "C:\\Users\\p\\.local\\bin\\ttasks.exe",
   data: "C:\\Users\\p\\.ttasks",
   backups: "C:\\Users\\p\\.ttasks-backups",
+  home: undefined,
   daily: true,
   onPath: false,
   window: true,
@@ -30,7 +31,7 @@ describe("[A2.3.12.4.install.message] the end of an install says what was done a
     expect(said[0]).toBe(`TTasks 1.2.0 is installed in ${daily.root}.`);
     expect(said[1]).toMatch(/^ {2}Open it +from the Start menu, or: ttasks open$/);
     expect(said.join("\n")).toMatch(
-      /Starts +when you sign in, and it runs now\. .*ttasks service uninstall/,
+      /Starts +when you sign in, and it runs now\.\n {13}To turn that off: ttasks service uninstall/,
     );
     expect(said.join("\n")).toMatch(/Remove +ttasks uninstall, which keeps your data and backups/);
     // The command works in a new window; this one has it by its full path.
@@ -103,7 +104,48 @@ describe("[A2.3.12.4.install.message] the end of an install says what was done a
     for (const facts of [daily, { ...daily, platform: "linux" as const, onPath: true }]) {
       const colored = installedMessage(facts, terminalStyle(true, {}));
       expect(colored).toMatch(ANSI);
-      expect(colored.replace(ANSI, "")).toBe(installedMessage(facts, PLAIN_STYLE));
+      expect(colored.replace(ANSI, "")).toBe(
+        installedMessage(facts, terminalStyle(true, { NO_COLOR: "1" })),
+      );
     }
+  });
+
+  test("at a terminal every line fits 80 columns, each row's lines under its column; in a pipe the lines stay whole", () => {
+    const mac: InstalledFacts = {
+      ...daily,
+      platform: "darwin",
+      root: "/Users/p/.local/share/ttasks",
+      command: "/Users/p/.local/bin/ttasks",
+      data: "/Users/p/.ttasks",
+      backups: "/Users/p/.ttasks-backups",
+      mac: { app: APP, copy: "placed", pathLine: "not_added" },
+      build: "0123456789ab0123",
+    };
+    const said = installedMessage(mac, terminalStyle(true, {})).replace(ANSI, "").split("\n");
+    expect(said.filter((line) => line.length > 80)).toEqual([]);
+    // The command to turn it off has a line of its own, so it is not cut.
+    expect(said).toContain(
+      "             To turn that off: /Users/p/.local/bin/ttasks service uninstall",
+    );
+  });
+
+  test("the home shows as ~ in every path, as the page shows it", () => {
+    const said = installedMessage(
+      {
+        ...daily,
+        platform: "darwin",
+        root: "/Users/p/.local/share/ttasks",
+        command: "/Users/p/.local/bin/ttasks",
+        data: "/Users/p/.ttasks",
+        backups: "/Users/p/.ttasks-backups",
+        home: "/Users/p",
+        mac: { app: APP, copy: "placed", pathLine: "added" },
+      },
+      PLAIN_STYLE,
+    );
+    expect(said).not.toContain("/Users/p");
+    expect(said).toContain("TTasks 1.2.0 is installed in ~/.local/share/ttasks.");
+    expect(said).toContain("In this one: ~/.local/bin/ttasks\n");
+    expect(said).toMatch(/Data +~\/\.ttasks, and backups in ~\/\.ttasks-backups\n/);
   });
 });

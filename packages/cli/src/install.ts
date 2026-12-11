@@ -26,16 +26,16 @@
 import { existsSync, readdirSync, rmdirSync } from "node:fs";
 import { join } from "node:path";
 import { CLI_NAME, DEMO_FOLDER, PRODUCT_NAME, SAMPLE_FOLDER } from "@ttasks/brand";
-import { terminalStyle, type TerminalStyle } from "@ttasks/brand/terminal";
+import { labelledRows, terminalStyle, wrapLine, type TerminalStyle } from "@ttasks/brand/terminal";
 import { makeDir } from "@ttasks/files";
 import { shellLine } from "@ttasks/launch";
 import type { ServiceInstalled } from "@ttasks/service/install";
-import { hostFacts, type Layout } from "@ttasks/service/paths";
+import { hostFacts, shownPaths, type Layout } from "@ttasks/service/paths";
 import type { Globals } from "./args.ts";
 import { candidateRows, versionChecks, type Check } from "./doctor.ts";
-import type { Io } from "./io.ts";
+import { homeOf, type Io } from "./io.ts";
 import { openCommand, type OpenOptions } from "./open.ts";
-import { printError, printUsage } from "./output.ts";
+import { laidOut, printError, printUsage } from "./output.ts";
 import { loadSample } from "./sample.ts";
 import { windowApp } from "./window.ts";
 
@@ -165,7 +165,7 @@ export async function installCommand(
     install.refuseBeforeFinish(target, io.platform);
   } catch (error) {
     if (error instanceof install.InstallError) {
-      io.stderr(`${error.message}\n`);
+      io.stderr(laidOut(io, "stderr", `${error.message}\n`));
       return error.exitCode;
     }
     throw error;
@@ -178,7 +178,7 @@ export async function installCommand(
     ...(await candidateRows(io, versionFolder, true, state)),
   ];
   const failed = checks.some((check) => check.status === "fail");
-  const style = terminalStyle(io.tty.stdout, io.env);
+  const style = terminalStyle(io.tty.stdout, io.env, io.columns);
   if (failed && !globals.json) {
     io.stdout(`Self-test of ${PRODUCT_NAME} ${target.version} (${target.manifest.build}):\n`);
     for (const check of checks) {
@@ -192,7 +192,11 @@ export async function installCommand(
     if (!stateExisted) removeIfMade(target.layout);
     if (globals.json) io.stdout(`${JSON.stringify({ ok: false, checks })}\n`);
     io.stderr(
-      `${terminalStyle(io.tty.stderr, io.env).fail(`${CLI_NAME} install:`)} the new version failed its self-test, so nothing changed: what you had stays as it was.\n`,
+      laidOut(
+        io,
+        "stderr",
+        `${terminalStyle(io.tty.stderr, io.env, io.columns).fail(`${CLI_NAME} install:`)} the new version failed its self-test, so nothing changed: what you had stays as it was.\n`,
+      ),
     );
     return 1;
   }
@@ -213,7 +217,7 @@ export async function installCommand(
   } catch (error) {
     if (error instanceof install.InstallError) {
       if (globals.json) io.stdout(`${JSON.stringify({ ok: false, checks })}\n`);
-      io.stderr(`${error.message}\n`);
+      io.stderr(laidOut(io, "stderr", `${error.message}\n`));
       return error.exitCode;
     }
     throw error;
@@ -256,6 +260,7 @@ export async function installCommand(
         command: finished.command,
         data: target.layout.data,
         backups: target.layout.backups,
+        home: homeOf(io),
         daily,
         // A new account's shell puts ~/.local/bin on the PATH at the next sign-in, once the folder
         // exists.
@@ -313,6 +318,8 @@ export interface InstalledFacts {
   readonly command: string;
   readonly data: string;
   readonly backups: string;
+  /** The person's home folder, shown as `~`; undefined when it cannot be read. */
+  readonly home: string | undefined;
   /** The person's own install; else a separate one, which only offers the service. */
   readonly daily: boolean;
   /** The command's folder is on this shell's PATH already. */
@@ -347,6 +354,7 @@ function sampleText(sample: SampleMade, style: TerminalStyle): string {
  * checked.
  */
 export function installedMessage(facts: InstalledFacts, style: TerminalStyle): string {
+  const shown = (line: string) => shownPaths(facts.platform, facts.home, line);
   // On macOS the command is on the PATH by its name only through the PATH line.
   const named = facts.daily && facts.mac?.pathLine !== "not_added";
   const command = named ? CLI_NAME : facts.command;
@@ -396,13 +404,28 @@ export function installedMessage(facts: InstalledFacts, style: TerminalStyle): s
   ];
   return [
     "",
-    `${style.done(`${PRODUCT_NAME} ${facts.version} is installed`)} ${style.dim(`in ${facts.root}`)}.`,
-    "",
-    ...rows.flatMap(([label, lines]) =>
-      lines.map((line, n) => `  ${n === 0 ? style.dim(label.padEnd(9)) : " ".repeat(9)}  ${line}`),
+    ...wrapLine(
+      style,
+      "",
+      "",
+      shown(
+        `${style.done(`${PRODUCT_NAME} ${facts.version} is installed`)} ${style.dim(`in ${facts.root}`)}.`,
+      ),
     ),
     "",
-    `  ${style.dim(`Checked: the release's signature, every file and a self-test. Build ${facts.build}.`)}`,
+    ...labelledRows(
+      style,
+      rows.map(([label, lines]) => [label, lines.map(shown)]),
+    ),
+    "",
+    ...wrapLine(
+      style,
+      "  ",
+      "  ",
+      style.dim(
+        `Checked: the release's signature, every file and a self-test. Build ${facts.build}.`,
+      ),
+    ),
     "",
     "",
   ].join("\n");
@@ -456,7 +479,8 @@ function startsText(
           style.dim("Turn it on there to have it start by itself."),
         ]
       : [
-          `${starts === "boot" ? "at boot" : "when you sign in"}${now}. To turn that off: ${typed("service uninstall")}`,
+          `${starts === "boot" ? "at boot" : "when you sign in"}${now}.`,
+          `To turn that off: ${typed("service uninstall")}`,
         ];
   return note === "" ? lines : [...lines, style.warn(note.trimEnd())];
 }

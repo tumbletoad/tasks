@@ -598,12 +598,23 @@ process.exitCode = verified ? 0 : 1;
   if ($markerNew) { $finish += @('--created', 'home.marker') }
   if ($Sample) { $finish += @('--sample') }
   $finished = Invoke-Inherited $launcher $finish
-  if ($finished -ne 0) { throw "The new version did not finish the install (exit $finished): see above." }
+  # A finish that stopped after its switch (Ctrl+C at its question whether to restart the service)
+  # has installed this version all the same.
+  $currentFile = Join-Path $Root 'current'
+  $switched = [System.IO.File]::Exists($currentFile) -and
+    [System.IO.File]::ReadAllText($currentFile) -ceq $Version
+  if ($finished -ne 0 -and -not $switched) {
+    throw "The new version did not finish the install (exit $finished): see above."
+  }
   # Done: nothing of this run is removed any more.
   $targetNew = $null
   $markerNew = $null
   $versionsNew = $null
   $rootNew = $null
+  if ($finished -ne 0) {
+    Write-Said Yellow "$ProductName $Version is installed, but the install stopped before its end (exit $finished): see above."
+    $code = $finished
+  }
 } catch {
   Write-Said Red $_.Exception.Message
   $code = 1
@@ -629,7 +640,7 @@ process.exitCode = verified ? 0 : 1;
       $rootNew = $null
       if ([System.IO.File]::Exists($currentFile) -and
           [System.IO.File]::ReadAllText($currentFile) -ceq $Version) {
-        Write-Said Yellow "current names $Version now, so it stays installed."
+        Write-Said Yellow "$ProductName $Version is installed, but the install stopped before its end."
       }
     } elseif ($rootNew) {
       foreach ($entry in [System.IO.Directory]::GetFileSystemEntries($rootNew)) {
