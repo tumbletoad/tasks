@@ -107,6 +107,7 @@ export interface SpaceVerbsHost {
     | "repairSearch"
     | "backedUp"
     | "incarnationOf"
+    | "shown"
   >;
   readonly machine: MachineInfo;
   /** The state folder, for each space's machine-local settings (`backup.dir`). */
@@ -767,7 +768,10 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
       // Only the person asks for it: every copy it makes is one act of theirs.
       const retryMigration = flag(params, "retry_migration");
       if (!existsSync(folder)) {
-        throw new AppError({ code: "not_found", message: "No space folder is there." });
+        throw new AppError({
+          code: "not_found",
+          message: `No folder is at ${manager.shown(folder)}.`,
+        });
       }
       return oneAtATime(async () => {
         try {
