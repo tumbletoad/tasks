@@ -1142,7 +1142,7 @@ test.describe("[A7.3.12.m5-12.e2e.switcher] The space switcher's New space, Open
 });
 
 test.describe("[A7.3.12.m5-12.e2e.screens] The first opening and the agent apps in both themes, wide and narrow, still with reduced motion", () => {
-  test("every step of the first opening, Settings' agent apps and New space in Sumi and Washi at 1,440 and 390 px, axe clean, no sideways scroll, nothing moving with reduced motion", async ({
+  test("every step of the first opening, Settings' agent apps and New space in Sumi and Washi at 1,440 and 390 px, axe clean, no sideways scroll, nothing moving with reduced motion, the apps still being looked for said in the middle, and the looks equally tall on a phone", async ({
     browser,
     fresh,
   }) => {
@@ -1181,13 +1181,50 @@ test.describe("[A7.3.12.m5-12.e2e.screens] The first opening and the agent apps 
         await shoot(page, `start-${theme}`, "main");
         await page.getByRole("button", { name: "Choose another prefix or folder" }).click();
         await shoot(page, `start-more-${theme}`, "main");
+        // While the agent apps are looked for, the line that says so stands in the middle, as the
+        // step's other lines do.
+        let found: () => void = () => undefined;
+        const finding = new Promise<void>((resolve) => {
+          found = resolve;
+        });
+        await page.route("**/api/v1/machine/apps", async (route) => {
+          await finding;
+          await route.continue();
+        });
         await page.getByRole("button", { name: "Make the space" }).click();
-        await expect(appsHeading(page)).toBeVisible({ timeout: SLOW_MS });
+        const looking = page.getByText("Looking for agent apps on this computer.");
+        await expect(looking).toBeVisible({ timeout: SLOW_MS });
+        const middles = await Promise.all(
+          [looking, appsHeading(page)].map((line) =>
+            line.evaluate((element) => {
+              const range = document.createRange();
+              range.selectNodeContents(element);
+              const { left, right } = range.getBoundingClientRect();
+              return Math.round((left + right) / 2);
+            }),
+          ),
+        );
+        expect(middles[0]).toBe(middles[1]);
+        found();
+        await expect(looking).toHaveCount(0, { timeout: SLOW_MS });
+        await page.unroute("**/api/v1/machine/apps");
         // The details name the fake agents' own paths in this run's scratch folder: not shot.
         await shoot(page, `start-apps-${theme}`, "main");
         await page.getByRole("button", { name: "Skip for now" }).click();
         await expect(page.getByRole("heading", { name: "Choose a look" })).toBeVisible();
         await shoot(page, `start-look-${theme}`, "main");
+        // On a phone the three looks stand as tall as each other, though System's note takes two lines.
+        await page.setViewportSize({ width: 390, height: 900 });
+        const heights = await page
+          .getByRole("radio")
+          .evaluateAll((radios) =>
+            radios.map((radio) =>
+              Math.round(radio.closest("label")?.getBoundingClientRect().height ?? 0),
+            ),
+          );
+        expect(heights).toHaveLength(3);
+        expect(new Set(heights).size).toBe(1);
+        await page.setViewportSize({ width: 1440, height: 900 });
         await toList(page);
         await showsSpace(page, space);
         expect(await moving(page), "moving on the list").toBe(0);

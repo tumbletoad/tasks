@@ -76,7 +76,6 @@ const styles = classes(css, [
   "words",
   "said",
   "label",
-  "brief",
   "quiet",
   "lines",
   "preview",
@@ -92,7 +91,7 @@ const chip = classes(chipCss, ["facts", "openSplit", "open", "label"]);
 const loop = classes(css, ["box", "still"]);
 const { cue } = classes(priorityCss, ["cue"]);
 // The task window's own rows, fields and menu: the windows are one thing to the person.
-const card = classes(cardCss, ["hairline", "line", "menu", "menuItem", "titleEdit"]);
+const card = classes(cardCss, ["brief", "hairline", "line", "menu", "menuItem", "titleEdit"]);
 const sheet = classes(setupCss, [
   "overlay",
   "modal",
@@ -888,7 +887,7 @@ function Brief({
       }
       view={(text, pen) =>
         text === "" && pen === null ? null : (
-          <div className={styles.brief} data-part="routine-brief">
+          <div className={card.brief} data-part="routine-brief">
             <span className={text === "" ? styles.quiet : undefined} dir="auto">
               {text === "" ? t("text.addBrief") : text}
             </span>

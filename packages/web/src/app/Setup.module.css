@@ -110,10 +110,11 @@
   background: var(--k-hover);
 }
 
-/* A small way to something less usual: text that looks like what it is. */
+/* A small way to something less usual: text that looks like what it is, its words where the
+   column's begin. */
 .quiet {
   min-height: 28px;
-  padding: 0 4px;
+  padding: 0;
   border: 0;
   background: transparent;
   color: var(--k-muted);
@@ -226,7 +227,7 @@
 /* A switch's way out stands under its note, its words where the note's begin. */
 .app > .quiet {
   align-self: flex-start;
-  margin-inline-start: 38px;
+  margin-inline-start: 42px;
 }
 
 /* The way from an app's row to its account's models: a row as wide as a switch's, with the count
@@ -480,7 +481,7 @@
 }
 
 .form[data-place="first"] .actions .quiet,
-.apps[data-first] .note {
+.apps[data-first] :is(.note, .lead) {
   align-self: center;
   text-align: center;
 }
@@ -554,7 +555,6 @@
 
 .state .quiet {
   min-height: 24px;
-  padding: 0;
 }
 
 .how {
@@ -601,7 +601,6 @@
 
 .promise .quiet {
   min-height: 24px;
-  padding: 0;
 }
 
 /*

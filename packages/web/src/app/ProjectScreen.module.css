@@ -49,18 +49,6 @@
   display: none;
 }
 
-/* The project's one line, under its name. */
-.brief {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  margin: 0 0 4px;
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-  color: var(--k-text-2);
-  overflow-wrap: anywhere;
-}
-
 .quiet {
   color: var(--k-muted);
 }

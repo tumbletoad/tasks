@@ -1,6 +1,6 @@
-// The keys and the foot of a window that writes a new thing (a task, a routine): Enter adds from a
-// one-line field, Ctrl or Cmd with Enter from a text of many lines; the foot holds the Add with its
-// key, and Discard once anything is typed or chosen.
+// The keys and the foot of a window that writes a new thing (a task, a routine, a project): Enter
+// adds from a one-line field, Ctrl or Cmd with Enter from a text of many lines; the foot holds the
+// Add with its key, and Discard once anything is typed or chosen in a window that keeps a draft.
 import { useLayoutEffect, type KeyboardEvent, type RefObject } from "react";
 import { classes } from "../app/css.ts";
 import { useT } from "../i18n/intl.tsx";
@@ -44,7 +44,8 @@ export function NewFoot({
   readonly label: string;
   /** All it needs is there; else a press shows what is missing. */
   readonly ready: boolean;
-  readonly onAdd: () => void;
+  /** None: the Add submits the form the foot stands in. */
+  readonly onAdd?: (() => void) | undefined;
   /** None while it is on its way, or while nothing is typed or chosen. */
   readonly onDiscard: (() => void) | undefined;
 }) {
@@ -53,7 +54,7 @@ export function NewFoot({
   return (
     <div className={task.strip}>
       <button
-        type="button"
+        type={onAdd === undefined ? "submit" : "button"}
         className={task.button}
         data-part={`${part}-add`}
         data-default=""
