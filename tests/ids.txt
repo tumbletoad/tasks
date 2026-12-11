@@ -781,6 +781,7 @@ A5.agents.e2e.screens
 A5.agents.e2e.usage
 A5.agents.fake-ttam
 A5.agents.homes
+A5.agents.known-homes
 A5.agents.links
 A5.agents.links.restored
 A5.agents.monitor
