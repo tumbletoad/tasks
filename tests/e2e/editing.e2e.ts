@@ -129,7 +129,7 @@ async function openArea(page: Page, world: World, name: string): Promise<void> {
 }
 
 test.describe("[A7.3.12.m5-08.e2e.flow] Edit due, priority and effort, check off, undo and redo, by keyboard alone", () => {
-  test("the facts change at once with no toast, the check-off leaves at once, F6, Undo and Redo side by side, Ctrl+Z and Ctrl+Shift+Z, and after a priority Ctrl+Z says where Undo stopped and undoes nothing", async ({
+  test("the facts change at once with no toast, the check-off leaves at once, F6, Undo and Redo side by side, Ctrl+Z and Ctrl+Shift+Z, and a priority chosen after a check-off is the first Ctrl+Z takes back", async ({
     page,
     world,
   }) => {
@@ -169,7 +169,7 @@ test.describe("[A7.3.12.m5-08.e2e.flow] Edit due, priority and effort, check off
     await page.keyboard.press("Enter");
     await expect(priority).toHaveText("P2");
     await expect(priority).toBeFocused();
-    // A priority is chosen again by hand: it saves without a toast or an Undo.
+    // A priority shows on its chip and needs no toast.
     await expect(toast(page)).toHaveCount(0);
 
     // Effort: L, the fourth of the default levels.
@@ -266,8 +266,8 @@ test.describe("[A7.3.12.m5-08.e2e.flow] Edit due, priority and effort, check off
     // The rows below move up once the redone check-off has left: the next press waits for that.
     await expect(rowOf(page, ref)).toHaveCount(0, { timeout: SLOW_MS });
 
-    // A priority chosen after a check-off takes the check-off's Undo away: Ctrl+Z then takes back
-    // neither, and the person is told where Undo stopped.
+    // A priority chosen after a check-off is the newer step: the check-off's toast keeps its words
+    // and loses its Undo, the first Ctrl+Z puts back the priority and says so, the next reopens.
     const other = rowOf(page, next);
     await other.locator('[data-part="check"]').click();
     await expect(toast(page)).toHaveText("Checked off");
@@ -281,15 +281,21 @@ test.describe("[A7.3.12.m5-08.e2e.flow] Edit due, priority and effort, check off
     await expect(taskWindow(page, third)).toBeVisible();
     await choose(taskWindow(page, third), "priority", "P1");
     await expect(chip(taskWindow(page, third), "priority")).toHaveText("P1");
-    await expect(toast(page)).toHaveCount(0);
+    await expect(toast(page)).toHaveText("Checked off");
+    await expect(toastAction(page)).toHaveCount(0);
+    await bothWidths(page, "done-toast-after-a-priority");
     await expect.poll(async () => (await read(world, third)).task.priority).toBe(1);
     await page.keyboard.press("Escape");
     await expect(taskWindow(page, third)).toBeHidden();
     await page.locator("main").focus();
     await page.keyboard.press("ControlOrMeta+z");
-    await expect(toast(page)).toContainText("Undo stops at a change it does not cover");
+    await expect(toast(page)).toHaveText("Put back the priority");
+    await expect(thing(page)).toHaveText(`Fix the gate latch (${tag})`);
+    await bothWidths(page, "priority-put-back");
+    await expect.poll(async () => (await read(world, third)).task.priority).not.toBe(1);
     expect((await read(world, next)).task.lifecycle).toBe("completed");
-    expect((await read(world, third)).task.priority).toBe(1);
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(async () => (await read(world, next)).task.lifecycle).toBe("active");
     expect(await violations(page)).toEqual([]);
   });
 });
