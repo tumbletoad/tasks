@@ -76,7 +76,7 @@ describe("[A3.trash.cli] ttasks delete, restore and trash", () => {
       expect(moved.code, moved.stderr).toBe(0);
       expect((await person(["trash", a])).stdout).toMatch(
         new RegExp(
-          `^1 task here from agent:unknown's change, .*\\n  ${a}  Fixture agent shell\\nBring one back: ttasks restore <ref>\\n$`,
+          `^1 task here from an agent's change, .*\\n  ${a}  Fixture agent shell\\nBring one back: ttasks restore <ref>\\n$`,
           "u",
         ),
       );

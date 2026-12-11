@@ -827,7 +827,7 @@ test.describe("[A5.trash.e2e.agents] What an agent moved to the Trash", () => {
       await page.locator('nav [data-view="trash"]').click();
       const change = page
         .locator('main [role="group"]')
-        .filter({ hasText: "2 tasks here from Agent's change" });
+        .filter({ hasText: "2 tasks here from an agent's change" });
       await expect(change).toBeVisible({ timeout: SLOW_MS });
       await expect(trashMark(page)).toHaveCount(0);
       await both(page, `trash-agent-${theme}`);

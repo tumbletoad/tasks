@@ -322,6 +322,19 @@ function deleteLines(result: Result, space: string, restore: boolean): string[] 
 }
 
 /**
+ * Whose change, as the page names it: an agent by its instance, and one that gave no name as "an
+ * agent". A session's part of the label is not a name.
+ */
+function changeBy(by: string): string {
+  if (by === "user") return "your change";
+  if (by === "import") return "the import's change";
+  const key = by.replace(/^agent:/u, "").split(":")[0] ?? "";
+  return key === "" || key === "unknown" || key === "manual"
+    ? "an agent's change"
+    : `${key}'s change`;
+}
+
+/**
  * A page of the Trash: one heading per change, who made it and when, then each of its tasks there
  * and where it was, and for a change with more than one, the command that brings them all back.
  * The routines in the Trash follow, each with its schedule and where it was.
@@ -340,7 +353,7 @@ function trashLines(result: Result, space: string): string[] {
       // How many of the change's tasks are here now: some may be back, or with a later change.
       const count = Number(removed["count"]);
       const why = typeof removed["reason"] === "string" ? ` · ${removed["reason"]}` : "";
-      const whose = removed["by"] === "user" ? "your change" : `${str(removed["by"])}'s change`;
+      const whose = changeBy(str(removed["by"]));
       const at = typeof removed["at"] === "string" ? `, ${local(removed["at"])}` : "";
       lines.push(
         `${String(count)} ${count === 1 ? "task" : "tasks"} here from ${whose}${at}${why}`,
