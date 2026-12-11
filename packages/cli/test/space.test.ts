@@ -190,6 +190,12 @@ describe("[A2.3.10.cli.space] ttasks space through the service", () => {
     expect(copy.stdout).toContain(`Restored into ${copyFolder}`);
     expect(copy.stdout).toContain(`Mira is open from ${world.spaceFolder}`);
     expect(copy.stdout).toContain(`${CLI_NAME} space close `);
+    // The same folder again: the refusal names the way on, a folder not there yet.
+    const again = await user(["space", "restore", "latest", "Mira", "--to", copyFolder]);
+    expect(again.code).toBe(2);
+    expect(again.stderr).toBe(
+      "error invalid_input: A folder is already there. Name a folder that is not there yet.\n",
+    );
     // Opening it is refused while Mira is open, with what is open and what the folder holds.
     const early = await user(["space", "open", copyFolder, "--json"]);
     expect(early.code).toBe(2);
