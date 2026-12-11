@@ -764,7 +764,7 @@ describe("[A5.pages.web.versions] the versions of a text, one list for a page an
     await mount(<PageScreen page={PAGE.ref} />, "/", undefined, {
       ...snapshot,
       space: { ...snapshot.space, read_only: { reason: "read_only_copy" } },
-    } as unknown as SnapshotMessage);
+    });
     await click(part("versions-toggle"));
     expect(parts("version-show").length).toBeGreaterThan(0);
     expect(parts("version-restore")).toHaveLength(0);
