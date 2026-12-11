@@ -462,7 +462,7 @@
       "positionals": [
         {
           "field": "file",
-          "help": "The file's ID, as an entry lists it or a text names it",
+          "help": "The file's ID: at_ and 26 letters and digits",
           "name": "file",
           "required": true,
           "type": "string"

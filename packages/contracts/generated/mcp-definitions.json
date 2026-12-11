@@ -23,9 +23,9 @@
       "tokens": 638
     },
     {
-      "bytes": 605,
+      "bytes": 595,
       "name": "get_file",
-      "tokens": 303
+      "tokens": 298
     },
     {
       "bytes": 1342,
@@ -79,8 +79,8 @@
     }
   ],
   "total": {
-    "bytes": 27727,
-    "tokens": 13867,
+    "bytes": 27717,
+    "tokens": 13862,
     "tools": 15
   }
 }

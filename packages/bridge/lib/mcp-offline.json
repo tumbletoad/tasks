@@ -640,7 +640,7 @@
             "additionalProperties": false,
             "properties": {
               "file": {
-                "description": "The file's ID, as an entry lists it or a text names it",
+                "description": "The file's ID: at_ and 26 letters and digits",
                 "maxLength": 29,
                 "pattern": "^at_[0-9a-hjkmnp-tv-z]{26}$",
                 "type": "string"
@@ -2036,7 +2036,7 @@
             "additionalProperties": false,
             "properties": {
               "file": {
-                "description": "The file's ID, as an entry lists it or a text names it",
+                "description": "The file's ID: at_ and 26 letters and digits",
                 "maxLength": 29,
                 "pattern": "^at_[0-9a-hjkmnp-tv-z]{26}$",
                 "type": "string"
