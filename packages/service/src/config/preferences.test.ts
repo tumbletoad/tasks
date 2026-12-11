@@ -24,6 +24,7 @@ describe("[A1.3.16.prefs.machine] machine preferences live in machine.toml with 
     expect(readMachinePreferences(empty.config)).toEqual([
       { key: "ui.theme", value: "system", state: "default" },
       { key: "ui.single_keys", value: true, state: "default" },
+      { key: "agents.ask_usage", value: true, state: "default" },
       { key: "agents.hidden_models", value: [], state: "default" },
     ]);
     const { config, problems } = parseMachineConfig(
@@ -34,6 +35,7 @@ describe("[A1.3.16.prefs.machine] machine preferences live in machine.toml with 
     expect(readMachinePreferences(config)).toEqual([
       { key: "ui.theme", value: "washi", state: "set" },
       { key: "ui.single_keys", value: false, state: "set" },
+      { key: "agents.ask_usage", value: true, state: "default" },
       { key: "agents.hidden_models", value: [], state: "default" },
     ]);
   });

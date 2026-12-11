@@ -799,6 +799,7 @@ describe("[A3.3.4.prefs.tool] preferences: the declared keys, their values, and 
     ).toEqual([
       ["ui.theme", "machine", "enum"],
       ["ui.single_keys", "machine", "boolean"],
+      ["agents.ask_usage", "machine", "boolean"],
       ["agents.hidden_models", "machine", "list"],
     ]);
     // A script changes no key: setting is the user's (user-only.ts). The person changes every

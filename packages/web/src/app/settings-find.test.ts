@@ -2,7 +2,7 @@
 // people say for it, from every page, best first.
 import { createIntl } from "react-intl";
 import { describe, expect, test } from "vitest";
-import { CLI_NAME, PRODUCT_NAME, WEBSITE } from "@ttasks/brand";
+import { CLI_NAME, MONITOR_NAME, PRODUCT_NAME, WEBSITE } from "@ttasks/brand";
 import en from "../i18n/en.json" with { type: "json" };
 import type { MessageId, Values } from "../i18n/intl.tsx";
 import { findable, findSettings, keyOf, type Here } from "./settings-find.ts";
@@ -15,7 +15,16 @@ const intl = createIntl({
   },
 });
 const t = (id: MessageId, values?: Values) =>
-  intl.formatMessage({ id }, { product: PRODUCT_NAME, cli: CLI_NAME, website: WEBSITE, ...values });
+  intl.formatMessage(
+    { id },
+    {
+      product: PRODUCT_NAME,
+      cli: CLI_NAME,
+      monitor: MONITOR_NAME,
+      website: WEBSITE,
+      ...values,
+    },
+  );
 
 const WINDOW: Here = { window: true, updates: true };
 const found = (query: string, here: Here = WINDOW) =>
@@ -60,7 +69,7 @@ describe("[A7.3.12.settings.find] a word finds its setting, on whichever page it
     expect(found("build")).toEqual(["versions"]);
     expect(found("licence")).toEqual(["terms"]);
     expect(found("license")).toEqual(["terms"]);
-    expect(found("privacy")).toEqual(["terms"]);
+    expect(found("privacy")).toEqual(["terms", "ask-usage"]);
     expect(found("about")).toEqual(["versions", "terms"]);
   });
 

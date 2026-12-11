@@ -65,6 +65,7 @@ describe("[A7.3.12.m5-11.machine-settings] this machine's settings, kept in mach
         { key: "ui.theme", value: "system", state: "default" },
         { key: "ui.single_keys", value: true, state: "default" },
         { key: "agents.hidden_models", value: [], state: "default" },
+        { key: "agents.ask_usage", value: true, state: "default" },
       ]);
       expect(first["home"]).toEqual(expect.stringMatching(/./u));
 

@@ -560,8 +560,11 @@ export function PlanUsage() {
       )}
       {askUsage || note !== undefined ? null : (
         <p className={styles.line} data-part="usage-off">
-          {t("computer.usageOff")}{" "}
-          <SettingsLink section="apps">{t("computer.usageOffLink")}</SettingsLink>
+          {t("computer.usageOff")}
+          <>
+            {" "}
+            <SettingsLink section="apps">{t("computer.usageOffLink")}</SettingsLink>
+          </>
         </p>
       )}
       {accounts.length === 0 ? null : (
