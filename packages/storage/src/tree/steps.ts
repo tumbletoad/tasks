@@ -29,6 +29,8 @@ const sameNode = (field: string): string =>
 const IS_TASK = "EXISTS (SELECT 1 FROM tasks k WHERE k.id = c.entity_id)";
 /** Row `c` is a task's own, not a routine's. */
 const TASK_NODE = "(SELECT kind FROM nodes WHERE id = c.node_id) = 'task'";
+/** Row `c` is a task's or a routine's own. */
+const TASK_OR_ROUTINE = "(SELECT kind FROM nodes WHERE id = c.node_id) IN ('task', 'routine')";
 const IS_PROJECT = "EXISTS (SELECT 1 FROM nodes p WHERE p.id = c.entity_id AND p.kind = 'project')";
 
 /** How the tree's change rows show each kind Undo is for (undo-rule.ts). */
@@ -65,9 +67,9 @@ const KINDS: KindRows = {
     "FROM changes d WHERE d.seq = c.seq AND ((d.entity = 'nodes' AND d.field = 'description') " +
     "OR (d.entity = 'pages' AND d.field = 'body'))))",
   setting: `c.entity = 'tasks' AND c.field IN (${SETTINGS}) AND ${TASK_NODE}`,
-  // A new task with its pictures, and a new note with its files.
+  // A new task or routine with its pictures, and a new note with its files.
   add:
-    `(c.entity IN ('nodes', 'tasks') AND c.action = 'create' AND ${TASK_NODE}) ` +
+    `(c.entity IN ('nodes', 'tasks', 'routines') AND c.action = 'create' AND ${TASK_OR_ROUTINE}) ` +
     "OR (c.entity = 'notes' AND c.action = 'create' AND json_extract(c.after, '$.kind') = 'note') " +
     "OR (c.entity = 'attachments' AND c.action = 'create' AND EXISTS (SELECT 1 FROM changes d " +
     "WHERE d.seq = c.seq AND d.action = 'create' AND d.entity IN ('nodes', 'notes')))",
@@ -104,6 +106,7 @@ const SQL = {
   commit: "SELECT seq FROM commits WHERE id = $id",
   changes: "SELECT * FROM changes WHERE seq = $seq ORDER BY n",
   node: "SELECT kind, parent_id FROM nodes WHERE id = $id",
+  inbox: "SELECT inbox FROM tasks WHERE id = $id",
   noteKind: "SELECT kind FROM notes WHERE id = $id",
   /** The live tasks below `$id`, at any depth. */
   below:
@@ -144,9 +147,11 @@ const dueInput = (due: Record<string, unknown>): unknown =>
       ? { date: due["due_date"] }
       : null;
 
-/** Whether change row `c` made a task. */
-const newTask = (c: Stored): boolean =>
-  c.entity === "nodes" && c.action === "create" && columns(c.after)["kind"] === "task";
+/** Whether change row `c` made a task or a routine. */
+const newTaskOrRoutine = (c: Stored): boolean =>
+  c.entity === "nodes" &&
+  c.action === "create" &&
+  ["task", "routine"].includes(String(columns(c.after)["kind"]));
 
 /** Whether a `deleted` value holds a tombstone: a node's has its author beside it, a note's not. */
 const tombstoned = (json: string | null): boolean => {
@@ -250,7 +255,7 @@ function oppositeOf(conn: Connection, changes: readonly Stored[]): Call[] {
   // A Trash, a restore or a new task's Undo of a subtree is one command on the subtree's top task.
   const trashed = new Set(
     changes
-      .filter((c) => c.entity === "nodes" && (c.field === "deleted" || newTask(c)))
+      .filter((c) => c.entity === "nodes" && (c.field === "deleted" || newTaskOrRoutine(c)))
       .map((c) => c.id),
   );
   const calls: Call[] = [];
@@ -313,7 +318,7 @@ function oppositeOf(conn: Connection, changes: readonly Stored[]): Call[] {
         continue;
       }
       const deleted = of("deleted");
-      // A new task goes to the Trash, and back out of it on Redo.
+      // A new task or routine goes to the Trash, and back out of it on Redo.
       if (first.action === "create") {
         if (!trashed.has(String(node["parent_id"])))
           calls.push({ command: "task.delete", input: { task: id } });
@@ -407,6 +412,9 @@ function oppositeOf(conn: Connection, changes: readonly Stored[]): Call[] {
         else if (c.field === "due") set["due"] = dueInput(columns(c.before));
         else if (c.field !== null) set[c.field] = parsed(c.before);
       }
+      // A status alone would take the task out of New: New stays as it is now.
+      if (set["status"] !== undefined && set["inbox"] === undefined)
+        set["inbox"] = conn.prepare(SQL.inbox).get({ id })?.["inbox"] === 1;
       if (Object.keys(set).length > 0)
         calls.push({ command: "task.patch", input: { task: id, set } });
       continue;
@@ -430,7 +438,7 @@ function oppositeOf(conn: Connection, changes: readonly Stored[]): Call[] {
     // A routine's own settings go back as they were kept, beside its words when one request changed
     // both. Beside an entry, the Trash or an archive, its open time goes back with the entry, and
     // its pause and a cancelled run stay.
-    if (first.entity === "routines" && !changes.some(along)) {
+    if (first.entity === "routines" && first.action !== "create" && !changes.some(along)) {
       const routines: Record<string, unknown> = {};
       for (const c of group) if (c.field !== null) routines[c.field] = parsed(c.before);
       calls.push({ command: "routine.back", input: { node: id, routines } });
@@ -554,11 +562,11 @@ function stateOf(c: Stored, json: string | undefined): string | undefined {
 
 /**
  * Whether a change row's opposite takes its row out of sight: a task done again, a removal, a new
- * task or note taken back.
+ * task, routine or note taken back.
  */
 const hides = (c: Stored): boolean =>
   (c.field === "deleted" && !tombstoned(c.after)) ||
-  newTask(c) ||
+  newTaskOrRoutine(c) ||
   (c.action === "create" && c.entity === "notes") ||
   (c.entity === "tasks" && c.field === "lifecycle" && columns(c.after)["lifecycle"] === "active");
 

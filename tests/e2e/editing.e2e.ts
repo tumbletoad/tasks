@@ -16,6 +16,7 @@ import {
   choose,
   picture,
   promptField,
+  quickAdd,
   showsSpace,
   signIn,
   violations,
@@ -380,6 +381,31 @@ test.describe("[A7.3.12.m5-08.e2e.conflict] Undo and Apply mine: an agent change
         .toBe(day(7, today.start).iso);
       await expect(unsaved).toHaveCount(0);
     });
+  });
+});
+
+test.describe("[A5.3.12.e2e.undo-quick-add] Ctrl+Z right after quick add takes back the new task", () => {
+  test("type, Enter, Ctrl+Z with the focus still in the emptied field: the task goes to the Trash, and Ctrl+Shift+Z brings it back", async ({
+    page,
+    world,
+  }) => {
+    const tag = test.info().project.name;
+    const title = `Order the lamps (${tag})`;
+    await openArea(page, world, "Home");
+    const field = await quickAdd(page);
+    await field.fill(title);
+    await field.press("Enter");
+    const row = page.locator("main li[data-task]").filter({ hasText: title });
+    await expect(row).toBeVisible({ timeout: SLOW_MS });
+    await expect(field).toHaveValue("");
+    await expect(field).toBeFocused();
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(toast(page)).toHaveText("Moved to the Trash");
+    await expect(thing(page)).toHaveText(title);
+    await expect(row).toHaveCount(0, { timeout: SLOW_MS });
+    await page.keyboard.press("ControlOrMeta+Shift+z");
+    await expect(toast(page)).toHaveText("Restored");
+    await expect(row).toBeVisible({ timeout: SLOW_MS });
   });
 });
 

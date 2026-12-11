@@ -41,8 +41,11 @@ export interface KeyAction {
   readonly keys: readonly Binding[];
   /** None for a key that only starts a sequence: the sheet lists the sequences. */
   readonly label?: MessageId;
-  /** Also while focus is in a text field: a chord with Ctrl, or the field's own keys. */
-  readonly inFields?: true;
+  /**
+   * Also while focus is in a text field: a chord with Ctrl, or the field's own keys. `empty`: only
+   * in a field with no text, which has nothing of its own the key could act on.
+   */
+  readonly inFields?: true | "empty";
 }
 
 /** The key that waits for a view's letter, or `p`. */
@@ -92,7 +95,15 @@ export const KEYMAP = [
     inFields: true,
   },
   { id: "sheet", scope: "page", keys: [{ key: "?" }], label: "keys.sheet" },
-  { id: "undo", scope: "page", keys: [{ key: "z", mod: true }], label: "keys.undo" },
+  // A field that has just sent what it held, such as quick add after Enter, is empty: Ctrl+Z there
+  // takes back what it sent.
+  {
+    id: "undo",
+    scope: "page",
+    keys: [{ key: "z", mod: true }],
+    label: "keys.undo",
+    inFields: "empty",
+  },
   {
     id: "redo",
     scope: "page",
@@ -101,6 +112,7 @@ export const KEYMAP = [
       { key: "y", mod: true },
     ],
     label: "keys.redo",
+    inFields: "empty",
   },
   { id: "message", scope: "page", keys: [{ key: "F6" }], label: "keys.message", inFields: true },
   { id: "close", scope: "page", keys: [{ key: "Escape" }], label: "keys.close", inFields: true },
@@ -306,6 +318,15 @@ function inField(target: EventTarget | null | undefined): boolean {
   return target.closest(OWN_KEYS) !== null;
 }
 
+/** Whether `press` is in a text box that holds no text. */
+function empty(press: KeyPress): boolean {
+  const target = press.target;
+  const box =
+    (typeof HTMLInputElement !== "undefined" && target instanceof HTMLInputElement) ||
+    (typeof HTMLTextAreaElement !== "undefined" && target instanceof HTMLTextAreaElement);
+  return box && target.value === "";
+}
+
 /**
  * Whether focus is in a modal dialog (the sheet, the narrow layout's menu): the page waits. A
  * window that shows a task (`data-window`) is where the person works: the page's keys stay theirs.
@@ -344,7 +365,9 @@ export function actionOf(
       if (binding.after !== undefined && binding.after !== after) continue;
       if (!matches(press, binding, field)) continue;
       if (isSingle(binding) && (!singleKeys || field)) continue;
-      if (field && action.inFields !== true) continue;
+      if (field && action.inFields !== true && !(action.inFields === "empty" && empty(press))) {
+        continue;
+      }
       return action.id as ActionId;
     }
   }

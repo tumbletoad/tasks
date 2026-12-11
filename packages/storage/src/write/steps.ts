@@ -83,7 +83,8 @@ const KINDS: KindRows = {
     `OR (c.entity = 'pages' AND c.field IN ('title', 'brief', 'body')) OR ${TEXTS}`,
   setting: `c.entity = 'tasks' AND c.field IN (${SETTINGS}) AND ${kindOf("c")} = 'task'`,
   add:
-    `(c.entity IN ('nodes', 'tasks') AND c.action = 'create' AND ${kindOf("c")} = 'task') ` +
+    `(c.entity IN ('nodes', 'tasks', 'routines') AND c.action = 'create' ` +
+    `AND ${kindOf("c")} IN ('task', 'routine')) ` +
     "OR (c.entity = 'notes' AND c.action = 'create' AND json_extract(c.after, '$.kind') = 'note') " +
     "OR (c.entity = 'attachments' AND c.action = 'create' AND EXISTS (SELECT 1 FROM main.changes d " +
     "WHERE d.seq = c.seq AND d.action = 'create' AND d.entity IN ('nodes', 'notes')))",

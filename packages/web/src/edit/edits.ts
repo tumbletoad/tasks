@@ -289,6 +289,18 @@ const UNDECIDED = new Set(["service_unavailable", "space_unavailable"]);
 /** The results of a write that made no commit: another project had the folder, or nothing changed. */
 const WROTE_NOTHING: ReadonlySet<string> = new Set(["no_change", "exists"]);
 
+/** A place in the space's history: an `as_of`'s epoch and sequence number. */
+type Position = readonly [number, number];
+
+const positionOf = (asOf: string): Position => {
+  const [epoch, seq] = asOf.split(".");
+  return [Number(epoch), Number(seq)];
+};
+
+/** Whether `a` comes before `b`; an unknown place comes before nothing. */
+const earlier = (a: Position | undefined, b: Position | undefined): boolean =>
+  a !== undefined && b !== undefined && (a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]));
+
 /** A conflict as the service names it. */
 interface Conflict {
   readonly task?: string;
@@ -598,8 +610,15 @@ export class Edits {
   readonly #undoneWords = new Map<Named, Msg>();
   /** This tab's undoable steps, oldest first. */
   #undoable: Named[] = [];
+  /** Where each answered step stands in the space's history: its write's `as_of`. */
+  readonly #stepAt = new Map<Named, Position>();
   /** The steps undone from here since the last new one, oldest first: Redo brings back the last. */
   #redoable: string[] = [];
+  /**
+   * The Redo steps a new step set aside while its answer is on its way: they come back when every
+   * such step wrote nothing.
+   */
+  #redoAside: { readonly steps: string[]; readonly waiting: Set<Named> } | undefined;
   /**
    * Counts the person's changes: an answer offers its Undo, Redo or a retry only while none came
    * after the action it answers.
@@ -2115,6 +2134,8 @@ export class Edits {
   ): ToastAction {
     this.#era += 1;
     this.#undoable.push(sent);
+    if (this.#redoable.length > 0) this.#redoAside = { steps: this.#redoable, waiting: new Set() };
+    this.#redoAside?.waiting.add(sent);
     this.#redoable = [];
     // A toast's Undo names its own step, which is no longer the newest: its words stay, its
     // buttons go. Ctrl+Z still reaches it.
@@ -2133,15 +2154,25 @@ export class Edits {
         ...did,
       });
     }
-    const leave = () => {
-      this.#undoable = this.#undoable.filter((step) => step !== sent);
+    const settled = (wrote: boolean) => {
+      if (!wrote) this.#undoable = this.#undoable.filter((step) => step !== sent);
+      const aside = this.#redoAside;
+      if (aside === undefined || !aside.waiting.delete(sent)) return;
+      if (wrote) this.#redoAside = undefined;
+      else if (aside.waiting.size === 0) {
+        this.#redoAside = undefined;
+        if (this.#redoable.length === 0) this.#redoable = aside.steps;
+      }
     };
     sent.answer.then(
       (value) => {
-        if (WROTE_NOTHING.has(String((value as { result?: unknown } | undefined)?.result))) leave();
+        const said = value as { result?: unknown; as_of?: unknown } | undefined;
+        const wrote = !WROTE_NOTHING.has(String(said?.result));
+        if (wrote && typeof said?.as_of === "string") this.#inOrder(sent, positionOf(said.as_of));
+        settled(wrote);
       },
       (error: unknown) => {
-        if (!(error instanceof Unanswered)) leave();
+        if (!(error instanceof Unanswered)) settled(false);
       },
     );
     return {
@@ -2150,6 +2181,23 @@ export class Edits {
         void this.undo(sent);
       },
     };
+  }
+
+  /**
+   * Steps are made in the order the service takes them, which is not always the order they were
+   * sent: a new task goes out at once, while an edit waits behind the same task's earlier one. The
+   * list follows the service, so Ctrl+Z asks for the step the service has as the newest.
+   */
+  #inOrder(step: Named, at: Position): void {
+    this.#stepAt.set(step, at);
+    let i = this.#undoable.indexOf(step);
+    if (i < 0) return;
+    const list = this.#undoable.filter((other) => other !== step);
+    const pos = (n: number) => (list[n] === undefined ? undefined : this.#stepAt.get(list[n]));
+    while (i > 0 && earlier(at, pos(i - 1))) i -= 1;
+    while (i < list.length && earlier(pos(i), at)) i += 1;
+    list.splice(i, 0, step);
+    this.#undoable = list;
   }
 
   /**

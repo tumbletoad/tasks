@@ -15,7 +15,7 @@ const UNDO_KINDS = [
   "words",
   /** A task's own setting: its status, New, priority, effort, due date, star and what blocks it. */
   "setting",
-  /** A new task, or a new note, with the pictures it placed. */
+  /** A new task, routine or note, with the pictures it placed. */
   "add",
   /** A task's or a project's move to another parent, with the free name a project took there. */
   "move",

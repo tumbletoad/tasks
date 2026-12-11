@@ -1636,6 +1636,28 @@ describe("[A5.3.12.web.undo-steps] Undo for the steps worth it, and Redo beside 
     expect(history(w).map((c) => c.input["commit"])).toEqual([commitAt(12), commitAt(11)]);
   });
 
+  test("choosing the date a task already has keeps Redo: only a step that wrote ends it", async () => {
+    const w = new World([task(1), task(2)]);
+    await checkedOff(w, 1, 11);
+    w.answer("history.undo", undone(w, commitAt(11), 12));
+    await w.edits.undo();
+    w.answer("task.update", () => ({ result: "no_change", task: "M-2", as_of: w.asOf(12) }));
+    w.edits.edit(task(2), dueChange("2026-11-20", "Fri 20 Nov"));
+    await flush();
+    w.answer("history.redo", () => ({
+      result: "redone",
+      commit: commitAt(11),
+      tasks: [],
+      task_count: 0,
+      as_of: w.asOf(13),
+    }));
+    await w.edits.redo();
+    expect(history(w).map((c) => [c.name, c.input["commit"]])).toEqual([
+      ["history.undo", commitAt(11)],
+      ["history.redo", commitAt(11)],
+    ]);
+  });
+
   test("a write that is no step, such as a setting, is passed over: the check-off's toast keeps its Undo, and Ctrl+Z takes back the check-off", async () => {
     const w = new World([task(1)]);
     await checkedOff(w, 1, 11);
@@ -1675,6 +1697,43 @@ describe("[A5.3.12.web.undo-steps] Undo for the steps worth it, and Redo beside 
         thing: { id: "toast.thingMore", values: { title: "Order the lamps", others: 0 } },
       },
     });
+  });
+
+  test("a new task the service made before an edit sent earlier: Ctrl+Z takes back the edit first, as the service has them", async () => {
+    const w = new World([task(1)]);
+    w.answer("task.update", () => ({
+      result: "updated",
+      task: "M-1",
+      fields: ["due"],
+      as_of: w.asOf(12),
+      warnings: [],
+    }));
+    w.edits.edit(task(1), dueChange("2026-11-20", "Fri 20 Nov"));
+    w.edits.added(
+      {
+        request: "rq-add",
+        answer: Promise.resolve({
+          tasks: [{ result: "created", id: "t_00009", ref: "M-9", title: "Order the lamps" }],
+          as_of: w.asOf(11),
+        }),
+        commit: Promise.resolve(commitAt(11)),
+      },
+      "add",
+      madeTask,
+    );
+    await flush();
+    // The feed brings the edit's commit after the new task's.
+    w.feed([task(9, { title: "Order the lamps" })], "rq-add", ["title"]);
+    w.feed(
+      [task(1, { due_date: "2026-11-20", version: 2 })],
+      String(w.calls.at(-1)?.input["request_id"]),
+      ["due"],
+    );
+    w.answer("history.undo", undone(w, commitAt(12), 13));
+    w.answer("history.undo", undone(w, commitAt(11), 14));
+    await w.edits.undo();
+    await w.edits.undo();
+    expect(history(w).map((c) => c.input["commit"])).toEqual([commitAt(12), commitAt(11)]);
   });
 
   test("an Undo toast keeps its button while the feed brings changes of every kind, and its Undo goes to the service, which may refuse it with its reason", async () => {

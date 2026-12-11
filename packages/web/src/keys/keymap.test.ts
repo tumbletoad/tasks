@@ -199,12 +199,17 @@ describe("[A7.3.12.m5-11.keymap] one keymap: no key does two things, and single 
     expect(actionsIn(["go"], false)).toEqual([]);
   });
 
-  test("chords work in fields only where the field has no use for them", () => {
+  test("chords work in fields only where the field has no use for them, and Undo in an empty one", () => {
     document.body.innerHTML = '<input type="text">';
     const field = document.body.querySelector("input");
-    // Ctrl+K searches from anywhere; Ctrl+Z is the field's own undo of its text.
+    // Ctrl+K searches from anywhere; Ctrl+Z is the field's own undo of its text while it has text.
+    // Empty, as quick add is after Enter, it has none of its own: Undo and Redo are the page's.
     expect(actionOf(press({ key: "k", mod: true }, field), "page", true)).toBe("search");
+    expect(actionOf(press({ key: "z", mod: true }, field), "page", true)).toBe("undo");
+    expect(actionOf(press({ key: "y", mod: true }, field), "page", true)).toBe("redo");
+    if (field !== null) field.value = "Buy";
     expect(actionOf(press({ key: "z", mod: true }, field), "page", true)).toBeUndefined();
+    expect(actionOf(press({ key: "y", mod: true }, field), "page", true)).toBeUndefined();
     expect(actionOf(press({ key: "z", mod: true }), "page", true)).toBe("undo");
     expect(actionOf(press({ key: "z", mod: true, shift: true }), "page", true)).toBe("redo");
     // Cmd on macOS.
