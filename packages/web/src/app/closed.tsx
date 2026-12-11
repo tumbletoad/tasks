@@ -30,11 +30,23 @@ export const keepClosed = (closed: ClosedSpace): void => {
 /** The space this tab closed on its way here, if any. */
 export function closedNow(): ClosedSpace | undefined {
   const value = tabKept.json(KEY) as Partial<Record<keyof ClosedSpace, unknown>> | undefined;
-  const { id, name, folder, notRemembered } = value ?? {};
+  const { id, name, folder, copy, notRemembered } = value ?? {};
   return typeof id === "string" && typeof name === "string" && typeof folder === "string"
-    ? { id, name, folder, ...(typeof notRemembered === "string" ? { notRemembered } : {}) }
+    ? {
+        id,
+        name,
+        folder,
+        ...(copy === true ? { copy } : {}),
+        ...(typeof notRemembered === "string" ? { notRemembered } : {}),
+      }
     : undefined;
 }
+
+/** What "Closed …" names: the space, or the restored copy of it. */
+export const closedValues = (closed: ClosedSpace) => ({
+  name: closed.name,
+  copy: closed.copy === true ? "yes" : "no",
+});
 
 /** "Closed Garden.", and when machine.toml could not record it, what the command line says. */
 export const closedLine = (said: string, closed: ClosedSpace): string =>
@@ -90,7 +102,7 @@ export function useSayClosed(): (closed: ClosedSpace, stay?: () => void) => void
         if (said !== undefined) say(said);
       };
       say(
-        closedLine(t("space.closed", { name: closed.name }), closed),
+        closedLine(t("space.closed", closedValues(closed)), closed),
         {
           label: { id: "space.openAgain" },
           run: () => {

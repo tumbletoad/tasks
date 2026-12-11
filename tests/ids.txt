@@ -237,6 +237,7 @@ A2.3.12.8.build.release-version
 A2.3.13.cli.doctor
 A2.3.13.cli.doctor-http
 A2.3.13.cli.doctor-page
+A2.3.13.cli.doctor-spaces
 A2.3.13.cli.doctor-version
 A2.3.13.hub.crash-files
 A2.3.13.hub.logs-content-free

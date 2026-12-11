@@ -233,6 +233,8 @@ export interface ClosedSpace {
   readonly id: string;
   readonly name: string;
   readonly folder: string;
+  /** A restored copy: the person's own space is another folder, so the page says which closed. */
+  readonly copy?: true;
   /** A restart may open it again: why, and what to do. */
   readonly notRemembered?: string;
 }

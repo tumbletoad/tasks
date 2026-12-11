@@ -59,6 +59,11 @@ unsure about, such as letting an agent reorganise a whole project.</p>
 <code>exports/</code> folder: copy that file to a drive or a place you trust. Backups keep the files attached
 to notes in their folder beside the backup files, so to carry backups elsewhere, copy the space&#39;s
 backups folder as a whole.</p>
+<h2 id="use-an-export-on-another-computer">Use an export on another computer</h2>
+<p>With TTasks installed there, restore the file into a new folder, and claim the copy to work in it:</p>
+<pre><code class="language-sh">ttasks space restore &lt;file&gt; --to ~/.ttasks/spaces/&lt;name&gt;
+ttasks space claim ~/.ttasks/spaces/&lt;name&gt;
+</code></pre>
 <h2 id="look-inside-an-older-backup">Look inside an older backup</h2>
 <pre><code class="language-sh">ttasks space restore latest --to restored-space
 </code></pre>
@@ -67,9 +72,9 @@ folder you are in, as a read-only copy; your space is not touched. Give a backup
 <code><span>ttasks</span> <span>space</span> <span>backups</span></code> instead of <code>latest</code> to choose an older one.</p>
 <p>Only one copy of a space is open at a time, so the copy stays closed while your space is open.
 To look inside it, run the two commands the restore prints: the first closes your space, the
-second opens the copy. To go back, choose <strong>Close</strong> beside the copy in the space menu, then
-<strong>Open folder</strong>, which offers your space by name when it is in <code>~/.ttasks/spaces/</code>. From the
-command line:</p>
+second opens the copy. To go back, choose <strong>Close</strong> beside the copy in the space menu: the page
+then offers your space under <strong>Found on this computer</strong> when it is in <code>~/.ttasks/spaces/</code>, and
+<strong>I already have a space</strong> opens it from any other folder. From the command line:</p>
 <pre><code class="language-sh">ttasks space close ./restored-space
 ttasks space open &lt;your space&#39;s folder&gt;
 </code></pre>

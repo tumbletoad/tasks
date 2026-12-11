@@ -35,7 +35,7 @@ import { BackIcon } from "./Icons.tsx";
 import css from "./FirstOpening.module.css";
 import { openedFor } from "./opened.ts";
 import type { ClosedSpace } from "../api.ts";
-import { closedLine, OpenAgain } from "./closed.tsx";
+import { closedLine, closedValues, OpenAgain } from "./closed.tsx";
 import { useMachineApi } from "./session.tsx";
 import { SpaceForm } from "./SpaceForm.tsx";
 import setup from "./Setup.module.css";
@@ -371,7 +371,7 @@ function Welcome({
       ) : (
         <div ref={lines} className={styles.words} data-part="closed-space">
           <h1 id={titleId} className={styles.title} dir="auto">
-            {t("space.closed", { name: closed.name })}
+            {t("space.closed", closedValues(closed))}
           </h1>
           <p className={styles.lead}>{closedLine(t("space.closedLead"), closed)}</p>
           <OpenAgain closed={closed} primary />

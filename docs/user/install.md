@@ -40,8 +40,9 @@ instead.
 
 The first opening takes four short steps:
 
-1. **Welcome.** Press **Get started**. If you already have a space, from another computer or a
-   backup, press **I already have a space** and choose its folder.
+1. **Welcome.** Press **Get started**. If you already have a space's folder, such as one copied
+   from another computer, press **I already have a space** and choose it. An export or a backup
+   becomes a space through a restore: see [Backups and restore](./backups.md).
 2. **Name your space.** A space holds your tasks and what you learn doing them. A short name
    works best, such as Work or Home. TTasks proposes the prefix of your task numbers (W-1, W-2
    and on) and a folder for the space; **Choose another prefix or folder** changes them.

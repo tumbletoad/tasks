@@ -39,7 +39,7 @@ describe("[A3.trash.cli] ttasks delete, restore and trash", () => {
       expect(listed.code).toBe(0);
       expect(listed.stdout).toMatch(
         new RegExp(
-          `^2 tasks here from your change, \\S+ · (op_[0-9a-z]{26})\\n  ${a}  Fixture trash first\\n  ${b}  Fixture trash second\\n$`,
+          `^2 tasks here from your change, \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d\\n  ${a}  Fixture trash first\\n  ${b}  Fixture trash second\\n  All 2: ttasks restore --change (op_[0-9a-z]{26})\\nBring one back: ttasks restore <ref>\\n$`,
           "u",
         ),
       );
@@ -76,7 +76,7 @@ describe("[A3.trash.cli] ttasks delete, restore and trash", () => {
       expect(moved.code, moved.stderr).toBe(0);
       expect((await person(["trash", a])).stdout).toMatch(
         new RegExp(
-          `^1 task here from agent:unknown's change, .*\\n  ${a}  Fixture agent shell\\n$`,
+          `^1 task here from an agent's change, .*\\n  ${a}  Fixture agent shell\\nBring one back: ttasks restore <ref>\\n$`,
           "u",
         ),
       );

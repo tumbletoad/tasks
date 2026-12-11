@@ -42,7 +42,7 @@ describe("[A7.3.12.found.page] The spaces in the spaces folder that this machine
   const found = async () => (await page("/api/v1/space/found", {})).result as Found;
 
   test(
-    "before any space nothing is found; a listed space is not offered, a forgotten one is, a second copy of a listed space, a folder without a space, one whose space.json names none and one whose space.json is no regular file are not, a newer build's goes by its folder's name, an older build's by its own; opening one takes it off",
+    "before any space nothing is found; a listed space is not offered, a forgotten one is, a second copy of a listed space, the space as a restore in place moved it aside, a folder without a space, one whose space.json names none and one whose space.json is no regular file are not, a newer build's goes by its folder's name, an older build's by its own; opening one takes it off",
     async () => {
       expect(await found()).toEqual({ spaces: [] });
 
@@ -66,6 +66,10 @@ describe("[A7.3.12.found.page] The spaces in the spaces folder that this machine
       mkdirSync(join(spaces, "atlas-copy"));
       copyFileSync(join(spaces, "atlas", "space.json"), join(spaces, "atlas-copy", "space.json"));
       mkdirSync(join(spaces, "odd", "space.json"), { recursive: true });
+      // The space as it was before a restore in place moved it aside.
+      const replaced = join(spaces, "birch.replaced-20261210T101500.000Z");
+      mkdirSync(replaced);
+      copyFileSync(join(birch, "space.json"), join(replaced, "space.json"));
       // A link to the space.json of a forgotten space outside the folder, where this OS lets a
       // test make one: not offered as that space.
       const far = join(w.root, "far");
@@ -163,6 +167,28 @@ describe("[A7.3.12.page.close] The page's Close is space close: the space leaves
       expect(opened.result).toMatchObject({ id: made.id, name: "Cedar" });
       expect((await listed()).spaces.find((s) => s.id === made.id)?.state).toBe("open");
       expect((await listed()).closed).toEqual([]);
+    },
+    SLOW,
+  );
+
+  test(
+    "a closed space whose database is damaged is refused with why and the way out, not opened",
+    async () => {
+      const made = (await page("/api/v1/space/create", { name: "Damson" })).result as {
+        id: string;
+      };
+      const copy = (await listed()).spaces.find((s) => s.id === made.id)?.copy;
+      const closed = (await page("/api/v1/space/close", { space: made.id, copy })).result as {
+        folder: string;
+      };
+      writeFileSync(join(w.home, "spaces", "damson", "space.db"), "not a database ".repeat(400));
+      const refused = (await page("/api/v1/space/open", { folder: closed.folder })) as {
+        error?: { code?: string; message?: string };
+      };
+      expect(refused.error?.code).toBe("space_unavailable");
+      expect(refused.error?.message).toMatch(
+        /^The space could not be opened\. Try again\. If it keeps failing, restore its newest backup into a new folder: /u,
+      );
     },
     SLOW,
   );

@@ -191,6 +191,7 @@ import {
   readPlaces,
   readRemoval,
   readReceipt,
+  readCommitChange,
   readScriptChange,
   readUndoTarget,
   readSpacePreferences,
@@ -3617,9 +3618,11 @@ const historyAnswer: Answer = async (view, stored) => {
             seq: stored.seq,
           }),
         );
+  const change = kept ? undefined : await now(view, (reader) => readCommitChange(reader, done.id));
   return {
     result: kept ? "kept" : undo ? "undone" : "redone",
     commit: done.id,
+    ...(change === undefined ? {} : { change }),
     tasks: done.tasks,
     task_count: done.task_count,
     ...(done.lifecycles === undefined ? {} : { lifecycles: done.lifecycles }),
