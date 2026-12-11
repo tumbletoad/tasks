@@ -100,10 +100,6 @@ export async function main(io: Io, options: MainOptions = {}): Promise<number> {
   // `--version` is how every command-line program is asked for its version.
   const command = typed === "--version" ? "version" : typed;
   try {
-    if (command === undefined && !globals.help) {
-      io.stdout(`${serviceLine(io)}\n\n${shortHelp()}`);
-      return 0;
-    }
     // Help comes before every command and runs none: `ttasks space restore … --help` changes
     // nothing.
     if (command === "help" || globals.help) {
@@ -113,6 +109,10 @@ export async function main(io: Io, options: MainOptions = {}): Promise<number> {
         return printUsage(io, globals.json, noCommand(topic), undefined);
       }
       io.stdout(helpText(topic));
+      return 0;
+    }
+    if (command === undefined) {
+      io.stdout(`${serviceLine(io)}\n\n${shortHelp()}`);
       return 0;
     }
     // A person's input is never dropped unread: a command of its own that does not read it is
