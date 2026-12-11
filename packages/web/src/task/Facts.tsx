@@ -489,7 +489,11 @@ export function Facts({
             type="button"
             className={chipClass.back}
             data-part="triage"
-            onClick={() => {
+            onClick={(event) => {
+              // The button leaves with the Inbox: the focus goes to the status it set.
+              event.currentTarget.parentElement
+                ?.querySelector<HTMLElement>('[data-part="status"]')
+                ?.focus();
               edits.edit(task, triageChange(task.status));
             }}
           >

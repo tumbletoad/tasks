@@ -1052,6 +1052,7 @@ A7.3.9.m2-13.e2e.two-tabs
 A7.3.9.m2-13.web.build
 A7.calm.page.e2e
 A7.frame.e2e
+A7.keys.focus-kept.e2e
 A7.keys.path-end.web
 A7.keys.press-focus
 A7.keys.reach-list.e2e

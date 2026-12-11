@@ -1,10 +1,11 @@
 // A day with the keyboard alone: j, k and the arrows reach the list from wherever the focus is
 // outside a field and a window, "Skip to the list" lands on a row, and a task's window closed by
-// Escape, its picker used and left, gives the focus back to its row. Made-up text.
+// Escape, its picker used and left, gives the focus back to its row. In a window the focus stays
+// near what the keys changed. Made-up text.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { linkTab, picture, showsSpace, signIn } from "./page.ts";
-import { SLOW_MS } from "./world.ts";
+import { linkTab, picture, showsSpace, signIn, taskWindow } from "./page.ts";
+import { SLOW_MS, topProjects } from "./world.ts";
 
 const titles = (page: Page) => page.locator('main [data-row-line] [data-part="title"]');
 const focusedTitle = (page: Page) =>
@@ -77,5 +78,45 @@ test.describe("[A7.keys.reach-list.e2e] The keyboard reaches the list from anywh
     await expect.poll(() => focusedTitle(page)).toBe(first);
     await page.keyboard.press("j");
     expect(await focusedTitle(page)).toBe((await titles(page).nth(1).textContent()) ?? "");
+  });
+});
+
+test.describe("[A7.keys.focus-kept.e2e] The focus stays where the keys leave it", () => {
+  test("in a task's window: Escape from a new subtask goes back to + Subtask, Move to Open to the status, and a move into a project keeps the move button", async ({
+    page,
+    world,
+  }) => {
+    const tag = test.info().project.name;
+    const added = (await world.op(world.mira.id, "task.add", {
+      tasks: [{ title: `Repot the fern (${tag})`, inbox: true }],
+    })) as { tasks: { ref: string }[] };
+    const ref = added.tasks[0]?.ref ?? "";
+    const [project] = await topProjects(world);
+    if (project === undefined) throw new Error("Mira has no project");
+    await signIn(page, world, `/s/${world.mira.id}/task/${ref}`);
+    await showsSpace(page, world.mira.name);
+    const window = taskWindow(page, ref);
+    await expect(window).toBeVisible({ timeout: SLOW_MS });
+
+    const addStep = window.locator('[data-part="step-add"]');
+    await addStep.focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Buy a pot");
+    await page.keyboard.press("Escape");
+    await expect(addStep).toBeFocused();
+    await expect(window).toBeVisible();
+
+    await window.locator('[data-part="triage"]').focus();
+    await page.keyboard.press("Enter");
+    await expect(window.locator('[data-part="triage"]')).toHaveCount(0);
+    await expect(window.locator('[data-part="status"]')).toBeFocused();
+
+    const mover = window.locator('[data-part="area"]');
+    await mover.focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.type(project.name);
+    await page.keyboard.press("Enter");
+    await expect(window.getByRole("link", { name: project.name })).toBeVisible();
+    await expect(mover).toBeFocused();
   });
 });
