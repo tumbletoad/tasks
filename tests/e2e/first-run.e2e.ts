@@ -18,6 +18,7 @@ import {
   atRest,
   axeFound,
   eachTheme,
+  insetFromHeading,
   picture,
   showsSpace,
   signIn,
@@ -539,8 +540,8 @@ test.describe("[A7.3.12.e2e.use-here] A space another computer used last is used
       { timeout: SLOW_MS },
     );
     await expect(page.getByText("space list")).toHaveCount(0);
-    // Nothing of it loads, and the switcher still names it, from the list.
-    await expect(spaceSwitcher(page, "Studio")).toBeVisible();
+    // Nothing of it loads: the page between spaces offers it, with nothing of an open space.
+    await expect(page.getByRole("navigation", { name: "Views and projects" })).toHaveCount(0);
     await shots(page, fresh, "use-here-older");
 
     // A backup that cannot be made: the service's words, and the offer stays.
@@ -1193,6 +1194,9 @@ test.describe("[A7.3.12.m5-12.e2e.screens] The first opening and the agent apps 
         await page.goto(`${fresh.origin}/s/${spaceOf(page)}/settings/apps`);
         await expect(appsHeading(page)).toBeVisible();
         await flip(page, toolsFor("Codex"), true);
+        // The apps' lines stand flush with the heading, as every section's do.
+        const inset = await insetFromHeading(page.locator('[data-part="settings-apps"]'));
+        expect(inset).toEqual({ first: 0, apart: [] });
         await shoot(page, `settings-apps-${theme}`, '[data-part="window-dialog"]');
         await page.keyboard.press("Escape");
         await expect(appsHeading(page)).toHaveCount(0);

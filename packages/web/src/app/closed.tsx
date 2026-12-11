@@ -1,7 +1,7 @@
 // A space the person just closed, and the one press that opens it again: Open folder on its
 // folder, whatever folder it is in. Closed in place, a toast says it; closed from its own tab, the
 // tab carries it to where it lands (`/`), which says it the same way: a toast in the space it lands
-// on, or a line with the button where the person chooses one, the welcome included.
+// on, or the lead of the page between spaces or of the welcome, with the button.
 import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "react-aria-components";
@@ -40,13 +40,21 @@ export function closedNow(): ClosedSpace | undefined {
 export const closedLine = (said: string, closed: ClosedSpace): string =>
   closed.notRemembered === undefined ? said : `${said} ${closed.notRemembered}`;
 
-/** It has been said where the tab landed. */
+/** It has been said where the tab landed: a reload there does not say it again. */
 const forgetClosed = (): void => {
   tabKept.keep(KEY, undefined);
 };
 
-/** Opens a closed space again, and goes to it. */
-function useOpenAgain(): (closed: ClosedSpace) => Promise<MadeSpace> {
+/** On `/`: the space this tab closed on its way here, said by the page it leads. */
+export function ClosedSaid() {
+  useEffect(forgetClosed, []);
+  return null;
+}
+
+/** Opens a closed space again, and goes to it, or does `opened` in its place. */
+function useOpenAgain(
+  opened?: (made: MadeSpace) => void,
+): (closed: ClosedSpace) => Promise<MadeSpace> {
   const api = useMachineApi();
   const navigate = useNavigate();
   const say = useToast();
@@ -54,11 +62,14 @@ function useOpenAgain(): (closed: ClosedSpace) => Promise<MadeSpace> {
     async (closed) => {
       const made = await api.openSpace(closed.folder);
       if (made.notRemembered !== undefined) say(made.notRemembered);
-      openedFor(made.id, made.copy);
-      void navigate({ to: "/s/$space/$view", params: { space: made.id, view: LANDING } });
+      if (opened !== undefined) opened(made);
+      else {
+        openedFor(made.id, made.copy);
+        void navigate({ to: "/s/$space/$view", params: { space: made.id, view: LANDING } });
+      }
       return made;
     },
-    [api, navigate, say],
+    [api, navigate, opened, say],
   );
 }
 
@@ -114,39 +125,23 @@ export function ClosedArrival() {
   return null;
 }
 
-/** Where the person chooses a space: the space the tab closed on its way here, and Open again. */
-export function ClosedNote({
-  closed,
-  className,
-}: {
-  readonly closed: ClosedSpace;
-  readonly className: string;
-}) {
-  const t = useT();
-  return (
-    <div className={className} data-part="closed-space" role="status">
-      <p dir="auto">{closedLine(t("space.closed", { name: closed.name }), closed)}</p>
-      <OpenAgain closed={closed} />
-    </div>
-  );
-}
-
-/** Open again, and why it did not work. Shown, the closed space has been said. */
+/** Open again, and why it did not work. */
 export function OpenAgain({
   closed,
   primary = false,
+  onOpened,
 }: {
   readonly closed: ClosedSpace;
   /** The button is the way on where it stands. */
   readonly primary?: boolean;
+  /** Where the space opened goes, in place of its landing view. */
+  readonly onOpened?: (made: MadeSpace) => void;
 }) {
   const t = useT();
   const failure = useFailure();
-  const openAgain = useOpenAgain();
+  const openAgain = useOpenAgain(onOpened);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | undefined>();
-  // Said here: a reload of this page does not say it again.
-  useEffect(forgetClosed, []);
   return (
     <div className={styles.way}>
       <Button

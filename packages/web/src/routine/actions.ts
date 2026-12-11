@@ -160,13 +160,22 @@ export function useRoutineActions(): RoutineActions & RoutineCardActions {
   }, [api, edits, live, say, t]);
 }
 
+/** A new routine's own words and place: its title, and what of the rest is given. */
+export interface NewRoutine {
+  readonly title: string;
+  readonly brief?: string;
+  readonly description?: string;
+  /** The project it goes in, by ID; none: the top level. */
+  readonly under?: string;
+}
+
 /**
  * Makes a routine: a new one with its title, or the task that becomes one; an agent's with its
  * words, and the space's Refresh with its role. Resolves once saved with its reference when the answer
  * names it, and to undefined when it was not saved.
  */
 export function useMakeRoutine(): (
-  made: { readonly title: string } | { readonly task: string },
+  made: NewRoutine | { readonly task: string },
   rule: string,
   timeZone: string,
   base?: string,
@@ -187,7 +196,7 @@ export function useMakeRoutine(): (
         (request, seen) =>
           api.client.routine.manage({
             action: "make",
-            ...("task" in made ? { from_task: made.task } : { title: made.title }),
+            ...("task" in made ? { from_task: made.task } : made),
             rule,
             tz: timeZone,
             ...(agent === undefined ? {} : { agent: agent.key, words: agent.words }),

@@ -63,6 +63,27 @@ const markerOf = (page: Page, ref: string) =>
 const toast = (page: Page) => page.locator('[data-part="toast-text"]');
 
 /**
+ * How an entry's head (who, how it runs, when) wraps: on how many lines, and the facts whose dot
+ * starts a line. A missing head fails.
+ */
+const headOf = (entry: Locator) =>
+  entry.evaluate((item) => {
+    const head = item.querySelector(":scope > div > div:first-child");
+    if (head === null) throw new Error("the entry has no head");
+    const left = head.getBoundingClientRect().left;
+    const facts = [...head.children];
+    const tops = new Set(
+      facts.flatMap((fact) => [...fact.getClientRects()].map((rect) => Math.round(rect.top))),
+    );
+    const dotFirst = facts.filter(
+      (fact) =>
+        getComputedStyle(fact, "::before").content.includes("·") &&
+        Math.abs((fact.getClientRects()[0]?.left ?? -1) - left) < 1,
+    );
+    return { lines: tops.size, dotFirst: dotFirst.map((fact) => fact.textContent) };
+  });
+
+/**
  * Pictures of the page at 1,440 and 390 px, `at` bringing the part into view at each width; in
  * each theme when `world` is given.
  */
@@ -284,7 +305,7 @@ test.describe("[M6.page.run-once] A Run pressed again after a reload is the same
 });
 
 test.describe("[M6.page.e2e.stop] A run while it works: the row, a reload, a second tab and Stop", () => {
-  test("a working run shows calmly in the thread and on the row, the same after a reload and in a second tab; Stop answers at once and then says what was ended @one-browser", async ({
+  test("a working run shows calmly in the thread, on the row and on Agents, the same after a reload and in a second tab; Stop answers at once and then says what was ended @one-browser", async ({
     page,
     runs: world,
   }) => {
@@ -308,6 +329,19 @@ test.describe("[M6.page.e2e.stop] A run while it works: the row, a reload, a sec
     const other = await page.context().newPage();
     await openTask(other, world, ref);
     await expect(stateOf(runsOf(other, ref).first())).toContainText("is working on it");
+    // Agents names who works on it, under Working, where a finished run says how it ended.
+    const agents = await page.context().newPage();
+    await signIn(agents, world, `/s/${world.mira.id}/agents`);
+    await showsSpace(agents, world.mira.name);
+    await expect(
+      agents
+        .getByRole("main")
+        .getByRole("group", { name: "Working", exact: true })
+        .locator(`li[data-task="${ref}"] [data-part="ran"]`),
+    ).toHaveText(`${CODEX_INSTANCE.label} is working on it in the background.`, {
+      timeout: SLOW_MS,
+    });
+    await agents.close();
 
     await runsOf(page, ref)
       .first()
@@ -737,7 +771,7 @@ test.describe("[M6.page.e2e.screens] A run's states in both themes: screenshots 
     }
   });
 
-  test("working, queued, done, needs you and failed, at 1,440 px and 390 px in Sumi and Washi, axe clean", async ({
+  test("working, queued, done, needs you and failed, at 1,440 px and 390 px in Sumi and Washi, axe clean; a wrapped head starts each line with a fact", async ({
     browser,
     runs: world,
   }) => {
@@ -797,6 +831,12 @@ test.describe("[M6.page.e2e.screens] A run's states in both themes: screenshots 
             () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
           );
           expect(scroll, "horizontal scroll at 390 px").toBeLessThanOrEqual(0);
+          if (ref === working) {
+            // Its head is long enough to wrap at 390 px: each line starts with a fact.
+            const head = await headOf(runsOf(shot, ref).first());
+            expect(head.lines, "the run's head wraps").toBeGreaterThan(1);
+            expect(head.dotFirst, "a line that starts with a dot").toEqual([]);
+          }
           await picture(shot, `run-${name}-${theme}-390.png`);
           await shot.setViewportSize({ width: 1440, height: 1000 });
         }

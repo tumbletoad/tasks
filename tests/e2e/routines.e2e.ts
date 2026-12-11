@@ -109,6 +109,65 @@ async function closeWindow(page: Page): Promise<void> {
   await expect(routineWindow(page)).toHaveCount(0);
 }
 
+/** The new routine's window, from New routine under the page's lists. */
+async function newRoutine(page: Page): Promise<Locator> {
+  await main(page).locator('[data-part="routine-new"]').click();
+  const opened = page.locator('[data-part="window-dialog"][data-ref="new-routine"]');
+  await expect(opened.locator('[data-part="new-routine-title"]')).toBeFocused();
+  return opened;
+}
+
+/**
+ * Makes a routine in its window, an agent's when it has `words`: Add turns the window into the
+ * routine's, which is closed back to the page.
+ */
+async function makeRoutine(
+  page: Page,
+  title: string,
+  schedule: string,
+  words?: string,
+): Promise<void> {
+  const opened = await newRoutine(page);
+  await opened.locator('[data-part="new-routine-title"]').fill(title);
+  await opened.locator('[data-part="new-routine-schedule"]').fill(schedule);
+  if (words !== undefined) {
+    await choose(opened, "new-routine-who", "An agent");
+    await opened.locator('[data-part="new-routine-words"]').fill(words);
+  }
+  await opened.locator('[data-part="new-routine-add"]').click();
+  await expect(routineWindow(page).locator('[data-part="routine-title"]')).toHaveValue(title, {
+    timeout: SLOW_MS,
+  });
+  await closeWindow(page);
+}
+
+/**
+ * The dates in the routines' lines, such as Thu 3 Dec, that a wrapped line splits; it fails when
+ * the page shows no date at all.
+ */
+async function splitDates(page: Page): Promise<string[]> {
+  const found = await page.evaluate(() => {
+    const date =
+      /(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s\d{1,2}\s(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/gu;
+    const dates: { text: string; lines: number }[] = [];
+    for (const part of document.querySelectorAll('main [data-part="routine-part"]')) {
+      const walker = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+        for (const match of (node.textContent ?? "").matchAll(date)) {
+          const range = document.createRange();
+          range.setStart(node, match.index);
+          range.setEnd(node, match.index + match[0].length);
+          const tops = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top)));
+          dates.push({ text: match[0], lines: tops.size });
+        }
+      }
+    }
+    return dates;
+  });
+  expect(found.length, "dates in the routines' lines").toBeGreaterThan(0);
+  return found.filter((one) => one.lines > 1).map((one) => one.text);
+}
+
 test.describe("[A5.routines.e2e] a routine a person does, through three weeks on a tree space", () => {
   test.describe.configure({ mode: "serial" });
 
@@ -133,21 +192,20 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
     // Its day is two days from today: the first time is still to come.
     const first = day(2);
     const weekday = WEEKDAYS[new Date(first.start).getDay()] ?? "saturday";
-    await main(page).locator('[data-part="routine-new"]').click();
-    // Made with a typo, which its card corrects below.
-    await main(page).locator('[data-part="routine-new-title"]').fill("Water the plnts");
-    await main(page).locator('[data-part="routine-new-schedule"]').fill(`every ${weekday}`);
-    await expect(main(page).locator('[data-part="routine-new-preview"]')).toHaveText(
+    // Made with a typo, which its window corrects once it is made.
+    const made = await newRoutine(page);
+    await made.locator('[data-part="new-routine-title"]').fill("Water the plnts");
+    await made.locator('[data-part="new-routine-schedule"]').fill(`every ${weekday}`);
+    await expect(made.locator('[data-part="new-routine-preview"]')).toHaveText(
       `Every ${weekday.charAt(0).toUpperCase()}${weekday.slice(1)}`,
     );
-    await main(page).locator('[data-part="routine-new-save"]').click();
+    await made.locator('[data-part="new-routine-title"]').press("Enter");
+    // Made, the window is the routine's: its title corrected there, in place.
+    const title = routineWindow(page).locator('[data-part="routine-title"]');
+    await expect(title).toHaveValue("Water the plnts", { timeout: SLOW_MS });
     await expect(section(page, "coming").locator('[data-part="routine"]')).toContainText(
       "Water the plnts",
-      { timeout: SLOW_MS },
     );
-    // Its title corrected in its window, in place.
-    await main(page).locator('[data-part="routine-open"]').click();
-    const title = routineWindow(page).locator('[data-part="routine-title"]');
     await title.fill(TITLE);
     await title.press("Enter");
     await expect(item(page)).toHaveCount(1, { timeout: SLOW_MS });
@@ -294,10 +352,7 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
     test.setTimeout(240_000);
     world.clock(16 * DAY_MS);
     await openRoutines(page, world, 16);
-    await main(page).locator('[data-part="routine-new"]').click();
-    await main(page).locator('[data-part="routine-new-title"]').fill(REVIEW);
-    await main(page).locator('[data-part="routine-new-schedule"]').fill("every day");
-    await main(page).locator('[data-part="routine-new-save"]').click();
+    await makeRoutine(page, REVIEW, "every day");
     await expect(section(page, "due")).toContainText(REVIEW, { timeout: SLOW_MS });
 
     // Its window names its two fields, and takes a brief and the steps, as a task's window does.
@@ -470,7 +525,7 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
     await expect(section(page, "paused")).toHaveCount(0, { timeout: SLOW_MS });
   });
 
-  test("the Routines page, its card, its dialog and Today at 1,440 and 390 px: nothing sideways, no violation", async ({
+  test("the Routines page, its card, its dialog and Today at 1,440 and 390 px: nothing sideways, no date split by a wrapped line, no violation", async ({
     browser,
     routines: world,
   }) => {
@@ -507,6 +562,7 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
           await picture(page, name("page"), { fullPage: true });
           expect(await sideways(page)).toBe(0);
           expect(await axeFound(page, ["main"])).toEqual([]);
+          if (width === 390) expect(await splitDates(page)).toEqual([]);
           const opened = await card(page);
           await expect(opened.locator('[data-part="routine-entry"]')).toHaveCount(2);
           await picture(page, name("card"), { fullPage: true });
@@ -524,6 +580,21 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
           await picture(page, name("card-steps"), { fullPage: true });
           expect(await sideways(page)).toBe(0);
           expect(await axeFound(page, ['[data-part="window-dialog"]'])).toEqual([]);
+          // The new routine's window, empty and then written: a person's.
+          await closeWindow(page);
+          const made = await newRoutine(page);
+          await picture(page, name("new"));
+          await made.locator('[data-part="new-routine-title"]').fill("Water the ferns");
+          await made.locator('[data-part="new-routine-schedule"]').fill("every saturday at 9");
+          await expect(made.locator('[data-part="new-routine-preview"]')).toHaveText(
+            "Every Saturday at 09:00",
+          );
+          await picture(page, name("new-written"));
+          expect(await sideways(page)).toBe(0);
+          expect(await axeFound(page, ['[data-part="window-dialog"]'])).toEqual([]);
+          await made.locator('[data-part="new-routine-discard"]').click();
+          await page.keyboard.press("Escape");
+          await expect(made).toHaveCount(0);
           await page.goto(`${world.origin}/s/${tree.id}/today`);
           await expect(main(page).locator('[data-part="today-routines"]')).toContainText(TITLE, {
             timeout: SLOW_MS,
@@ -558,45 +629,55 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
 
 test.describe("[A5.routines.e2e.agent] a routine an agent does, made on the page and run from its card", () => {
   const MAIL = "Read the mail";
-  test("what is typed in + New routine stays over a visit to the Library and a reload, and Cancel lets it go", async ({
+  test("what is typed in the new routine's window stays over a close, a visit to the Library and a reload, and Discard lets it go", async ({
     page,
     agentRoutines: world,
   }) => {
     test.setTimeout(180_000);
     await openRoutines(page, world, 0);
-    const field = (part: string) => main(page).locator(`[data-part="routine-new-${part}"]`);
     const typed = {
       title: "Sort the receipts",
       schedule: "every friday",
       words: "Sort the week's receipts into the tax folder.",
     };
-    await main(page).locator('[data-part="routine-new"]').click();
+    let opened = await newRoutine(page);
+    const field = (part: string) => opened.locator(`[data-part="new-routine-${part}"]`);
     await field("title").fill(typed.title);
     await field("schedule").fill(typed.schedule);
-    await field("who").selectOption({ label: "An agent" });
+    await choose(opened, "new-routine-who", "An agent");
     await field("words").fill(typed.words);
     const holds = async () => {
       await expect(field("title")).toHaveValue(typed.title, { timeout: SLOW_MS });
       await expect(field("schedule")).toHaveValue(typed.schedule);
       await expect(field("preview")).toHaveText("Every Friday");
-      await expect(field("who")).toHaveValue("agent");
-      await expect(main(page).locator('[data-part="agent"]')).toHaveText(CODEX_INSTANCE.label);
+      await expect(chip(opened, "new-routine-who")).toHaveText("An agent");
+      await expect(chip(opened, "agent")).toHaveText(CODEX_INSTANCE.label);
       await expect(field("words")).toHaveValue(typed.words);
     };
-    // To the Library to check a detail, and back by the side menu: the form is as it was left.
+    // A click on the dimmed page while the words hold the keys keeps the window.
+    await page.mouse.click(40, 40);
+    await expect(opened).toBeVisible();
+    // Escape closes it, and Back; to the Library to check a detail, and back by the side menu: the
+    // window is as it was left.
+    await page.keyboard.press("Escape");
+    await expect(opened).toHaveCount(0);
     await page.getByRole("link", { name: "Library", exact: true }).click();
-    await expect(field("title")).toHaveCount(0);
     await page.getByRole("link", { name: "Routines", exact: true }).click();
+    opened = await newRoutine(page);
     await holds();
     await page.reload();
     await holds();
-    // Cancel lets it go: the next visit starts from an empty form.
-    await main(page).getByRole("button", { name: "Cancel" }).click();
+    // Discard lets it go, and the window stays to write another; its toast's Undo brings it back.
+    await field("discard").click();
+    await expect(field("title")).toHaveValue("");
+    await expect(field("words")).toHaveCount(0);
+    await toastAction(page).click();
+    await holds();
+    await field("discard").click();
+    await page.keyboard.press("Escape");
+    await expect(opened).toHaveCount(0);
     await page.reload();
-    await expect(main(page).locator('[data-part="routine-new"]')).toBeVisible({
-      timeout: SLOW_MS,
-    });
-    await main(page).locator('[data-part="routine-new"]').click();
+    opened = await newRoutine(page);
     await expect(field("title")).toHaveValue("");
     await expect(item(page, typed.title)).toHaveCount(0);
   });
@@ -609,25 +690,39 @@ test.describe("[A5.routines.e2e.agent] a routine an agent does, made on the page
     test.setTimeout(240_000);
     const tree = treeOf(world);
     await openRoutines(page, world, 0);
-    await main(page).locator('[data-part="routine-new"]').click();
-    await main(page).locator('[data-part="routine-new-title"]').fill(MAIL);
-    await main(page).locator('[data-part="routine-new-schedule"]').fill("every day at 7");
-    await main(page).locator('[data-part="routine-new-who"]').selectOption({ label: "An agent" });
-    const save = main(page).locator('[data-part="routine-new-save"]');
-    // An agent's routine takes its words before it is made.
-    await expect(save).toBeDisabled();
-    await main(page)
-      .locator('[data-part="routine-new-words"]')
-      .fill("Read the new mail and add a task for what needs me.");
-    // The chip under the words is the prompt bar's: its agent, and the model its runs start with.
-    await expect(main(page).locator('[data-part="agent"]')).toHaveText(CODEX_INSTANCE.label);
-    await main(page).locator('[data-part="agent"]').click();
+    const made = await newRoutine(page);
+    // With the keyboard only, from field to field by the names a screen reader gives them.
+    const field = (name: string) => made.getByRole("textbox", { name, exact: true });
+    await page.keyboard.type(MAIL);
+    await page.keyboard.press("Tab");
+    await expect(field("Brief")).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(field("Schedule")).toBeFocused();
+    await page.keyboard.type("every day at 7");
+    await page.keyboard.press("Tab");
+    await expect(chip(made, "new-routine-who")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await page.getByRole("menuitemradio", { name: "An agent", exact: true }).press("Enter");
+    const add = made.locator('[data-part="new-routine-add"]');
+    // An agent's routine takes its words before it is made: Add goes to them.
+    await expect(add).toHaveAttribute("aria-disabled", "true");
+    await field("Schedule").press("Enter");
+    const asked = field("What the agent does each time");
+    await expect(asked).toBeFocused();
+    await page.keyboard.type("Read the new mail and add a task for what needs me.");
+    // The chip beside who does it is the prompt bar's: its agent, and the model its runs start with.
+    await expect(chip(made, "agent")).toHaveText(CODEX_INSTANCE.label);
+    await chip(made, "agent").click();
     await page
       .locator('[data-part="agent-models"]')
       .getByRole("option", { name: "Plain" })
       .click({ timeout: SLOW_MS });
-    await expect(main(page).locator('[data-part="agent"]')).toHaveText("test · Plain");
-    await save.click();
+    await expect(chip(made, "agent")).toHaveText("test · Plain");
+    await asked.press("ControlOrMeta+Enter");
+    await expect(routineWindow(page).locator('[data-part="routine-title"]')).toHaveValue(MAIL, {
+      timeout: SLOW_MS,
+    });
+    await closeWindow(page);
     const line = item(page, MAIL);
     await expect(line).toContainText(`Every day at 07:00 · ${CODEX_INSTANCE.label}`, {
       timeout: SLOW_MS,
@@ -698,21 +793,19 @@ test.describe("[A5.routines.e2e.agent] a routine an agent does, made on the page
           expect(await axeFound(shot, ['[data-part="agent-menu"]'])).toEqual([]);
           await shot.keyboard.press("Escape");
           await closeWindow(shot);
-          // The new routine's form, an agent's, with the chip under its words.
-          await main(shot).locator('[data-part="routine-new"]').click();
-          await main(shot).locator('[data-part="routine-new-title"]').fill("Plan the week");
-          await main(shot).locator('[data-part="routine-new-schedule"]').fill("every monday at 7");
-          await main(shot)
-            .locator('[data-part="routine-new-who"]')
-            .selectOption({ label: "An agent" });
-          await main(shot)
-            .locator('[data-part="routine-new-words"]')
+          // The new routine's window, an agent's, with its words and the chip beside who does it.
+          const made = await newRoutine(shot);
+          await made.locator('[data-part="new-routine-title"]').fill("Plan the week");
+          await made.locator('[data-part="new-routine-schedule"]').fill("every monday at 7");
+          await choose(made, "new-routine-who", "An agent");
+          await made
+            .locator('[data-part="new-routine-words"]')
             .fill("Look at my week and plan what matters most.");
-          await main(shot).locator('[data-part="routine-new-form"]').scrollIntoViewIfNeeded();
-          await picture(shot, name("form"), { fullPage: true });
+          await picture(shot, name("new"));
           expect(await sideways(shot)).toBe(0);
-          expect(await axeFound(shot, ["main"])).toEqual([]);
-          await main(shot).getByRole("button", { name: "Cancel" }).click();
+          expect(await axeFound(shot, ['[data-part="window-dialog"]'])).toEqual([]);
+          await made.locator('[data-part="new-routine-discard"]').click();
+          await shot.keyboard.press("Escape");
           await shot.goto(`${world.origin}/s/${tree.id}/today`);
           await expect(main(shot).locator('[data-part="today-routines"]')).toContainText(MAIL, {
             timeout: SLOW_MS,
@@ -742,14 +835,12 @@ test.describe("[A5.routines.e2e.agent-activity] a routine's run in Activity", ()
     const TIDY = "Tidy the downloads";
     const tree = treeOf(world);
     await openRoutines(page, world, 0);
-    await main(page).locator('[data-part="routine-new"]').click();
-    await main(page).locator('[data-part="routine-new-title"]').fill(TIDY);
-    await main(page).locator('[data-part="routine-new-schedule"]').fill("every day at 8");
-    await main(page).locator('[data-part="routine-new-who"]').selectOption({ label: "An agent" });
-    await main(page)
-      .locator('[data-part="routine-new-words"]')
-      .fill("Move what is older than a month to the archive.");
-    await main(page).locator('[data-part="routine-new-save"]').click();
+    await makeRoutine(
+      page,
+      TIDY,
+      "every day at 8",
+      "Move what is older than a month to the archive.",
+    );
     await expect(item(page, TIDY)).toBeVisible({ timeout: SLOW_MS });
     const ref = (await item(page, TIDY).getAttribute("data-ref")) ?? "";
 

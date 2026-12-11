@@ -21,6 +21,12 @@
   animation: arrive var(--k-calm) var(--k-calm-ease) both;
 }
 
+/* The page between spaces is day-to-day use: it arrives in the quick tempo (Between.tsx). */
+.step[data-tempo="quick"] {
+  animation-duration: var(--k-quick-move);
+  animation-timing-function: var(--k-quick-ease);
+}
+
 .step[data-step="look"] {
   width: min(100%, 520px);
 }
@@ -133,6 +139,11 @@
   flex-direction: column;
   gap: 8px;
   text-align: center;
+}
+
+/* Use it on this computer stands centred in the words, as every other way out does. */
+.words [data-part="use-here"] {
+  align-items: center;
 }
 
 .title {

@@ -16,7 +16,7 @@
 //   POST /api/v1/launch/…       the agent apps busy here, a task's launch receipts, Run, a
 //                               task's runs and Stop, and its folder shown in this computer's
 //                               file manager, and T3 Code's Start, Pair and Open in T3 (launches.ts)
-//   POST /api/v1/space/list     this machine's spaces and its default space (the space switcher)
+//   POST /api/v1/space/list     this machine's spaces, those closed here, and its default space
 //   POST /api/v1/space/default  Make default: machine.toml's `[service] default_space`
 //   POST /api/v1/space/files    Settings: where a space's readable files are, and when written
 //   POST /api/v1/space/refresh  Settings: the readable files refreshed (`ttasks view rebuild`)
@@ -39,7 +39,14 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Socket } from "node:net";
 import type { Duplex } from "node:stream";
-import { httpHeader, PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand";
+import { basename, join, resolve } from "node:path";
+import {
+  httpHeader,
+  PRODUCT_ID,
+  PRODUCT_NAME,
+  SHIPPED_FOLDERS,
+  SPACES_FOLDER,
+} from "@ttasks/brand";
 import { httpRoutes } from "@ttasks/contracts/generated/http-routes.ts";
 import type { AboutView } from "@ttasks/contracts/about";
 import {
@@ -55,6 +62,7 @@ import { WebSocketServer } from "ws";
 import { shownPath } from "../hub/paths.ts";
 import { errorCode, errorType } from "../hub/crash.ts";
 import { pageWayOf } from "../hub/space-ways.ts";
+import { standardSpace } from "../hub/standard-space.ts";
 import { copyOf } from "../ops/copies.ts";
 import { opCall, type OpsHost } from "../ops/index.ts";
 import { isLive, type Grant, type GrantStore } from "../local/index.ts";
@@ -1015,8 +1023,17 @@ export class HttpApp {
     try {
       const defaults = this.options.defaults;
       if (action === "list") {
-        const all = this.options.ops.spaces().filter((s) => s.state !== "closed");
-        const { home, platform } = this.options.ops;
+        const known = this.options.ops.spaces();
+        const all = known.filter((s) => s.state !== "closed");
+        const { home, platform, dataFolder } = this.options.ops;
+        // The spaces that come with the app are none of the person's own.
+        const shippedFolders = new Set(
+          dataFolder === undefined
+            ? []
+            : SHIPPED_FOLDERS.map((name) => resolve(join(dataFolder, SPACES_FOLDER, name))),
+        );
+        const shipped = (folder: string | undefined) =>
+          folder !== undefined && shippedFolders.has(resolve(folder)) ? { shipped: true } : {};
         // Why it is not open, in the service's words for the page with its folder as the person
         // reads it in place of `<folder>`, and the button that gets it out, when one does.
         const reasonOf = (s: {
@@ -1056,8 +1073,29 @@ export class HttpApp {
               // An open space whose backups are not working: a fixed word (hub/backup-health.ts).
               ...(s.backup === undefined ? {} : { backup: s.backup }),
               ...(s.restored === undefined ? {} : { restored: s.restored }),
+              ...shipped(s.folder),
             };
           });
+        // A space closed on this computer, with what Open again takes: its name, which a space
+        // closed before this start learns from its folder, and the folder. One that has another
+        // copy listed is that copy's.
+        const ids = new Set(all.flatMap((s) => [s.id, s.registered]));
+        const closed = known.flatMap((s) => {
+          const id = s.id ?? s.registered;
+          if (s.state !== "closed" || id === undefined || ids.has(id) || s.folder === undefined) {
+            return [];
+          }
+          ids.add(id);
+          const name = s.name ?? standardSpace(s.folder, basename(s.folder))?.name;
+          return [
+            {
+              id,
+              name: name ?? basename(s.folder),
+              folder: shownPath(platform ?? process.platform, home, s.folder),
+              ...shipped(s.folder),
+            },
+          ];
+        });
         // A space that never opened has no name yet, but the person must still learn that it is
         // there and why it is not open, never that the machine has no space. The ID its entry
         // names lets a tab of that space find why.
@@ -1069,7 +1107,7 @@ export class HttpApp {
             ...reasonOf(s),
           }));
         this.#json(res, port, 200, {
-          result: { spaces, unopened, default: defaults?.get() ?? null },
+          result: { spaces, unopened, closed, default: defaults?.get() ?? null },
         });
         return;
       }

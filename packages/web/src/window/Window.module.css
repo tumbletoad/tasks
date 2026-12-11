@@ -440,4 +440,10 @@
   .main {
     padding-inline-start: 16px;
   }
+
+  /* No check box before the heading (a new task's, a new project's): it starts where the text does. */
+  .title:not(:has(> [data-lead])) {
+    grid-template-columns: 0 minmax(0, 1fr);
+    column-gap: 0;
+  }
 }

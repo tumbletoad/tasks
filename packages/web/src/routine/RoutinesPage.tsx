@@ -1,26 +1,29 @@
 // The Routines page: every routine that comes back, Due, Coming and Paused, each opening its window
-// over the page (RoutineCard.tsx).
+// over the page (RoutineCard.tsx), and New routine under them, which opens the new routine's
+// (NewRoutineWindow.tsx).
 import { useMemo } from "react";
 import { areaSlots } from "@ttasks/client/today";
 import { useClock } from "../row/useClock.ts";
 import { useLive } from "../store/hooks.ts";
-import { useMakeRoutine, useRoutineActions } from "./actions.ts";
-import { NewRoutine } from "./NewRoutine.tsx";
+import { useRoutineActions } from "./actions.ts";
 import { useRoutineWindow } from "./address.ts";
 import { classes } from "../app/css.ts";
+import { PlusIcon } from "../app/Icons.tsx";
+import { useNewWindow } from "../window/history.ts";
 import { useT } from "../i18n/intl.tsx";
 import css from "./Routine.module.css";
 import { RoutineItem, RoutineLists } from "./Routine.tsx";
 import { routinePlace } from "./model.ts";
 
-const styles = classes(css, ["aligned", "alignedHead"]);
+const styles = classes(css, ["aligned", "alignedHead", "add"]);
 
 export function RoutinesPage() {
+  const t = useT();
   const state = useLive();
   const clock = useClock(false);
   const actions = useRoutineActions();
-  const make = useMakeRoutine();
   const windows = useRoutineWindow();
+  const newRoutine = useNewWindow("routine");
   const slots = useMemo(() => areaSlots(state.nodes), [state.nodes]);
   return (
     <>
@@ -35,16 +38,15 @@ export function RoutinesPage() {
           windows.open(routine.ref, how);
         }}
       />
-      {state.space === undefined ? null : (
-        <NewRoutine
-          space={state.space.id}
-          clock={clock}
-          instances={state.instances}
-          onMake={(title, rule, agent) =>
-            make({ title }, rule, clock.timeZone, undefined, agent).then((m) => m !== undefined)
-          }
-        />
-      )}
+      <button
+        type="button"
+        className={styles.add}
+        data-part="routine-new"
+        onClick={newRoutine.open}
+      >
+        <PlusIcon />
+        {t("routine.new")}
+      </button>
     </>
   );
 }

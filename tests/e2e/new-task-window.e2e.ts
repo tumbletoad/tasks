@@ -231,6 +231,34 @@ test.describe("[A7.3.12.new-task.e2e.draft] What a person typed or set in the ne
     await expect(win.locator('[data-part="new-title"]')).toHaveValue("");
   });
 
+  test("Discard's Undo brings the words back into the window open when it is pressed, also one closed and opened again since", async ({
+    page,
+    world,
+  }) => {
+    await home(page, world);
+    await page.locator('[data-part="top-new"]').click();
+    const win = newWindow(page);
+    const title = win.locator('[data-part="new-title"]');
+    const brief = win.locator('[data-part="new-brief"]');
+    await title.fill("Paint the gate");
+    await brief.fill("Green, as before");
+    await win.locator('[data-part="new-discard"]').click();
+    await expect(title).toHaveValue("");
+    await page.keyboard.press("Escape");
+    await expect(win).toHaveCount(0);
+    await page.locator('[data-part="top-new"]').click();
+    await expect(title).toHaveValue("");
+    // The Undo stays until closed: pressed now, the words are in this window and stay in it.
+    await page.locator('[data-part="toast-action"]').click();
+    await expect(title).toHaveValue("Paint the gate");
+    await expect(brief).toHaveValue("Green, as before");
+    await brief.press(LINE_END);
+    await page.keyboard.type(", two coats");
+    await page.reload();
+    await expect(title).toHaveValue("Paint the gate", { timeout: SLOW_MS });
+    await expect(brief).toHaveValue("Green, as before, two coats");
+  });
+
   test("a property set before any title is kept; shortcuts alone are carried; the star and schedule words too", async ({
     page,
     world,
@@ -564,7 +592,7 @@ test.describe("[A7.3.12.new-task.e2e.suggest] The new task's title suggests proj
 });
 
 test.describe("[A7.3.12.new-task.e2e.screens] The new task's window in both themes", () => {
-  test("empty, written with shortcuts and suggesting projects, at 1,440 and 390 px: axe clean, nothing sideways, the list inside the window", async ({
+  test("empty, written with shortcuts and suggesting projects, at 1,440 and 390 px: axe clean, nothing sideways, the title at the text's edge, also a trashed task's, the list inside the window", async ({
     page,
     world,
   }) => {
@@ -587,6 +615,13 @@ test.describe("[A7.3.12.new-task.e2e.screens] The new task's window in both them
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
         );
         expect(sideways, `sideways at ${String(width)} px`).toBeLessThanOrEqual(0);
+        // The title starts where the description does: no gutter is kept for a check box.
+        const [typed, described] = await Promise.all(
+          ["new-title", "new-description"].map(
+            async (part) => (await win.locator(`[data-part="${part}"]`).boundingBox())?.x ?? 0,
+          ),
+        );
+        expect(typed, `the title's edge at ${String(width)} px`).toBe(described);
         await picture(page, `new-task-written-${theme}-${String(width)}.png`);
         // The projects a `#word` can name stand under the title, inside the window.
         const title = win.locator('[data-part="new-title"]');
@@ -610,5 +645,26 @@ test.describe("[A7.3.12.new-task.e2e.screens] The new task's window in both them
         await expect(win).toHaveCount(0);
       }
     });
+    // A task in the Trash has no check box either: its title starts where its text does.
+    const added = (await world.op(world.mira.id, "task.add", {
+      tasks: [{ title: "Screens: a task in the Trash", under: "home" }],
+    })) as { tasks: readonly { ref: string }[] };
+    const ref = added.tasks[0]?.ref ?? "";
+    const status = (await world.op(world.mira.id, "space.status", {})) as { as_of: string };
+    await world.op(world.mira.id, "task.delete", { tasks: [ref], base: status.as_of });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${world.origin}/s/${world.mira.id}/task/${ref}`);
+    const trashed = taskWindow(page, ref);
+    await expect(trashed.locator('[data-part="in-trash"]')).toBeVisible({ timeout: SLOW_MS });
+    const [heading, text] = await trashed.evaluate((frame) => {
+      const left = (part: string, inset: boolean) => {
+        const box = frame.querySelector(`[data-part="${part}"]`);
+        if (box === null) throw new Error(`no ${part}`);
+        const pad = inset ? Number.parseFloat(getComputedStyle(box).paddingLeft) : 0;
+        return box.getBoundingClientRect().left + pad;
+      };
+      return [left("window-heading", false), left("window-main", true)];
+    });
+    expect(heading, "the trashed task's title edge at 390 px").toBe(text);
   });
 });

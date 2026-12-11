@@ -20,7 +20,7 @@ import { parseRepeat } from "@ttasks/contracts/repeat";
 import { formatRule, parseRule } from "@ttasks/contracts/schedule";
 import { trail, type RoutineRow, type TaskRow } from "@ttasks/client/store";
 import type { Instance } from "@ttasks/contracts/runs";
-import { formatDay, type Clock } from "@ttasks/client/today";
+import type { Clock } from "@ttasks/client/today";
 import { AppMark } from "../app/AppMark.tsx";
 import { classes } from "../app/css.ts";
 import { useToast } from "../app/frame.ts";
@@ -51,7 +51,7 @@ import {
   routineRunChoice,
   type RunChoice,
 } from "../row/launch.ts";
-import { runOf, whenOf, whoOf } from "./model.ts";
+import { routineDay, runOf, whenOf, whoOf } from "./model.ts";
 import { AreaPicker } from "../task/AreaPicker.tsx";
 import { NoteComposer } from "../task/Composer.tsx";
 import type { DetailNote } from "../task/detail.ts";
@@ -63,13 +63,14 @@ import { Thread } from "../task/Thread.tsx";
 import { keepTextDraft, pageLeaving, readTextDraft, BRIEF_MAX, TITLE_MAX } from "../unsent.ts";
 import { toolClass, WindowFrame, WindowOverlay, type FrameMove } from "../window/Window.tsx";
 import { FilesOf, usePanel } from "../panel/context.ts";
-/** An agent's words: as many as a run's request holds. */
-const WORDS_MAX = 16_000;
 
 import setupCss from "../app/Setup.module.css";
 import cardCss from "../task/Task.module.css";
 import css from "./Routine.module.css";
 import { dimMotion, surfaceMotion } from "../theme/motion.ts";
+
+/** An agent's words: as many as a run's request holds. */
+export const WORDS_MAX = 16_000;
 
 const styles = classes(css, [
   "words",
@@ -216,8 +217,6 @@ export function RoutineCard({
   const notes = useNoteWrites();
   const texts = useTextWrites();
   const [finishing, setFinishing] = useState(false);
-  const day = (date: string) =>
-    formatDay(date, clock.locale, { weekday: "short", day: "numeric", month: "short" });
   const active = routine.lifecycle === "active";
   const base = read?.base;
   const path = trail(state.nodes, routine.parent);
@@ -441,12 +440,12 @@ export function RoutineCard({
                           className={styles.entry}
                           data-part="routine-entry"
                         >
-                          <span className={styles.part}>{day(done)}</span>
+                          <span className={styles.part}>{routineDay(done, clock)}</span>
                           {due === undefined ? (
                             <span className={styles.part}>{t("routine.entryExtra")}</span>
                           ) : due === done ? null : (
                             <span className={styles.part}>
-                              {t("routine.entryFor", { date: day(due) })}
+                              {t("routine.entryFor", { date: routineDay(due, clock) })}
                             </span>
                           )}
                           {entry.state === "skipped" ? (

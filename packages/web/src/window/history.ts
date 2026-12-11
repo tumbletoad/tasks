@@ -136,12 +136,16 @@ export function behindNow(): string | undefined {
   return typeof behind === "string" ? behind : undefined;
 }
 
+/** A thing written in a window before it exists: its window stands on an entry of its own. */
+export type NewKind = "task" | "routine";
+
 /**
- * The new task's window stands on an entry of its own (`adding`), so Back, Close and Escape take it
- * away and a reload shows it again. Once the task is made, that entry names it instead: over the
- * view, when the page is one, else through the task's link to the view that holds it.
+ * A new thing's window stands on an entry of its own (`adding`), so Back, Close and Escape take it
+ * away and a reload shows it again. Once the thing is made, that entry names it instead: a task over
+ * the view, when the page is one, else through the task's link to the view that holds it; a routine
+ * in its own window over the page.
  */
-export function useNewTaskWindow(): {
+export function useNewWindow(kind: NewKind): {
   /** Whether the tab shows it now. */
   readonly shown: () => boolean;
   readonly open: () => void;
@@ -152,17 +156,28 @@ export function useNewTaskWindow(): {
   const router = useRouter();
   return useMemo(
     () => ({
-      shown: () => router.state.location.state.adding === true,
+      shown: () => router.state.location.state.adding === kind,
       open: () => {
         const now = router.state.location;
-        if (now.state.adding !== true)
-          router.history.push(now.href, { ...now.state, adding: true });
+        if (now.state.adding !== kind)
+          router.history.push(now.href, { ...now.state, adding: kind });
       },
       close: () => {
-        if (router.state.location.state.adding === true) router.history.back();
+        if (router.state.location.state.adding === kind) router.history.back();
       },
       made: (ref: string) => {
         const now = router.state.location;
+        if (kind === "routine") {
+          // The window stands where none of the address's windows does: only its own key is added.
+          void navigate({
+            to: ".",
+            search: (prev: Search) => ({ ...withoutTask(prev), routine: ref }),
+            state: { ...kept(now.state), routine: true },
+            replace: true,
+            resetScroll: false,
+          } as never);
+          return;
+        }
         if (WINDOWED.test(now.pathname)) {
           void navigate({
             to: ".",
@@ -177,6 +192,6 @@ export function useNewTaskWindow(): {
         void navigate({ to: "/s/$space/task/$task", params: { space, task: ref }, replace: true });
       },
     }),
-    [navigate, router],
+    [navigate, router, kind],
   );
 }
