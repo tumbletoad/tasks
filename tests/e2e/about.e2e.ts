@@ -127,7 +127,7 @@ test.describe("[A7.3.12.settings.e2e.about] Settings > About names what runs her
             }
             await expect(
               about(page).getByRole("link", { name: "Sustainable Use License 1.0" }),
-            ).toHaveAttribute("href", /LICENSE$/u);
+            ).toHaveAttribute("href", "https://ttasks.app/licence");
             await expect(about(page).getByRole("link", { name: "ttasks.app" })).toHaveAttribute(
               "href",
               "https://ttasks.app",

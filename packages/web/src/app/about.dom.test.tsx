@@ -5,7 +5,6 @@
 // service that did not answer, the Agent Monitor's state in words, the places with the home as
 // `~`, and Copy details, which holds versions and the platform and nothing of the person's. The
 // window's bridge is read when the page loads, so each test loads the page's modules afresh.
-import { RELEASE_REPOSITORY } from "@ttasks/brand";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -13,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const TOKEN = "token-that-stays-secret";
-const LICENCE = `https://github.com/${RELEASE_REPOSITORY}/blob/main/LICENSE`;
+const LICENCE = "https://ttasks.app/licence";
 
 const ABOUT = {
   service: { version: "0.4.0", build: "r40" },
