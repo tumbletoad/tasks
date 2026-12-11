@@ -136,8 +136,9 @@ describe("[A2.3.1.hub.damaged] a space whose database file is damaged", () => {
       // Every task the damaged file held, also those written after the daily backup.
       const after = (await readFacts(folder)).counts;
       expect([after["tasks"], after["nodes"]]).toEqual([counts["tasks"], counts["nodes"]]);
-      // The damaged folder is kept beside the space.
-      expect(readdirSync(spaces).some((name) => name.startsWith("work.replaced-"))).toBe(true);
+      // The damaged folder is kept beside the space, and the answer names it.
+      const kept = readdirSync(spaces).find((name) => name.startsWith("work.replaced-"));
+      expect(restored["replaced"]).toBe(join(spaces, kept ?? "none"));
       expect(service.spaces()).toEqual([expect.objectContaining({ state: "open" })]);
     },
     SLOW,
