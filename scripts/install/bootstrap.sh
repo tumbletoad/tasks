@@ -4,7 +4,7 @@
 #   curl -fsSL https://github.com/@@REPOSITORY@@/releases/latest/download/install.sh | sh
 #
 # It puts the program in ~/.local/share/@@PRODUCT@@, the command `@@PRODUCT@@` in ~/.local/bin,
-# @@PRODUCT_NAME@@ in your app grid (Linux) or in ~/Applications (macOS), and its service, which
+# @@PRODUCT_NAME@@ in your app menu (Linux) or in ~/Applications (macOS), and its service, which
 # starts when you sign in. Your data goes to ~/.@@PRODUCT@@, which `@@PRODUCT@@ uninstall` leaves
 # alone.
 #

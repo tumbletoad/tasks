@@ -1,7 +1,7 @@
 # Install TTasks
 
 TTasks installs for your own account, without administrator rights, with one line in a
-terminal. It runs on Linux (x64 and Arm, with glibc), on Windows (x64) and on a Mac with Apple
+terminal. It runs on Linux (x64 and Arm64, with glibc), on Windows (x64) and on a Mac with Apple
 silicon; an Intel Mac is not supported.
 
 ## Install
