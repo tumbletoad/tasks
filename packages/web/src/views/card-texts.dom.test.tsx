@@ -3,7 +3,7 @@
 // A task's brief and description in its card, with the real live store and edits, rendered by
 // React into a DOM (happy-dom): named so, added where there is none, corrected, emptied with Undo,
 // previewed as Markdown, kept as not saved when refused, and only read on a finished task; and a new
-// subtask's title, kept while its window is gone. The client answers `task.update` as each test
+// subtask's title, kept while its window is gone; an emptied description keeps its versions. The client answers `task.update` as each test
 // says. Fixture text only.
 import { areaNode, nodesOf } from "@ttasks/client/test/nodes";
 import type { BatchMessage, SnapshotMessage, TaskRow } from "@ttasks/client/store";
@@ -34,6 +34,8 @@ interface Texts {
   readonly brief?: string;
   readonly description?: string;
   readonly lifecycle?: TaskRow["lifecycle"];
+  /** The digest's changes, oldest first: from them the card knows of earlier versions. */
+  readonly changes?: readonly Record<string, unknown>[];
 }
 
 let container: HTMLDivElement;
@@ -42,6 +44,14 @@ let live: Live;
 let api: Api;
 let texts: Texts;
 const updates: Record<string, unknown>[] = [];
+const histories: Record<string, unknown>[] = [];
+const EARLIER = { seq: 4, at: "2026-11-01T09:00:00Z", by: "user", chars: 14 };
+const EMPTIED = { seq: 7, at: "2026-11-02T09:00:00Z", by: "agent:codex-work", chars: 0 };
+/** Made with a description, which an agent then emptied. */
+const EMPTIED_CHANGES = [
+  { at: EARLIER.at, by: "user", what: "created", with_description: true },
+  { at: EMPTIED.at, by: EMPTIED.by, what: "description" },
+];
 const undos: Record<string, unknown>[] = [];
 const toasts: Toast[] = [];
 /** What the page's own toast said, with its action. */
@@ -137,6 +147,7 @@ function read(input: { sections?: unknown }): Promise<unknown> {
       more: { instructions: 0, notes: 0, log: 0, sources: 0, learnings: 0 },
       version: 3,
     },
+    ...(texts.changes === undefined ? {} : { changes: texts.changes }),
   });
 }
 
@@ -168,6 +179,7 @@ function mount() {
 beforeEach(() => {
   texts = {};
   updates.length = 0;
+  histories.length = 0;
   undos.length = 0;
   toasts.length = 0;
   said.length = 0;
@@ -198,6 +210,16 @@ beforeEach(() => {
           return reply();
         },
         get: read,
+      },
+      page: {
+        history: (input: Record<string, unknown>) => {
+          histories.push(input);
+          return Promise.resolve(
+            input["seq"] === undefined
+              ? { view: "versions", as_of: AS_OF, versions: [EMPTIED, EARLIER] }
+              : { view: "version", as_of: AS_OF, version: EARLIER, text: "At the branch." },
+          );
+        },
       },
       history: {
         undo: (input: Record<string, unknown>) => {
@@ -536,6 +558,52 @@ describe("[A5.text.add.web.card] a task's brief and description in its card", ()
     expect(button("Edit the brief")).toBeUndefined();
     expect(button("Add a brief")).toBeUndefined();
     expect(button("Add a description")).toBeUndefined();
+  });
+});
+
+describe("[A5.pages.web.emptied] an emptied description keeps its versions beside Add", () => {
+  const toggle = () => $('[data-part="versions-toggle"]');
+
+  test("Show puts the earlier words in its place, and Restore writes them back as the edit does", async () => {
+    await card({ changes: EMPTIED_CHANGES });
+    expect(button("Add a description")).toBeDefined();
+    expect(toggle()).not.toBeNull();
+    expect(histories).toEqual([]);
+    click(toggle());
+    await settle();
+    expect(histories[0]).toMatchObject({ target: "M-1" });
+    click(document.querySelectorAll<HTMLElement>('[data-part="version-show"]')[0]);
+    await settle();
+    expect($('[data-part="version-shown"]')?.textContent).toContain("At the branch.");
+    expect(button("Add a description")).toBeUndefined();
+    click($('[data-part="restore-shown"]'));
+    await settle();
+    expect(updates[0]).toMatchObject({
+      task: "M-1",
+      description: { mode: "replace", text: "At the branch." },
+      base: AS_OF,
+    });
+    expect($('[data-part="context"]')?.textContent).toContain("At the branch.");
+    expect(toasts.at(-1)?.action).toBeDefined();
+  });
+
+  test("a finished task shows the icon alone, with Show and no Restore", async () => {
+    await card({ lifecycle: "completed", changes: EMPTIED_CHANGES });
+    expect(button("Add a description")).toBeUndefined();
+    click(toggle());
+    await settle();
+    expect(document.querySelectorAll('[data-part="version-show"]')).toHaveLength(1);
+    expect(document.querySelectorAll('[data-part="version-restore"]')).toHaveLength(0);
+    click(document.querySelectorAll<HTMLElement>('[data-part="version-show"]')[0]);
+    await settle();
+    expect($('[data-part="version-shown"]')?.textContent).toContain("At the branch.");
+    expect($('[data-part="restore-shown"]')).toBeNull();
+  });
+
+  test("a description never written has Add alone", async () => {
+    await card({ changes: [{ at: EARLIER.at, by: "user", what: "created" }] });
+    expect(button("Add a description")).toBeDefined();
+    expect(toggle()).toBeNull();
   });
 });
 

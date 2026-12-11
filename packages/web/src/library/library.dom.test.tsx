@@ -615,45 +615,6 @@ describe("[A5.pages.web.page] a page's screen against the contract's examples", 
     expect(document.activeElement).toBe(part("page-words"));
   });
 
-  test("versions saved in the same minute are told apart by their seconds; the others keep the minute", async () => {
-    history = () => ({
-      ...versionsExample,
-      versions: [
-        { seq: 1033, at: "2026-11-10T15:02:48Z", by: "user", chars: 220 },
-        { seq: 1032, at: "2026-11-10T15:02:12Z", by: "user", chars: 216 },
-        { seq: 1031, at: "2026-11-10T14:10:00Z", by: "user", chars: 212 },
-      ],
-      cursor: undefined,
-    });
-    await mount(<PageScreen page={PAGE.ref} />, "/s/x/page/M-180");
-    await click(part("versions-toggle"));
-    const whens = parts("version").map((row) => row.querySelector("span")?.textContent ?? "");
-    expect(whens[0]).toMatch(/\d\d:\d\d:48$/u);
-    expect(whens[1]).toMatch(/\d\d:\d\d:12$/u);
-    expect(whens[2]).toMatch(/\d\d:\d\d$/u);
-    const shows = parts("version-show").map((button) => button.getAttribute("aria-label"));
-    expect(new Set(shows).size).toBe(shows.length);
-  });
-
-  test("a Restore that meets a newer body writes nothing and goes back to the current words, read anew, before Restore can be pressed again", async () => {
-    written = () =>
-      Promise.reject(
-        Object.assign(new Error(PAGE_CONFLICT_EXAMPLE.message), PAGE_CONFLICT_EXAMPLE),
-      );
-    await mount(<PageScreen page={PAGE.ref} />);
-    // The page's words and its comments are read with the same call.
-    const atMount = reads(PAGE.ref);
-    await click(part("versions-toggle"));
-    await click(parts("version-show")[0]);
-    await click(part("restore-shown"));
-    expect(reads(PAGE.ref)).toBe(atMount + 1);
-    // The old version is no longer on screen: its Restore is not there to press over unseen words.
-    expect(part("page-version")).toBeNull();
-    expect(part("restore-shown")).toBeNull();
-    expect(part("page-body")).not.toBeNull();
-    expect(calls.filter(([name]) => name === "page.write")).toHaveLength(1);
-  });
-
   test("the person's own change shows at once, read again with no line; someone else's after it is offered", async () => {
     await mount(<PageScreen page={PAGE.ref} />);
     // The page's words and its comments are read with the same call.
@@ -756,6 +717,60 @@ describe("[A5.pages.web.page] a page's screen against the contract's examples", 
     await mount(<PageScreen page={PAGE.ref} />);
     expect((part("text-edit") as HTMLTextAreaElement | null)?.value).toBe("First words, and more");
     expect(part("not-saved-value")?.textContent).toBe("First words");
+  });
+});
+
+describe("[A5.pages.web.versions] the versions of a text, one list for a page and a description", () => {
+  test("versions saved in the same minute are told apart by their seconds; the others keep the minute", async () => {
+    history = () => ({
+      ...versionsExample,
+      versions: [
+        { seq: 1033, at: "2026-11-10T15:02:48Z", by: "user", chars: 220 },
+        { seq: 1032, at: "2026-11-10T15:02:12Z", by: "user", chars: 216 },
+        { seq: 1031, at: "2026-11-10T14:10:00Z", by: "user", chars: 212 },
+      ],
+      cursor: undefined,
+    });
+    await mount(<PageScreen page={PAGE.ref} />, "/s/x/page/M-180");
+    await click(part("versions-toggle"));
+    const whens = parts("version").map((row) => row.querySelector("span")?.textContent ?? "");
+    expect(whens[0]).toMatch(/\d\d:\d\d:48$/u);
+    expect(whens[1]).toMatch(/\d\d:\d\d:12$/u);
+    expect(whens[2]).toMatch(/\d\d:\d\d$/u);
+    const shows = parts("version-show").map((button) => button.getAttribute("aria-label"));
+    expect(new Set(shows).size).toBe(shows.length);
+  });
+
+  test("a Restore that meets a newer body writes nothing and goes back to the current words, read anew, before Restore can be pressed again", async () => {
+    written = () =>
+      Promise.reject(
+        Object.assign(new Error(PAGE_CONFLICT_EXAMPLE.message), PAGE_CONFLICT_EXAMPLE),
+      );
+    await mount(<PageScreen page={PAGE.ref} />);
+    // The page's words and its comments are read with the same call.
+    const atMount = reads(PAGE.ref);
+    await click(part("versions-toggle"));
+    await click(parts("version-show")[0]);
+    await click(part("restore-shown"));
+    expect(reads(PAGE.ref)).toBe(atMount + 1);
+    // The old version is no longer on screen: its Restore is not there to press over unseen words.
+    expect(part("page-version")).toBeNull();
+    expect(part("restore-shown")).toBeNull();
+    expect(part("page-body")).not.toBeNull();
+    expect(calls.filter(([name]) => name === "page.write")).toHaveLength(1);
+  });
+
+  test("where the words are only read, a version is shown and not restored", async () => {
+    await mount(<PageScreen page={PAGE.ref} />, "/", undefined, {
+      ...snapshot,
+      space: { ...snapshot.space, read_only: { reason: "read_only_copy" } },
+    });
+    await click(part("versions-toggle"));
+    expect(parts("version-show").length).toBeGreaterThan(0);
+    expect(parts("version-restore")).toHaveLength(0);
+    await click(parts("version-show")[0]);
+    expect(part("back-to-current")).not.toBeNull();
+    expect(part("restore-shown")).toBeNull();
   });
 });
 

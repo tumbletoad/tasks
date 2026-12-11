@@ -160,6 +160,10 @@ const TaskChange = z.strictObject({
     .describe("page: the page's title; moved: where it was before")
     .optional(),
   to: z.string().max(300).describe("moved: where it went").optional(),
+  with_description: z
+    .literal(true)
+    .describe("created: made with a description, its first version")
+    .optional(),
 });
 
 const LogOutput = z.strictObject({

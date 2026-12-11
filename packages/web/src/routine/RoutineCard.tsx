@@ -422,6 +422,11 @@ export function RoutineCard({
                       ? (_, words, from) => actions.text(routine, "description", words, from)
                       : undefined
                   }
+                  restore={
+                    active
+                      ? (_, words, _when, from) => actions.text(routine, "description", words, from)
+                      : undefined
+                  }
                   partial={false}
                 />
                 <h3 className={`${styles.label} ${styles.head}`}>{t("routine.entries")}</h3>

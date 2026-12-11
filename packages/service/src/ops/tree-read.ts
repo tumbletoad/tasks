@@ -212,8 +212,9 @@ const TREE: Record<string, Statement> = {
    * Who made the task and when, as its node records it, then the newest `$changes` of its changes
    * a person reads in its thread, oldest first: its title, brief or description set, a source
    * linked or a page made on it, and a move to another parent, with where from and where to. What
-   * the request that made it wrote with it is its creation. An edit that stands undone, and an
-   * Undo or a Redo itself, is none: a Redo brings back the edit it makes again.
+   * the request that made it wrote with it is its creation, which says whether it had a
+   * description. An edit that stands undone, and an Undo or a Redo itself, is none: a Redo brings
+   * back the edit it makes again.
    */
   changes: {
     sql:
@@ -238,10 +239,12 @@ const TREE: Record<string, Statement> = {
       "SELECT n.created_seq AS seq, 0 AS n, n.created_at AS at, CASE WHEN x.kind = 'import' OR " +
       "EXISTS (SELECT 1 FROM commits k WHERE k.seq = n.created_seq AND k.origin = 'import') " +
       "THEN 'import' WHEN x.kind = 'human' THEN 'user' ELSE x.label END AS actor, " +
-      "'created' AS what, NULL AS name, NULL AS place FROM nodes n JOIN t ON n.id = t.id " +
+      "'created' AS what, NULL AS name, NULL AS place, coalesce(json_extract((SELECT after " +
+      "FROM changes WHERE entity = 'nodes' AND entity_id = n.id AND action = 'create'), " +
+      "'$.description'), '') <> '' AS described FROM nodes n JOIN t ON n.id = t.id " +
       "JOIN actors x ON x.id = n.created_by WHERE $changes > 0 UNION ALL " +
       "SELECT w.seq, w.n, k.at, CASE WHEN k.origin = 'import' THEN 'import' " +
-      "WHEN x.kind = 'human' THEN 'user' ELSE x.label END, w.what, w.name, w.place FROM w " +
+      "WHEN x.kind = 'human' THEN 'user' ELSE x.label END, w.what, w.name, w.place, 0 FROM w " +
       "JOIN commits k ON k.seq = w.seq JOIN actors x ON x.id = k.author_id ORDER BY 1, 2",
     mode: "all",
   },
