@@ -337,7 +337,6 @@ function restartedText(outcome: RestartOutcome): string {
   return `${head}: ${s.state}, PID ${String(s.pid)}, build ${s.build}, ${startedBy(s.manager)}.\n${portText(s)}`;
 }
 
-/** Status's line when the running service is not the version `current` names. */
 /** A line of `ttasks service status`: its label in a column as wide as the widest. */
 const field = (label: string, text: string): string => `  ${`${label}:`.padEnd(11)}${text}`;
 
@@ -345,6 +344,7 @@ const field = (label: string, text: string): string => `  ${`${label}:`.padEnd(1
 const startedBy = (manager: string): string =>
   `started ${manager === "manual" ? "by hand" : `by ${manager}`}`;
 
+/** Status's line when the running service is not the version `current` names. */
 const installedLine = (installed: string): string =>
   field("Installed", `${installed}, not yet running. To run it: ${CLI_NAME} service restart`);
 
@@ -434,7 +434,7 @@ function statusText(ctx: ServiceContext, report: StatusReport): string {
     lines.push(installedLine(report.installed));
   }
   if (s.answers) {
-    lines.push(field("Spaces", spacesText(s.spaces)), field("UI", uiText(s.http)));
+    lines.push(field("Spaces", spacesText(s.spaces)), field("Page", uiText(s.http)));
     const runs = runsText(s.runs);
     if (runs !== undefined) lines.push(field("Runs", runs));
   }
