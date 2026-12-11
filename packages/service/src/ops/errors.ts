@@ -70,6 +70,7 @@ function valueAt(input: unknown, path: readonly PropertyKey[]): unknown {
 /** The form of a field whose pattern the caller cannot see in its name, by the field's name. */
 const FORMATS: Readonly<Record<string, string>> = {
   request_id: "16 to 64 characters from A-Z, a-z, 0-9, _ and -",
+  file: "A file's ID alone: at_ and 26 letters and digits",
 };
 
 /**
@@ -405,7 +406,7 @@ function hintOf(code: string, face: Face): string | undefined {
     case "UNDO_BEFORE_FLOOR":
       return "Changes from before the space's last format change stay as they are.";
     case "USER_ONLY":
-      return "Only the person can do this: tell them what you would do.";
+      return "Tell the person what you would do.";
     case "BASE_REQUIRED":
       return baseHint(face);
     default:

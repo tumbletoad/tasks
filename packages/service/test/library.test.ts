@@ -258,6 +258,23 @@ describe("[A3.pages.service] the library through the request path", () => {
     expect(quiet["warnings"]).toEqual([expect.stringMatching(/library/u)]);
   });
 
+  test('complete_task takes ["nothing reusable"] as "nothing reusable"', async () => {
+    const added = await call(
+      "task.add",
+      { tasks: [{ title: "Check the visa fee" }], request_id: rid() },
+      USER,
+    );
+    const done = await call("task.finish", {
+      task: String((added["tasks"] as Json[])[0]?.["ref"]),
+      outcome: "Checked.",
+      library: ["nothing reusable"],
+      base: String((await call("space.status", {}))["as_of"]),
+      request_id: rid(),
+    });
+    expect(done["library"]).toBe("nothing reusable");
+    expect(done["warnings"]).toBeUndefined();
+  });
+
   test("Activity names the page an agent changed, by its reference", async () => {
     const read = await call("activity.list", {}, USER);
     const targets = (read["lines"] as Json[]).flatMap((line) => line["targets"] as Json[]);

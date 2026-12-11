@@ -2,7 +2,15 @@
 // time: the lookup every caller uses. Fixture folders only.
 import { join, resolve } from "node:path";
 import { describe, expect, test } from "vitest";
-import { ambiguousError, copyOf, findSpace, isAmbiguity, onlySpace, type Copy } from "./copies.ts";
+import {
+  ambiguousError,
+  copyOf,
+  findSpace,
+  isAmbiguity,
+  onlySpace,
+  spaceFlags,
+  type Copy,
+} from "./copies.ts";
 
 const MIRA = "sp_43f0gjcvzgaa1gh5my6qxwcj7m";
 const LIFE = "sp_3z8sm956jp8dajmtsar5kx026c";
@@ -82,5 +90,21 @@ describe("[A2.3.10.5.copies.rule] an ID or a name means the folder that serves t
     const folded = findSpace([life], at("LIFE"));
     if (process.platform === "win32" || process.platform === "darwin") expect(folded).toBe(life);
     else expect(folded).toBeUndefined();
+  });
+});
+
+describe("[A2.3.10.5.copies.flags] a refusal names each space as a command sends it", () => {
+  test("by its name when that names it alone without quotes, else by its ID, once per space", () => {
+    const copy = space(MIRA, "mira-copy", "closed");
+    expect(spaceFlags([space(MIRA, "mira", "open"), copy, space(LIFE, "life", "open")])).toBe(
+      "--space Mira, --space Life",
+    );
+    const shared = space(LIFE, "life", "open", undefined, "Mira");
+    expect(spaceFlags([space(MIRA, "mira", "open"), shared])).toBe(
+      `--space ${MIRA}, --space ${LIFE}`,
+    );
+    expect(spaceFlags([space(LIFE, "life", "open", undefined, "Home stuff")])).toBe(
+      `--space ${LIFE}`,
+    );
   });
 });

@@ -7,13 +7,7 @@ import { mkdirSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { PRODUCT_NAME } from "@ttasks/brand";
-import {
-  AppError,
-  findEntry,
-  parseInput,
-  TaskUpdateInput,
-  type ErrorBody,
-} from "@ttasks/contracts";
+import { AppError, findEntry, parseInput, type ErrorBody } from "@ttasks/contracts";
 import { newId, type Id, type Receipt, type WriteRequest, type WriteResult } from "@ttasks/storage";
 import { toolCaller } from "../src/mcp/index.ts";
 import { renderError } from "../src/mcp/render.ts";
@@ -1481,17 +1475,36 @@ describe("[A3.answers.delete-base] delete_tasks says when it takes a base, and w
     const ref = (added["tasks"] as { ref: string }[])[0]?.ref ?? "";
     const text = await tool("delete_tasks", { tasks: [ref], request_id: rid() });
     expect(text).toMatch(
-      /^error conflict: .*Send base: the as_of of the get_task or search that showed the tasks\.$/mu,
+      /^error invalid_input: .*Send base: the as_of of the get_task or list_tree that showed the tasks\.$/mu,
     );
     expect(text).toContain("- base: ");
   });
 });
 
-describe("[A3.answers.inbox-flag] update_task's inbox says it flags, and what moves a task to the Inbox", () => {
-  test("the field's description names under space as the move", () => {
-    const inbox = TaskUpdateInput.shape.set.unwrap().shape.inbox.unwrap();
-    // It says where the Inbox is: what an agent sends to move a task there.
-    expect(inbox.description).toContain("under");
-    expect(inbox.description).toContain('"space"');
+describe("[A3.answers.inbox-flag] update_task's inbox puts a task in the Inbox where it sits", () => {
+  test("a task of a project set New is New and stays in its project", async () => {
+    const added = await call("task.add", {
+      tasks: [
+        { title: "Fixture back to the Inbox", under: "Inbox fixture project", status: "open" },
+      ],
+      request_id: rid(),
+    });
+    const ref = (added["tasks"] as { ref: string }[])[0]?.ref ?? "";
+    await tool("update_task", {
+      task: ref,
+      set: { inbox: true },
+      base: added["as_of"],
+      request_id: rid(),
+    });
+    const read = await tool("get_task", { task: ref });
+    expect(read.split("\n")[0]).toMatch(/ · new · as_of /u);
+    expect(read).toContain("Under: Inbox fixture project");
+  });
+});
+
+describe("[A3.answers.tree-cwd] list_tree takes cwd, as the other reads of tasks do", () => {
+  test("a list of the space with cwd is answered", async () => {
+    const text = await tool("list_tree", { root: "space", cwd: "/nowhere/in/particular" });
+    expect(text).toMatch(/^Tree of the space: /u);
   });
 });

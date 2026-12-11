@@ -114,6 +114,7 @@ import {
   isAmbiguity,
   onlySpace,
   sessionReplaced,
+  spaceFlags,
   type Copy,
 } from "./copies.ts";
 import {
@@ -1004,23 +1005,13 @@ function pickByRule(host: OpsHost, caller: Caller, named: string | undefined): U
     if (isAmbiguity(found)) throw ambiguousError();
     return answerFor(live, found, wanted);
   }
-  if (caller.class === "cli-agent") {
-    throw invalid(
-      "space",
-      "Name the space",
-      "Pass --space with an ID or a name from ttasks space list, or set TTASKS_SPACE.",
-    );
-  }
-  const defaultId = host.defaultSpace?.();
+  // An agent's shell that TTasks did not start never takes the default: M-14 is in every space,
+  // and a command in the wrong one changes the wrong task. With one space open there is no other.
+  const defaultId = caller.class === "cli-agent" ? undefined : host.defaultSpace?.();
   if (defaultId !== undefined) return answerFor(live, copyOf(live, defaultId), defaultId);
   const only = onlySpace(live);
-  if (only === undefined) return answerFor(live, undefined, undefined);
   if (only === "several") {
-    throw invalid(
-      "space",
-      "Name the space",
-      "Pass --space with an ID, a name or a folder from ttasks space list.",
-    );
+    throw invalid("space", "Name the space", `Pass one of: ${spaceFlags(live)}.`);
   }
   return answerFor(live, only, undefined);
 }
@@ -1284,7 +1275,7 @@ async function inTrash(
   // A write to a task whose creation was undone stays plain not_found: it is in no Trash.
   if (removal.undone) return undefined;
   const who = removal.by === "user" ? "the user" : removal.by;
-  const at = new Date(removal.at).toISOString();
+  const at = new Date(removal.at).toISOString().slice(0, 10);
   const face = faceOf(call);
   const restore = typeof face === "object" ? act(face, "", ["restore", ref]) : undefined;
   const hint =
@@ -1299,7 +1290,7 @@ async function inTrash(
           : "Restore it first.";
   return new AppError({
     ...failure.toBody(),
-    message: `${ref} is in the Trash: ${who} moved it there at ${at}.`,
+    message: `${ref} is in the Trash: ${who} moved it there on ${at}.`,
     hint,
     data: { ...failure.data, reason: "in_trash", task: ref },
   });
@@ -2830,14 +2821,21 @@ async function addSubtasks(call: Call): Promise<Record<string, unknown>> {
       (key) => !SUBTASK_FIELDS.includes(key) && !(key === "inbox" && draft[key] === false),
     );
     if (other !== undefined) {
+      // A log entry is written with its own call; every other field is a change of the task.
       throw invalid(
         `${at}.${other}`,
         `A subtask is added without ${other}`,
-        forFace(
-          faceOf(call),
-          "Change it after with update_task.",
-          (s) => `Change it after with ${act(s, "", ["set", "<task>", "<field>=<value>"])}.`,
-        ),
+        other === "log"
+          ? forFace(
+              faceOf(call),
+              "Log it after with add_entry.",
+              (s) => `Log it after with ${act(s, "", ["log", "<task>", "<text>"])}.`,
+            )
+          : forFace(
+              faceOf(call),
+              "Change it after with update_task.",
+              (s) => `Change it after with ${act(s, "", ["set", "<task>", "<field>=<value>"])}.`,
+            ),
       );
     }
     const given = (key: string, as = key) => (draft[key] === undefined ? {} : { [as]: draft[key] });
@@ -5260,7 +5258,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const hints =
       face === "mcp"
         ? {
-            BASE_REQUIRED: `Send base: the as_of of the ${String(way(face, "task.get", ""))} or ${String(way(face, "task.search", ""))} that showed the tasks.`,
+            BASE_REQUIRED: `Send base: the as_of of the ${String(way(face, "task.get", ""))} or ${String(way(face, "tree.list", ""))} that showed the tasks.`,
           }
         : undefined;
     return answerOf(
@@ -6943,7 +6941,8 @@ function hereHint(
 /** The pages a finish says it updated, as given: references, or "nothing reusable". */
 function libraryOf(given: unknown): readonly string[] | typeof NOTHING_REUSABLE | undefined {
   if (given === NOTHING_REUSABLE) return NOTHING_REUSABLE;
-  return Array.isArray(given) ? [...new Set(given as string[])] : undefined;
+  if (!Array.isArray(given)) return undefined;
+  return given[0] === NOTHING_REUSABLE ? NOTHING_REUSABLE : [...new Set(given as string[])];
 }
 
 /**
@@ -6968,7 +6967,8 @@ async function checkLibrary(call: Call): Promise<string[]> {
   if (library === undefined) {
     return call.principal.audience === "agent" ? [NO_LIBRARY] : [];
   }
-  if (!Array.isArray(library)) return [];
+  const given = libraryOf(library);
+  if (given === undefined || given === NOTHING_REUSABLE) return [];
   const reader = readerOf(call.space);
   for (const [i, ref] of (library as string[]).entries()) {
     const { row } = await readPageRow(reader, ref);

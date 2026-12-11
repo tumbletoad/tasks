@@ -145,6 +145,7 @@ A2.3.10.5.copies.e2e-recorded
 A2.3.10.5.copies.feed
 A2.3.10.5.copies.feed-settles
 A2.3.10.5.copies.first-load
+A2.3.10.5.copies.flags
 A2.3.10.5.copies.gone
 A2.3.10.5.copies.history
 A2.3.10.5.copies.launch
@@ -466,6 +467,7 @@ A3.5.search.some-words
 A3.5.search.steps
 A3.answers.absent
 A3.answers.as-of
+A3.answers.conflict-words
 A3.answers.delete-base
 A3.answers.earlier-version
 A3.answers.groups
@@ -477,6 +479,7 @@ A3.answers.replay
 A3.answers.replay-meanwhile
 A3.answers.retry-first
 A3.answers.source-date
+A3.answers.tree-cwd
 A3.answers.unknown-field
 A3.answers.what-the-writer-did
 A3.bulk.dates
@@ -488,17 +491,21 @@ A3.bulk.shared-key
 A3.bulk.small
 A3.cli.service-text
 A3.digest.blocked-on
+A3.digest.more
 A3.entry.correct
 A3.note.retract
 A3.note.retract.cli
 A3.note.retract.question
 A3.note.retract.request
+A3.page.on-space
 A3.pages.budget
 A3.pages.contract
 A3.pages.render
 A3.pages.service
 A3.pages.trail
 A3.pages.trail-sections
+A3.routine.clock
+A3.rows.finished
 A3.source.detach
 A3.task.changes
 A3.trash

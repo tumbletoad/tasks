@@ -50,7 +50,7 @@ export {
   SEARCH_SCOPES,
   TaskSearchResult,
 } from "./entries/task-search.ts";
-export { CLEARABLE, TaskUpdateInput, TaskUpdateResult } from "./entries/task-update.ts";
+export { CLEARABLE, TaskUpdateResult } from "./entries/task-update.ts";
 // Step 1's pages: shapes and examples first; each entry joins the registry with its handler.
 export * from "./pages.ts";
 export { PAGE_CONFLICT_EXAMPLE, PAGE_FEED_EXAMPLES } from "./entries/page-examples.ts";

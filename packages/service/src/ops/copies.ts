@@ -97,6 +97,22 @@ export function findSpace<S extends Copy>(spaces: readonly S[], wanted: string):
 }
 
 /**
+ * Each space among `spaces` as a command names it: `--space` with its name when that names it alone
+ * and needs no quotes, else with its ID.
+ */
+export function spaceFlags(spaces: readonly Copy[]): string {
+  return bySpace(spaces)
+    .map((group) => {
+      const space = servingOf(group) ?? group[0];
+      const name = space?.name;
+      const plain =
+        name !== undefined && PLAIN_WORD.test(name) && !isAmbiguity(findSpace(spaces, name));
+      return `--space ${plain ? name : (space?.id ?? space?.registered ?? space?.folder ?? "")}`;
+    })
+    .join(", ");
+}
+
+/**
  * The word a printed command names the space `named` by: as given when no shell needs it quoted,
  * else the ID of the space it names, which none does. A name that names no one space stays.
  */

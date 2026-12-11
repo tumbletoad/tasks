@@ -192,7 +192,7 @@ describe("[S2.tree.reads.service] what an agent handed one reference reads on a 
   test("the person removes a source nothing else holds with trash, against a base, and restore puts it back", async () => {
     const ref = refs["manual"] ?? "";
     const trash = { action: "trash", target: ref, on: ids["print"], why: "Not needed." };
-    expect((await w.refused("page.write", trash, USER)).code).toBe("conflict");
+    expect((await w.refused("page.write", trash, USER)).code).toBe("invalid_input");
     // Removed from where the person saw it: a removal that names no place is refused.
     const nowhere = { action: "trash", target: ref, why: "Not needed.", base: w.seen() };
     expect((await w.refused("page.write", nowhere, USER)).code).toBe("invalid_input");

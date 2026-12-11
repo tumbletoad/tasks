@@ -11,6 +11,7 @@ import {
   BYTES_PER_TOKEN,
   TRAIL_NOTES,
   findEntry,
+  localClock,
   messageWithHint,
   resultTokens,
   type ErrorBody,
@@ -85,6 +86,10 @@ function dueText(due: RowLike["due"]): string | undefined {
   return typeof due === "string" ? withWeekday(due) : `${due.at} ${due.tz}`;
 }
 
+/** A level by its kind and key, as a header names it: the space has no key to show. */
+const levelWords = (kind: string, key: string): string =>
+  kind === "space" ? "the space" : `${kind} ${key}`;
+
 const join = (...parts: (string | false | undefined)[]): string =>
   parts.filter((part): part is string => typeof part === "string" && part !== "").join(" · ");
 
@@ -93,7 +98,8 @@ function rowLine(row: RowLike): string {
   return join(
     row.ref,
     row.lifecycle !== "active" && row.lifecycle,
-    row.status,
+    // A finished task's status is the one it had: it waits for nothing now.
+    row.lifecycle === "active" && row.status,
     `P${String(row.priority)}`,
     row.effort,
     row.due !== undefined && `due ${dueText(row.due) ?? ""}`,
@@ -295,6 +301,10 @@ type Source = {
 
 const day = (at: string): string => at.slice(0, 10);
 
+/** A time of a routine on its own clock: its date, with the time when it has one. */
+const routineTime = (time: { date: string; at?: string | undefined }, tz: string): string =>
+  time.at === undefined ? time.date : localClock(Date.parse(time.at), tz);
+
 /** A note the user addressed to agents: the only stored text presented as instructions. */
 const isInstruction = (note: Note): boolean => note.for_agents && note.author === "user";
 
@@ -460,10 +470,10 @@ function trashLine(
         : `${above.ref} above it is in the Trash and comes back first: ${call(above.ref)}, then this one.`;
   if (surface.face === "cli" && surface.person) {
     const who = task.deleted.by === "user" ? "you" : task.deleted.by;
-    return `In the Trash: ${who} moved it there ${task.deleted.at}. Restore it with ${restore}`;
+    return `In the Trash: ${who} moved it there ${day(task.deleted.at)}. Restore it with ${restore}`;
   }
   const who = task.deleted.by === "user" ? "the user" : task.deleted.by;
-  return `In the Trash: ${who} moved it there ${task.deleted.at}. Tell the user; do not add it again. Restore it only when the user asks: ${restore}`;
+  return `In the Trash: ${who} moved it there ${day(task.deleted.at)}. Tell the user; do not add it again. Restore it only when the user asks: ${restore}`;
 }
 
 function headerLine(
@@ -538,6 +548,21 @@ const storedFolder = ({ folder, other_folders: above = [] }: DigestTask): string
 ];
 
 const SECTION_NAMES = ["description", "notes", "log", "sources", "outcome", "history"];
+
+/** The sections a digest left out or cut: history always, the others when they hold more. */
+function digestLeftOut(task: DigestTask): string[] {
+  const { more } = task;
+  const cut = task.cut ?? {};
+  const left: Record<string, boolean> = {
+    description: cut.description !== undefined,
+    notes: more.notes > 0,
+    log: more.log > 0,
+    sources: more.sources > 0,
+    outcome: cut.outcome !== undefined || more.learnings > 0,
+    history: true,
+  };
+  return SECTION_NAMES.filter((name) => left[name]);
+}
 
 /** A command's --log-limit as it was given, which its next page gives again. */
 const logLimit = (surface: Surface): string[] => {
@@ -1375,7 +1400,7 @@ function digestRendered(result: Digest, calls: Calls, map?: readonly Part[]): Re
     ...(task.outcome === undefined
       ? []
       : [{ data: true, units: [[`Outcome: ${withCut(task.outcome, cut.outcome)}`]] }]),
-    fixed(`More: ${calls.task(task.ref, SECTION_NAMES)}`),
+    fixed(`More: ${calls.task(task.ref, digestLeftOut(task))}`),
   ];
   return {
     parts,
@@ -1565,7 +1590,7 @@ function routineRendered(result: Extract<TaskGet, { view: "routine" }>, calls: C
     parts: [
       fixed(
         // A paused routine has no next time: it runs only when the person starts it.
-        `${join(r.ref, "routine", r.state, r.state === "active" ? `next ${r.next.at ?? r.next.date}` : undefined)} · as_of ${result.as_of}`,
+        `${join(r.ref, "routine", r.state, r.state === "active" ? `next ${routineTime(r.next, r.tz)}` : undefined)} · as_of ${result.as_of}`,
         result.say,
       ),
       {
@@ -1588,7 +1613,7 @@ function routineRendered(result: Extract<TaskGet, { view: "routine" }>, calls: C
       section(
         "Done or skipped, newest first, each with its outcome:",
         result.history.map((e) => [
-          `- ${e.due === undefined ? "extra" : (e.due.at ?? e.due.date)} ${e.why === "run_failed" ? "skipped because the run failed" : `${e.state} by ${e.by}`} at ${e.at}${e.note === undefined ? "" : `: ${e.note}`}`,
+          `- ${e.due === undefined ? "extra" : routineTime(e.due, r.tz)} ${e.why === "run_failed" ? "skipped because the run failed" : `${e.state} by ${e.by}`} at ${localClock(Date.parse(e.at), r.tz)}${e.note === undefined ? "" : `: ${e.note}`}`,
         ]),
       ),
       section("Description:", description === undefined ? [] : [textLines(description, "  ")]),
@@ -2144,7 +2169,7 @@ function pageRendered(result: PageView, calls: Calls): Rendered {
   return {
     parts: [
       fixed(
-        `${result.ref} · page on ${result.owner.kind} ${result.owner.read} · as_of ${result.as_of}`,
+        `${result.ref} · page on ${levelWords(result.owner.kind, result.owner.read)} · as_of ${result.as_of}`,
       ),
       {
         data: true,
@@ -2188,7 +2213,7 @@ function sourceRendered(result: SourceView, calls: Calls): Rendered {
   return {
     parts: [
       fixed(
-        `${result.ref} · ${result.kind} source on ${owner.kind} ${owner.read} · as_of ${result.as_of}`,
+        `${result.ref} · ${result.kind} source on ${levelWords(owner.kind, owner.read)} · as_of ${result.as_of}`,
       ),
       {
         data: true,
@@ -2576,7 +2601,7 @@ function partRendered(result: PartView, calls: Calls): Rendered {
   const range = `chars ${String(from + 1)}-${String(to)} of ${String(of)}`;
   const what = note === undefined ? "the description" : `note ${note.ref}`;
   const head = fixed(
-    `${note === undefined ? "Description" : `${note.ref} · note`} of ${result.kind === "space" ? "the space" : `${result.kind} ${target}`} · as_of ${result.as_of}`,
+    `${note === undefined ? "Description" : `${note.ref} · note`} of ${levelWords(result.kind, target)} · as_of ${result.as_of}`,
   );
   if (result.changed === true) {
     return {
@@ -2701,7 +2726,7 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
     const rendered: Rendered = {
       parts: [
         fixed(
-          `Tree of ${root.kind === "space" ? "the space" : `${root.kind} ${root.key}`}: ${countsLine(result.counts, word)}${hiddenText(result.hidden, root.key)} · as_of ${result.as_of}`,
+          `Tree of ${levelWords(root.kind, root.key)}: ${countsLine(result.counts, word)}${hiddenText(result.hidden, root.key)} · as_of ${result.as_of}`,
         ),
         {
           data: true,
@@ -2986,6 +3011,21 @@ interface Conflict {
 const asText = (value: unknown): string =>
   typeof value === "string" ? value : value === undefined ? "" : JSON.stringify(value);
 
+/**
+ * A conflicting field's value as a read shows it: a place as a call sends it back, a task's state
+ * by its word, else its stored text, cut.
+ */
+function conflictValue(c: Conflict): string {
+  if (typeof c.place === "string") return JSON.stringify(c.place);
+  if (c.value === undefined) return "(none)";
+  const value = c.value as Record<string, unknown> | null;
+  if (typeof value === "object" && value !== null) {
+    if (typeof value["lifecycle"] === "string") return value["lifecycle"];
+    if (typeof value["wrap_state"] === "string") return wrapWords(value["wrap_state"]) ?? "";
+  }
+  return JSON.stringify(clip(asText(c.value), 60));
+}
+
 /** What the conflicts of a refusal are, by its reason, when they are not changes since the base. */
 const CONFLICT_LEADS: ReadonlyMap<unknown, string> = new Map([
   ["already_wrapped", "Wrapped up already"],
@@ -3030,9 +3070,7 @@ export function renderError(body: ErrorBody, random?: Random): string {
       title: (kept, total) => `Current values (${String(kept)} of ${String(total)})`,
       units: conflicts
         .slice(0, 5)
-        .map((c) => [
-          `- ${where(c)} = ${typeof c.place === "string" ? JSON.stringify(c.place) : c.value === undefined ? "(none)" : JSON.stringify(clip(asText(c.value), 60))} by ${asText(c.by)}`,
-        ]),
+        .map((c) => [`- ${where(c)} = ${conflictValue(c)} by ${asText(c.by)}`]),
     });
   }
   if (candidates.length > 0) {

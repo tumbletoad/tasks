@@ -856,7 +856,7 @@ describe("[A3.cli.service-text] a next call in the words of the surface that ask
     const digest = example("task.get", 0);
     const text = renderResult("task.get", digest, cli("linux", "Second space"));
     const ref = String((digest["task"] as Json)["ref"]);
-    expect(text).toContain(`More: ttasks show ${ref} --section description`);
+    expect(text).toContain(`More: ttasks show ${ref} --section `);
     expect(text).toContain("--space 'Second space'");
     expect(text).not.toContain("get_task");
   });
@@ -891,5 +891,128 @@ describe("[A3.digest.blocked-on] who blocks a task, in its digest", () => {
     // Moved on to Open: the name stays stored for a move back, and is no current fact.
     task["status"] = "open";
     expect(renderResult("task.get", digest)).not.toContain("Ana Reyes");
+  });
+});
+
+describe("[A3.answers.conflict-words] a conflict shows a task's state as a read does", () => {
+  test("a finish or a wrap-up since the base is named by its word, not its stored form", () => {
+    const by = "agent:manual";
+    const text = renderError({
+      code: "conflict",
+      message: "A field changed after the base: read again.",
+      data: {
+        conflicts: [
+          {
+            task: "M-18",
+            field: "lifecycle",
+            value: { lifecycle: "completed", completed_at: 1_796_967_446_688, completed_by: by },
+            version: 153,
+            by,
+            at,
+          },
+          {
+            task: "M-18",
+            field: "wrap",
+            value: { wrap_state: "wrapped", outcome: "Outline on M-29 runs 19 minutes." },
+            version: 153,
+            by,
+            at,
+          },
+        ],
+      },
+    });
+    expect(split(text).inside).toEqual([
+      "Current values (2 of 2)",
+      `- M-18 lifecycle = completed by ${by}`,
+      `- M-18 wrap = wrapped by ${by}`,
+    ]);
+  });
+});
+
+describe("[A3.rows.finished] a finished task's row shows no status", () => {
+  test("a task finished while Open reads as completed, not as completed and open", () => {
+    const status = example("space.status", 0);
+    const finished = {
+      ...row(10, "Update the opening hours"),
+      lifecycle: "completed",
+      status: "open",
+    };
+    status["sections"] = [{ name: "unwrapped", total: 1, tasks: [finished] }];
+    const line = split(renderResult("space.status", status)).inside.find((l) => l.includes("M-10"));
+    expect(line).toMatch(/^ {2}M-10 · completed · P1 · /u);
+  });
+});
+
+describe("[A3.page.on-space] a page on the space says so once", () => {
+  test("its first line names the space, not its kind and its key", () => {
+    const page = entry("page.read")
+      .examples.map((e) => e.output as Json)
+      .find((o) => o["view"] === "page");
+    if (page === undefined) throw new Error("no page example");
+    const read = structuredClone(page);
+    read["owner"] = { ...(read["owner"] as Json), kind: "space", read: "space" };
+    expect(renderResult("page.read", read).split("\n")[0]).toMatch(
+      /^M-\d+ · page on the space · as_of /u,
+    );
+  });
+});
+
+describe("[A3.digest.more] a digest's next read names only what it left out", () => {
+  test("history always, a section only when the digest did not show it whole", () => {
+    const digest = example("task.get", 0);
+    const task = digest["task"] as Json;
+    const ref = String(task["ref"]);
+    Object.assign(task, {
+      more: { instructions: 0, notes: 0, log: 0, sources: 0, learnings: 0 },
+      cut: undefined,
+    });
+    expect(renderResult("task.get", digest)).toContain(
+      `More: get_task task "${ref}" sections ["history"]`,
+    );
+    Object.assign(task, {
+      more: { instructions: 0, notes: 2, log: 0, sources: 0, learnings: 0 },
+      cut: { description: 400 },
+    });
+    expect(renderResult("task.get", digest)).toContain(
+      `More: get_task task "${ref}" sections ["description","notes","history"]`,
+    );
+  });
+});
+
+describe("[A3.routine.clock] a routine's times read on its own clock", () => {
+  test("a routine's times read on its own clock, not as UTC instants", () => {
+    const asOf = String(example("task.get", 0)["as_of"]);
+    const routine = {
+      view: "routine",
+      as_of: asOf,
+      say: "A routine: Every day at 07:00, by you.",
+      routine: {
+        id: `t_${"0".repeat(25)}9`,
+        ref: "M-41",
+        title: "Read the mail",
+        repeat: "Every day at 07:00",
+        rule: "FREQ=DAILY;BYHOUR=7",
+        tz: "Europe/Amsterdam",
+        by: "you",
+        state: "active",
+        next: { date: "2026-12-11", at: "2026-12-11T06:00:00.000Z" },
+        entries: 1,
+      },
+      history: [
+        {
+          due: { date: "2026-12-10", at: "2026-12-10T06:00:00.000Z" },
+          state: "done",
+          at: "2026-12-10T06:06:00.000Z",
+          by: "agent:claude",
+        },
+      ],
+      sections: {},
+    };
+    expect(entry("task.get").output.safeParse(routine).success).toBe(true);
+    const text = renderResult("task.get", routine);
+    expect(text.split("\n")[0]).toBe(
+      `M-41 · routine · active · next 2026-12-11 07:00 · as_of ${asOf}`,
+    );
+    expect(text).toContain("- 2026-12-10 07:00 done by agent:claude at 2026-12-10 07:06");
   });
 });

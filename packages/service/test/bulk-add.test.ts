@@ -385,6 +385,9 @@ describe("[A3.bulk.refusals] a refusal says what to change", () => {
     expect(shell.hint).toBe(`Run ${CLI_NAME} help add for the arguments.`);
     const id = await tool("add_tasks", { tasks: [plain("Fine")], request_id: "abc" });
     expect(id).toContain("- request_id: 16 to 64 characters from A-Z, a-z, 0-9, _ and -");
+    // A file's ID copied with the words a text names it by.
+    const file = await tool("get_file", { file: "attachment:at_26xjavrad3qtd7kkcbkk8hm3ct" });
+    expect(file).toContain("- file: A file's ID alone: at_ and 26 letters and digits");
   });
 
   test("a status or effort the space lacks lists what it has, at the draft that sent it", async () => {
