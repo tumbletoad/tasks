@@ -716,14 +716,16 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
   /**
    * The backups a restore in place of `view` may take, newest first by the work they hold: this
    * copy's own history only, complete ones, in every backups folder that holds the space's backups
-   * (its folder now first), after `before` when it is given. Refused with the way on when there is
-   * none: another copy's backup the person names, a drive to connect, or a rescue of what can still
-   * be read.
+   * (its folder now first), after `before` when it is given. Refused when its folder now is not
+   * there, whatever an earlier folder holds: the newest backups may be on that drive. Refused with
+   * the way on when there is none: another copy's backup the person names, or a rescue of what can
+   * still be read.
    */
   const ownBackups = (view: SpaceView, before?: string) => {
     const spaceId = view.id ?? view.registered;
     if (spaceId === undefined) throw invalid("space", "The space's ID is not known yet");
     const folders = host.backups.foldersOf(spaceId);
+    if (folders[0]?.present === false) throw backupsAway(missingFolderOf(backupsOf(view)));
     const listings = folders.filter((f) => f.present).map((f) => listBackups(f.dir));
     const incarnation = manager.incarnationOf(view.entry);
     const histories = historiesAcross(listings, spaceId);
@@ -732,9 +734,6 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
     const at = before === undefined ? -1 : complete.findIndex((b) => b.name === before);
     const left = complete.slice(at + 1);
     if (left.length > 0) return left;
-    // Its folder now is on a drive that is not connected: the backups there may be the ones.
-    const now = folders[0];
-    if (now !== undefined && !now.present) throw backupsAway(missingFolderOf(backupsOf(view)));
     const others = histories.some(
       (h) => h.incarnation !== incarnation && h.backups.some((b) => b.state === "ok"),
     );
