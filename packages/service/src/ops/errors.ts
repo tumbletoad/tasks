@@ -646,7 +646,7 @@ export function spaceUnavailable(
 export function readOnly(reason: string | undefined, message?: string): AppError {
   return new AppError({
     code: "read_only",
-    message: message ?? "The space is read-only on this machine.",
+    message: message ?? "The space is read-only on this computer.",
     data: { reason: reason ?? "read_only", retryable: false },
   });
 }

@@ -152,7 +152,7 @@ function checkPurpose(purpose: unknown): WriterPurpose {
   }
   if (p?.["kind"] === "claim") {
     const epochs = p["knownEpochs"];
-    if (!Array.isArray(epochs)) throw misuse("A claim names the epochs this machine knows");
+    if (!Array.isArray(epochs)) throw misuse("A claim names the epochs this computer knows");
     const floor = p["refFloor"];
     if (floor !== undefined && typeof floor !== "number") throw misuse("refFloor is a number");
     const dir = p["backupDir"];
@@ -525,7 +525,7 @@ export function serve(
                 let backup: string;
                 try {
                   if (!claimable(opening.space, record.id)) {
-                    throw misuse("Only a read-only copy or another machine's space is claimed");
+                    throw misuse("Only a read-only copy or another computer's space is claimed");
                   }
                   backup = (
                     await provenBackup(

@@ -82,7 +82,7 @@ export function tabSpace(
   if (copy !== undefined) throw copyGone(spaces, ref);
   throw new AppError({
     code: "space_unavailable",
-    message: "This space cannot be reached on this machine now.",
+    message: "This space cannot be reached on this computer now.",
   });
 }
 
@@ -595,7 +595,7 @@ export class UiLaunches {
     if (show === undefined || space.reader === undefined || space.id === undefined) {
       throw new AppError({
         code: "space_unavailable",
-        message: "This space cannot open folders on this machine now.",
+        message: "This space cannot open folders on this computer now.",
       });
     }
     const { machine } = this.#options.host;

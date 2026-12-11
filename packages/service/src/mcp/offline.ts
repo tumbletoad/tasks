@@ -100,7 +100,7 @@ function offlineTexts(): Record<string, string> {
   return {
     service_down: fail(
       "not_running",
-      `${name}'s service is not running on this machine. Nothing was saved. Ask the user to run \`${cli} service start\`, then retry.`,
+      `${name}'s service is not running on this computer. Nothing was saved. Ask the user to run \`${cli} service start\`, then retry.`,
     ),
     starting: fail(
       "starting",

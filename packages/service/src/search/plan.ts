@@ -524,8 +524,8 @@ function filterCondition(term: FilterTerm, ctx: PlanContext, b: Binder): string 
       const machines = v.machines.filter((m) => lowerOf(m.name) === value).map((m) => m.id);
       if (machines.length === 0) {
         throw queryProblem(
-          "Unknown machine",
-          "Use on:this-machine, on:cwd or a machine's name.",
+          "Unknown computer",
+          "Use on:this-machine, on:cwd or a computer's name.",
           suggest(
             value,
             v.machines.map((m) => m.name),

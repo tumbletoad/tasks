@@ -466,7 +466,7 @@ export async function restoreInPlaceWith(
   seams: RestoreSeams,
 ): Promise<RestoredInPlace> {
   const { appVersion, now } = settings(options);
-  if (!isId(options.machineId, "m")) throw misuse("The machine ID is not an m_ ID");
+  if (!isId(options.machineId, "m")) throw misuse("The computer ID is not an m_ ID");
   if (options.refFloor !== undefined && !isNextRef(options.refFloor)) {
     throw misuse("A reference floor is a next task reference");
   }

@@ -680,14 +680,14 @@ describe("[A2.3.10.cli.space-words] what ttasks space says, and the ways it name
       /^The space as it was before the claim is in the backup pre-claim-\S+$/mu,
     );
     expect(claimed.stdout).toContain(
-      "If another machine still has this space, its later changes will not appear here.\n",
+      "If another computer still has this space, its later changes will not appear here.\n",
     );
     // An open space is not claimed, and says why.
     const again = await user(["space", "claim", theirs, "--json"]);
     expect(again.code).toBe(2);
     expect(parsed(again.stdout)).toMatchObject({
       error: {
-        message: "This space takes writes on this machine already: there is nothing to claim.",
+        message: "This space takes writes on this computer already: there is nothing to claim.",
       },
     });
     expect((await user(["space", "close", theirs])).code).toBe(0);
@@ -904,7 +904,7 @@ async function olderWithLog(name: string): Promise<string> {
   return folder;
 }
 
-/** An older space, and a backup of it where this machine keeps the space's backups. */
+/** An older space, and a backup of it where this computer keeps the space's backups. */
 async function olderBackedUp(name: string) {
   const folder = await olderSpace(name, false);
   const { space_id: spaceId } = JSON.parse(readFileSync(join(folder, "space.json"), "utf8")) as {

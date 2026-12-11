@@ -244,7 +244,7 @@ const organizing = (s: Say): string[] => [
   s.filing,
   `- A project: ${s.createPath("its path")} makes it as written, and the missing levels above it. A missing level named close to an existing one is refused as a typo; its own name is not checked.`,
   `- rename takes path and to; move takes path and to, a project or "space"; archive and unarchive. Across reads, give a project by its ID: a rename changes paths. ${s.groupChange("the project")}`,
-  `- Folders: a task works in the nearest folder above it on this machine. ${s.setFolder} gives a project one, ${s.addTasks} and ${s.updateTask} a task its own: ${s.folder}. A new task with folder "cwd" and no project joins the project whose folder holds yours.`,
+  `- Folders: a task works in the nearest folder above it on this computer. ${s.setFolder} gives a project one, ${s.addTasks} and ${s.updateTask} a task its own: ${s.folder}. A new task with folder "cwd" and no project joins the project whose folder holds yours.`,
 ];
 
 /** Where a draft goes by `under`: a project at any depth, or a task as its subtask. */

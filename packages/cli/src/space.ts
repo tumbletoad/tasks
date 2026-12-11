@@ -751,7 +751,7 @@ export async function spaceCommand(
               const copies =
                 others.length === 1 ? "another copy" : `${String(others.length)} other copies`;
               io.stdout(
-                `The folder also holds backups of ${copies} of this space, claimed on another machine or replaced by a restore (${others.map(reach).join("; ")}). ${CLI_NAME} space backups lists them; restore one by its name: ${CLI_NAME} space restore <name> <space> --to <folder>\n`,
+                `The folder also holds backups of ${copies} of this space, claimed on another computer or replaced by a restore (${others.map(reach).join("; ")}). ${CLI_NAME} space backups lists them; restore one by its name: ${CLI_NAME} space restore <name> <space> --to <folder>\n`,
               );
             }
           }

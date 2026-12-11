@@ -57,7 +57,7 @@ export function lookPatience(times: number): void {
 const SENTENCES: Readonly<Record<FolderReason, string>> = {
   no_cwd: 'A folder given as "cwd" needs your working folder',
   not_absolute: "Not an absolute folder, nor one under ~",
-  invalid_path: "A folder path this machine cannot store as given",
+  invalid_path: "A folder path this computer cannot store as given",
   folder_missing: "The folder is not there",
   not_a_directory: "Not a folder",
   folder_unreadable: "The folder could not be read",

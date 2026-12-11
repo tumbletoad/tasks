@@ -421,7 +421,7 @@ function instancesCheck(
     return {
       id: "instances",
       status: "warn",
-      detail: `No agent app is set up for Open on this machine, so a task offers only Copy. Run: ${CLI_NAME} setup instances`,
+      detail: `No agent app is set up for Open on this computer, so a task offers only Copy. Run: ${CLI_NAME} setup instances`,
     };
   }
   const without = instances.filter((instance) => {
@@ -792,7 +792,7 @@ function manualCheck(views: readonly HomeView[]): Check {
           : null;
     const what =
       instance === null
-        ? `an entry added by hand without --instance (or with one the service reads as the hand-made entry's, as ${CLI_NAME} setup agents print gives one without): its agents act as the hand-made entry and work in the machine's default space. For an instance of its own`
+        ? `an entry added by hand without --instance (or with one the service reads as the hand-made entry's, as ${CLI_NAME} setup agents print gives one without): its agents act as the hand-made entry and work in the computer's default space. For an instance of its own`
         : instance === undefined
           ? `an entry added by hand whose arguments are not ones ${PRODUCT_NAME}'s server takes. For setup to register this home`
           : `an entry added by hand as instance ${instance}, which setup did not register for this home, so the service refuses its calls unless a registered home holds that instance. For setup to register this home`;
@@ -819,7 +819,7 @@ const T3_SKIP_TEXT: Readonly<Record<T3Skip, string>> = {
 function t3Check(input: SetupInput, views: readonly HomeView[]): Check {
   const settings = t3SettingsOf(input);
   if (settings === undefined) {
-    return { id: "t3.homes", status: "skip", detail: "T3 Code is not on this machine." };
+    return { id: "t3.homes", status: "skip", detail: "T3 Code is not on this computer." };
   }
   const homes = t3Homes(settings);
   const plain = (id: string) => (PROVIDER_KEY.test(id) ? id : "(a key that is not a plain name)");

@@ -86,7 +86,7 @@ import { newSpaceRefusal, type FolderCheck } from "./sync-folders.ts";
  * has the space goes on without it.
  */
 export const CLAIM_WARNING =
-  "If another machine still has this space, its later changes will not appear here.";
+  "If another computer still has this space, its later changes will not appear here.";
 
 export interface SpaceVerbsHost {
   readonly manager: Pick<
@@ -227,7 +227,7 @@ const EXPORT_MODES = ["backup", "fork"] as const;
 export function viewNotKept(state: string): AppError {
   return new AppError({
     code: "space_unavailable",
-    message: `${PRODUCT_NAME} keeps a space's view only while the space is open on this machine.`,
+    message: `${PRODUCT_NAME} keeps a space's view only while the space is open on this computer.`,
     hint: `Run ${CLI_NAME} space list to see why it is not open.`,
     data: { reason: "not_served", retryable: false, state },
   });
@@ -378,7 +378,7 @@ function notClaimable(view: SpaceView): AppError {
     code: "invalid_input",
     message:
       view.state === "open"
-        ? "This space takes writes on this machine already: there is nothing to claim."
+        ? "This space takes writes on this computer already: there is nothing to claim."
         : "Only a restored copy, or a space another computer used last, is claimed, and this space is neither.",
     data: { issues: [{ path: "space", message: "Not a restored copy or another's space" }] },
   });

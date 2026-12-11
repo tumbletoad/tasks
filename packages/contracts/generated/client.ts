@@ -24,7 +24,7 @@ export function createClient(transport: ClientTransport) {
       list: (input: InputOf<"file.list">): Promise<OutputOf<"file.list">> => call("file.list", input),
     },
     folder: {
-      /** Give a project or a task its folder on this machine, or make a project for a folder. */
+      /** Give a project or a task its folder on this computer, or make a project for a folder. */
       manage: (input: InputOf<"folder.manage">): Promise<OutputOf<"folder.manage">> => call("folder.manage", input),
     },
     group: {

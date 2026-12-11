@@ -1222,7 +1222,7 @@ function prefValue(f: Fields): PrefSet {
   if (spec === undefined)
     return f.fail("VALIDATION_FAILED", "Not a preference of this build", "key");
   if (spec.scope !== "space") {
-    return f.fail("VALIDATION_FAILED", "A machine preference lives in machine.toml", "key");
+    return f.fail("VALIDATION_FAILED", "A computer preference lives in machine.toml", "key");
   }
   if (!f.has("value")) {
     return f.fail("VALIDATION_FAILED", "Give the value, or null to reset it", "value");

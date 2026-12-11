@@ -304,7 +304,7 @@ export function createSpaceWith(
   const { name, ownerLabel, machineId } = options;
   if (!isSpaceName(name)) throw misuse("A space name is one line of 1 to 100 characters");
   if (!isSpaceName(ownerLabel)) throw misuse("An actor label is one line of 1 to 100 characters");
-  if (!isId(machineId, "m")) throw misuse("The machine ID is not an m_ ID");
+  if (!isId(machineId, "m")) throw misuse("The computer ID is not an m_ ID");
   const refPrefix = options.refPrefix ?? defaultRefPrefix(name, options.takenPrefixes);
   if (!REF_PREFIX.test(refPrefix)) throw misuse("A reference prefix is 1 to 6 upper-case letters");
   const now = (options.now ?? Date.now)();

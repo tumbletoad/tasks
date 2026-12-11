@@ -6800,9 +6800,9 @@ export function launchError(error: unknown): unknown {
     const said = (() => {
       switch (error.reason) {
         case "not_set_up":
-          return { message: "This instance is not set up on this machine." };
+          return { message: "This instance is not set up on this computer." };
         case "other_machine":
-          return { message: "This task's folder is on another machine." };
+          return { message: "This task's folder is on another computer." };
         case "not_for_space":
           return {
             message: NOT_FOR_SPACE,
@@ -6843,12 +6843,12 @@ export function launchError(error: unknown): unknown {
       code: "invalid_input",
       message:
         reason === "path_missing"
-          ? "Folder not found on this machine."
+          ? "Folder not found on this computer."
           : reason === "not_a_directory"
-            ? "The task's folder is a file on this machine, not a folder."
+            ? "The task's folder is a file on this computer, not a folder."
             : reason === "not_answering"
               ? "The task's folder did not answer in time."
-              : "This task's folder cannot be used on this machine.",
+              : "This task's folder cannot be used on this computer.",
       ...(folder === undefined
         ? {}
         : {

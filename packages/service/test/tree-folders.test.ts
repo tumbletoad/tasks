@@ -84,7 +84,7 @@ const manage = async (input: Json) => {
   expect(await w.problems()).toEqual([]);
 };
 
-describe("[S2.tree.folders] a task opens in the nearest folder above it on this machine", () => {
+describe("[S2.tree.folders] a task opens in the nearest folder above it on this computer", () => {
   test("a project at the top takes a folder, and a task four levels down opens in it", async () => {
     expect(await opens("measure")).toBeUndefined();
     await manage({ action: "set", project: ids["home"], folder: folder("home") });
@@ -122,7 +122,7 @@ describe("[S2.tree.folders] a task opens in the nearest folder above it on this 
     expect(await hints("measure")).toEqual([{ path: stored("home"), level: "Home" }]);
     // What an agent reads: the hints in fixed words, the folders and their levels as data.
     const text = renderResult("task.get", await w.call("task.get", { task: refs["measure"] }));
-    expect(text).toContain("Folder: its own folder on this machine; folders above it are hints");
+    expect(text).toContain("Folder: its own folder on this computer; folders above it are hints");
     expect(text).toMatch(/Above: \S*home \(from Home\)/u);
     for (const level of ["worktop", "kitchen", "renovation"]) {
       await manage({ action: "set", project: ids[level], folder: folder(level) });

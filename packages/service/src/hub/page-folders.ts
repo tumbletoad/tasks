@@ -46,7 +46,7 @@ function personOnly(cls: ConnectionClass): void {
   if (!isUserClass(cls)) {
     throw new AppError({
       code: "forbidden",
-      message: "Only the user can look through this machine's folders.",
+      message: "Only the user can look through this computer's folders.",
       hint: "Ask the user to choose the folder.",
       data: { rule: "user_only" },
     });
@@ -136,7 +136,7 @@ export function pageFolderVerbs(host: PageFoldersHost): {
       if (reader === undefined) {
         throw new AppError({
           code: "space_unavailable",
-          message: "This space is not open on this machine now.",
+          message: "This space is not open on this computer now.",
         });
       }
       const rows = await readProjectFolderAll(reader, project);

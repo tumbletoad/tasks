@@ -79,7 +79,7 @@ interface Carried {
 
 /**
  * Fires `kind` on `target` carrying `what`, as the browser does for a paste or a drop: the test
- * cannot reach the machine's clipboard or drag from another app.
+ * cannot reach the computer's clipboard or drag from another app.
  */
 async function carry(target: Locator, kind: "paste" | "drop", what: Carried): Promise<void> {
   const files = (what.files ?? []).map((file) => ({

@@ -1163,7 +1163,7 @@ export class SpaceManager {
   ): Promise<SpaceChange & { readonly backup: string; readonly folders?: KeptFolders }> {
     const space = this.#space(entry);
     if (!claimable(space)) {
-      throw new StorageError("STORAGE_MISUSE", "Only a read-only copy or another machine's space");
+      throw new StorageError("STORAGE_MISUSE", "Only a read-only copy or another computer's space");
     }
     let backup = "";
     const change = await this.#changed(space, async (worker, settings) => {
