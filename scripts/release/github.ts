@@ -494,7 +494,7 @@ async function firstHop(url: string): Promise<string> {
  * Each of TTasks's own addresses whose first hop does not lead where `routes` says, in words:
  * asked while the release is a draft, so a release nobody could install is never published.
  */
-export async function routeProblems(
+async function routeProblems(
   repo: string,
   version: string,
   origin: string = PUBLIC_ORIGIN,
