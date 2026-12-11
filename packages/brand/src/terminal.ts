@@ -33,8 +33,8 @@ export const PLAIN_STYLE: TerminalStyle = {
   command: plain,
 };
 
-/** The width the product lays a terminal's lines out for: its usual 80 columns. */
-const LINE_WIDTH = 80;
+/** The width the product lays its lines out for: a terminal's narrowest common width. */
+export const TEXT_WIDTH = 80;
 
 const COLORED_STYLE: TerminalStyle = {
   done: (text) => `${ESC}32m${text}${ESC}39m`,
@@ -42,7 +42,7 @@ const COLORED_STYLE: TerminalStyle = {
   fail: (text) => `${ESC}31m${text}${ESC}39m`,
   dim: (text) => `${ESC}2m${text.replaceAll(NORMAL, `${NORMAL}${ESC}2m`)}${NORMAL}`,
   command: (text) => `${NORMAL}${ESC}1m${text}${NORMAL}`,
-  width: LINE_WIDTH,
+  width: TEXT_WIDTH,
 };
 
 /** Whether a stream shows colour: a terminal, without NO_COLOR, whose TERM is not dumb. */
@@ -62,7 +62,7 @@ export function terminalStyle(
   env: Readonly<Record<string, string | undefined>>,
 ): TerminalStyle {
   if (showsColor(terminal, env)) return COLORED_STYLE;
-  return terminal ? { ...PLAIN_STYLE, width: LINE_WIDTH } : PLAIN_STYLE;
+  return terminal ? { ...PLAIN_STYLE, width: TEXT_WIDTH } : PLAIN_STYLE;
 }
 
 const ANSI = new RegExp(String.raw`\u001b\[[0-9;]*m`, "g");
@@ -71,17 +71,23 @@ const ANSI = new RegExp(String.raw`\u001b\[[0-9;]*m`, "g");
 const columns = (text: string): number => text.replace(ANSI, "").length;
 
 /**
- * One line of words as `style` lays it out: wrapped at its width, `lead` before the first line and
- * `hang` before each line after it. A word wider than the room, such as a long path, stands whole
- * on a line of its own.
+ * Splits text into words for wrapping. A bracketed group (`[--task <ref>]`, `<id or name>`) is one
+ * word, so a usage line never breaks inside one; a colour code's own bracket opens no group.
  */
-export function wrapLine(style: TerminalStyle, lead: string, hang: string, text: string): string[] {
-  const width = style.width ?? Infinity;
+const words = (text: string): string[] =>
+  text.match(/(?:(?<!\u001b)\[[^\]\n]*\]|<[^>\n]*>|\S)+/gu) ?? [];
+
+/**
+ * `text` in lines of at most `width` columns: `lead` before the first line and `hang` before each
+ * line after it, and the text's own indent kept on each. A word wider than the room, such as a long
+ * path, stands whole on a line of its own.
+ */
+export function wrapText(lead: string, hang: string, text: string, width = TEXT_WIDTH): string[] {
   const indent = /^ */.exec(text)?.[0] ?? "";
   const lines: string[] = [];
   let line = lead + indent;
   let first = true;
-  for (const word of text.slice(indent.length).split(" ")) {
+  for (const word of words(text)) {
     if (!first && columns(line) + 1 + columns(word) > width) {
       lines.push(line);
       line = hang + indent + word;
@@ -92,6 +98,11 @@ export function wrapLine(style: TerminalStyle, lead: string, hang: string, text:
   }
   lines.push(line);
   return lines;
+}
+
+/** One line of words as `style` lays it out: wrapped at its width (wrapText), or whole in a pipe. */
+export function wrapLine(style: TerminalStyle, lead: string, hang: string, text: string): string[] {
+  return wrapText(lead, hang, text, style.width ?? Infinity);
 }
 
 /**

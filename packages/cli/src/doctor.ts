@@ -38,6 +38,7 @@
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { CLI_NAME, PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand";
+import { wrapText } from "@ttasks/brand/terminal";
 import { PROTOCOL } from "@ttasks/bridge/protocol";
 import {
   configRefusal,
@@ -79,7 +80,7 @@ import { readAccounts, type AccountFacts } from "./accounts.ts";
 import { accountsCheck, httpCheck, type HttpStatusView } from "./doctor-http.ts";
 import { helperFolder, shownFolder, type Io } from "./io.ts";
 import { migratedLine, migratedSince, type Migrated } from "./migrations.ts";
-import { bodyOf, printUsage, RESTART_HINT, wrapped } from "./output.ts";
+import { bodyOf, printUsage, RESTART_HINT } from "./output.ts";
 import type { AgentsSetupOptions } from "./setup-agents.ts";
 import { asAppError } from "./verbs.ts";
 
@@ -925,7 +926,7 @@ export async function doctor(
     io.stdout(`${JSON.stringify({ ok: !failed, checks })}\n`);
   } else {
     for (const check of checks) {
-      const lines = wrapped(
+      const lines = wrapText(
         `${check.status.padEnd(4)}  ${check.id}: `,
         " ".repeat(6),
         check.detail,

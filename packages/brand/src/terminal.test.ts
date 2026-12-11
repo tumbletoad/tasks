@@ -7,6 +7,7 @@ import {
   showsColor,
   terminalStyle,
   wrapLine,
+  wrapText,
 } from "./terminal.ts";
 
 const ANSI = new RegExp(String.raw`\u001b\[[0-9;]*m`, "g");
@@ -77,5 +78,16 @@ describe("[A7.3.2.brand.wrap] a terminal's lines fit 80 columns", () => {
     expect(labelledRows(terminalStyle(false, {}), [["Starts", [long]]])).toEqual([
       `  Starts     ${long}`,
     ]);
+  });
+
+  test("a bracketed group is never broken, and a colour code takes no column and opens no group", () => {
+    const usage = `${"w".repeat(70)} [--task <ref>] <id or name>`;
+    expect(wrapText("", "    ", usage)).toEqual([
+      "w".repeat(70),
+      "    [--task <ref>] <id or name>",
+    ]);
+    const dim = (text: string) => `\u001b[2m${text}\u001b[22m`;
+    const said = wrapText("", "", `${dim("a".repeat(70))} b c [d]`);
+    expect(said.map((line) => line.replace(ANSI, ""))).toEqual(["a".repeat(70) + " b c [d]"]);
   });
 });

@@ -108,33 +108,6 @@ export function columns(
   );
 }
 
-/** The width help and doctor are written for: a terminal's narrowest common width, and a file's. */
-export const TEXT_WIDTH = 80;
-
-/**
- * Splits text into words for wrapping. A bracketed group (`[--task <ref>]`, `<id or name>`) is one
- * word, so a usage line never breaks inside one.
- */
-const words = (text: string): string[] => text.match(/(?:\[[^\]\n]*\]|<[^>\n]*>|\S)+/gu) ?? [];
-
-/** `text` after `lead` on the first line and `hang` on the next, in lines of at most `width`. */
-export function wrapped(lead: string, hang: string, text: string, width = TEXT_WIDTH): string[] {
-  const lines: string[] = [];
-  let line = lead;
-  let empty = true;
-  for (const word of words(text)) {
-    if (!empty && line.length + 1 + word.length > width) {
-      lines.push(line);
-      line = hang + word;
-    } else {
-      line = empty ? line + word : `${line} ${word}`;
-    }
-    empty = false;
-  }
-  lines.push(line);
-  return lines;
-}
-
 /** Any failure as the TTasks error body. A JSON-RPC protocol error is the service's `internal`. */
 export function bodyOf(error: unknown): ErrorBody {
   if (error instanceof AppError) return error.toBody();
