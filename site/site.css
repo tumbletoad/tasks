@@ -248,6 +248,7 @@ figcaption {
 .prose {
   min-width: 0;
   padding-top: 48px;
+  overflow-wrap: break-word;
 }
 
 .prose h1 {
@@ -567,6 +568,15 @@ footer .links {
 
   code > span {
     white-space: nowrap;
+  }
+
+  /* One word wider than the line, such as a commit's hash, breaks inside its own box; a shorter
+     one moves to the next line whole. */
+  :not(pre) > code:not(:has(> span)) {
+    display: inline-block;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   /* Two columns do not fit a command and its text side by side here, so a row's cells stack:

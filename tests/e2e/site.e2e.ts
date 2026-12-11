@@ -1,8 +1,8 @@
 // The site (site/) as a reader meets it on the host, served as the host serves it (site-host.ts),
-// its headers included: the start page, Install, the docs and the page for an address the site
-// lacks, on a wide and a phone-sized screen, by keyboard, as axe reads them and as the page's policy
-// holds them, in Washi and Sumi. The docs are a small sample rendered as `pnpm site` renders
-// docs/user/.
+// its headers included: the start page, Install, the licence, the docs and the page for an address
+// the site lacks, on a wide and a phone-sized screen, by keyboard, as axe reads them and as the
+// page's policy holds them, in Washi and Sumi. The docs are a small sample rendered as `pnpm site`
+// renders docs/user/.
 import { copyFileSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -51,7 +51,7 @@ test.afterAll(async () => {
   rmSync(folder, { recursive: true, force: true });
 });
 
-const PAGES = ["/", "/install", "/docs/", "/docs/install", "/no/such/page"];
+const PAGES = ["/", "/install", "/licence", "/docs/", "/docs/install", "/no/such/page"];
 
 /** Tabs on from where the focus is until `target` has it: it is reachable by keyboard. */
 async function tabTo(page: Page, target: Locator): Promise<void> {
@@ -200,7 +200,7 @@ test("[A7.site.policy] every kind of page holds to the site's policy, in Washi a
   });
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
-    for (const path of ["/", "/install", "/docs/install", "/no/such/page"]) {
+    for (const path of ["/", "/install", "/licence", "/docs/install", "/no/such/page"]) {
       expect(await refused(page, path), `${path}, ${colorScheme}`).toEqual([]);
     }
   }
