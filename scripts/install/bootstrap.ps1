@@ -54,6 +54,7 @@
   $work = Join-Path ([IO.Path]::GetTempPath()) "$Product-install-$([Guid]::NewGuid().ToString('N'))"
   [void][IO.Directory]::CreateDirectory($work)
   try {
+    [Console]::Error.WriteLine("Downloading $ProductName $Version ...")
     foreach ($name in @($Installer, $Archive, 'SHA256SUMS', 'SHA256SUMS.sig', 'SHA256SUMS.sshsig')) {
       try {
         Invoke-WebRequest -UseBasicParsing -Uri "$Base/$name" -OutFile (Join-Path $work $name)

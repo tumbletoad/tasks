@@ -10,6 +10,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { createServer } from "node:http";
 import { basename, join } from "node:path";
 import { describe as suite, expect, test } from "vitest";
+import { PRODUCT_NAME } from "../../packages/brand/src/index.ts";
 import { downloadPath, PUBLIC_ORIGIN } from "../../packages/service/src/version/release.ts";
 import { testEnv } from "../../packages/testkit/src/env.ts";
 import { bootstrapName, installerName, renderBootstrap, TEST_RELEASES_VARIABLE } from "./render.ts";
@@ -129,7 +130,11 @@ describe("[A2.install.bootstrap] the one line's bootstrap", () => {
     () => {
       const script = bootstrapIn(join(work, "bootstrap"));
       const local = join(homes, "bootstrap-local");
-      expectInstalled(local, run(script, ["--source", release.dist], { [HOME_VAR]: local }));
+      const fromFolder = run(script, ["--source", release.dist], { [HOME_VAR]: local });
+      expectInstalled(local, fromFolder);
+      // What takes a while is said before it starts: the download, then the checks and the install.
+      expect(fromFolder.stderr).not.toContain("Downloading");
+      expect(fromFolder.stderr).toContain(`Installing ${PRODUCT_NAME} ${release.version} \u2026\n`);
 
       // A stand-in curl: `-o <file> <address>` copied from the release folder, each address logged.
       const fake = join(work, "fake-curl");
@@ -153,6 +158,8 @@ describe("[A2.install.bootstrap] the one line's bootstrap", () => {
         PATH: `${fake}:${process.env["PATH"] ?? ""}`,
       });
       expectInstalled(downloaded, ran);
+      expect(ran.stderr).toContain(`Downloading ${PRODUCT_NAME} ${release.version} \u2026\n`);
+      expect(ran.stderr.indexOf("Downloading")).toBeLessThan(ran.stderr.indexOf("Installing"));
       const base = `${PUBLIC_ORIGIN}${downloadPath(release.version, "")}`;
       expect(readFileSync(asked, "utf8").trim().split("\n")).toEqual([
         `${base}${installerName("sh", release.version, "test")}`,
@@ -224,6 +231,9 @@ describe("[A2.install.bootstrap] the one line's bootstrap", () => {
           [TEST_RELEASES_VARIABLE]: served.origin,
         });
         expectInstalled(root, ran);
+        // What takes a while is said before it starts: the download, then the checks and the install.
+        expect(ran.stderr).toContain(`Downloading ${PRODUCT_NAME} ${release.version} ...`);
+        expect(ran.stderr).toContain(`Installing ${PRODUCT_NAME} ${release.version} ...`);
         // The bootstrap asks TTasks's own path by the exact version it was rendered with.
         const tag = downloadPath(release.version, "");
         expect(served.asked.slice(1)).toEqual([

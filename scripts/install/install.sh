@@ -142,6 +142,11 @@ say() {
   fi
 }
 
+# tell <words>: a step that takes a while, on stderr, ending in an ellipsis.
+tell() {
+  printf '%s \342\200\246\n' "$1" >&2
+}
+
 fail() {
   say 31 "$1"
   cleanup
@@ -487,6 +492,8 @@ versions="$root/versions"
 target="$versions/$VERSION"
 
 # ---- 1. A private copy of the release files: what is verified is what gets unpacked ------------
+# The checks, the unpacking and the self-test take some seconds: the person hears so first.
+tell "Installing $PRODUCT_NAME $VERSION"
 [ -d "$source_dir" ] || cannot_verify "the folder $source_dir does not exist"
 if [ ! -d "$versions" ]; then
   mkdir -- "$versions" || fail "Cannot create $versions."
