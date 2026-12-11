@@ -42,7 +42,7 @@ import type {
 import type { Globals } from "./args.ts";
 import type { ConnectOptions } from "./connect.ts";
 import { homeOf, personAtTerminal, type Io } from "./io.ts";
-import { printUsage } from "./output.ts";
+import { laidOut, printUsage } from "./output.ts";
 import { macProgram, windowApp } from "./window.ts";
 import type { HomesRemoved } from "./setup-agents.ts";
 import {
@@ -346,9 +346,9 @@ export async function uninstallCommand(
 
 /** A step that failed: what it said, then why the uninstall stopped there. */
 function stopped(io: Io, said: string, why: string): number {
-  const style = terminalStyle(io.tty.stderr, io.env);
+  const style = terminalStyle(io.tty.stderr, io.env, io.columns);
   io.stderr(`${said.trimEnd()}${said.trim() === "" ? "" : "\n"}`);
-  io.stderr(`${style.fail(`${CLI_NAME} uninstall:`)} ${why}\n`);
+  io.stderr(laidOut(io, "stderr", `${style.fail(`${CLI_NAME} uninstall:`)} ${why}\n`));
   return 1;
 }
 
@@ -368,14 +368,22 @@ async function uninstall(
   const flag = deletion === "data" ? DELETE_DATA : DELETE_SETTINGS;
   if (io.platform !== "linux" && io.platform !== "win32" && io.platform !== "darwin") {
     io.stderr(
-      `${PRODUCT_NAME}'s installer is for Linux, macOS and Windows, so on this system there is nothing of an installer's for this command to remove.\n`,
+      laidOut(
+        io,
+        "stderr",
+        `${PRODUCT_NAME}'s installer is for Linux, macOS and Windows, so on this system there is nothing of an installer's for this command to remove.\n`,
+      ),
     );
     return 2;
   }
   const windows = io.platform === "win32";
   if (!personAtTerminal(io)) {
     io.stderr(
-      `Only a person at a terminal uninstalls ${PRODUCT_NAME}: run ${CLI_NAME} uninstall there.\n`,
+      laidOut(
+        io,
+        "stderr",
+        `Only a person at a terminal uninstalls ${PRODUCT_NAME}: run ${CLI_NAME} uninstall there.\n`,
+      ),
     );
     return 5;
   }
@@ -395,7 +403,7 @@ async function uninstall(
     plan = files.planUninstall(layout, io.platform);
   } catch (error) {
     if (error instanceof install.InstallError) {
-      io.stderr(`${error.message}\n`);
+      io.stderr(laidOut(io, "stderr", `${error.message}\n`));
       return error.exitCode;
     }
     throw error;
@@ -423,7 +431,7 @@ async function uninstall(
     ...(deletionPlan === undefined ? {} : { deletion: deletionPlan }),
   };
   const deleting = deletionPlan?.own === true ? deletionPlan : undefined;
-  const style = terminalStyle(io.tty.stdout, io.env);
+  const style = terminalStyle(io.tty.stdout, io.env, io.columns);
   const steps = { ...defaultSteps(io, globals, options), ...options.uninstallSteps };
   const mac = io.platform === "darwin" ? await steps.macFacts() : undefined;
   if (mac !== undefined) facts = { ...facts, mac };

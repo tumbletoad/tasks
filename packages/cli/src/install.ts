@@ -35,7 +35,7 @@ import type { Globals } from "./args.ts";
 import { candidateRows, versionChecks, type Check } from "./doctor.ts";
 import { homeOf, type Io } from "./io.ts";
 import { openCommand, type OpenOptions } from "./open.ts";
-import { printError, printUsage } from "./output.ts";
+import { laidOut, printError, printUsage } from "./output.ts";
 import { loadSample } from "./sample.ts";
 import { windowApp } from "./window.ts";
 
@@ -165,7 +165,7 @@ export async function installCommand(
     install.refuseBeforeFinish(target, io.platform);
   } catch (error) {
     if (error instanceof install.InstallError) {
-      io.stderr(`${error.message}\n`);
+      io.stderr(laidOut(io, "stderr", `${error.message}\n`));
       return error.exitCode;
     }
     throw error;
@@ -178,7 +178,7 @@ export async function installCommand(
     ...(await candidateRows(io, versionFolder, true, state)),
   ];
   const failed = checks.some((check) => check.status === "fail");
-  const style = terminalStyle(io.tty.stdout, io.env);
+  const style = terminalStyle(io.tty.stdout, io.env, io.columns);
   if (failed && !globals.json) {
     io.stdout(`Self-test of ${PRODUCT_NAME} ${target.version} (${target.manifest.build}):\n`);
     for (const check of checks) {
@@ -192,7 +192,11 @@ export async function installCommand(
     if (!stateExisted) removeIfMade(target.layout);
     if (globals.json) io.stdout(`${JSON.stringify({ ok: false, checks })}\n`);
     io.stderr(
-      `${terminalStyle(io.tty.stderr, io.env).fail(`${CLI_NAME} install:`)} the new version failed its self-test, so nothing changed: what you had stays as it was.\n`,
+      laidOut(
+        io,
+        "stderr",
+        `${terminalStyle(io.tty.stderr, io.env, io.columns).fail(`${CLI_NAME} install:`)} the new version failed its self-test, so nothing changed: what you had stays as it was.\n`,
+      ),
     );
     return 1;
   }
@@ -213,7 +217,7 @@ export async function installCommand(
   } catch (error) {
     if (error instanceof install.InstallError) {
       if (globals.json) io.stdout(`${JSON.stringify({ ok: false, checks })}\n`);
-      io.stderr(`${error.message}\n`);
+      io.stderr(laidOut(io, "stderr", `${error.message}\n`));
       return error.exitCode;
     }
     throw error;

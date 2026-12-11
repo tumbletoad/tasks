@@ -313,6 +313,8 @@ export async function runMain(
             stdout: options.tty === true,
             stderr: options.tty === true,
           },
+    // A terminal as wide as the text: how a person's lines wrap is the message tests' to read.
+    columns: Infinity,
     pid: process.pid,
     stdout: (text) => {
       stdout += text;

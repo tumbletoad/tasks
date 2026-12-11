@@ -80,12 +80,20 @@ describe("[A7.3.2.brand.wrap] a terminal's lines fit 80 columns", () => {
     ]);
   });
 
-  test("a bracketed group is never broken, and a colour code takes no column and opens no group", () => {
+  test("a bracketed group and a command are never broken, a colour code takes no column, and a terminal says its width", () => {
     const usage = `${"w".repeat(70)} [--task <ref>] <id or name>`;
     expect(wrapText("", "    ", usage)).toEqual([
       "w".repeat(70),
       "    [--task <ref>] <id or name>",
     ]);
+    // A command stays whole to the end of its clause, by its name or a path to it.
+    const told = `${"x".repeat(40)} run ttasks log M-1 <text>. Or ~/.local/bin/ttasks reopen M-1.`;
+    expect(wrapText("", "", told, 60)).toEqual([
+      "x".repeat(40) + " run",
+      "ttasks log M-1 <text>. Or ~/.local/bin/ttasks reopen M-1.",
+    ]);
+    expect(terminalStyle(true, {}, 60).width).toBe(60);
+    expect(terminalStyle(true, {}).width).toBe(80);
     const dim = (text: string) => `\u001b[2m${text}\u001b[22m`;
     const said = wrapText("", "", `${dim("a".repeat(70))} b c [d]`);
     expect(said.map((line) => line.replace(ANSI, ""))).toEqual(["a".repeat(70) + " b c [d]"]);

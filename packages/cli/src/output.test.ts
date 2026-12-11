@@ -365,6 +365,24 @@ describe("[A3.3.5.error-text] a message and its hint, each said once", () => {
   });
 });
 
+describe("[A7.3.2.cli.laid-out] a person's error at a terminal wraps at words, a pipe's is whole", () => {
+  test("each line fits 80 columns and keeps every word; in a pipe it stays one line", () => {
+    const message = `The release could not be read: ${"word ".repeat(30).trim()}.`;
+    const terminal = recorder();
+    printError({ ...terminal, tty: { stdin: true, stdout: true, stderr: true } }, false, {
+      code: "not_found",
+      message,
+    });
+    const lines = terminal.err.trimEnd().split("\n");
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines.filter((line) => line.length > 80)).toEqual([]);
+    expect(lines.join(" ")).toBe(`error not_found: ${message}`);
+    const pipe = recorder();
+    printError(pipe, false, { code: "not_found", message });
+    expect(pipe.err).toBe(`error not_found: ${message}\n`);
+  });
+});
+
 describe("[A3.answers.absent] a write's answer prints without any field it may leave out", () => {
   /**
    * `value` without every field its JSON schema does not require, at every depth, but a draft's

@@ -120,7 +120,7 @@ export interface ServiceInstalled {
 export function processIO(): EntryIO {
   const interactive = isTty(process.stdin) && isTty(process.stdout);
   return {
-    style: terminalStyle(isTty(process.stdout), process.env),
+    style: terminalStyle(isTty(process.stdout), process.env, process.stdout.columns),
     out: (text) => process.stdout.write(text),
     err: (text) => process.stderr.write(text),
     ask: interactive ? (question) => askYesNo(question) : undefined,

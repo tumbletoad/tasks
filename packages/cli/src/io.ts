@@ -57,6 +57,8 @@ export interface Io {
    * person when any one is, so output piped or redirected still counts as theirs.
    */
   readonly tty: { readonly stdin: boolean; readonly stdout: boolean; readonly stderr: boolean };
+  /** How wide the person's terminal is, when it says: their lines wrap there. */
+  readonly columns?: number;
   readonly pid: number;
   stdout(text: string): void;
   stderr(text: string): void;
