@@ -189,7 +189,11 @@ export function whereProblem(
     return { code: "DELETED", message: `The ${noun} is removed`, field: noun };
   }
   if (row["machine_id"] !== machine) {
-    return { code: "VALIDATION_FAILED", message: `The ${noun} is on another machine`, field: noun };
+    return {
+      code: "VALIDATION_FAILED",
+      message: `The ${noun} is on another computer`,
+      field: noun,
+    };
   }
   return undefined;
 }

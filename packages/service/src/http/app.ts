@@ -1252,7 +1252,7 @@ export class HttpApp {
       if (machine === undefined) {
         throw new AppError({
           code: "service_unavailable",
-          message: "This service cannot change this machine's settings.",
+          message: "This service cannot change this computer's settings.",
           data: { reason: "ui_unavailable", retryable: false },
         });
       }

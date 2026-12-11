@@ -2,6 +2,7 @@
 // reads an answer and stops a run. Starting is a person's own (the connection classes allow it for
 // an interactive command only): a run may change anything the person's agent setup allows, without
 // asking.
+import { CLI_NAME } from "@ttasks/brand";
 import { RPC_ERROR, RpcError, type JsonObject } from "@ttasks/bridge/protocol";
 import { AppError, RequestId } from "@ttasks/contracts";
 import {
@@ -89,13 +90,22 @@ const RUN_ID = /^ru_[0-7][0-9a-hjkmnp-tv-z]{25}$/;
 const runId = (params: JsonObject): string => {
   const id = text(params, "run");
   if (id === undefined || !RUN_ID.test(id)) {
-    throw new AppError({ code: "invalid_input", message: "Not a run ID.", data: { field: "run" } });
+    throw new AppError({
+      code: "invalid_input",
+      message: "Not a run ID.",
+      hint: `${CLI_NAME} run list`,
+      data: { field: "run" },
+    });
   }
   return id;
 };
 
 const noRun = (): AppError =>
-  new AppError({ code: "not_found", message: "No run has this ID in this space." });
+  new AppError({
+    code: "not_found",
+    message: "No run has this ID in this space.",
+    hint: `${CLI_NAME} run list`,
+  });
 
 export function runVerbs(
   host: RunVerbsHost,

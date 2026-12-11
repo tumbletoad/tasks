@@ -819,7 +819,7 @@ export async function planInstall(ctx: ServiceContext): Promise<Plan> {
         throw new ServiceCommandError(
           "internal",
           "no_user_manager",
-          `This machine has no systemd user manager, so nothing would start ${PRODUCT_NAME}'s service at sign-in or boot. Nothing was written.`,
+          `This computer has no systemd user manager, so nothing would start ${PRODUCT_NAME}'s service at sign-in or boot. Nothing was written.`,
           `${CLI_NAME} service start`,
         );
       }
@@ -1895,7 +1895,7 @@ export function autostartAnswer(entry: EntryInfo, a: Autostart): AutostartAnswer
       if (a.user_manager === false) {
         return {
           on: false,
-          text: "off: this machine has no systemd user manager, so nothing starts the service at sign-in",
+          text: "off: this computer has no systemd user manager, so nothing starts the service at sign-in",
           broken: ours,
         };
       }

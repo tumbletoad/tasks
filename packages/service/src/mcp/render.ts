@@ -523,11 +523,11 @@ function folderLine(task: DigestTask): string | undefined {
   const { folder } = task;
   const hints = task.other_folders === undefined ? "" : "; folders above it are hints";
   if (folder === undefined) return hints === "" ? undefined : `Folder: none${hints}`;
-  if ("machine" in folder) return `Folder: on another machine, where it opens${hints}`;
+  if ("machine" in folder) return `Folder: on another computer, where it opens${hints}`;
   const whose = folder.of === "task" ? "its own folder" : "its project's folder";
   return folder.missing === true
-    ? `Folder: ${whose}, not found on this machine${hints}`
-    : `Folder: ${whose} on this machine${hints}`;
+    ? `Folder: ${whose}, not found on this computer${hints}`
+    : `Folder: ${whose} on this computer${hints}`;
 }
 
 /**
@@ -3049,7 +3049,9 @@ export function renderError(body: ErrorBody, random?: Random): string {
   const parts: Part[] = [
     fixed(
       `error ${body.code}${reason}: ${messageWithHint(body.message, body.hint, CLI_NAME)}${data["replayed"] === true ? " (replayed)" : ""}`,
+      // An issue that only repeats the sentence is said once.
       ...issues
+        .filter((issue) => `${asText(issue.message)}.` !== body.message)
         .slice(0, 5)
         .map(
           (issue) =>

@@ -29,7 +29,7 @@ export async function uploadFile(
   if (space.state !== "open" || writer === undefined || folder === undefined) {
     throw new AppError({
       code: "space_unavailable",
-      message: "This space cannot be reached on this machine now.",
+      message: "This space cannot be reached on this computer now.",
     });
   }
   let received;

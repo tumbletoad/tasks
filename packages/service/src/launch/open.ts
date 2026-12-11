@@ -84,7 +84,7 @@ export class LaunchFolderUnavailable extends Error {
   /** The folder as the space stores it; none for the space's work folder. */
   readonly folder: string | undefined;
   constructor(reason: ResolveReason, folder?: string) {
-    super(`The task's folder cannot be used on this machine: ${reason}`);
+    super(`The task's folder cannot be used on this computer: ${reason}`);
     this.reason = reason;
     this.folder = folder;
   }

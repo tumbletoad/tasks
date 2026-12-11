@@ -6,7 +6,7 @@ import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
 export function blockedMessage(port: number | null): string {
   const which = port === null ? "UI port" : `UI port ${String(port)}`;
   return (
-    `Another user account on this machine holds or recently held ${PRODUCT_NAME}'s ${which}. ` +
+    `Another user account on this computer holds or recently held ${PRODUCT_NAME}'s ${which}. ` +
     `${PRODUCT_NAME} signed out every browser and will not serve its UI there. Close all ` +
     `${PRODUCT_NAME} tabs and app windows, then run \`${CLI_NAME} service port <n>\`.`
   );

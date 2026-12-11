@@ -32,12 +32,12 @@ export interface MachineInfo {
  */
 export function checkMachine(machine: unknown): MachineInfo {
   if (typeof machine !== "object" || machine === null) {
-    throw misuse("A space's writer needs this machine's record");
+    throw misuse("A space's writer needs this computer's record");
   }
   const { id, name: given, os } = machine as Record<string, unknown>;
   const name = typeof given === "string" ? normaliseStored(given) : given;
   if (!isId(id, "m") || !isSpaceName(name) || !MACHINE_OS.includes(os as MachineOs)) {
-    throw misuse("A machine has an m_ ID, a one-line name and linux, windows or macos");
+    throw misuse("A computer has an m_ ID, a one-line name and linux, windows or macos");
   }
   return { id, name, os: os as MachineOs };
 }

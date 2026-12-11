@@ -854,7 +854,7 @@ describe("[A3.5.search.find] task.search through the request path", () => {
     send("task.finish", { task, outcome: "Completed." });
     const h: OpsHost = { ...host(), home: temp.root };
     const find = (q: string) => call(h, user, { q, scope: "finished", cwd: temp.root });
-    expect(ids(await find("finishedcwdword on:this-machine"))).toEqual([task]);
+    expect(ids(await find("finishedcwdword on:this-computer"))).toEqual([task]);
     expect(ids(await find("finishedcwdword on:cwd"))).toEqual([task]);
     expect(ids(await find("on:cwd is:completed"))).toContain(task);
   });

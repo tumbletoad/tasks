@@ -156,7 +156,7 @@ const m14 = {
 
 export const taskSearch = defineEntry({
   name: "task.search",
-  summary: "Find active tasks, finished tasks and learnings: rows only, a page at a time.",
+  summary: "Find open tasks, finished tasks and learnings: rows only, a page at a time.",
   kind: "read",
   actors: "agent",
   scope: "space:read",

@@ -57,6 +57,15 @@ const noAppData = [
   { selector: "MemberExpression[property.name=/appdata/i]", message: APPDATA_MESSAGE },
 ];
 
+// A person's computer has one name in what TTasks says: "this computer", never "this machine".
+// machine.toml and other names in code keep theirs: the rule reads only words before "machine".
+const MACHINE = "/\\b(this|that|another|other|the|a|each|every|one|any) machine(?![._-])/i";
+const MACHINE_MESSAGE = 'Say "computer", as the page and the docs do, not "machine".';
+const noMachineWord = [
+  { selector: `Literal[value=${MACHINE}]`, message: MACHINE_MESSAGE },
+  { selector: `TemplateElement[value.raw=${MACHINE}]`, message: MACHINE_MESSAGE },
+];
+
 // The umask is never read or set through process.umask(): without an argument it
 // reads the mask by setting it to 0 and back, and a file another thread creates in between gets
 // every bit of its mode; with one it changes the mask the service's agents inherit. hub/umask.ts
@@ -303,6 +312,7 @@ export default defineConfig([
         ...noShell,
         ...noTmpdir,
         ...noAppData,
+        ...noMachineWord,
         ...noUmask,
         ...noReport,
       ],
@@ -316,6 +326,7 @@ export default defineConfig([
         ...noShell,
         ...noTmpdir,
         ...noAppData,
+        ...noMachineWord,
         ...noUmask,
         ...noStdout,
         ...noDynamicLoad,
@@ -336,6 +347,7 @@ export default defineConfig([
         ...noShell,
         ...noTmpdir,
         ...noAppData,
+        ...noMachineWord,
         ...noUmask,
         ...noDynamicLoad,
         ...noReport,
@@ -351,6 +363,7 @@ export default defineConfig([
         ...noShell,
         ...noTmpdir,
         ...noAppData,
+        ...noMachineWord,
         ...noUmask,
         ...noReport,
         ...noConsoleless,
@@ -368,6 +381,7 @@ export default defineConfig([
         ...noShell,
         ...noTmpdir,
         ...noAppData,
+        ...noMachineWord,
         ...noUmask,
         ...noReport,
         ...noConsoleless,
@@ -464,6 +478,7 @@ export default defineConfig([
         ...noShell,
         ...noTmpdir,
         ...noAppData,
+        ...noMachineWord,
         ...noUiProse,
         ...noDeadButton,
         ...noOwnDay,
@@ -494,6 +509,7 @@ export default defineConfig([
         ...noShell,
         ...noTmpdir,
         ...noAppData,
+        ...noMachineWord,
         ...noUiProse,
         ...noDeadButton,
         ...noOwnDay,
@@ -509,6 +525,7 @@ export default defineConfig([
         ...noShell,
         ...noTmpdir,
         ...noAppData,
+        ...noMachineWord,
         ...noUmask,
         ...noReport,
         ...noOwnDay,
@@ -524,6 +541,7 @@ export default defineConfig([
         ...noShell,
         ...noTmpdir,
         ...noAppData,
+        ...noMachineWord,
         ...noUiProse,
         ...noDeadButton,
         ...noOwnFormat,

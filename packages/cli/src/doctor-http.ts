@@ -161,7 +161,7 @@ export async function httpCheck(
     status,
     detail:
       notes.length === 0
-        ? `Listening on 127.0.0.1:${String(port)}; Host and CSP self-test passed.`
+        ? `The page is at http://127.0.0.1:${String(port)}, and its safety self-test passed.`
         : notes.join(" "),
   };
 }
@@ -169,7 +169,7 @@ export async function httpCheck(
 /** The `accounts` row: information, never a warning. */
 export function accountsCheck(facts: AccountFacts | undefined): Check {
   if (facts === undefined) {
-    return { id: "accounts", status: "skip", detail: "The machine's accounts could not be read." };
+    return { id: "accounts", status: "skip", detail: "The computer's accounts could not be read." };
   }
   const { others, sandbox } = countAccounts(facts);
   const count = others === 0 ? "No" : String(others);
@@ -180,6 +180,6 @@ export function accountsCheck(facts: AccountFacts | undefined): Check {
   return {
     id: "accounts",
     status: "ok",
-    detail: `${count} other user account${others === 1 ? "" : "s"} on this machine${left}.`,
+    detail: `${count} other user account${others === 1 ? "" : "s"} on this computer${left}.`,
   };
 }

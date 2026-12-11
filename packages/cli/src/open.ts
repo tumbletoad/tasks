@@ -357,7 +357,12 @@ export async function openCommand(
       task = args[i + 1];
       i += 1;
       if (task === undefined || !/^[A-Za-z0-9_-]{1,64}$/.test(task)) {
-        return printUsage(io, globals.json, `${CLI_NAME} open --task takes a task reference`);
+        return printUsage(
+          io,
+          globals.json,
+          `${CLI_NAME} open --task takes a task reference`,
+          "open",
+        );
       }
     } else if (!arg.startsWith("-") && given === undefined) {
       given = arg;
@@ -366,6 +371,7 @@ export async function openCommand(
         io,
         globals.json,
         `${CLI_NAME} open takes one <space>, --space, --task, --browser, --no-sandbox, --sandbox and --print-url`,
+        "open",
       );
     }
   }
@@ -375,6 +381,7 @@ export async function openCommand(
       io,
       globals.json,
       `${CLI_NAME} open --${sandbox ? "" : "no-"}sandbox is for ${PRODUCT_NAME}'s window, which this install does not have`,
+      "open",
     );
   }
   // An agent's shell never starts the window or brings one to the front: that is the person's.
@@ -430,6 +437,24 @@ export async function openCommand(
         space = resolved.id;
       } catch (error) {
         return printError(io, globals.json, bodyOf(asAppError(error)));
+      }
+    }
+    // A task the space does not have opens nothing: the page would show an empty window.
+    if (task !== undefined) {
+      try {
+        await session.call(
+          "op/call",
+          {
+            op: "task.get",
+            input: { task },
+            ...(space === undefined ? {} : { space }),
+            ...(globals.json ? {} : { text: { platform: io.platform, result: false } }),
+          },
+          { timeoutMs: 10_000 },
+        );
+      } catch (error) {
+        const body = bodyOf(asAppError(error));
+        if (body.code === "not_found") return printError(io, globals.json, body);
       }
     }
     let refused: WindowRefusal | undefined;

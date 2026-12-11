@@ -74,7 +74,7 @@ export function claimCopy(
   options: Omit<ClaimOptions, "kind"> & { appVersion: string; steps: readonly SchemaStep[] },
 ): Claim {
   if (opened.role !== "writer" || !claimable(opened.space, options.machineId)) {
-    throw misuse("Only a read-only copy or another machine's space is claimed");
+    throw misuse("Only a read-only copy or another computer's space is claimed");
   }
   const position = stepPosition(options.steps, encodeRevision(opened.revision));
   if (position.state !== "known") throw misuse("The writer opened a revision it does not know");
@@ -99,7 +99,7 @@ export function claimSpace(conn: Connection, options: ClaimOptions): Claim {
  */
 export function claimInTransaction(conn: Connection, options: ClaimOptions): Claim {
   if (!conn.inTransaction) throw misuse("A claim is written inside a write transaction");
-  if (!isId(options.machineId, "m")) throw misuse("The machine ID is not an m_ ID");
+  if (!isId(options.machineId, "m")) throw misuse("The computer ID is not an m_ ID");
   if (!inRange(options.now, "instant")) throw misuse("The clock gave an instant outside its range");
   for (const epoch of options.knownEpochs ?? []) {
     if (!inRange(epoch, "epoch")) throw misuse("A known epoch is outside its range");

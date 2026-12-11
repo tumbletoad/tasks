@@ -227,7 +227,7 @@ function userOnly(cls: ConnectionClass): void {
   if (!isUserClass(cls)) {
     throw new AppError({
       code: "forbidden",
-      message: "Only the user can change this machine's agent apps.",
+      message: "Only the user can change this computer's agent apps.",
       hint: "Ask the user to do this in Settings.",
       data: { rule: "user_only" },
     });

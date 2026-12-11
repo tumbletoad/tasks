@@ -322,7 +322,8 @@ export async function uninstallCommand(
   options: UninstallOptions,
 ): Promise<number> {
   const known = ["--yes", "-y", FROM_SETTINGS, DELETE_SETTINGS, DELETE_DATA];
-  if (args.some((a) => !known.includes(a))) return printUsage(io, globals.json, UNINSTALL_USAGE);
+  if (args.some((a) => !known.includes(a)))
+    return printUsage(io, globals.json, UNINSTALL_USAGE, "uninstall");
   // Settings > Apps asks one question of its own, which is not this one.
   if (
     args.includes(FROM_SETTINGS) &&
@@ -332,6 +333,7 @@ export async function uninstallCommand(
       io,
       globals.json,
       `${DELETE_SETTINGS} and ${DELETE_DATA} are for ${CLI_NAME} uninstall in a terminal, not from Settings > Apps`,
+      "uninstall",
     );
   }
   try {
@@ -382,6 +384,7 @@ async function uninstall(
       io,
       globals.json,
       `${CLI_NAME} uninstall runs in an install. From source there is nothing to uninstall.`,
+      "uninstall",
     );
   }
   const files = await import("@ttasks/service/version-uninstall");

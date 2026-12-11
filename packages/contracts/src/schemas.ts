@@ -497,11 +497,11 @@ export const CompactTaskRow = z.strictObject({
         state: z.enum(["here", "missing"]).describe("Its or its project's folder here, or missing"),
       }),
       z.strictObject({
-        state: z.literal("elsewhere").describe("Only on another machine"),
-        machine: z.string().describe("That machine's name"),
+        state: z.literal("elsewhere").describe("Only on another computer"),
+        machine: z.string().describe("That computer's name"),
       }),
     ])
-    .describe("Where it opens on this machine: its folder there, or another machine")
+    .describe("Where it opens on this computer: its folder there, or another computer")
     .optional(),
   run: z
     .strictObject({

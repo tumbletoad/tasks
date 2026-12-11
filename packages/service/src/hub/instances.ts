@@ -362,7 +362,7 @@ function addInstances(host: InstancesHost, params: JsonObject): unknown {
   if (taken !== -1) {
     throw invalid(
       `entries.${String(taken)}.id`,
-      "This machine has an instance with this ID already",
+      "This computer has an instance with this ID already",
       "Run ttasks setup instances again.",
     );
   }

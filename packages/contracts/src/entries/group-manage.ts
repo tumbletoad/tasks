@@ -71,7 +71,7 @@ const GroupManageInput = z.strictObject({
 
 const Count = z.int().min(0).max(1_000_000_000);
 
-const Folder = z.string().describe("Its folder on this machine, the home as ~");
+const Folder = z.string().describe("Its folder on this computer, the home as ~");
 
 const ProjectRow = z.strictObject({
   id: z

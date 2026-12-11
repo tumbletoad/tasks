@@ -1427,7 +1427,7 @@ export async function updateToLatest(
   const install = openInstall(options.facts);
   const platform = hostPlatform(install.platform);
   if (platform === undefined)
-    throw new InstallError(`${PRODUCT_NAME} has no build for this machine.`, 1);
+    throw new InstallError(`${PRODUCT_NAME} has no build for this computer.`, 1);
   const lock = await lockForUpdate(install, options);
   const decision: Decision = {};
   try {
@@ -1537,7 +1537,7 @@ export async function updateFromArchive(
   const install = openInstall(options.facts);
   const platform = hostPlatform(install.platform);
   if (platform === undefined)
-    throw new InstallError(`${PRODUCT_NAME} has no build for this machine.`, 1);
+    throw new InstallError(`${PRODUCT_NAME} has no build for this computer.`, 1);
   const lock = await lockForUpdate(install, options);
   const decision: Decision = {};
   try {

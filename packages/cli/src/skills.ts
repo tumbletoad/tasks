@@ -25,7 +25,7 @@ import {
 } from "@ttasks/service/skills";
 import { verbSpec, type Globals } from "./args.ts";
 import type { ConnectOptions } from "./connect.ts";
-import type { Io } from "./io.ts";
+import { shownFolder, type Io } from "./io.ts";
 import { printError, printUsage } from "./output.ts";
 import { runVerb } from "./verbs.ts";
 
@@ -35,16 +35,20 @@ export const SKILLS_HELP = `Usage: ${CLI_NAME} skills [--json]
        ${CLI_NAME} skills copy <name>
        ${CLI_NAME} skills diff <name>
 
-Skills tell your agents how you want tasks sized, sorted and worked on. Each agent app with
-${PRODUCT_NAME}'s tools reads them through ${PRODUCT_NAME}: ${PRODUCT_NAME}'s own part (which tool,
-which fields), then yours. Your file ~/${DATA_FOLDER}/${SKILLS_FOLDER}/<name>/${SKILL_FILE} replaces a
-default's part, or is a skill of your own when no default has its name. Agents read a change at
-their next call.
+Skills tell your agents how you want tasks sized, sorted and worked on. Each
+agent app with ${PRODUCT_NAME}'s tools reads them through ${PRODUCT_NAME}: ${PRODUCT_NAME}'s own part
+(which tool, which fields), then yours. Your file
+~/${DATA_FOLDER}/${SKILLS_FOLDER}/<name>/${SKILL_FILE} replaces a default's part, or is a
+skill of your own when no default has its name. Agents read a change at their
+next call.
 
-  (none)       List the skills: default, edited, yours, and files that cannot be used, with why
-  show <name>  Print a skill as an agent gets it, with the space's sizes (asks the service)
-  copy <name>  Write a default's text into your skills folder, to edit. A file of yours
-               there is never replaced: it counts as made from today's default
+  (none)       List the skills: default, edited, yours, and files that cannot
+               be used, with why
+  show <name>  Print a skill as an agent gets it, with the space's sizes (asks
+               the service)
+  copy <name>  Write a default's text into your skills folder, to edit. A file
+               of yours there is never replaced: it counts as made from
+               today's default
   diff <name>  What changed in a default since your copy was made from it
 `;
 
@@ -170,6 +174,7 @@ async function diff(io: Io, globals: Globals, folder: string, name: string): Pro
       io,
       globals.json,
       `${CLI_NAME} skills diff takes a default skill: ${defaultNames()}`,
+      "skills",
     );
   }
   const [skill] = (await readSkills(folder, [name], LIST_WITHIN_MS)).skills;
@@ -236,7 +241,7 @@ async function list(io: Io, globals: Globals, folder: string): Promise<number> {
     return 0;
   }
   const width = Math.max(...skills.map((skill) => skill.name.length));
-  const lines = [`Your skills folder: ${folder}`, ""];
+  const lines = [`Your skills folder: ${shownFolder(io)(folder)}`, ""];
   const pad = " ".repeat(width);
   for (const skill of skills) {
     lines.push(`${skill.name.padEnd(width)}  ${stateOf(skill, changeOf(folder, skill))}`);
@@ -248,7 +253,7 @@ async function list(io: Io, globals: Globals, folder: string): Promise<number> {
       }
     }
     if (skill.origin !== "default" && skill.path !== undefined) {
-      lines.push(`${pad}  ${skill.path}`);
+      lines.push(`${pad}  ${shownFolder(io)(skill.path)}`);
     }
   }
   if (skills.length > SKILL_LIST_ROWS) {
@@ -278,6 +283,7 @@ function copy(io: Io, globals: Globals, folder: string, name: string): number {
       io,
       globals.json,
       `${CLI_NAME} skills copy takes a default skill: ${defaultNames()}. A skill of your own is a folder of its own in ${folder}`,
+      "skills",
     );
   }
   const path = join(folder, name, SKILL_FILE);
@@ -328,7 +334,7 @@ export async function skillsCommand(
   const [sub, name, ...rest] = args;
   const folder = skillsFolder(io);
   if (folder === undefined) {
-    return printUsage(io, globals.json, `${PRODUCT_NAME}'s folders cannot be found`);
+    return printUsage(io, globals.json, `${PRODUCT_NAME}'s folders cannot be found`, "skills");
   }
   if (sub === undefined) return await list(io, globals, folder);
   if (!["show", "copy", "diff"].includes(sub) || name === undefined || rest.length > 0) {
@@ -336,10 +342,18 @@ export async function skillsCommand(
       io,
       globals.json,
       `${CLI_NAME} skills takes nothing, show <name>, copy <name> or diff <name>`,
+      "skills",
     );
   }
   if (sub === "copy") return copy(io, globals, folder, name);
   if (sub === "diff") return await diff(io, globals, folder, name);
+  // A name no skill has is refused here: the status an agent reads would answer it as a success.
+  if ((await readSkills(folder, [name], LIST_WITHIN_MS)).missing.length > 0) {
+    return printError(io, globals.json, {
+      code: "not_found",
+      message: `No skill has that name: ${CLI_NAME} skills shows them.`,
+    });
+  }
   const status = verbSpec("status");
   if (status === undefined) throw new Error("status is no verb");
   return await runVerb(io, globals, status, ["--skill", name], options);

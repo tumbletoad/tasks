@@ -178,7 +178,11 @@ const launchTransition: Run = (tx, input) => {
     row["machine_id"] !== tx.request.actor.machine_id &&
     !movesElsewhere(row["created_seq"], since, { launch: op })
   ) {
-    problem("VALIDATION_FAILED", "A launch moves only on the machine that dispatched it", "launch");
+    problem(
+      "VALIDATION_FAILED",
+      "A launch moves only on the computer that dispatched it",
+      "launch",
+    );
   }
   const refused = launchMoveProblem(op);
   if (refused !== undefined) problem(refused.code, refused.message, refused.field);
@@ -258,7 +262,7 @@ const runTransition: Run = (tx, input) => {
     row["machine_id"] !== tx.request.actor.machine_id &&
     !movesElsewhere(row["created_seq"], since, { run: op })
   ) {
-    problem("VALIDATION_FAILED", "A run moves only on the machine that runs it", "run");
+    problem("VALIDATION_FAILED", "A run moves only on the computer that runs it", "run");
   }
   const refused = runMoveProblem(op);
   if (refused !== undefined) problem(refused.code, refused.message, refused.field);
@@ -278,7 +282,7 @@ const folderSet: Run = (tx, input) => {
   const machine = machineOf(tx);
   const os = machineOs(tx.conn, machine);
   const path = String(input["path"]);
-  const wrong = os === undefined ? "The machine's system is not known" : folderProblem(path, os);
+  const wrong = os === undefined ? "The computer's system is not known" : folderProblem(path, os);
   if (wrong !== undefined) problem("VALIDATION_FAILED", wrong, "path");
   const owner = String(node["id"]);
   const held = tx.get(SQL.defaultFolder, { owner, machine });

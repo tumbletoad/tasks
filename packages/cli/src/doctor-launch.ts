@@ -78,7 +78,7 @@ export function scopesCheck(scopes: unknown): Check {
   return {
     id,
     status: "skip",
-    detail: "Only Linux puts terminals in scopes; elsewhere they start outside the service.",
+    detail: "Terminals that Open starts run outside the service.",
   };
 }
 

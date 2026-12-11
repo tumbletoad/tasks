@@ -311,7 +311,7 @@ export function receiptResult(
 
 export const receiptGet = defineEntry({
   name: "receipt.get",
-  summary: "The stored result of a write, by its request_id, in the caller's own writer scope.",
+  summary: "What one of your own writes did, by the request ID you sent it with.",
   kind: "read",
   actors: "agent",
   scope: "space:read",

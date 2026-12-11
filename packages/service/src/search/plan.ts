@@ -66,7 +66,7 @@ export interface PlanContext {
   readonly today: string;
   readonly now: number;
   readonly timeZone: string;
-  /** This machine's ID: `on:this-machine`. */
+  /** This computer's ID: `on:this-computer`. */
   readonly machine: string;
   /** The bound session's task: its area is boosted. */
   readonly boundTask?: string;
@@ -520,12 +520,12 @@ function filterCondition(term: FilterTerm, ctx: PlanContext, b: Binder): string 
       const placed = (machines: string): string =>
         `EXISTS (SELECT 1 FROM main.folders f WHERE f.deleted_at IS NULL AND f.machine_id IN ${machines} ` +
         `AND (${OWN("f")} OR ${ABOVE_TASK}))`;
-      if (value === "this-machine") return placed(b.list([ctx.machine]));
+      if (value === "this-computer") return placed(b.list([ctx.machine]));
       const machines = v.machines.filter((m) => lowerOf(m.name) === value).map((m) => m.id);
       if (machines.length === 0) {
         throw queryProblem(
-          "Unknown machine",
-          "Use on:this-machine, on:cwd or a machine's name.",
+          "Unknown computer",
+          "Use on:this-computer, on:cwd or a computer's name.",
           suggest(
             value,
             v.machines.map((m) => m.name),

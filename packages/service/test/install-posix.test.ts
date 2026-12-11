@@ -433,7 +433,7 @@ describe.skipIf(!posix)(
       expect(started.code).toBe(0);
       expect(started.io.text()).toBe(
         [
-          "TTasks's service runs: ready, PID 4121, version 0.0.0-test (test), started by manual.",
+          "TTasks's service runs: ready, PID 4121, version 0.0.0-test (test), started by hand.",
           "It does not start by itself when you sign in. To have it start by itself, run: ttasks service install",
           "",
         ].join("\n"),
@@ -450,13 +450,13 @@ describe.skipIf(!posix)(
 
       // Status says what is true: no unit, so linger starts nothing.
       const status = await run(fake, "status", {});
-      expect(status.io.text()).toContain("  Entry:    ");
+      expect(status.io.text()).toContain("  Entry:     ");
       expect(status.io.text()).toContain(": not installed\n");
       expect(status.io.text()).toContain(
         "  Autostart: off: this install has no unit, so nothing starts the service at sign-in or boot. To have it start by itself: ttasks service install\n",
       );
       expect(status.io.text()).not.toContain("starts at boot");
-      expect(status.io.text()).toContain("started by manual");
+      expect(status.io.text()).toContain("started by hand");
 
       // Stop asks it over the endpoint; a second start runs it by hand again.
       const stopped = await run(fake, "stop", { json: true });
@@ -486,7 +486,7 @@ describe.skipIf(!posix)(
       expect(after.io.text()).toContain(
         "  Autostart: on: the service starts at boot, before you sign in\n",
       );
-      expect(after.io.text()).toContain("  systemd:  enabled, active\n");
+      expect(after.io.text()).toContain("  systemd:   enabled, active\n");
       // A unit the person disabled starts nothing, linger or not.
       await fake.tools.run("systemctl", ["--user", "disable", UNIT]);
       const disabled = await run(fake, "status", { json: true });

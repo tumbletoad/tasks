@@ -87,6 +87,54 @@ function levelsReport(result: Result): string[] {
   ];
 }
 
+/**
+ * Rows as aligned columns, two spaces apart: each column as wide as its widest cell, the columns
+ * in `right` aligned to the right. The last column is not padded.
+ */
+export function columns(
+  rows: readonly (readonly string[])[],
+  right: ReadonlySet<number>,
+): string[] {
+  const widths = (rows[0] ?? []).map((_, i) => Math.max(...rows.map((r) => (r[i] ?? "").length)));
+  return rows.map((row) =>
+    row
+      .map((cell, i) => {
+        const width = widths[i] ?? 0;
+        if (right.has(i)) return cell.padStart(width);
+        return i === row.length - 1 ? cell : cell.padEnd(width);
+      })
+      .join("  ")
+      .trimEnd(),
+  );
+}
+
+/** The width help and doctor are written for: a terminal's narrowest common width, and a file's. */
+export const TEXT_WIDTH = 80;
+
+/**
+ * Splits text into words for wrapping. A bracketed group (`[--task <ref>]`, `<id or name>`) is one
+ * word, so a usage line never breaks inside one.
+ */
+const words = (text: string): string[] => text.match(/(?:\[[^\]\n]*\]|<[^>\n]*>|\S)+/gu) ?? [];
+
+/** `text` after `lead` on the first line and `hang` on the next, in lines of at most `width`. */
+export function wrapped(lead: string, hang: string, text: string, width = TEXT_WIDTH): string[] {
+  const lines: string[] = [];
+  let line = lead;
+  let empty = true;
+  for (const word of words(text)) {
+    if (!empty && line.length + 1 + word.length > width) {
+      lines.push(line);
+      line = hang + word;
+    } else {
+      line = empty ? line + word : `${line} ${word}`;
+    }
+    empty = false;
+  }
+  lines.push(line);
+  return lines;
+}
+
 /** Any failure as the TTasks error body. A JSON-RPC protocol error is the service's `internal`. */
 export function bodyOf(error: unknown): ErrorBody {
   if (error instanceof AppError) return error.toBody();
@@ -176,17 +224,22 @@ function newerOf(data: Readonly<Record<string, unknown>> | undefined): string | 
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 /**
- * A usage error (exit 2): the message names options and verbs, never a value. `verb`: the
- * command whose help it points to.
+ * A usage error (exit 2): the message names options and verbs, never a value. `command`: the
+ * command whose help says what it takes, undefined only when no command was recognised.
  */
-export function printUsage(io: Io, json: boolean, message: string, verb?: string): number {
+export function printUsage(
+  io: Io,
+  json: boolean,
+  message: string,
+  command: string | undefined,
+): number {
   return printError(io, json, {
     code: "invalid_input",
     message,
     hint:
-      verb === undefined
+      command === undefined
         ? `Run ${CLI_NAME} help for the commands.`
-        : `Run ${CLI_NAME} help ${verb} for what it takes.`,
+        : `Run ${CLI_NAME} help ${command} for what it takes.`,
   });
 }
 

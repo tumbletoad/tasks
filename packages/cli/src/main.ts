@@ -19,7 +19,7 @@ import { folderVerb } from "./folders.ts";
 import { prefsVerb } from "./prefs-file.ts";
 import { CLI_BUILD, readServiceRecord, stateDir } from "./connect.ts";
 import { doctor, type DoctorOptions } from "./doctor.ts";
-import { helpText, localCommand, shortHelp } from "./help.ts";
+import { helpText, isCommand, localCommand, noCommand, shortHelp } from "./help.ts";
 import type { Io } from "./io.ts";
 import { isBridge, runBridge } from "./mcp.ts";
 import { openCommand, servicePortCommand, type OpenOptions } from "./open.ts";
@@ -92,7 +92,7 @@ export async function main(io: Io, options: MainOptions = {}): Promise<number> {
     split = splitGlobals(io.argv);
   } catch (error) {
     if (error instanceof UsageError)
-      return printUsage(io, io.argv.includes("--json"), error.message);
+      return printUsage(io, io.argv.includes("--json"), error.message, undefined);
     throw error;
   }
   const { globals, rest } = split;
@@ -109,6 +109,9 @@ export async function main(io: Io, options: MainOptions = {}): Promise<number> {
     if (command === "help" || globals.help) {
       // `ttasks help --help` is help's own help.
       const topic = command === "help" ? (args[0] ?? (globals.help ? "help" : undefined)) : command;
+      if (topic !== undefined && !isCommand(topic)) {
+        return printUsage(io, globals.json, noCommand(topic), undefined);
+      }
       io.stdout(helpText(topic));
       return 0;
     }
@@ -116,24 +119,25 @@ export async function main(io: Io, options: MainOptions = {}): Promise<number> {
     // refused it. Every generated verb reads it (runVerb).
     const local = localCommand(command);
     if (globals.input !== undefined && local !== undefined && local.input !== true) {
-      return printUsage(io, globals.json, `${CLI_NAME} ${command} takes no --input`);
+      return printUsage(io, globals.json, `${CLI_NAME} ${command} takes no --input`, command);
     }
     switch (command) {
       case "version":
-        io.stdout(`${PRODUCT_NAME} ${CLI_BUILD.version} (${CLI_BUILD.build})\n`);
+        io.stdout(
+          globals.json
+            ? `${JSON.stringify({ version: CLI_BUILD.version, build: CLI_BUILD.build })}\n`
+            : `${PRODUCT_NAME} ${CLI_BUILD.version} (${CLI_BUILD.build})\n`,
+        );
         return 0;
       case "serve": {
         if (args.length > 0)
-          return printUsage(io, globals.json, `${CLI_NAME} serve takes no arguments`);
+          return printUsage(io, globals.json, `${CLI_NAME} serve takes no arguments`, "serve");
         const serve =
           options.serve ?? (async () => (await import("@ttasks/service/hub")).runServe());
         return await serve();
       }
       case "space":
         return await spaceCommand(io, globals, args, options);
-      // `ttasks recover <space>` is `ttasks space recover <space>` under a second name.
-      case "recover":
-        return await spaceCommand(io, globals, ["recover", ...args], options);
       case "view":
         return await viewCommand(io, globals, args, options);
       case "run":
@@ -158,7 +162,7 @@ export async function main(io: Io, options: MainOptions = {}): Promise<number> {
         return await (await import("./uninstall.ts")).uninstallCommand(io, globals, args, options);
       case "mcp":
         // Only with a CLI option before it: `ttasks mcp …` itself was routed above.
-        return printUsage(io, globals.json, MCP_USAGE);
+        return printUsage(io, globals.json, MCP_USAGE, "mcp");
       case "service": {
         const refused = refusedGlobal(globals);
         if (refused !== undefined) {
@@ -170,18 +174,19 @@ export async function main(io: Io, options: MainOptions = {}): Promise<number> {
         }
         const slot = SLOTS[command];
         if (slot === undefined) {
-          return printUsage(io, globals.json, `${CLI_NAME} ${command} is not in this build yet`);
+          return printUsage(
+            io,
+            globals.json,
+            `${CLI_NAME} ${command} is not in this build yet`,
+            command,
+          );
         }
         return await slot(io, globals, args, options);
       }
       default: {
         const verb = verbSpec(command, args);
         if (verb === undefined) {
-          return printUsage(
-            io,
-            globals.json,
-            `${CLI_NAME} has no command ${/^[a-z][a-z0-9-]{0,30}$/.test(command) ? command : "like that"}`,
-          );
+          return printUsage(io, globals.json, noCommand(command), undefined);
         }
         if (verb.entry === "launch.open") {
           return await briefCommand(io, globals, verb, args, options);
@@ -196,7 +201,12 @@ export async function main(io: Io, options: MainOptions = {}): Promise<number> {
     }
   } catch (error) {
     if (error instanceof UsageError) {
-      return printUsage(io, globals.json, error.message, error.verb);
+      return printUsage(
+        io,
+        globals.json,
+        error.message,
+        error.verb ?? (command !== undefined && isCommand(command) ? command : undefined),
+      );
     }
     // A failure the command did not turn into a body: its own body, else internal.
     return printError(io, globals.json, bodyOf(asAppError(error)));

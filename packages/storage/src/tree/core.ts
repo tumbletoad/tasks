@@ -713,7 +713,7 @@ export class TreeWriter {
     }
     if (space.machine !== this.#machine) {
       return now("rejected", {
-        error: { code: "SPACE_READ_ONLY", message: "This machine is not the space's authority" },
+        error: { code: "SPACE_READ_ONLY", message: "This computer is not the space's authority" },
       });
     }
     // Who asks: a principal of the kind the request says, and an author the space knows.

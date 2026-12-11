@@ -153,7 +153,7 @@ export function folderLine(folder: BriefFolder): string {
     case "folder":
       return folder.found
         ? `Folder: ${sanitisePath(folder.path)}`
-        : `Folder: ${sanitisePath(folder.path)} (not found on this machine)`;
+        : `Folder: ${sanitisePath(folder.path)} (not found on this computer)`;
     case "work_folder":
       return folder.absolute === undefined
         ? `Folder: ${PRODUCT_NAME} work folder`

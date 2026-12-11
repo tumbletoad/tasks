@@ -798,6 +798,11 @@ export class SpaceManager {
     return this.#space(entry).folder;
   }
 
+  /** A path as the person reads it: the home as `~`. */
+  shown(path: string): string {
+    return this.#options.shownPath?.(path) ?? path;
+  }
+
   /**
    * The incarnation of the copy in the entry's folder, whose backups are its history: as served,
    * else as its space.json names it when that names the entry's space. Undefined when neither says.
@@ -1163,7 +1168,7 @@ export class SpaceManager {
   ): Promise<SpaceChange & { readonly backup: string; readonly folders?: KeptFolders }> {
     const space = this.#space(entry);
     if (!claimable(space)) {
-      throw new StorageError("STORAGE_MISUSE", "Only a read-only copy or another machine's space");
+      throw new StorageError("STORAGE_MISUSE", "Only a read-only copy or another computer's space");
     }
     let backup = "";
     const change = await this.#changed(space, async (worker, settings) => {
@@ -1968,7 +1973,7 @@ export class SpaceManager {
     ) {
       return error.message;
     }
-    const shown = this.#options.shownPath?.(folder) ?? folder;
+    const shown = this.shown(folder);
     if (error.limit === FREE_DISK_SPACE) return backupShortWords("full", shown);
     return isDirectory(folder) ? error.message : backupShortWords("away", shown);
   }

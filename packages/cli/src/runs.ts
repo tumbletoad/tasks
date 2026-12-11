@@ -26,42 +26,50 @@ import {
 import { isRequestId, REQUEST_ID_RULE, UsageError, type Globals } from "./args.ts";
 import { connectService, type ConnectOptions, type Session } from "./connect.ts";
 import type { Io } from "./io.ts";
-import { bodyOf, printError, printUsage } from "./output.ts";
+import { local } from "./migrations.ts";
+import { bodyOf, columns, printError, printUsage } from "./output.ts";
 import { checkedSpace } from "./space.ts";
 import { asAppError, newRequestId, readInput } from "./verbs.ts";
 
 /** `ttasks run --help` and `ttasks help run`. */
-export const RUN_HELP = `Usage: ${CLI_NAME} run <task> [--instance <id>] [--model <model>] [--effort <level>]
-                [--fast | --no-fast] [--ultracode] [--access <access>] [--input <file>] [--wait]
-                [<request> | -]
+export const RUN_HELP = `Usage: ${CLI_NAME} run <task> [--instance <id>] [--model <model>]
+                [--effort <level>] [--fast | --no-fast] [--ultracode]
+                [--access <access>] [--input <file>] [--wait] [<request> | -]
        ${CLI_NAME} run list [<task>]
        ${CLI_NAME} run show <run>
        ${CLI_NAME} run stop <run>
 
-  <task>             Start a background run: an agent works on the task in its folder, on its own
-  list [<task>]      The newest runs of the space, or of one task, with their state
+  <task>             Start a background run: an agent works on the task in its
+                     folder, on its own
+  list [<task>]      The newest runs of the space, or of one task, with their
+                     state
   show <run>         A run's state and its answer
-  stop <run>         Stop a run: the agent is asked to stop, then ended with what it started
+  stop <run>         Stop a run: the agent is asked to stop, then ended with
+                     what it started
 
-  --instance <id>    The agent instance to use, when more than one can run tasks
-  --model <model>    The model, as the agent app names it (its own model menu lists them).
-                     Without it, the app's default
+  --instance <id>    The agent instance to use, when more than one can run
+                     tasks
+  --model <model>    The model, as the agent app names it (its own model menu
+                     lists them). Without it, the app's default
   --effort <level>   The model's effort level, as the app names it: low, high...
-  --fast             The app's faster service, on a model that has it (it uses more of your plan)
+  --fast             The app's faster service, on a model that has it (it uses
+                     more of your plan)
   --no-fast          The standard service, on a model that is fast by default
-  --ultracode        Claude Code's ultracode: the agent plans the work as workflows of agents
-  --access <access>  full-access (the default), auto-edit (it changes files in the task's folder;
-                     anything else only as your agent setup allows) or read-only (it reads and
-                     changes no file)
+  --ultracode        Claude Code's ultracode: the agent plans the work as
+                     workflows of agents
+  --access <access>  full-access (the default), auto-edit (it changes files in
+                     the task's folder; anything else only as your agent setup
+                     allows) or read-only (it reads and changes no file)
   --wait             Wait for the run to end and print its answer
-  <request>          Your words for the agent; - reads them from stdin. Without them it works
-                     on the task.
-  --input <file>     The start as JSON, - reads it from stdin: task, request, instance, model,
-                     effort, access, fast and ultracode (true or false), and request_id.
-                     Arguments set their fields over it.
+  <request>          Your words for the agent; - reads them from stdin. Without
+                     them it works on the task.
+  --input <file>     The start as JSON, - reads it from stdin: task, request,
+                     instance, model, effort, access, fast and ultracode (true
+                     or false), and request_id. Arguments set their fields over
+                     it.
 
-Without --access a run has full access: it may do whatever your agent setup allows, without
-asking. Only you can start one, from a terminal.
+Without --access a run has full access: it may do whatever your agent setup
+allows, without asking. Only you can start one, from a terminal.
 `;
 
 /** How often --wait looks at the run. */
@@ -85,6 +93,26 @@ function quiet(run: Shown, now: number): string {
 
 /** One line for a run: its ID, task, state and why, and how many of its requests were refused. */
 export function runLine(run: Shown, now = Date.now()): string {
+  return runCells(run, now).join("  ");
+}
+
+/** `run list` for a person: a run a line, in columns that line up. */
+export function runListText(runs: readonly Shown[], now = Date.now()): string {
+  if (runs.length === 0) return "No runs.\n";
+  return `${columns(
+    runs.map((run) => runCells(run, now)),
+    new Set(),
+  ).join("\n")}\n`;
+}
+
+/** When a run started, or was asked for while it waits to start: the local minute. */
+function startedText(run: Shown): string {
+  const at = run["started_at"] ?? run["queued_at"];
+  return typeof at === "number" ? local(new Date(at).toISOString()) : "-";
+}
+
+/** A run as the columns of `run list`: its ID, when it started, its task, how it runs, and its state. */
+function runCells(run: Shown, now = Date.now()): string[] {
   const state = String(run["state"]);
   const reason = typeof run["reason"] === "string" ? ` (${run["reason"]})` : "";
   const waiting = typeof run["waiting"] === "string" ? ` (waits: ${run["waiting"]})` : "";
@@ -103,7 +131,13 @@ export function runLine(run: Shown, now = Date.now()): string {
   const given = `${options.join("")}${access}`;
   const count = run["refused"];
   const refused = typeof count === "number" && count > 0 ? ` (${String(count)} refused)` : "";
-  return `${String(run["id"])}  ${task}  ${String(run["instance"])}${model}${effort}${given}  ${state}${reason}${waiting}${quiet(run, now)}${refused}`;
+  return [
+    String(run["id"]),
+    startedText(run),
+    task,
+    `${String(run["instance"])}${model}${effort}${given}`,
+    `${state}${reason}${waiting}${quiet(run, now)}${refused}`,
+  ];
 }
 
 const CLEANUP: Readonly<Record<string, string>> = {
@@ -308,10 +342,7 @@ export async function runCommand(
       });
       const runs = Array.isArray(listed["runs"]) ? (listed["runs"] as Shown[]) : [];
       if (globals.json) io.stdout(`${JSON.stringify(listed)}\n`);
-      else
-        io.stdout(
-          runs.length === 0 ? "No runs.\n" : `${runs.map((run) => runLine(run)).join("\n")}\n`,
-        );
+      else io.stdout(runListText(runs));
       return 0;
     }
     if (first === "show" || first === "stop") {
@@ -385,7 +416,7 @@ export async function runCommand(
       await new Promise((resolve) => setTimeout(resolve, WAIT_EVERY_MS));
     }
   } catch (error) {
-    if (error instanceof UsageError) return printUsage(io, globals.json, error.message);
+    if (error instanceof UsageError) return printUsage(io, globals.json, error.message, "run");
     return printError(io, globals.json, bodyOf(asAppError(error)));
   } finally {
     io.onInterrupt?.(undefined);

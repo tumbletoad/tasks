@@ -1804,7 +1804,7 @@ ${instance}`;
     given: ClickGiven = {},
   ): Promise<LaunchIntent> {
     const hosted = await this.#space(space);
-    if (hosted === undefined) throw new Error("The space is not open on this machine");
+    if (hosted === undefined) throw new Error("The space is not open on this computer");
     if (click.route !== "terminal") return hosted.machine.open(click, requestId);
     if (plan === undefined) throw new Error("A terminal launch needs its spawn plan");
     if (checkPlan(plan) === undefined) {
@@ -1861,7 +1861,7 @@ ${instance}`;
     evidence: Evidence = {},
   ): Promise<LaunchIntent | undefined> {
     const hosted = await this.#space(space);
-    if (hosted === undefined) throw new Error("The space is not open on this machine");
+    if (hosted === undefined) throw new Error("The space is not open on this computer");
     return hosted.machine.dispatch(launch, evidence);
   }
 

@@ -182,11 +182,11 @@ const DigestFolder = z.union([
     path: z.string().describe("The folder, the home written as ~"),
     of: z.enum(["task", "project"]).describe("The task's own folder or its project's"),
     level: z.string().describe("The project above whose folder it is").optional(),
-    missing: z.literal(true).describe("Not found on this machine now").optional(),
+    missing: z.literal(true).describe("Not found on this computer now").optional(),
     repo: z.string().max(255).describe("The Git repository it holds, by name").optional(),
   }),
   z.strictObject({
-    machine: z.string().describe("The machine its folder is on: it opens there"),
+    machine: z.string().describe("The computer its folder is on: it opens there"),
   }),
 ]);
 
@@ -210,7 +210,7 @@ const TaskDetail = TaskRow.extend({
   focus: z.boolean().describe("Starred: in Today's Focus until the star is cleared"),
   created: z.string().regex(patterns.instant).describe("When it was created").optional(),
   folder: DigestFolder.describe(
-    "Where it opens on this machine; none: in the space's work folder",
+    "Where it opens on this computer; none: in the space's work folder",
   ).optional(),
   other_folders: z
     .array(
@@ -220,7 +220,7 @@ const TaskDetail = TaskRow.extend({
       }),
     )
     .max(3)
-    .describe("The nearest other folders on this machine above it: hints")
+    .describe("The nearest other folders on this computer above it: hints")
     .optional(),
   subtasks: z
     .array(

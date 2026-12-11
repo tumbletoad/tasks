@@ -11,17 +11,25 @@ import { printError } from "./output.ts";
 
 export const SERVICE_HELP = `Usage: ${CLI_NAME} service <command> [--json]
 
-  install [--yes] [--dry-run]    Make the OS start the service when you sign in, and start it
-  uninstall [--yes] [--dry-run]  Take that entry out again, and stop the service
-  start                          Start the service through the OS and wait until it is ready
-  stop                           Stop the service and wait until it has stopped
-  restart                        Stop, then start: the service runs the installed version after it
-  status                         The entry, the service, its spaces and the page's address
-  port <n> [--reuse [--yes]]     Move the page to another port; the service restarts
+  install [--yes] [--dry-run]    Make the OS start the service when you sign
+                                 in, and start it
+  uninstall [--yes] [--dry-run]  Take that entry out again, and stop the
+                                 service
+  start                          Start the service through the OS and wait
+                                 until it is ready
+  stop                           Stop the service and wait until it has
+                                 stopped
+  restart                        Stop, then start: the service runs the
+                                 installed version after it
+  status                         The entry, the service, its spaces and the
+                                 page's address
+  port <n> [--reuse [--yes]]     Move the page to another port; the service
+                                 restarts
 
-install and uninstall show what they will change and ask once: --yes applies without asking (for a
-script), --dry-run only shows it. A restart ends background runs, whose answers so far are kept.
-Agent sessions keep running and reconnect, and open pages offer a reload.
+install and uninstall show what they will change and ask once: --yes applies
+without asking (for a script), --dry-run only shows it. A restart ends
+background runs, whose answers so far are kept. Agent sessions keep running and
+reconnect, and open pages offer a reload.
 `;
 
 const VERBS = ["install", "uninstall", "start", "stop", "restart", "status", "port"];

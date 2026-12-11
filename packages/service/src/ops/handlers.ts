@@ -1632,7 +1632,9 @@ async function taskOf(call: Call, place = false): Promise<string> {
     code: "unbound",
     message: place
       ? "Name where it goes: this call is not bound to a task."
-      : "Name the task: this call is not bound to one.",
+      : typeof face === "object"
+        ? "Name the task, such as M-14."
+        : "Name the task: this call is not bound to one.",
     hint: place
       ? forFace(
           face,
@@ -1641,7 +1643,7 @@ async function taskOf(call: Call, place = false): Promise<string> {
             "Run it again with --on <project> for what other tasks reuse, or --on <task> for that task's own page.",
         )
       : typeof face === "object"
-        ? `Name the task, such as M-14. ${String(way(face, "space.status", ""))} lists the tasks for your folder.`
+        ? `Run ${String(way(face, "space.status", ""))} for the tasks of your folder.`
         : "Pass task, such as M-14. status with your cwd lists the tasks for your folder.",
     ...(candidates.length === 0 ? {} : { data: { candidates } }),
   });
@@ -4129,6 +4131,32 @@ async function projectsListed(
   });
 }
 
+/** A reference that names no page: a task's points to the task's own read. */
+async function notAPage(
+  reader: WorkerConnection,
+  prefix: string,
+  given: string,
+  call: Call,
+): Promise<AppError> {
+  const ref = parseTaskRef(given);
+  const task =
+    ref === undefined || ref.prefix !== prefix
+      ? undefined
+      : await reader.get("SELECT id FROM main.tasks WHERE ref = $ref", { ref: ref.ref });
+  if (ref === undefined || task === undefined) return noPage("target");
+  const shown = `${prefix}-${String(ref.ref)}`;
+  return new AppError({
+    code: "not_found",
+    message: `${shown} is a task, not a page.`,
+    hint: forFace(
+      faceOf(call),
+      `Read it with ${String(way("mcp", "task.get", ""))}.`,
+      (face) => `Run ${String(way(face, "task.get", shown))}.`,
+    ),
+    data: { field: "target" },
+  });
+}
+
 const HANDLERS: Readonly<Record<string, Handler>> = {
   "page.read": async (call) => {
     const { input } = call;
@@ -4156,7 +4184,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     // references, so a reference that names no page may name one.
     if (row?.["shown"] !== 1 || row["deleted_at"] !== null) {
       const source = await readSource(reader, read.refPrefix, target.page);
-      if (source === undefined) throw noPage("target");
+      if (source === undefined) throw await notAPage(reader, read.refPrefix, target.page, call);
       return {
         view: "source",
         as_of: read.asOf,
@@ -5211,7 +5239,12 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       throw invalid("tasks", "Pass tasks or change, not both");
     }
     if (change === undefined && named.length === 0) {
-      throw invalid("tasks", "Name the tasks", restore ? "Pass tasks, or change." : "Pass tasks.");
+      throw typeof faceOf(call) === "object"
+        ? invalid(
+            "tasks",
+            `Name the tasks, such as M-14${restore ? ", or a change with --change" : ""}`,
+          )
+        : invalid("tasks", "Name the tasks", restore ? "Pass tasks, or change." : "Pass tasks.");
     }
     let commands: TreeCommand[];
     if (change === undefined) {
@@ -6800,9 +6833,12 @@ export function launchError(error: unknown): unknown {
     const said = (() => {
       switch (error.reason) {
         case "not_set_up":
-          return { message: "This instance is not set up on this machine." };
+          return {
+            message: "This instance is not set up on this computer.",
+            hint: `Run ${CLI_NAME} setup instances for the ones you can add.`,
+          };
         case "other_machine":
-          return { message: "This task's folder is on another machine." };
+          return { message: "This task's folder is on another computer." };
         case "not_for_space":
           return {
             message: NOT_FOR_SPACE,
@@ -6843,12 +6879,12 @@ export function launchError(error: unknown): unknown {
       code: "invalid_input",
       message:
         reason === "path_missing"
-          ? "Folder not found on this machine."
+          ? "Folder not found on this computer."
           : reason === "not_a_directory"
-            ? "The task's folder is a file on this machine, not a folder."
+            ? "The task's folder is a file on this computer, not a folder."
             : reason === "not_answering"
               ? "The task's folder did not answer in time."
-              : "This task's folder cannot be used on this machine.",
+              : "This task's folder cannot be used on this computer.",
       ...(folder === undefined
         ? {}
         : {

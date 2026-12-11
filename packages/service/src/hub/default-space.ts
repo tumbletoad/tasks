@@ -155,7 +155,7 @@ export class DefaultSpace {
     if (!this.#options.known().some((space) => space.id === id && space.state !== "closed")) {
       throw new AppError({
         code: "not_found",
-        message: "This machine has no space with that ID.",
+        message: "This computer has no space with that ID.",
         hint: "Run ttasks space list.",
       });
     }
