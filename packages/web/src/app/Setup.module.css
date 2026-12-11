@@ -481,7 +481,7 @@
 }
 
 .form[data-place="first"] .actions .quiet,
-.apps[data-first] .note {
+.apps[data-first] :is(.note, .lead) {
   align-self: center;
   text-align: center;
 }
