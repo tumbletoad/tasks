@@ -121,11 +121,12 @@ describe("[A7.3.12.page.close] The page's Close is space close: the space leaves
 
   interface Listed {
     readonly spaces: readonly { id: string; name: string; state: string; copy?: string }[];
+    readonly closed: readonly { id: string; name: string; folder: string }[];
   }
   const listed = async () => (await page("/api/v1/space/list", {})).result as Listed;
 
   test(
-    "Close takes the space off the list and keeps its folder; it is offered by name and opens again as it was; a copy the page no longer shows is refused",
+    "Close takes the space off the list and keeps its folder; it is listed as closed and offered by name, and opens again as it was; a copy the page no longer shows is refused",
     async () => {
       const made = (await page("/api/v1/space/create", { name: "Cedar" })).result as {
         id: string;
@@ -142,6 +143,10 @@ describe("[A7.3.12.page.close] The page's Close is space close: the space leaves
       expect(closed.name).toBe("Cedar");
       expect(closed.folder).toMatch(/cedar$/u);
       expect((await listed()).spaces.map((s) => s.id)).not.toContain(made.id);
+      // Listed as closed, with what Open again takes.
+      expect((await listed()).closed).toEqual([
+        { id: made.id, name: "Cedar", folder: closed.folder },
+      ]);
       expect(existsSync(join(w.home, "spaces", "cedar", "space.json"))).toBe(true);
 
       // Closed already: the page showed a space that is not there now.
@@ -157,6 +162,7 @@ describe("[A7.3.12.page.close] The page's Close is space close: the space leaves
       };
       expect(opened.result).toMatchObject({ id: made.id, name: "Cedar" });
       expect((await listed()).spaces.find((s) => s.id === made.id)?.state).toBe("open");
+      expect((await listed()).closed).toEqual([]);
     },
     SLOW,
   );

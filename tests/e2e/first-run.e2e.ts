@@ -540,8 +540,8 @@ test.describe("[A7.3.12.e2e.use-here] A space another computer used last is used
       { timeout: SLOW_MS },
     );
     await expect(page.getByText("space list")).toHaveCount(0);
-    // Nothing of it loads, and the switcher still names it, from the list.
-    await expect(spaceSwitcher(page, "Studio")).toBeVisible();
+    // Nothing of it loads: the page between spaces offers it, with nothing of an open space.
+    await expect(page.getByRole("navigation", { name: "Views and projects" })).toHaveCount(0);
     await shots(page, fresh, "use-here-older");
 
     // A backup that cannot be made: the service's words, and the offer stays.

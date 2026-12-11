@@ -1,36 +1,26 @@
-// `/`, what a new tab opens: the machine's default space, at its landing view, or
-// at the task `ttasks open <task>` named. A machine without a default opens its one space; when it
-// has several, or its default is not open, the person chooses, and nothing is chosen for them. A
-// machine with no space open is the first opening (FirstOpening), led by a space of the person's
-// that did not open, when there is one. A tab that closed its own space
-// says so where it lands, with Open again (closed.tsx).
-import { Link, Navigate, useNavigate } from "@tanstack/react-router";
+// `/`, what a new tab opens: the machine's default space, at its landing view, or at the task
+// `ttasks open <task>` named. A machine without a default opens its one space. Else the page between
+// spaces (Between.tsx) leads with what keeps the tab from a space: the space this tab just closed,
+// the default closed or not open, a link to a space this computer does not have, or the choice of a
+// space; nothing is chosen for the person. So does a machine with no space open whose default is
+// closed: the person is not new. Any other machine with no space open is the first opening
+// (FirstOpening), led by a space of the person's that did not open, when there is one.
+import { Navigate, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { PRODUCT_NAME } from "@ttasks/brand";
-import { SignedOut } from "../api.ts";
-import { useT } from "../i18n/intl.tsx";
-import css from "./Landing.module.css";
-import { useAuth, useMachineApi } from "./session.tsx";
-import { NotOpenNotes } from "./NotOpen.tsx";
-import { FirstOpening } from "./FirstOpening.tsx";
-import {
-  isServed,
-  landingSpace,
-  listSpaces,
-  notOpen,
-  stillOpening,
-  type SpaceList,
-} from "./spaces.ts";
 import { LANDING } from "@ttasks/client/today";
+import { useT } from "../i18n/intl.tsx";
+import { landingLead } from "./between.ts";
+import { Between, useSpaceList } from "./Between.tsx";
+import { ClosedSaid, closedNow } from "./closed.tsx";
 import { classes } from "./css.ts";
+import { FirstOpening } from "./FirstOpening.tsx";
+import css from "./Landing.module.css";
+import { NotOpenNotes } from "./NotOpen.tsx";
 import { openedFor } from "./opened.ts";
-import { ClosedNote, closedNow } from "./closed.tsx";
-import type { WayOutAnswer } from "../api.ts";
+import { isServed, landingSpace, notOpen } from "./spaces.ts";
 
-const styles = classes(css, ["line", "page", "space", "spaces"]);
-
-/** How long the list waits before it is read again while a space opens. */
-const SETTLE_MS = 1000;
+const styles = classes(css, ["line"]);
 
 export function Landing({
   task,
@@ -41,40 +31,9 @@ export function Landing({
   readonly unknown?: boolean;
 }) {
   const t = useT();
-  const auth = useAuth();
-  const api = useMachineApi();
-  const [list, setList] = useState<SpaceList | "failed" | undefined>(undefined);
-  // Read again when a space is in another state than its note says.
-  const [reads, setReads] = useState(0);
+  const { list, again } = useSpaceList();
   const [justClosed] = useState(closedNow);
   const navigate = useNavigate();
-
-  useEffect(() => {
-    let current = true;
-    listSpaces(api).then(
-      (found) => {
-        if (current) setList(found);
-      },
-      (error: unknown) => {
-        if (error instanceof SignedOut) auth.signedOut();
-        else if (current) setList("failed");
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [api, auth, reads]);
-
-  // A space still opening (the service has just started) settles by itself: read again until none is.
-  useEffect(() => {
-    if (list === undefined || list === "failed" || !stillOpening(list)) return;
-    const timer = setTimeout(() => {
-      setReads((n) => n + 1);
-    }, SETTLE_MS);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [list]);
 
   useEffect(() => {
     document.title = PRODUCT_NAME;
@@ -90,34 +49,51 @@ export function Landing({
       <Navigate to="/s/$space/task/$task" params={{ space, task }} replace />
     );
   }
-  const served = list.spaces.filter(isServed);
-  const closed = notOpen(list);
-  // Where the space links go: a task link keeps its task.
-  const opened = (answer: WayOutAnswer) => {
+  // Where a space opened from here goes: a task link keeps its task.
+  const opened = (answer: { readonly id: string; readonly copy?: string }) => {
     openedFor(answer.id, answer.copy);
     void (task === undefined
       ? navigate({ to: "/s/$space/$view", params: { space: answer.id, view: LANDING } })
       : navigate({ to: "/s/$space/task/$task", params: { space: answer.id, task } }));
   };
-  const changed = () => {
-    setReads((n) => n + 1);
-  };
+  const said = justClosed === undefined ? null : <ClosedSaid />;
+  // The default closed, and nothing open: it leads, as where other spaces are open.
+  const closedDefault =
+    unknown || justClosed !== undefined
+      ? undefined
+      : list.closed.find((s) => s.id === list.default);
+  if (list.spaces.some(isServed) || closedDefault !== undefined) {
+    return (
+      <>
+        {said}
+        <Between
+          list={list}
+          lead={unknown ? { kind: "unknown" } : landingLead(list, justClosed)}
+          {...(task === undefined ? {} : { task })}
+          onOpened={opened}
+          onChanged={again}
+        />
+      </>
+    );
+  }
+  // A space of the person's that did not open leads, unless this tab just closed one.
+  const closed = notOpen(list);
+  const [first, ...rest] = closed;
+  const leads = justClosed === undefined ? first : undefined;
+  const others = leads === undefined ? closed : rest;
   const note = unknown ? (
     <p className={styles.line} role="alert" data-part="unknown-space">
       {t("app.unknownSpace")}
     </p>
   ) : null;
-  if (served.length === 0) {
-    // A space of the person's that did not open leads, unless this tab just closed one.
-    const [first, ...rest] = closed;
-    const leads = justClosed === undefined ? first : undefined;
-    const others = leads === undefined ? closed : rest;
-    return (
+  return (
+    <>
+      {said}
       <FirstOpening
         {...(justClosed === undefined ? {} : { closed: justClosed })}
         {...(leads === undefined
           ? {}
-          : { waiting: { space: leads, onOpened: opened, onChanged: changed } })}
+          : { waiting: { space: leads, onOpened: opened, onChanged: again } })}
         notes={
           note === null && others.length === 0 ? null : (
             <>
@@ -126,44 +102,12 @@ export function Landing({
                 spaces={others}
                 className={styles.line}
                 onOpened={opened}
-                onChanged={changed}
+                onChanged={again}
               />
             </>
           )
         }
       />
-    );
-  }
-  return (
-    <main className={styles.page}>
-      {note}
-      {justClosed === undefined ? null : <ClosedNote closed={justClosed} className={styles.line} />}
-      <p className={styles.line}>{t("app.pickSpace")}</p>
-      <ul className={styles.spaces}>
-        {served.map((item) => (
-          <li key={item.id}>
-            {/* A task link keeps its task through the choice. */}
-            {task === undefined ? (
-              <Link
-                to="/s/$space/$view"
-                params={{ space: item.id, view: LANDING }}
-                className={styles.space}
-              >
-                <span dir="auto">{item.name}</span>
-              </Link>
-            ) : (
-              <Link
-                to="/s/$space/task/$task"
-                params={{ space: item.id, task }}
-                className={styles.space}
-              >
-                <span dir="auto">{item.name}</span>
-              </Link>
-            )}
-          </li>
-        ))}
-      </ul>
-      <NotOpenNotes spaces={closed} className={styles.line} onOpened={opened} onChanged={changed} />
-    </main>
+    </>
   );
 }

@@ -157,7 +157,7 @@ describe("[S7.tutorial.shipped] The spaces that come with the app are none of th
   }, SLOW);
 
   test(
-    "beside the test sample alone the tutorial makes no default; found, both are marked as the app's, and a space of the person's is not",
+    "beside the test sample alone the tutorial makes no default; listed and found, both are marked as the app's, and a space of the person's is not",
     async () => {
       const sample = (await page("/api/v1/space/create", { name: "Sample" })).result as Made;
       const made = (await page("/api/v1/space/tutorial", {})).result as Made;
@@ -165,8 +165,20 @@ describe("[S7.tutorial.shipped] The spaces that come with the app are none of th
       expect(listed.default).toBeNull();
 
       const work = (await page("/api/v1/space/create", { name: "Work" })).result as Made;
+      // Listed, open and closed, the app's are marked as the app's.
+      const marks = (rows: readonly { name: string; shipped?: true }[]) =>
+        Object.fromEntries(rows.map((row) => [row.name, row.shipped ?? false]));
+      const shippedMarks = { Sample: true, [TUTORIAL_SPACE]: true, Work: false };
+      const open = (await page("/api/v1/space/list", {})).result as {
+        spaces: { name: string; shipped?: true }[];
+      };
+      expect(marks(open.spaces)).toEqual(shippedMarks);
       for (const space of [sample, made, work])
         await page("/api/v1/space/close", { space: space.id });
+      const closed = (await page("/api/v1/space/list", {})).result as {
+        closed: { name: string; shipped?: true }[];
+      };
+      expect(marks(closed.closed)).toEqual(shippedMarks);
       const found = (await page("/api/v1/space/found", {})).result as {
         spaces: { name: string; shipped?: true }[];
       };

@@ -1,7 +1,9 @@
-// The machine's spaces and its default space, through the service's
+// The machine's spaces, those closed on it, and its default space, through the service's
 // `/api/v1/space/list` and `/api/v1/space/default`. The default decides what a new tab opens and
 // where an agent works that no Open started: a tab that shows a space keeps it, whatever the default
 // becomes. Every answer is checked by its shape before the page uses it.
+import { TUTORIAL_SPACE } from "@ttasks/brand";
+import { LANDING, type View } from "@ttasks/client/today";
 import type { Api } from "../api.ts";
 import { SPACE_ID } from "../route.ts";
 
@@ -27,6 +29,17 @@ export interface SpaceItem {
   readonly copy?: string;
   /** The button that gets it out of its state, where one press does. */
   readonly action?: PageWay;
+  /** It comes with the app (the tutorial, a test build's demo and sample): none of the person's. */
+  readonly shipped?: true;
+}
+
+/** A space closed on this computer: Open again opens its folder. */
+interface ClosedItem {
+  readonly id: string;
+  readonly name: string;
+  /** As the person reads it (the home as `~`). */
+  readonly folder: string;
+  readonly shipped?: true;
 }
 
 /** A space that never opened: it has no name yet, and its ID only as its entry names it. */
@@ -42,6 +55,7 @@ export interface UnopenedSpace {
 export interface SpaceList {
   readonly spaces: readonly SpaceItem[];
   readonly unopened: readonly UnopenedSpace[];
+  readonly closed: readonly ClosedItem[];
   /** The machine's default space, or null when it has none. */
   readonly default: string | null;
 }
@@ -54,6 +68,9 @@ const COPY = /^[0-9a-f]{24}$/u;
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** The view a space opens at from a list of spaces: the tutorial's steps stand in Open. */
+export const landingViewOf = (name: string): View => (name === TUTORIAL_SPACE ? "open" : LANDING);
 
 /** Whether a space can be shown now: open, or read-only. */
 export const isServed = (space: SpaceItem | UnopenedSpace): boolean =>
@@ -164,6 +181,8 @@ export async function listSpaces(api: Api): Promise<SpaceList> {
       },
     };
   };
+  const shippedOf = (s: Record<string, unknown>) =>
+    s["shipped"] === true ? { shipped: true as const } : {};
   const placeOf = (s: Record<string, unknown>) => {
     const folder = s["folder"];
     const copy = s["copy"];
@@ -187,6 +206,7 @@ export async function listSpaces(api: Api): Promise<SpaceList> {
             ...backupOf(s),
             ...restoredOf(s),
             ...placeOf(s),
+            ...shippedOf(s),
           },
         ]
       : [],
@@ -204,10 +224,21 @@ export async function listSpaces(api: Api): Promise<SpaceList> {
           ]
         : [],
   );
+  const closed = (Array.isArray(value["closed"]) ? value["closed"] : []).flatMap(
+    (s): ClosedItem[] =>
+      isRecord(s) &&
+      typeof s["id"] === "string" &&
+      SPACE_ID.test(s["id"]) &&
+      typeof s["name"] === "string" &&
+      typeof s["folder"] === "string"
+        ? [{ id: s["id"], name: s["name"], folder: s["folder"], ...shippedOf(s) }]
+        : [],
+  );
   const chosen = value["default"];
   return {
     spaces,
     unopened,
+    closed,
     default: typeof chosen === "string" && SPACE_ID.test(chosen) ? chosen : null,
   };
 }
