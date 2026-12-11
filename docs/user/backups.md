@@ -50,9 +50,9 @@ folder you are in, as a read-only copy; your space is not touched. Give a backup
 
 Only one copy of a space is open at a time, so the copy stays closed while your space is open.
 To look inside it, run the two commands the restore prints: the first closes your space, the
-second opens the copy. To go back, choose **Close** beside the copy in the space menu, then
-**Open folder**, which offers your space by name when it is in `~/.ttasks/spaces/`. From the
-command line:
+second opens the copy. To go back, choose **Close** beside the copy in the space menu: the page
+then offers your space under **Found on this computer** when it is in `~/.ttasks/spaces/`, and
+**I already have a space** opens it from any other folder. From the command line:
 
 ```sh
 ttasks space close ./restored-space

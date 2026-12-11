@@ -122,7 +122,7 @@ test.describe("[A2.3.10.5.copies.e2e] a person looks inside a backup on the page
     await expect(note).toContainText(`This is a copy of ${name} restored `);
     await expect(note).toContainText("from the backup manual-");
     await expect(note).toContainText("copy-1");
-    await expect(note).toContainText("close it with Close in the space list");
+    await expect(note).toContainText("close it with Close in the space menu");
     await expect(note).toContainText(`space claim ${name}`);
     await pictures(page, "copy-restored", async () => {
       await page.evaluate(() => {
@@ -135,8 +135,16 @@ test.describe("[A2.3.10.5.copies.e2e] a person looks inside a backup on the page
     await expect(list.locator('a[aria-current="page"]')).toContainText("Restored copy, read-only");
     await expect(list).toContainText("copy-1");
     await picture(page, "copy-switcher-1440.png");
-    await page.keyboard.press("Escape");
-    await expect(list).toHaveCount(0);
+    // Closed there, it is named as the copy, not as the person's space, and opens again.
+    await list.getByRole("button", { name: `Close ${name}` }).click();
+    await expect(
+      page.getByRole("heading", { name: `Closed the restored copy of ${name}.` }),
+    ).toBeVisible({ timeout: SLOW_MS });
+    await page.getByRole("button", { name: "Open again" }).click();
+    await showsSpace(page, name);
+    await expect(page.locator('[data-part="read-only"]')).toContainText(
+      `This is a copy of ${name} restored `,
+    );
 
     // An edit there: refused, the words kept with the reason, Copy and Discard, no Try again.
     const ref = world.task.ref;
