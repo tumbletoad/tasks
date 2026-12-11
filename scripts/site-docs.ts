@@ -3,7 +3,8 @@
 // to the other pages, in order, are the contents and the reading order, and its `## ` headings
 // group them. Links between pages are relative `.md` links, so the same files read well on GitHub;
 // a relative link to a file the site does not render stops the build, so no page ships a dead link.
-// Also the page every host shows for an address it does not have (404.html), in the docs' frame.
+// Also, in the same frame, the licence (the repository's LICENSE, word for word), so its address is
+// the site's own, and the page every host shows for an address it does not have (404.html).
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -199,7 +200,7 @@ function contents(index: string, places: Places, pages: ReadonlySet<string>): Gr
 }
 
 interface Frame {
-  /** The way from the page to the site's root, which is also the start page's address: `../` from a page of the docs, `/` for 404.html. */
+  /** The way from the page to the site's root, which is also the start page's address: `../` from a page of the docs, `./` from one at the root, `/` for 404.html. */
   readonly root: string;
   /** The page's file in site/, for its one address and its card; 404.html, which has neither, has none. */
   readonly file?: string;
@@ -214,7 +215,6 @@ interface Frame {
 /** A page of the site around its body: the site's head, its navigation and its footer. */
 function frame({ root, file, title, description, current, body, bodyClass }: Frame): string {
   const here = (place: Frame["current"]) => (place === current ? ' aria-current="page"' : "");
-  const docsIndex = root === "/" ? "/docs/" : "./";
   return `<!doctype html>
 <html lang="en" data-theme="system">
   <head>
@@ -243,7 +243,7 @@ function frame({ root, file, title, description, current, body, bodyClass }: Fra
       </a>
       <nav aria-label="Site">
         <a href="${root}install"${here("install")}>Install</a>
-        <a href="${docsIndex}"${here("docs")}>Docs</a>
+        <a href="${root}docs/"${here("docs")}>Docs</a>
         <a href="${REPOSITORY}">Source</a>
       </nav>
     </header>
@@ -252,7 +252,7 @@ ${body}
       <p>
         ${PRODUCT_NAME} is source-available under the Sustainable Use License 1.0: use it and change it for
         your own work, but do not sell it or offer it as a paid service.
-        <span class="links"><a href="${REPOSITORY}/blob/main/LICENSE">The licence</a> ·
+        <span class="links"><a href="${root}licence">The licence</a> ·
         <a href="${REPOSITORY}">The source</a> ·
         <a href="${REPOSITORY}/issues">Report a problem</a></span>
       </p>
@@ -307,6 +307,25 @@ ${page.body.trimEnd()}
     description: page.description,
     current: "docs",
     body,
+  });
+}
+
+/**
+ * The licence as a page, from the repository's LICENSE: its own text, its headings, paragraphs and
+ * lists as the Markdown gives them.
+ */
+export function licencePage(): string {
+  const page = render("LICENSE", readFileSync(join(REPO, "LICENSE"), "utf8"), new Map(), new Map());
+  return frame({
+    root: "./",
+    file: "licence.html",
+    title: `Licence · ${PRODUCT_NAME}`,
+    description: `The licence of ${PRODUCT_NAME}, as its source holds it.`,
+    body: `    <main id="page" class="column">
+      <article class="prose">
+${page.body.trimEnd()}
+      </article>
+    </main>`,
   });
 }
 

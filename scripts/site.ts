@@ -1,8 +1,9 @@
 // `pnpm site`: puts the files the site (site/) shares with the product into it, from where they
 // live: the name and the favicon from packages/brand, Inter and its licence as the page has them,
-// the themes' colours as the page's own stylesheet states them, and the user docs (docs/user/) as
-// pages. From the list of the site's pages it writes each page's one address and card into its
-// head, the sitemap and robots.txt, and it draws the card when the one the pages name is missing.
+// the themes' colours as the page's own stylesheet states them, and the user docs (docs/user/) and
+// the licence (LICENSE) as pages. From the list of the site's pages it writes each page's one
+// address and card into its head, the sitemap and robots.txt, and it draws the card when the one
+// the pages name is missing.
 // Run it after any of those changed and commit what it wrote; site.test.ts fails while a copy is
 // stale. site/docs/ is all written here: a file in it that the docs no longer give goes.
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -11,11 +12,11 @@ import { format, resolveConfig } from "prettier";
 import { FAVICON_SVG, iconPng, wordmarkFile } from "../packages/brand/src/icons.ts";
 import { makeDir, stageFile } from "../packages/files/src/index.ts";
 import { shippedThemeCss } from "../packages/web/src/theme/themes.ts";
-import { docsPages } from "./site-docs.ts";
+import { docsPages, licencePage } from "./site-docs.ts";
 import { SITE } from "./site-host.ts";
 import { CARD, inter, ROBOTS, shareTags, sitemap, unescape } from "./site-share.ts";
 
-/** The pages written by hand. Every other page of the site is a page of the docs. */
+/** The pages written by hand. Every other page of the site is the licence or a page of the docs. */
 const BY_HAND = ["index.html", "install.html"];
 
 /** The part of a page's head written by hand that `pnpm site` writes: from this line to `</head>`. */
@@ -45,7 +46,11 @@ async function byHand(file: string): Promise<string> {
 export async function siteCopies(root?: string): Promise<Map<string, Buffer | string>> {
   const docs = docsPages(root);
   /** The site's pages: the ones written by hand, then the docs'. The 404 page is none of them. */
-  const pages = [...BY_HAND, ...[...docs.keys()].filter((path) => /^docs\/.*\.html$/.test(path))];
+  const pages = [
+    ...BY_HAND,
+    "licence.html",
+    ...[...docs.keys()].filter((path) => /^docs\/.*\.html$/.test(path)),
+  ];
   return new Map<string, Buffer | string>([
     ["brand/wordmark-ink.svg", readFileSync(wordmarkFile("regular", "ink"))],
     ["brand/wordmark-paper.svg", readFileSync(wordmarkFile("regular", "paper"))],
@@ -58,6 +63,7 @@ export async function siteCopies(root?: string): Promise<Map<string, Buffer | st
     ["fonts/LICENSE-Inter.txt", readFileSync(inter("LICENSE"))],
     ["theme.css", shippedThemeCss()],
     ...docs,
+    ["licence.html", licencePage()],
     ...(await Promise.all(BY_HAND.map(async (file) => [file, await byHand(file)] as const))),
     ["sitemap.xml", sitemap(pages)],
     ["robots.txt", ROBOTS],
