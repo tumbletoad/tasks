@@ -26,6 +26,7 @@ import {
 import { isRequestId, REQUEST_ID_RULE, UsageError, type Globals } from "./args.ts";
 import { connectService, type ConnectOptions, type Session } from "./connect.ts";
 import type { Io } from "./io.ts";
+import { local } from "./migrations.ts";
 import { bodyOf, columns, printError, printUsage } from "./output.ts";
 import { checkedSpace } from "./space.ts";
 import { asAppError, newRequestId, readInput } from "./verbs.ts";
@@ -104,7 +105,13 @@ export function runListText(runs: readonly Shown[], now = Date.now()): string {
   ).join("\n")}\n`;
 }
 
-/** A run as the columns of `run list`: its ID, its task, how it runs, and its state. */
+/** When a run started, or was asked for while it waits to start: the local minute. */
+function startedText(run: Shown): string {
+  const at = run["started_at"] ?? run["queued_at"];
+  return typeof at === "number" ? local(new Date(at).toISOString()) : "-";
+}
+
+/** A run as the columns of `run list`: its ID, when it started, its task, how it runs, and its state. */
 function runCells(run: Shown, now = Date.now()): string[] {
   const state = String(run["state"]);
   const reason = typeof run["reason"] === "string" ? ` (${run["reason"]})` : "";
@@ -126,6 +133,7 @@ function runCells(run: Shown, now = Date.now()): string[] {
   const refused = typeof count === "number" && count > 0 ? ` (${String(count)} refused)` : "";
   return [
     String(run["id"]),
+    startedText(run),
     task,
     `${String(run["instance"])}${model}${effort}${given}`,
     `${state}${reason}${waiting}${quiet(run, now)}${refused}`,
