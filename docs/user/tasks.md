@@ -38,6 +38,13 @@ for what belongs to it: **Effort levels…** on the effort, and **Copy path** an
 the folder. The path at the top of the window names the project the task is in; click the task's reference at its
 end, such as M-14, to move it to another project.
 
+## Effort levels
+
+An effort level sizes a task, so quick work is easy to find, and your agents size tasks with the
+same levels. A space starts with XS, S, M, L and XL. **Settings** > **Effort levels**, or **Effort
+levels…** on a task's effort, renames them in your own words, sets each one's typical time and
+what belongs on it, and adds, moves or removes a level.
+
 ## Notes
 
 Type in **Add a note or ask an agent** at the foot of the window and press Enter to save it as

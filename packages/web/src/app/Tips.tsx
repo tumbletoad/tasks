@@ -1,14 +1,15 @@
-// The page's one tooltip: the small label an element carries in `data-tip`, shown beside it once the
-// mouse has stayed on it a moment, and at once when the keyboard brings focus to it. It is never the only
-// way to learn what a control does: the element's accessible name, or its `aria-description` when
-// the label says more than the name, carries the same words, so the label itself is hidden from
-// assistive technology. Escape closes it (WCAG 1.4.13), and also what Escape closes where the focus
-// is: a label is never what a person sees as open, so one press closes the window or the editor. The
-// pointer may move onto a label, and it stays while the pointer is on either; a label is never what
-// the pointer presses, so a click on it reaches what is under it, and the press takes the label
-// away. Focus shows a label only where the browser shows the focus (`:focus-visible`) and no press
-// came after the last key: focus the page moves after a click (back to a control, or onto a menu's
-// chosen item) shows none, whatever an engine's `:focus-visible` says of it.
+// The page's one tooltip: the small label an element carries in `data-tip`, shown beside it once
+// the mouse has stayed on it a moment, and at once when the keyboard brings focus to it. It is
+// never the only way to learn what a control does: the element's accessible name, or its
+// `aria-description` when the label says more than the name, carries the same words, so the label
+// itself is hidden from assistive technology. Escape closes it (WCAG 1.4.13), and also what Escape
+// closes where the focus is: a label is never what a person sees as open, so one press closes the
+// window or the editor. The pointer may move onto a label, and it stays while the pointer is on
+// either; a label is never what the pointer presses, so a click on it reaches what is under it, and
+// the press takes the label away until the mouse leaves the element. Focus shows a label only where
+// the browser shows the focus (`:focus-visible`) and no press came after the last key: focus the
+// page moves after a click (back to a control, or onto a menu's chosen item) shows none, whatever
+// an engine's `:focus-visible` says of it.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import css from "./Tips.module.css";
 import { classes } from "./css.ts";
@@ -53,6 +54,12 @@ export function Tips() {
     let focused = false;
     /** A press came after the last key: focus now is the pointer's. */
     let pressed = false;
+    /**
+     * The element the last press was on. Its label stays away while the mouse stays on it, also
+     * when the element redraws its content under the resting mouse (the top field's mode button),
+     * so the label never covers what the press opened.
+     */
+    let answered: HTMLElement | undefined;
     /** Where the mouse is: the label takes no pointer events, so its place tells. */
     let x = -1;
     let y = -1;
@@ -94,6 +101,8 @@ export function Tips() {
     const onOver = (event: PointerEvent) => {
       if (event.pointerType !== "mouse") return;
       const element = tipOf(event.target);
+      if (element !== answered) answered = undefined;
+      else if (element !== undefined) return;
       if (element === current) return;
       // Off the element before its label came: it does not come. A label that shows goes as the
       // mouse leaves it and its element (onMove). A label focus brings is not the mouse's: the page
@@ -137,7 +146,8 @@ export function Tips() {
       if (tipOf(event.target) === current) hide();
     };
     // A press is an answer: the label of what was pressed goes.
-    const onPress = () => {
+    const onPress = (event: PointerEvent) => {
+      answered = tipOf(event.target);
       pressed = true;
       hide();
     };
