@@ -553,6 +553,12 @@ footer .links {
     font-size: 1.625rem;
   }
 
+  /* A phone's picture of the app at most a phone's width, not stretched to the column. */
+  .pictures figure:not(.phone) img {
+    max-width: 390px;
+    margin-inline: auto;
+  }
+
   /* A command of the docs longer than the line here wraps at its spaces, where the page that
      makes it marks its words, rather than run past the page. */
   code:has(> span) {

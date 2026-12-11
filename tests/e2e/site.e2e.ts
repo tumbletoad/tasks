@@ -115,6 +115,20 @@ test("[A7.site.pages] every page fits a phone's screen and loads all it shows", 
   await expect(page.getByRole("heading", { level: 1, name: "Not here" })).toBeVisible();
 });
 
+test("[A7.site.pages] on a phone the start page shows the app as a phone shows it, each picture in its own room while it loads", async ({
+  page,
+}) => {
+  await page.route("**/pictures/*.png", () => undefined);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${origin}/`, { waitUntil: "domcontentloaded" });
+  const pictures = page.locator(".pictures figure:not(.phone) img");
+  await expect(pictures).toHaveCount(3);
+  for (const picture of await pictures.all()) {
+    const box = await picture.boundingBox();
+    expect((box?.height ?? 0) / (box?.width ?? 1)).toBeCloseTo(844 / 390, 1);
+  }
+});
+
 test("[A7.site.pages] the footer's two links stay together on one line", async ({ page }) => {
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
