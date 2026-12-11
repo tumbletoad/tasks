@@ -17,8 +17,9 @@
 // - A child that failed is started again only after a wait, longer each time, and only when asked.
 //   A missing or unfitting monitor is not asked again until recheck().
 // - Each child starts with the newest agent homes TTasks told it (homes.ts), read once when it was
-//   told none. When they change, a child started with other homes ends and a request out on it goes
-//   again on the next one; a new name alone is taken by the running child.
+//   told none, and asks the agent apps' services only while asking is on. When either changes, a
+//   child started otherwise ends and a request out on it goes again on the next one; a new name
+//   alone is taken by the running child.
 //
 // Nothing TTAM writes reaches the log: the log gets fixed words and numbers only.
 import { spawn, type ChildProcessByStdio } from "node:child_process";
@@ -31,7 +32,7 @@ import {
   type MonitorProblem,
   type MonitorSnapshot,
 } from "@ttasks/contracts/monitor";
-import { givenHomes, type KnownHome } from "./homes.ts";
+import { givenHomes, type GivenHomes, type KnownHome } from "./homes.ts";
 import { readLine, readSnapshot } from "./lines.ts";
 
 export interface MonitorTimes {
@@ -122,8 +123,9 @@ interface Sent extends Request {
 interface Child {
   readonly proc: Proc;
   readonly gone: Promise<void>;
-  /** The `--home` arguments it started with, and each home's name by its label. */
-  readonly homes: string;
+  /** The homes it started with, its arguments after the command's own, and each home's name by its label. */
+  readonly homes: readonly KnownHome[];
+  readonly args: string;
   names: ReadonlyMap<string, string>;
   build: MonitorBuild | null;
   ready: boolean;
@@ -184,6 +186,8 @@ export class Monitor {
   readonly #homes: () => Promise<readonly KnownHome[]>;
   /** The newest homes homes() told: every child starts with these. */
   #told: readonly KnownHome[] | undefined;
+  /** Whether children ask the agent apps' services for plan usage (`--live-usage`). */
+  #asking = true;
   readonly #times: MonitorTimes;
   readonly #log: MonitorLog;
   readonly #onChange: () => void;
@@ -262,10 +266,24 @@ export class Monitor {
    */
   homes(homes: readonly KnownHome[]): void {
     this.#told = homes;
+    this.#renew();
+  }
+
+  /** Whether to ask the agent apps' services: a child started otherwise ends, as for homes(). */
+  asking(on: boolean): void {
+    this.#asking = on;
+    this.#renew();
+  }
+
+  #argsOf(given: GivenHomes): string[] {
+    return [...given.args, "query", ...(this.#asking ? ["--live-usage"] : [])];
+  }
+
+  #renew(): void {
     const child = this.#child;
     if (this.#closed || child === undefined || child.ending) return;
-    const given = givenHomes(homes);
-    if (JSON.stringify(given.args) === child.homes) {
+    const given = givenHomes(this.#told ?? child.homes);
+    if (JSON.stringify(this.#argsOf(given)) === child.args) {
       child.names = given.names;
       return;
     }
@@ -279,7 +297,7 @@ export class Monitor {
         waiters: [...sent.waiters, ...(next?.waiters ?? [])],
       };
     }
-    this.#end(child, "homes");
+    this.#end(child, "renewed");
     this.#pump();
   }
 
@@ -385,18 +403,15 @@ export class Monitor {
       return;
     }
     const given = givenHomes(homes);
+    const args = this.#argsOf(given);
     let proc: Proc;
     try {
-      proc = spawn(
-        command.file,
-        [...(command.args ?? []), ...given.args, "query", "--live-usage"],
-        {
-          cwd: command.cwd,
-          env: command.env,
-          stdio: ["pipe", "pipe", "pipe"],
-          windowsHide: true,
-        },
-      );
+      proc = spawn(command.file, [...(command.args ?? []), ...args], {
+        cwd: command.cwd,
+        env: command.env,
+        stdio: ["pipe", "pipe", "pipe"],
+        windowsHide: true,
+      });
     } catch {
       this.#failed(undefined, "start_failed");
       return;
@@ -412,7 +427,8 @@ export class Monitor {
     const child: Child = {
       proc,
       gone,
-      homes: JSON.stringify(given.args),
+      homes,
+      args: JSON.stringify(args),
       names: given.names,
       build: null,
       ready: false,

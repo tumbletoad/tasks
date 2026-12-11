@@ -46,12 +46,14 @@ import {
   SECTION_NAMES,
   SECTIONS,
   SettingsLink,
+  takeAsked,
   useSettings,
   type Section,
 } from "./settings-address.tsx";
 import type { Findable } from "./settings-find.ts";
 
 const styles = classes(css, [
+  "apart",
   "button",
   "description",
   "dot",
@@ -110,8 +112,10 @@ export function SettingsWindow({ section }: { readonly section: Section | "" }) 
     setRestore(() => next);
   }, []);
   const [restoring, setRestoring] = useState(false);
-  /** A setting a search led to; a new object for each choice, so the same one is found again. */
-  const [found, setFound] = useState<{ readonly item: Findable } | undefined>(undefined);
+  /** A setting a search or a link led to; a new object each time, so the same one is found again. */
+  const [found, setFound] = useState<{ readonly setting: string | undefined } | undefined>(
+    undefined,
+  );
   const field = useRef<HTMLInputElement>(null);
   const main = useRef<HTMLDivElement>(null);
 
@@ -132,12 +136,17 @@ export function SettingsWindow({ section }: { readonly section: Section | "" }) 
     };
   }, [singleKeys]);
 
+  useEffect(() => {
+    const setting = takeAsked();
+    if (setting !== undefined) setFound({ setting });
+  }, [section]);
+
   // A found setting: in view, its control focused, and marked until the next key or press. Its page
   // may still be on its way, or reading what it shows.
   useEffect(() => {
     const root = main.current;
     if (found === undefined || root === null) return;
-    const setting = found.item.setting;
+    const setting = found.setting;
     if (setting === undefined) {
       headingOf(root)?.focus();
       return;
@@ -176,7 +185,7 @@ export function SettingsWindow({ section }: { readonly section: Section | "" }) 
 
   const choose = (item: Findable) => {
     if (item.section !== section) settings.open(item.section);
-    setFound({ item });
+    setFound({ setting: item.setting });
   };
 
   const restoreNow = () => {
@@ -288,7 +297,46 @@ function Apps() {
         live.refresh();
       }}
       titled={false}
+      overview={<AskUsage />}
     />
+  );
+}
+
+/** Whether the Agent Monitor asks the agent apps' services for plan usage: it applies at once. */
+function AskUsage() {
+  const t = useT();
+  const say = useToast();
+  const machine = useMachine();
+  useRestore(!machine.askUsage, async () => {
+    await machine.setAskUsage(true);
+    return async () => {
+      await machine.setAskUsage(false);
+    };
+  });
+  return (
+    <section className={`${styles.section} ${styles.apart}`} data-part="ask-usage">
+      <div className={styles.setting} data-setting="ask-usage">
+        <SwitchField
+          isSelected={machine.askUsage}
+          aria-describedby="settings-ask-usage"
+          onChange={(on) => {
+            machine.setAskUsage(on).catch((error: unknown) => {
+              say(t(failure(error)));
+            });
+          }}
+        >
+          <SwitchButton className={styles.switch}>
+            <span className={styles.track} aria-hidden="true">
+              <span className={styles.thumb} />
+            </span>
+            <span className={styles.name}>{t("settings.askUsage")}</span>
+          </SwitchButton>
+        </SwitchField>
+        <p id="settings-ask-usage" className={styles.description}>
+          {t("settings.askUsageNote")}
+        </p>
+      </div>
+    </section>
   );
 }
 

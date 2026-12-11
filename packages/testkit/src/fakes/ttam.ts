@@ -3,8 +3,9 @@
 // recording's n-th snapshot (the last one again after that), after the `waiting` lines the recording
 // wrote before it, and keeps TTAM's rules: one request served and one waiting, `busy` for a further
 // one, the recorded errors for a line that is no request, `cached` for a `live` request without
-// --live-usage or when the recording had usage queries off, and exit 0 when its input ends or `end`
-// comes, with no answer to a request still served. It runs as
+// --live-usage or when the recording had usage queries off, no account of a provider that keeps no
+// usage of its own (Antigravity, Cursor, Grok) without --live-usage, and exit 0 when its input ends
+// or `end` comes, with no answer to a request still served. It runs as
 // `node ttam.ts --conversation=<file> [--mode=<mode>] query [--live-usage]`.
 //
 // --mode makes it misbehave:
@@ -181,6 +182,9 @@ function waitsFor(id: number, now = mode): Record<string, unknown>[] {
   return (waits[index] ?? []).map((line) => ({ ...line, id }));
 }
 
+/** The providers whose apps save their plan usage, which TTAM Core reads without asking. */
+const SAVES_USAGE = new Set<unknown>(["claude", "codex"]);
+
 function answer(id: number, usage: "cached" | "live", now = mode): Record<string, unknown> {
   const recorded =
     (now === "settling" ? snapshots[0] : snapshots[Math.min(served, snapshots.length - 1)]) ?? {};
@@ -196,6 +200,13 @@ function answer(id: number, usage: "cached" | "live", now = mode): Record<string
     };
   }
   if (given.length > 0) line["snapshot"] = withGiven(line["snapshot"] as Record<string, unknown>);
+  if (!liveUsage) {
+    const snapshot = line["snapshot"] as { account_usage: { provider: unknown }[] };
+    line["snapshot"] = {
+      ...snapshot,
+      account_usage: snapshot.account_usage.filter((a) => SAVES_USAGE.has(a.provider)),
+    };
+  }
   if (now === "bad_shape") {
     line["snapshot"] = { ...(line["snapshot"] as object), agents: {} };
   } else if (now === "no_agents") {

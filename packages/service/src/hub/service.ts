@@ -1186,6 +1186,10 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
         },
       },
     });
+    monitor.asking(machineSettings.askUsage());
+    machineSettings.onChange(() => {
+      monitor.asking(machineSettings.askUsage());
+    });
     const listen = options.listen ?? listenEndpoint;
     let bound: { kind: "unix" | "pipe"; path: string } | undefined;
     let socketIdentity: { dev: bigint; ino: bigint } | undefined;

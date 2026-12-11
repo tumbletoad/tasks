@@ -32,7 +32,7 @@ import { repoRoot } from "./run.ts";
 import { checkSite } from "./site-check.ts";
 import { answer, isServed, serveSite, shortPath, SITE } from "./site-host.ts";
 import { cardFiles, docsFolderFiles, siteCopies } from "./site.ts";
-import { addressOf, CARD, SITE_URL } from "./site-share.ts";
+import { addressOf, CARD, SITE_URL, unescape } from "./site-share.ts";
 
 const REPOSITORY = `https://github.com/${RELEASE_REPOSITORY}`;
 
@@ -471,6 +471,7 @@ describe("[A7.site.share] each page has one address and a card for a shared link
   const PAGES = [
     "index.html",
     "install.html",
+    "licence.html",
     "docs/index.html",
     "docs/agents.html",
     "docs/first-space.html",
@@ -485,6 +486,7 @@ describe("[A7.site.share] each page has one address and a card for a shared link
       [
         `${SITE_URL}/`,
         `${SITE_URL}/install`,
+        `${SITE_URL}/licence`,
         `${SITE_URL}/docs/`,
         `${SITE_URL}/docs/agents`,
         `${SITE_URL}/docs/first-space`,
@@ -518,6 +520,32 @@ describe("[A7.site.share] each page has one address and a card for a shared link
       });
     }
     expect(shareTagsOf(text(site, "404.html")).size).toBe(0);
+  });
+});
+
+describe("[A7.site.licence] the licence is a page of the site, and every page's footer leads to it", () => {
+  /** The text a reader reads in a piece of HTML or Markdown: its words, without markup or spacing. */
+  const words = (text: string) => text.replace(/\s+/g, " ").trim();
+
+  test("the page holds the repository's LICENSE word for word", () => {
+    const html = text(committed(), "licence.html");
+    const article = /<article class="prose">([\s\S]*)<\/article>/.exec(html)?.[1] ?? "";
+    const license = readFileSync(join(repoRoot, "LICENSE"), "utf8")
+      .replace(/^#+ |^- /gm, "")
+      .replaceAll("`", "");
+    expect(words(unescape(article.replace(/<[^>]*>/g, "")))).toBe(words(license));
+  });
+
+  test("the footer of every page leads to it", () => {
+    const site = committed();
+    const leads = pages(site).map((path) => {
+      const at = `${SITE_URL}${shortPath(path)}`;
+      const href = /<footer[\s\S]*<a href="([^"]*)">The licence<\/a>/.exec(text(site, path))?.[1];
+      return [path, href === undefined ? undefined : new URL(href, at).href];
+    });
+    expect(Object.fromEntries(leads)).toEqual(
+      Object.fromEntries(pages(site).map((path) => [path, `${SITE_URL}/licence`])),
+    );
   });
 });
 
