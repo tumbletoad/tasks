@@ -147,6 +147,16 @@ test.describe("[A5.3.7.e2e.effort-scales] one level, ten levels and the longest 
             expect(await sideways(page), `sideways at ${String(width)} px`).toBeLessThanOrEqual(0);
             expect(await cut(effort), `cut at ${String(width)} px`).toEqual([]);
             await picture(page, `effort-card-${String(at)}-${String(width)}.png`);
+            // By mouse: the chip opens on the chosen level with no tip, the focus being the mouse's.
+            await effort.click();
+            await expect(level(largest)).toBeFocused();
+            await page.evaluate(
+              () =>
+                new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))),
+            );
+            await expect(tooltip).toHaveCount(0);
+            await page.keyboard.press("Escape");
+            await expect(levels).toHaveCount(0);
             // By keyboard: the chip opens on the chosen level, whose tip shows on focus.
             await effort.focus();
             await page.keyboard.press("Enter");
