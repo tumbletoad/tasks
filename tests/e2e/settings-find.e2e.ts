@@ -15,8 +15,9 @@ async function open(page: Page, world: World, section: string): Promise<void> {
 }
 
 const settings = (page: Page) => page.getByRole("dialog", { name: "Settings" });
-/** Where Settings is: the page its heading names. */
-const where = (page: Page) => settings(page).locator('[data-part="window-heading"]');
+/** Where Settings is: the page named at the path's end, a heading. */
+const where = (page: Page) =>
+  settings(page).getByRole("navigation", { name: "Where it is" }).getByRole("heading");
 const find = (page: Page) => page.getByRole("combobox", { name: "Search settings" });
 const found = (page: Page) => page.getByRole("listbox", { name: "Settings found" });
 const told = (page: Page) => settings(page).getByRole("status").first();
@@ -166,8 +167,8 @@ test.describe("[A7.3.12.settings.e2e.restore] Restore puts a changed page back, 
       await restore(page).click();
       await expect(keysSwitch(page)).toBeChecked();
       await expect(restore(page)).toHaveCount(0);
-      // Focus stays in Settings, on its heading.
-      await expect(settings(page).locator('[data-part="window-heading"]')).toBeFocused();
+      // Focus stays in Settings, on the page's name.
+      await expect(where(page)).toBeFocused();
       await expect(toast(page)).toContainText("Keyboard: defaults restored");
       await toast(page).getByRole("button", { name: "Undo" }).click();
       await expect(keysSwitch(page)).not.toBeChecked();

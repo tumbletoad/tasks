@@ -111,11 +111,6 @@
   background: var(--k-sunken);
 }
 
-/* No check box before the heading: the heading and the main column start where the path does. */
-.frame:has(> .nav) .title > h2 {
-  grid-column: 1 / -1;
-}
-
 .frame:has(> .nav) .main {
   padding-inline-start: 20px;
 }
@@ -170,6 +165,17 @@
 /* Where the window is now, at the path's end. */
 .path > [aria-current="page"] {
   color: var(--k-text);
+}
+
+/* A window with parts names the part shown at the path's end, as the other windows' ends stand
+   (task/Chips.module.css). */
+.path > h2 {
+  margin: 0;
+  padding: 0 6px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--k-text);
+  outline: none;
 }
 
 .path a,
@@ -290,7 +296,7 @@
   outline: none;
 }
 
-.title > h2[data-focus-ring]:focus-visible {
+:is(.title, .path) > h2[data-focus-ring]:focus-visible {
   border-radius: 4px;
   box-shadow: 0 0 0 2px var(--k-focus);
 }
@@ -404,13 +410,12 @@
     padding-inline-start: 16px;
   }
 
-  /* Back names the list: the path would say it again. */
+  /* Back to the list is the path's first part: the path goes on from it. */
   .frame:has(> .nav) .back {
     display: inline-flex;
-    margin-inline-end: auto;
   }
 
-  .frame:has(> .nav:not([data-listing])) .path {
+  .frame:has(> .nav:not([data-listing])) .path > :not([data-sep], [data-sep] ~ *) {
     display: none;
   }
 
