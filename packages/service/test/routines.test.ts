@@ -759,7 +759,8 @@ describe("[S2.tree.routines.agent-rights] an agent's routine: who marks its time
       await call("task.get", { task: ref }, AGENT);
       const error = await refused("task.delete", { tasks: [ref], base: seen }, AGENT);
       expect(error.code).toBe("forbidden");
-      expect(error.hint).toMatch(/tell them/);
+      expect(error.message).toMatch(/^Only the person /u);
+      expect(error.hint).toBe("Tell the person what you would do.");
       const still = (await call("task.get", { task: ref })) as { routine: { state: string } };
       expect(still.routine.state).toBe("active");
     }

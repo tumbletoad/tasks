@@ -406,7 +406,7 @@ function hintOf(code: string, face: Face): string | undefined {
     case "UNDO_BEFORE_FLOOR":
       return "Changes from before the space's last format change stay as they are.";
     case "USER_ONLY":
-      return "Only the person can do this: tell them what you would do.";
+      return "Tell the person what you would do.";
     case "BASE_REQUIRED":
       return baseHint(face);
     default:
