@@ -6,7 +6,7 @@
     <title>Install TTasks</title>
     <meta
       name="description"
-      content="Install TTasks on Linux or Windows in one line, for your account alone and without administrator rights."
+      content="Install TTasks on Linux, Windows or a Mac with Apple silicon in one line, for your account alone and without administrator rights."
     />
     <link rel="icon" href="brand/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="brand/icon-192.png" />
@@ -48,7 +48,7 @@
         class="line"
       ><code>curl -fsSL https://github.com/tumbletoad/tasks/releases/latest/download/install.sh | sh</code></pre>
       <p>
-        On Linux it puts TTasks in your app grid and the command <code>ttasks</code> in
+        On Linux it puts TTasks in your app menu and the command <code>ttasks</code> in
         <code>~/.local/bin</code>, starts its service at sign-in where systemd runs a user manager,
         and opens TTasks when there is a display. For x64 and Arm64 with glibc; the line needs
         <code>curl</code>.
@@ -113,7 +113,10 @@
           Keeps it current. <code>ttasks update --rollback</code> goes back to the version before.
         </dd>
         <dt><code>ttasks setup agents</code></dt>
-        <dd>Gives Claude Code and Codex the TTasks tools.</dd>
+        <dd>
+          Shows what giving your agent apps the TTasks tools would change, and the command that
+          applies it. The first opening offers the same, and so does Settings &gt; Agent apps.
+        </dd>
         <dt><code>ttasks uninstall</code></dt>
         <dd>
           Removes only what the installer placed. Your work, in <code>~/.ttasks</code>, stays.
@@ -126,8 +129,10 @@
       <p>
         TTasks is source-available under the Sustainable Use License 1.0: use it and change it for
         your own work, but do not sell it or offer it as a paid service.
-        <a href="https://github.com/tumbletoad/tasks/blob/main/LICENSE">The licence</a> ·
-        <a href="https://github.com/tumbletoad/tasks">The source</a>
+        <span class="links"
+          ><a href="https://github.com/tumbletoad/tasks/blob/main/LICENSE">The licence</a> ·
+          <a href="https://github.com/tumbletoad/tasks">The source</a></span
+        >
       </p>
     </footer>
   </body>

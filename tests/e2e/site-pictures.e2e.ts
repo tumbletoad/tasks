@@ -4,9 +4,10 @@
 //   TTASKS_SITE_PICTURES=1 pnpm e2e tests/e2e/site-pictures.e2e.ts --project=chromium
 //
 // The first test takes the site's pictures (site/): Today with an agent's question, a task's window
-// with a run's answer, and Activity, into site/pictures/. The second takes every screen of the demo
-// into the test's results, for the docs and for a pull request that changes the demo's look. The
-// phone's picture on the site is one the phone's emulator tests took.
+// with a run's answer, and Activity, on a desk's screen and on a phone's, into site/pictures/. The
+// second takes every screen of the demo into the test's results, for the docs and for a pull
+// request that changes the demo's look. The phone app's picture on the site is one the phone's
+// emulator tests took.
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -21,6 +22,9 @@ const SITE_PICTURES = fileURLToPath(new URL("../../site/pictures/", import.meta.
 
 test.skip(process.env["TTASKS_SITE_PICTURES"] === undefined, "taken on request only");
 test.skip(({ browserName }) => browserName !== "chromium", "pictures are taken in Chromium");
+// The start page shows a picture up to 1,152 px wide: taken at twice the density, it stays sharp on
+// a laptop's high-density screen.
+test.use({ deviceScaleFactor: 2 });
 
 /** The demo's ID in a world that has it. */
 const demoOf = (world: World): string => {
@@ -112,7 +116,11 @@ async function toLastRun(window: Locator): Promise<void> {
       const head = Math.max(
         scroller.getBoundingClientRect().top,
         ...[...scroller.querySelectorAll("*")]
-          .filter((element) => getComputedStyle(element).position === "sticky")
+          .filter((element) => {
+            // What sticks to the top, not the field that sticks to a phone's foot.
+            const style = getComputedStyle(element);
+            return style.position === "sticky" && style.top !== "auto";
+          })
           .map((element) => element.getBoundingClientRect().bottom),
       );
       scroller.scrollBy(0, rule.getBoundingClientRect().top - head - 8);
@@ -155,16 +163,23 @@ test("[A7.site.pictures] the site's pictures of the demo, in Washi and Sumi @one
     await eachTheme(
       world,
       async (theme) => {
-        await page.goto(`${world.origin}/s/${space}/today`);
-        await expect(page.getByRole("heading", { name: "Needs you" })).toBeVisible({
-          timeout: SLOW_MS,
-        });
-        await save(`today-${theme}.png`);
-        await toLastRun(await openRow(page, DEMO_TITLES.answered));
-        await save(`task-${theme}.png`);
-        await page.goto(`${world.origin}/s/${space}/activity`);
-        await expect(page.locator("main li").first()).toBeVisible({ timeout: SLOW_MS });
-        await save(`activity-${theme}.png`);
+        // A desk's screen, and a phone's for the start page on a narrow screen.
+        for (const [width, height, size] of [
+          [1440, 900, ""],
+          [390, 844, "-390"],
+        ] as const) {
+          await page.setViewportSize({ width, height });
+          await page.goto(`${world.origin}/s/${space}/today`);
+          await expect(page.getByRole("heading", { name: "Needs you" })).toBeVisible({
+            timeout: SLOW_MS,
+          });
+          await save(`today-${theme}${size}.png`);
+          await toLastRun(await openRow(page, DEMO_TITLES.answered));
+          await save(`task-${theme}${size}.png`);
+          await page.goto(`${world.origin}/s/${space}/activity`);
+          await expect(page.locator("main li").first()).toBeVisible({ timeout: SLOW_MS });
+          await save(`activity-${theme}${size}.png`);
+        }
       },
       ["washi", "sumi"],
     );

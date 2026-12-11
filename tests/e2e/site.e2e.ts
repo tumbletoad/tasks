@@ -24,7 +24,7 @@ const DOCS: Record<string, string> = {
   "README.md":
     "# The docs\n\nHow it works.\n\n## Start\n\n- [Install it](./install.md)\n- [Agents](./agents.md)\n",
   "install.md":
-    "# Install it\n\nOne line, then [agents](./agents.md#setting-up).\n\n```sh\ncurl -fsSL https://example.org/a/very/long/address/that/is/wider/than/a/phone/install.sh | sh\n```\n\n| System | Line |\n| --- | --- |\n| Linux | `curl` |\n\n![Today in the sample](pictures/today-washi.png)\n",
+    "# Install it\n\nOne line, then [agents](./agents.md#setting-up). Its history: `ttasks show <task> --section history --and-what-changed`.\n\n```sh\ncurl -fsSL https://example.org/a/very/long/address/that/is/wider/than/a/phone/install.sh | sh\n```\n\n| System | Line |\n| --- | --- |\n| Linux | `curl` |\n\n![Today in the sample](pictures/today-washi.png)\n",
   "agents.md": "# Agents\n\n## Setting up\n\nRun `ttasks setup agents`.\n",
 };
 
@@ -113,6 +113,33 @@ test("[A7.site.pages] every page fits a phone's screen and loads all it shows", 
   }
   expect(failed).toEqual([]);
   await expect(page.getByRole("heading", { level: 1, name: "Not here" })).toBeVisible();
+});
+
+test("[A7.site.pages] on a phone the start page shows the app as a phone shows it, each picture in its own room while it loads", async ({
+  page,
+}) => {
+  await page.route("**/pictures/*.png", () => undefined);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${origin}/`, { waitUntil: "domcontentloaded" });
+  const pictures = page.locator(".pictures figure:not(.phone) img");
+  await expect(pictures).toHaveCount(3);
+  for (const picture of await pictures.all()) {
+    const box = await picture.boundingBox();
+    expect((box?.height ?? 0) / (box?.width ?? 1)).toBeCloseTo(844 / 390, 1);
+  }
+});
+
+test("[A7.site.pages] the footer's two links stay together on one line", async ({ page }) => {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const path of PAGES) {
+      await page.goto(`${origin}${path}`);
+      const [licence, source] = await page.locator("footer a").all();
+      expect((await licence?.boundingBox())?.y, `${path} at ${String(width)} px`).toBe(
+        (await source?.boundingBox())?.y,
+      );
+    }
+  }
 });
 
 test("[A7.site.pages] axe finds nothing on any page, in Washi and in Sumi, wide and narrow", async ({

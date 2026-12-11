@@ -138,6 +138,13 @@ function render(
         const id = anchorOf(text, taken);
         return `<h${String(depth)} id="${escape(id)}">${this.parser.parseInline(tokens)}</h${String(depth)}>\n`;
       },
+      // A command in a sentence may wrap on a narrow screen, but only at its spaces: a browser
+      // would also break it after a hyphen, and `--section` would read as two words.
+      codespan({ text }) {
+        const html = escape(text);
+        const words = html.split(" ");
+        return `<code>${words.length > 1 ? words.map((w) => `<span>${w}</span>`).join(" ") : html}</code>`;
+      },
       // The docs are plain Markdown: HTML in them shows as the text it is.
       html({ text }) {
         return escape(text);
@@ -239,8 +246,8 @@ ${body}
       <p>
         ${PRODUCT_NAME} is source-available under the Sustainable Use License 1.0: use it and change it for
         your own work, but do not sell it or offer it as a paid service.
-        <a href="${REPOSITORY}/blob/main/LICENSE">The licence</a> ·
-        <a href="${REPOSITORY}">The source</a>
+        <span class="links"><a href="${REPOSITORY}/blob/main/LICENSE">The licence</a> ·
+        <a href="${REPOSITORY}">The source</a></span>
       </p>
     </footer>
   </body>
