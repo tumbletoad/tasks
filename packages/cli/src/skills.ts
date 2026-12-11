@@ -35,16 +35,20 @@ export const SKILLS_HELP = `Usage: ${CLI_NAME} skills [--json]
        ${CLI_NAME} skills copy <name>
        ${CLI_NAME} skills diff <name>
 
-Skills tell your agents how you want tasks sized, sorted and worked on. Each agent app with
-${PRODUCT_NAME}'s tools reads them through ${PRODUCT_NAME}: ${PRODUCT_NAME}'s own part (which tool,
-which fields), then yours. Your file ~/${DATA_FOLDER}/${SKILLS_FOLDER}/<name>/${SKILL_FILE} replaces a
-default's part, or is a skill of your own when no default has its name. Agents read a change at
-their next call.
+Skills tell your agents how you want tasks sized, sorted and worked on. Each
+agent app with ${PRODUCT_NAME}'s tools reads them through ${PRODUCT_NAME}: ${PRODUCT_NAME}'s own part
+(which tool, which fields), then yours. Your file
+~/${DATA_FOLDER}/${SKILLS_FOLDER}/<name>/${SKILL_FILE} replaces a default's part, or is a
+skill of your own when no default has its name. Agents read a change at their
+next call.
 
-  (none)       List the skills: default, edited, yours, and files that cannot be used, with why
-  show <name>  Print a skill as an agent gets it, with the space's sizes (asks the service)
-  copy <name>  Write a default's text into your skills folder, to edit. A file of yours
-               there is never replaced: it counts as made from today's default
+  (none)       List the skills: default, edited, yours, and files that cannot
+               be used, with why
+  show <name>  Print a skill as an agent gets it, with the space's sizes (asks
+               the service)
+  copy <name>  Write a default's text into your skills folder, to edit. A file
+               of yours there is never replaced: it counts as made from
+               today's default
   diff <name>  What changed in a default since your copy was made from it
 `;
 

@@ -14,14 +14,16 @@ import { asAppError } from "./verbs.ts";
 /** `ttasks view --help` and `ttasks help view`. */
 export const VIEW_HELP = `Usage: ${CLI_NAME} view <command> [arguments] [--json]
 
-  rebuild [<space>]    Refresh the space's readable files in view/: every project's folder gets
-                       the name the project has now, and every file is rendered again
+  rebuild [<space>]  Refresh the space's readable files in view/: every
+                     project's folder gets the name the project has now, and
+                     every file is rendered again
 
-Between two refreshes a renamed project keeps its folder. A folder that gets a new name moves
-with the files you put in it. A refresh removes nothing it cannot prove it wrote: a file you
-changed or added stays where it is, or is moved to the space's rescued/ when a generated file
-needs its place.
-<space> is an ID, a name or a folder. Only the user can run this, in an interactive terminal.
+Between two refreshes a renamed project keeps its folder. A folder that gets a
+new name moves with the files you put in it. A refresh removes nothing it cannot
+prove it wrote: a file you changed or added stays where it is, or is moved to
+the space's rescued/ when a generated file needs its place.
+<space> is an ID, a name or a folder. Only the user can run this, in an
+interactive terminal.
 `;
 
 export async function viewCommand(

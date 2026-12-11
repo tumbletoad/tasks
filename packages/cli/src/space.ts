@@ -42,45 +42,56 @@ import { asAppError } from "./verbs.ts";
 /** `ttasks space --help` and `ttasks help space`. */
 export const SPACE_HELP = `Usage: ${CLI_NAME} space <command> [arguments] [--json]
 
-  list                                     The spaces of the service, with their state and folder
+  list
+      The spaces of the service, with their state and folder
   create <name> [--path <folder>] [--prefix <P>]
-  open <folder> [--excluded]               Serve a space folder; --excluded: its synced folder
-       [--retry-migration]                 is excluded from sync, so it opens for writing;
-                                           --retry-migration: try a migration that failed again
-  close [<space>]                          Close a space while the service keeps running
-  forget <space>                           Take a closed space off the list. Its folder and files
-                                           stay; space open <folder> lists it again
-  backup [<space>]                         Take a backup now
-  backups [list] [<space>]                 The backups of a space, newest first
-  backups --all                            The backups of every space, also of spaces no longer
-                                           listed
-  export [<space>] [--mode backup|fork]    Write an export bundle into the space's exports folder,
-         [--with-jsonl]                    the copy to keep off this computer; --with-jsonl adds
-                                           every table as JSON lines
-  restore <backup> [<space>] --to <folder> Restore a backup or a bundle into a new folder: a
-                                           read-only copy. A <backup> given by its name is one of
-                                           <space>'s; a file named with <space> or --space must be
-                                           of that space
-  restore latest [<space>] --to <folder>   Restore the space's newest backup that verifies
-  restore <backup> --in-place [<space>]    Replace the space with the backup, keeping the old
-                                           folder. Name the space when several are open: this
-                                           one does not take the default
-  rescue [<space>]                         Write the rows that can still be read into the space's
-                                           exchange/rescued folder
-  claim [<space>]                          Make a restored copy, or a space another computer
-                                           used last, this computer's where it is, behind a
-                                           backup
-  recover [<space>]                        Play back a space's rollback journal (also: ${CLI_NAME} recover)
-  use <space>                              Make it the default: what a new tab and a command
-                                           without --space open
+  open <folder> [--excluded] [--retry-migration]
+      Serve a space folder; --excluded: its synced folder is excluded from
+      sync, so it opens for writing; --retry-migration: try a migration that
+      failed again
+  close [<space>]
+      Close a space while the service keeps running
+  forget <space>
+      Take a closed space off the list. Its folder and files stay; space open
+      <folder> lists it again
+  backup [<space>]
+      Take a backup now
+  backups [list] [<space>]
+      The backups of a space, newest first
+  backups --all
+      The backups of every space, also of spaces no longer listed
+  export [<space>] [--mode backup|fork] [--with-jsonl]
+      Write an export bundle into the space's exports folder, the copy to keep
+      off this computer; --with-jsonl adds every table as JSON lines
+  restore <backup> [<space>] --to <folder>
+      Restore a backup or a bundle into a new folder: a read-only copy. A
+      <backup> given by its name is one of <space>'s; a file named with <space>
+      or --space must be of that space
+  restore latest [<space>] --to <folder>
+      Restore the space's newest backup that verifies
+  restore <backup> --in-place [<space>]
+      Replace the space with the backup, keeping the old folder. Name the space
+      when several are open: this one does not take the default
+  rescue [<space>]
+      Write the rows that can still be read into the space's exchange/rescued
+      folder
+  claim [<space>]
+      Make a restored copy, or a space another computer used last, this
+      computer's where it is, behind a backup
+  recover [<space>]
+      Play back a space's rollback journal (also: ${CLI_NAME} recover)
+  use <space>
+      Make it the default: what a new tab and a command without --space open
 
-<space> is an ID, a name or a folder. Without one: --space, TTASKS_SPACE, the default space
-(${CLI_NAME} space use), else the one space the service serves; recover takes the space that
-needs it, and claim the restored copy or the space another computer used last. One copy of a
-space is open at a time: an ID or a name means the folder that serves it, and a closed copy is
-named by its folder. <backup> is a file, or a name ${CLI_NAME} space backups prints. A space stays
-open or closed as you left it, also after a restart: the service records it in machine.toml.
-Only the user can run these, from a terminal; list and backups work everywhere.
+<space> is an ID, a name or a folder. Without one: --space, TTASKS_SPACE, the
+default space (${CLI_NAME} space use), else the one space the service serves;
+recover takes the space that needs it, and claim the restored copy or the space
+another computer used last. One copy of a space is open at a time: an ID or a
+name means the folder that serves it, and a closed copy is named by its folder.
+<backup> is a file, or a name ${CLI_NAME} space backups prints. A space stays open
+or closed as you left it, also after a restart: the service records it in
+machine.toml. Only the user can run these, from a terminal; list and backups
+work everywhere.
 `;
 
 /** A size in the unit that fits it: 950 B, 9.5 kB, 312 kB, 3.1 MB. */
