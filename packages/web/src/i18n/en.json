@@ -1132,7 +1132,7 @@
   "toast.thingMore": "{title}{others, plural, =0 {} one { and # more} other { and # more}}",
   "toast.undoUnknown": "This change cannot be found from here: nothing was undone",
   "toast.nothingToUndo": "Nothing to undo",
-  "toast.undoStopped": "Undo stops at a change it does not cover, such as a date or a priority. What you did before it, you change back by hand: Completed has Reopen, and the Trash has Restore.",
+  "toast.undoStopped": "Undo stops at a change it does not cover, such as a date or a priority: change back what came before it by hand.",
   "toast.nothingToRedo": "Nothing to redo",
   "toast.newerFirst": "Not undone: a newer change of yours comes first",
   "toast.undoFailed": "That was not undone. Try again.",
