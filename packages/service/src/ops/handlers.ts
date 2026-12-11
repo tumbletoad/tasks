@@ -2830,14 +2830,21 @@ async function addSubtasks(call: Call): Promise<Record<string, unknown>> {
       (key) => !SUBTASK_FIELDS.includes(key) && !(key === "inbox" && draft[key] === false),
     );
     if (other !== undefined) {
+      // A log entry is written with its own call; every other field is a change of the task.
       throw invalid(
         `${at}.${other}`,
         `A subtask is added without ${other}`,
-        forFace(
-          faceOf(call),
-          "Change it after with update_task.",
-          (s) => `Change it after with ${act(s, "", ["set", "<task>", "<field>=<value>"])}.`,
-        ),
+        other === "log"
+          ? forFace(
+              faceOf(call),
+              "Log it after with add_entry.",
+              (s) => `Log it after with ${act(s, "", ["log", "<task>", "<text>"])}.`,
+            )
+          : forFace(
+              faceOf(call),
+              "Change it after with update_task.",
+              (s) => `Change it after with ${act(s, "", ["set", "<task>", "<field>=<value>"])}.`,
+            ),
       );
     }
     const given = (key: string, as = key) => (draft[key] === undefined ? {} : { [as]: draft[key] });
