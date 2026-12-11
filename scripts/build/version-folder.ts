@@ -5,6 +5,7 @@
 //   bin/ttasks.exe, bin/ttasksw.exe C launchers (Windows)
 //   bin/ttasks-run.exe             the holder of a background run's job object (Windows)
 //   runtime/node | node.exe       the official Node binary, unmodified
+//   runtime/ttam-core | .exe      TTAM Core, the Agent Monitor, from TTAM's release, unmodified
 //   lib/ttasks.mjs                 entry: compile cache, then the CLI chunk, the bridge or the shim
 //   lib/chunks/*.mjs              the CLI, the three worker entries and their shared chunks
 //   lib/bridge.mjs                the bridge, Node built-ins only
@@ -17,6 +18,8 @@
 //                                 (app/ttasks-app.exe on Windows), or on macOS app/TTasks.app,
 //                                 signed ad hoc, whose frameworks' links manifest.json lists
 //   licenses/node.txt             Node's licence, from its archive
+//   licenses/ttam-core*.txt       TTAM Core's licence and those of what it is built from, from
+//                                 its archive
 //   LICENSE, NOTICE               TTasks's
 //   THIRD_PARTY.txt               the npm packages in lib/ and ui/, with their licences
 //   manifest.json                 the build and the SHA-256 of every other file
@@ -36,11 +39,15 @@ import {
 import { createFile, makeDir } from "../../packages/files/src/index.ts";
 import type { FileEntry } from "./archive.ts";
 import { LAUNCHD_PROGRAM } from "../../packages/service/src/install/render.ts";
+import { monitorInFolder } from "../../packages/service/src/monitor/find.ts";
 import { osOf, type Platform } from "./platforms.ts";
 import type { AppFolder } from "../../apps/desktop/build.ts";
 
 /** Folders whose file names the bundlers pick (content hashes): checked as a whole, not by name. */
 const BUNDLED_FOLDERS = ["lib/chunks/", "ui/assets/", "app/"] as const;
+
+/** TTAM Core's licence, and those of what it is built from. */
+const MONITOR_LICENSES = ["licenses/ttam-core.txt", "licenses/ttam-core-third-party.txt"] as const;
 
 /** The files of a version folder outside BUNDLED_FOLDERS. */
 export function plannedFiles(platform: Platform): string[] {
@@ -50,6 +57,7 @@ export function plannedFiles(platform: Platform): string[] {
       ? [`bin/${PRODUCT_ID}.exe`, `bin/${PRODUCT_ID}w.exe`, `bin/${PRODUCT_ID}-run.exe`]
       : [`bin/${PRODUCT_ID}`, ...(osOf(platform) === "darwin" ? [LAUNCHD_PROGRAM] : [])]),
     windows ? "runtime/node.exe" : "runtime/node",
+    monitorInFolder(windows),
     `lib/${PRODUCT_ID}.mjs`,
     "lib/bridge.mjs",
     "lib/mcp-offline.json",
@@ -63,6 +71,7 @@ export function plannedFiles(platform: Platform): string[] {
     "ui/icon-192.png",
     "ui/icon-512.png",
     "licenses/node.txt",
+    ...MONITOR_LICENSES,
     "LICENSE",
     "NOTICE",
     "THIRD_PARTY.txt",
@@ -80,6 +89,7 @@ export function executables(platform: Platform): ReadonlySet<string> {
         `bin/${PRODUCT_ID}`,
         ...(osOf(platform) === "darwin" ? [LAUNCHD_PROGRAM] : []),
         "runtime/node",
+        monitorInFolder(false),
       ]);
 }
 
@@ -107,6 +117,12 @@ export interface FolderInput {
     readonly sqlite: string;
     readonly binary: string;
     readonly license: string;
+  };
+  /** TTAM Core: its program and the two licence files from its archive. */
+  readonly monitor: {
+    readonly binary: string;
+    readonly license: string;
+    readonly thirdParty: string;
   };
   /**
    * The launchers: the POSIX script's and the launchd wrapper's text (macOS takes the wrapper),
@@ -142,11 +158,14 @@ function folderSources(input: FolderInput): Map<string, Source> {
     }
   }
   sources.set(windows ? "runtime/node.exe" : "runtime/node", { file: input.node.binary });
+  sources.set(monitorInFolder(windows), { file: input.monitor.binary });
   for (const file of input.bundle.files) sources.set(file, { file: join(input.bundle.out, file) });
   for (const file of input.ui.files) {
     sources.set(`ui/${file}`, { file: join(input.ui.out, ...file.split("/")) });
   }
   sources.set("licenses/node.txt", { file: input.node.license });
+  sources.set(MONITOR_LICENSES[0], { file: input.monitor.license });
+  sources.set(MONITOR_LICENSES[1], { file: input.monitor.thirdParty });
   sources.set("LICENSE", { file: join(input.repoRoot, "LICENSE") });
   sources.set("NOTICE", { file: join(input.repoRoot, "NOTICE") });
   sources.set("THIRD_PARTY.txt", { text: input.thirdParty });
@@ -238,8 +257,15 @@ export function folderEntries(
   }));
 }
 
-/** Files the scan skips: Node's own binary and licence, which the build does not make. */
-const NOT_OURS = new Set(["runtime/node", "runtime/node.exe", "licenses/node.txt"]);
+/** Files the scan skips: Node's and TTAM Core's, which the build does not make. */
+const NOT_OURS = new Set([
+  "runtime/node",
+  "runtime/node.exe",
+  "licenses/node.txt",
+  monitorInFolder(false),
+  monitorInFolder(true),
+  ...MONITOR_LICENSES,
+]);
 
 /** Machine paths shorter than this are not searched for: they would match ordinary text. */
 const MIN_NEEDLE = 8;
@@ -271,8 +297,8 @@ export function buildMachinePaths(repoRoot: string, work: string): string[] {
 }
 
 /**
- * One message per file of the folder that holds a machine path. Node's binary and licence are
- * skipped: the build does not make them, and they are the official files.
+ * One message per file of the folder that holds a machine path. NOT_OURS is skipped: the build
+ * does not make those files, and they are the official ones.
  */
 export function scanForMachinePaths(dir: string, needles: readonly string[]): string[] {
   const forms = needles.flatMap((n) => [Buffer.from(n, "utf8"), Buffer.from(n, "utf16le")]);

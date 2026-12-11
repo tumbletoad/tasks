@@ -104,14 +104,18 @@ jobs:
         run: pnpm build --platform ${{ matrix.platform }} --sign test --check-reproducible --work "${{ runner.temp }}/ttasks-build"
 
       # On macOS the packaged Node must still carry its publisher's Developer ID
-      # signature, so Gatekeeper sees an official binary (the launcher is a script).
-      - name: Node's own code signature in the macOS version folder
+      # signature, so Gatekeeper sees an official binary (the launcher is a script). TTAM Core is
+      # signed ad hoc by its own build: that signature must hold as packed (the gate ran it above).
+      - name: Node's and TTAM Core's own code signatures in the macOS version folder
         if: matrix.platform == 'darwin-arm64'
         run: |
           for node in dist/darwin-arm64/*/runtime/node; do
             codesign --verify --strict --verbose=2 "$node"
             codesign -dv --verbose=2 "$node" 2>&1 | tee "$RUNNER_TEMP/codesign.txt"
             grep -q '^Authority=Developer ID Application: ' "$RUNNER_TEMP/codesign.txt"
+          done
+          for core in dist/darwin-arm64/*/runtime/ttam-core; do
+            codesign --verify --strict --verbose=2 "$core"
           done
 
       # TTasks.app unpacked from the archive with its frameworks' links made from manifest.json, as a

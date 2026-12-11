@@ -160,11 +160,11 @@ describe("[A5.agents.pace] the pace's follow-ups", () => {
     expect(s.due()).toBe(2_000);
     s.clock.advance(2_000);
     expect(s.asks).toHaveLength(3);
-    s.asks.at(-1)?.resolve({ ok: false, problem: { kind: "not_installed", reason: "not_found" } });
+    s.asks.at(-1)?.resolve({ ok: false, problem: { kind: "missing" } });
     await new Promise((resolve) => setImmediate(resolve));
     expect(s.views.at(-1)).toEqual({
       picture: null,
-      trouble: { kind: "not_installed", reason: "not_found" },
+      trouble: { kind: "missing" },
       threads: [],
     });
   });
@@ -385,25 +385,25 @@ describe("[A4.3.4.1.t3.thread] the tasks' T3 threads on the Agents page, with or
       true,
       () => [{ task: { ...TASK, started: "t3" }, activity: told.activity }],
     );
-    s.asks.at(-1)?.resolve({ ok: false, problem: { kind: "not_installed", reason: "not_found" } });
+    s.asks.at(-1)?.resolve({ ok: false, problem: { kind: "missing" } });
     await new Promise((resolve) => setImmediate(resolve));
     expect(s.views.at(-1)).toMatchObject({
       picture: null,
-      trouble: { kind: "not_installed" },
+      trouble: { kind: "missing" },
       threads: [{ task: { id: TASK.id, started: "t3" }, activity: "working" }],
     });
     // The thread now waits for the person: the next pass says so, with no monitor at all.
     told.activity = "waiting";
     expect(s.due()).toBe(PACE.restMaxMs);
     s.clock.advance(PACE.restMaxMs);
-    s.asks.at(-1)?.resolve({ ok: false, problem: { kind: "not_installed", reason: "not_found" } });
+    s.asks.at(-1)?.resolve({ ok: false, problem: { kind: "missing" } });
     await new Promise((resolve) => setImmediate(resolve));
     expect(s.views.at(-1)?.threads.map((t) => t.activity)).toEqual(["waiting"]);
   });
 
   test("without a source of threads a missing monitor is not asked again", async () => {
     const s = setup();
-    s.asks.at(-1)?.resolve({ ok: false, problem: { kind: "not_installed", reason: "not_found" } });
+    s.asks.at(-1)?.resolve({ ok: false, problem: { kind: "missing" } });
     await new Promise((resolve) => setImmediate(resolve));
     expect(s.due()).toBeUndefined();
     expect(s.views.at(-1)?.threads).toEqual([]);
