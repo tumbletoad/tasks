@@ -1,7 +1,8 @@
 // A day with the keyboard alone: j, k and the arrows reach the list from wherever the focus is
 // outside a field and a window, "Skip to the list" lands on a row, and a task's window closed by
 // Escape, its picker used and left, gives the focus back to its row. In a window the focus stays
-// near what the keys changed. Made-up text.
+// near what the keys changed, and Escape in the top field ends a search, then goes to the list.
+// Made-up text.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import { linkTab, picture, showsSpace, signIn, taskWindow } from "./page.ts";
@@ -118,5 +119,25 @@ test.describe("[A7.keys.focus-kept.e2e] The focus stays where the keys leave it"
     await page.keyboard.press("Enter");
     await expect(window.getByRole("link", { name: project.name })).toBeVisible();
     await expect(mover).toBeFocused();
+  });
+
+  test("Escape in the top field ends a search, and with no search goes to the list", async ({
+    page,
+    world,
+  }) => {
+    await signIn(page, world, `/s/${world.mira.id}/open`);
+    await showsSpace(page, world.mira.name);
+    await expect(titles(page).first()).toBeVisible({ timeout: SLOW_MS });
+    const first = (await titles(page).first().textContent()) ?? "";
+    const search = page.getByRole("textbox", { name: "Search", exact: true });
+    await page.keyboard.press("/");
+    await expect(search).toBeFocused();
+    await page.keyboard.type("lamp");
+    await expect(page).toHaveURL(/\/search/u);
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(/\/open$/u);
+    await expect(search).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect.poll(() => focusedTitle(page)).toBe(first);
   });
 });
