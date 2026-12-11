@@ -14,6 +14,8 @@ import { Link } from "@tanstack/react-router";
 import { useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { AppMark } from "../app/AppMark.tsx";
 import { classes } from "../app/css.ts";
+import { useMachine } from "../app/machine.ts";
+import { SettingsLink } from "../app/settings-address.tsx";
 import { Session } from "../context.ts";
 import { useT, type Translate } from "../i18n/intl.tsx";
 import type {
@@ -523,20 +525,25 @@ export function Computer({ shown }: { readonly shown: ReadonlySet<string> }) {
   );
 }
 
-/** Plan usage: each account's limits, with one line for what is not current or not there. */
+/**
+ * Plan usage: each account's limits, with one line for what is not current or not there, and one
+ * when asking the agent apps is off.
+ */
 export function PlanUsage() {
   const t = useT();
   const { view, current, since } = useMonitor();
+  const { askUsage } = useMachine();
   const accounts = view?.picture?.accounts ?? [];
+  const note = view === undefined ? undefined : noteOf(view, t, "usage");
   const line =
     view === undefined
       ? t("computer.usageLooking")
-      : (noteOf(view, t, "usage") ??
+      : (note ??
         (!current
           ? statusOf(view, current, t, since)
           : view.picture === null
             ? t("computer.usageLooking")
-            : accounts.length === 0
+            : accounts.length === 0 && askUsage
               ? t("computer.usageNone")
               : undefined));
   // A picture that is not current shows muted: what was used then may have changed.
@@ -549,6 +556,12 @@ export function PlanUsage() {
       {line === undefined ? null : (
         <p className={styles.line} role="status" data-part="usage-status">
           {line}
+        </p>
+      )}
+      {askUsage || note !== undefined ? null : (
+        <p className={styles.line} data-part="usage-off">
+          {t("computer.usageOff")}{" "}
+          <SettingsLink section="apps">{t("computer.usageOffLink")}</SettingsLink>
         </p>
       )}
       {accounts.length === 0 ? null : (

@@ -52,6 +52,7 @@ import {
 import type { Findable } from "./settings-find.ts";
 
 const styles = classes(css, [
+  "apart",
   "button",
   "description",
   "dot",
@@ -283,12 +284,53 @@ function Sections({ shown }: { readonly shown: Section }) {
 function Apps() {
   const { live } = useContext(Session);
   return (
-    <AgentApps
-      onOpenChanged={() => {
-        live.refresh();
-      }}
-      titled={false}
-    />
+    <>
+      <AgentApps
+        onOpenChanged={() => {
+          live.refresh();
+        }}
+        titled={false}
+      />
+      <AskUsage />
+    </>
+  );
+}
+
+/** Whether the Agent Monitor asks the agent apps' services for plan usage: it applies at once. */
+function AskUsage() {
+  const t = useT();
+  const say = useToast();
+  const machine = useMachine();
+  useRestore(!machine.askUsage, async () => {
+    await machine.setAskUsage(true);
+    return async () => {
+      await machine.setAskUsage(false);
+    };
+  });
+  return (
+    <section className={`${styles.section} ${styles.apart}`} data-part="ask-usage">
+      <div className={styles.setting} data-setting="ask-usage">
+        <SwitchField
+          isSelected={machine.askUsage}
+          aria-describedby="settings-ask-usage"
+          onChange={(on) => {
+            machine.setAskUsage(on).catch((error: unknown) => {
+              say(t(failure(error)));
+            });
+          }}
+        >
+          <SwitchButton className={styles.switch}>
+            <span className={styles.track} aria-hidden="true">
+              <span className={styles.thumb} />
+            </span>
+            <span className={styles.name}>{t("settings.askUsage")}</span>
+          </SwitchButton>
+        </SwitchField>
+        <p id="settings-ask-usage" className={styles.description}>
+          {t("settings.askUsageNote")}
+        </p>
+      </div>
+    </section>
   );
 }
 

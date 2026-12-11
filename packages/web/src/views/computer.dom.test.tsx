@@ -11,7 +11,7 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import type { Instance } from "@ttasks/contracts/runs";
-import { act } from "react";
+import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type {
@@ -25,6 +25,7 @@ import { Unserved, type Api } from "../api.ts";
 import { Session } from "../context.ts";
 import { Tasks } from "../task/Tasks.tsx";
 import { I18n } from "../i18n/intl.tsx";
+import { MachineContext, useMachine } from "../app/machine.ts";
 import { Live } from "../live.ts";
 import type { SnapshotMessage, TaskRow } from "@ttasks/client/store";
 import { AgentsPage } from "./Agents.tsx";
@@ -181,20 +182,40 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function mount(tasks: readonly TaskRow[] = [working], instances: Instance[] = []) {
+/** This computer's settings, with asking the agent apps for plan usage as `askUsage` says. */
+function Asking({
+  askUsage,
+  children,
+}: {
+  readonly askUsage: boolean;
+  readonly children: ReactNode;
+}) {
+  const machine = useMachine();
+  return (
+    <MachineContext.Provider value={{ ...machine, askUsage }}>{children}</MachineContext.Provider>
+  );
+}
+
+async function mount(
+  tasks: readonly TaskRow[] = [working],
+  instances: Instance[] = [],
+  askUsage = true,
+) {
   const router = createRouter({
     routeTree: createRootRoute({
       component: () => (
         <I18n>
-          <Session.Provider value={{ api, live }}>
-            <Tasks>
-              <AgentsPage />
-            </Tasks>
-            {/* The Plan usage window's body, open beside the page. */}
-            <aside>
-              <PlanUsage />
-            </aside>
-          </Session.Provider>
+          <Asking askUsage={askUsage}>
+            <Session.Provider value={{ api, live }}>
+              <Tasks>
+                <AgentsPage />
+              </Tasks>
+              {/* The Plan usage window's body, open beside the page. */}
+              <aside>
+                <PlanUsage />
+              </aside>
+            </Session.Provider>
+          </Asking>
         </I18n>
       ),
     }),
@@ -351,6 +372,26 @@ describe("[A5.agents.web-page] the Agents page shows the monitor's every state i
     show({ picture: null, trouble: { kind: "does_not_fit", found: null } });
     expect(text("usage-status")).toBe(`This TTAM Core does not fit TTasks. ${mend}`);
     expect(document.querySelector('[data-part="account"]')).toBeNull();
+  });
+
+  test("Plan usage with asking off says so once, with the way to turn it on, unless the monitor is missing", async () => {
+    await mount([working], [], false);
+    const off =
+      "Asking the agent apps is off, so this is only what Claude Code and Codex saved themselves, and it can be hours old. Turn it on in Settings";
+    show({ picture: picture([session(1)]), trouble: null });
+    expect(text("usage-off")).toBe(off);
+    expect(text("usage-status")).toBeUndefined();
+    expect(document.querySelectorAll('[data-part="account"]')).toHaveLength(1);
+    const link = document.querySelector<HTMLAnchorElement>('[data-part="usage-off"] a');
+    expect(link?.getAttribute("href")).toContain("apps");
+    // No account saved its usage: not "signed in to no plan", which may be untrue.
+    show({ picture: picture([session(1)], []), trouble: null });
+    expect(text("usage-off")).toBe(off);
+    expect(text("usage-status")).toBeUndefined();
+    // A missing monitor is the one thing to say.
+    show({ picture: null, trouble: { kind: "missing" } });
+    expect(text("usage-off")).toBeUndefined();
+    expect(text("usage-status")).toContain("is missing from TTasks");
   });
 
   test("a monitor slow before its first answer is said in its part, not as the quiet line", async () => {

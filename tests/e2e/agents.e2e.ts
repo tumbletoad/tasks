@@ -401,3 +401,86 @@ test.describe("[A5.agents.e2e.homes] two accounts of one app stand under the nam
     }
   });
 });
+
+test.describe("[A5.agents.e2e.ask] the switch for asking the agent apps for plan usage", () => {
+  test("turned off in Settings, Plan usage shows what the apps saved and says where to turn it on, Washi at 1,440 px and Sumi at 390 px", async ({
+    browser,
+    monitored: world,
+  }) => {
+    test.setTimeout(120_000);
+    const context = await browser.newContext({
+      bypassCSP: true,
+      viewport: { width: 1440, height: 1000 },
+      reducedMotion: "reduce",
+    });
+    try {
+      const page = await context.newPage();
+      world.monitor("");
+      const settingsAt = `/s/${world.mira.id}/settings/apps`;
+      await signIn(page, world, settingsAt);
+      const settings = page.getByRole("dialog", { name: "Settings" });
+      const ask = settings.getByRole("switch", { name: "Ask the agent apps for plan usage" });
+      await expect(ask).toBeChecked({ timeout: SLOW_MS });
+      await page.keyboard.press("Escape");
+
+      await openAgents(page, world);
+      const side = page.getByRole("navigation", { name: "Views and projects" });
+      const window = page.getByRole("dialog", { name: "Plan usage" });
+      const grok = window.locator('[data-part="account"]', { hasText: "Grok" });
+      const off = window.locator('[data-part="usage-off"]');
+      await side.getByRole("button", { name: "Plan usage" }).click();
+      // Asked, Grok's service tells its plan usage, which Grok keeps nowhere of its own.
+      await expect(grok).toHaveCount(1, { timeout: SLOW_MS });
+      await expect(off).toHaveCount(0);
+      await page.keyboard.press("Escape");
+
+      await page.getByRole("link", { name: "Settings" }).click();
+      await settings.getByRole("link", { name: "Agent apps" }).click();
+      await eachTheme(world, async (theme) => {
+        const wide = theme === "washi";
+        await page.setViewportSize(
+          wide ? { width: 1440, height: 1000 } : { width: 390, height: 900 },
+        );
+        await ask.scrollIntoViewIfNeeded();
+        await picture(page, `ask-on-${theme}-${wide ? "1440" : "390"}.png`);
+      });
+      await page.setViewportSize({ width: 1440, height: 1000 });
+      await settings.locator("label", { hasText: "Ask the agent apps for plan usage" }).click();
+      await expect(ask).not.toBeChecked();
+      await page.keyboard.press("Escape");
+
+      await side.getByRole("button", { name: "Plan usage" }).click();
+      await expect(off).toHaveText(
+        "Asking the agent apps is off, so this is only what Claude Code and Codex saved themselves, and it can be hours old. Turn it on in Settings",
+      );
+      // The monitor started again without asking: Grok's account is gone, Claude Code's stays.
+      await expect(grok).toHaveCount(0, { timeout: SLOW_MS });
+      await expect(
+        window.locator('[data-part="account"]', { hasText: "Claude Code" }),
+      ).not.toHaveCount(0);
+      await eachTheme(world, async (theme) => {
+        const wide = theme === "washi";
+        await page.setViewportSize(
+          wide ? { width: 1440, height: 1000 } : { width: 390, height: 900 },
+        );
+        await picture(page, `ask-off-usage-${theme}-${wide ? "1440" : "390"}.png`);
+      });
+
+      // The link leads to the switch.
+      await page.setViewportSize({ width: 1440, height: 1000 });
+      await off.getByRole("link", { name: "Turn it on in Settings" }).click();
+      await expect(ask).not.toBeChecked({ timeout: SLOW_MS });
+      await eachTheme(world, async (theme) => {
+        const wide = theme === "washi";
+        await page.setViewportSize(
+          wide ? { width: 1440, height: 1000 } : { width: 390, height: 900 },
+        );
+        await ask.scrollIntoViewIfNeeded();
+        await picture(page, `ask-off-${theme}-${wide ? "1440" : "390"}.png`);
+      });
+    } finally {
+      await world.machine("agents.ask_usage", null);
+      await context.close();
+    }
+  });
+});
