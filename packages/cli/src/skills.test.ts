@@ -66,6 +66,13 @@ describe("[A3.3.6.mcp.skills] ttasks skills", () => {
       expect(by.get("organizing")?.origin).toBe("default");
       expect(by.get("huge")?.origin).toBe("own");
       expect(by.get("huge")?.problem).toContain("16 KB");
+      // A skill no one has is refused, before the service is asked.
+      const unknown = await run(home, "skills", "show", "no-such-skill");
+      expect(unknown).toEqual({
+        code: 3,
+        out: "",
+        err: "error not_found: No skill has that name: ttasks skills shows them.\n",
+      });
     } finally {
       rmSync(home, { recursive: true, force: true });
     }

@@ -249,7 +249,7 @@ async function list(io: Io, globals: Globals, folder: string): Promise<number> {
       }
     }
     if (skill.origin !== "default" && skill.path !== undefined) {
-      lines.push(`${pad}  ${skill.path}`);
+      lines.push(`${pad}  ${shownFolder(io)(skill.path)}`);
     }
   }
   if (skills.length > SKILL_LIST_ROWS) {
@@ -343,6 +343,13 @@ export async function skillsCommand(
   }
   if (sub === "copy") return copy(io, globals, folder, name);
   if (sub === "diff") return await diff(io, globals, folder, name);
+  // A name no skill has is refused here: the status an agent reads would answer it as a success.
+  if ((await readSkills(folder, [name], LIST_WITHIN_MS)).missing.length > 0) {
+    return printError(io, globals.json, {
+      code: "not_found",
+      message: `No skill has that name: ${CLI_NAME} skills shows them.`,
+    });
+  }
   const status = verbSpec("status");
   if (status === undefined) throw new Error("status is no verb");
   return await runVerb(io, globals, status, ["--skill", name], options);
