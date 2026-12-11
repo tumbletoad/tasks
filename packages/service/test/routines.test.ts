@@ -1204,7 +1204,7 @@ describe("[S2.tree.routines.run-start] an agent's routine: its run starts knowin
         },
       ],
     });
-    expect(failedTime).toContain("2027-02-26T06:00:00.000Z skipped because the run failed at");
+    expect(failedTime).toContain("2027-02-26 07:00 skipped because the run failed at");
     expect(failedTime).not.toContain("skipped by user");
 
     // Its start names the period, with no report before it, and the skills to read first.

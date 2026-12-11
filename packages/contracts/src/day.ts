@@ -80,6 +80,23 @@ export function localDate(ms: number, timeZone: string): string {
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
+const clockFormats = new Map<string, Intl.DateTimeFormat>();
+
+/** An instant as a clock in a time zone shows it: `2026-12-10 07:06`. */
+export function localClock(ms: number, timeZone: string): string {
+  let format = clockFormats.get(timeZone);
+  if (format === undefined) {
+    format = new Intl.DateTimeFormat("en-GB", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+      timeZone,
+    });
+    clockFormats.set(timeZone, format);
+  }
+  return `${localDate(ms, timeZone)} ${format.format(ms)}`;
+}
+
 /** A date that is a calendar date, else undefined. */
 const dateIn = (value: string | null | undefined): string | undefined =>
   typeof value === "string" && dayNumber(value) !== undefined ? value : undefined;

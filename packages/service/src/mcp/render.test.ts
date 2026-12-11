@@ -978,3 +978,41 @@ describe("[A3.digest.more] a digest's next read names only what it left out", ()
     );
   });
 });
+
+describe("[A3.routine.clock] a routine's times read on its own clock", () => {
+  test("a routine's times read on its own clock, not as UTC instants", () => {
+    const asOf = String(example("task.get", 0)["as_of"]);
+    const routine = {
+      view: "routine",
+      as_of: asOf,
+      say: "A routine: Every day at 07:00, by you.",
+      routine: {
+        id: `t_${"0".repeat(25)}9`,
+        ref: "M-41",
+        title: "Read the mail",
+        repeat: "Every day at 07:00",
+        rule: "FREQ=DAILY;BYHOUR=7",
+        tz: "Europe/Amsterdam",
+        by: "you",
+        state: "active",
+        next: { date: "2026-12-11", at: "2026-12-11T06:00:00.000Z" },
+        entries: 1,
+      },
+      history: [
+        {
+          due: { date: "2026-12-10", at: "2026-12-10T06:00:00.000Z" },
+          state: "done",
+          at: "2026-12-10T06:06:00.000Z",
+          by: "agent:claude",
+        },
+      ],
+      sections: {},
+    };
+    expect(entry("task.get").output.safeParse(routine).success).toBe(true);
+    const text = renderResult("task.get", routine);
+    expect(text.split("\n")[0]).toBe(
+      `M-41 · routine · active · next 2026-12-11 07:00 · as_of ${asOf}`,
+    );
+    expect(text).toContain("- 2026-12-10 07:00 done by agent:claude at 2026-12-10 07:06");
+  });
+});

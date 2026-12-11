@@ -1275,7 +1275,7 @@ async function inTrash(
   // A write to a task whose creation was undone stays plain not_found: it is in no Trash.
   if (removal.undone) return undefined;
   const who = removal.by === "user" ? "the user" : removal.by;
-  const at = new Date(removal.at).toISOString();
+  const at = new Date(removal.at).toISOString().slice(0, 10);
   const face = faceOf(call);
   const restore = typeof face === "object" ? act(face, "", ["restore", ref]) : undefined;
   const hint =
@@ -1290,7 +1290,7 @@ async function inTrash(
           : "Restore it first.";
   return new AppError({
     ...failure.toBody(),
-    message: `${ref} is in the Trash: ${who} moved it there at ${at}.`,
+    message: `${ref} is in the Trash: ${who} moved it there on ${at}.`,
     hint,
     data: { ...failure.data, reason: "in_trash", task: ref },
   });

@@ -11,6 +11,7 @@ import {
   BYTES_PER_TOKEN,
   TRAIL_NOTES,
   findEntry,
+  localClock,
   messageWithHint,
   resultTokens,
   type ErrorBody,
@@ -300,6 +301,10 @@ type Source = {
 
 const day = (at: string): string => at.slice(0, 10);
 
+/** A time of a routine on its own clock: its date, with the time when it has one. */
+const routineTime = (time: { date: string; at?: string | undefined }, tz: string): string =>
+  time.at === undefined ? time.date : localClock(Date.parse(time.at), tz);
+
 /** A note the user addressed to agents: the only stored text presented as instructions. */
 const isInstruction = (note: Note): boolean => note.for_agents && note.author === "user";
 
@@ -465,10 +470,10 @@ function trashLine(
         : `${above.ref} above it is in the Trash and comes back first: ${call(above.ref)}, then this one.`;
   if (surface.face === "cli" && surface.person) {
     const who = task.deleted.by === "user" ? "you" : task.deleted.by;
-    return `In the Trash: ${who} moved it there ${task.deleted.at}. Restore it with ${restore}`;
+    return `In the Trash: ${who} moved it there ${day(task.deleted.at)}. Restore it with ${restore}`;
   }
   const who = task.deleted.by === "user" ? "the user" : task.deleted.by;
-  return `In the Trash: ${who} moved it there ${task.deleted.at}. Tell the user; do not add it again. Restore it only when the user asks: ${restore}`;
+  return `In the Trash: ${who} moved it there ${day(task.deleted.at)}. Tell the user; do not add it again. Restore it only when the user asks: ${restore}`;
 }
 
 function headerLine(
@@ -1585,7 +1590,7 @@ function routineRendered(result: Extract<TaskGet, { view: "routine" }>, calls: C
     parts: [
       fixed(
         // A paused routine has no next time: it runs only when the person starts it.
-        `${join(r.ref, "routine", r.state, r.state === "active" ? `next ${r.next.at ?? r.next.date}` : undefined)} · as_of ${result.as_of}`,
+        `${join(r.ref, "routine", r.state, r.state === "active" ? `next ${routineTime(r.next, r.tz)}` : undefined)} · as_of ${result.as_of}`,
         result.say,
       ),
       {
@@ -1608,7 +1613,7 @@ function routineRendered(result: Extract<TaskGet, { view: "routine" }>, calls: C
       section(
         "Done or skipped, newest first, each with its outcome:",
         result.history.map((e) => [
-          `- ${e.due === undefined ? "extra" : (e.due.at ?? e.due.date)} ${e.why === "run_failed" ? "skipped because the run failed" : `${e.state} by ${e.by}`} at ${e.at}${e.note === undefined ? "" : `: ${e.note}`}`,
+          `- ${e.due === undefined ? "extra" : routineTime(e.due, r.tz)} ${e.why === "run_failed" ? "skipped because the run failed" : `${e.state} by ${e.by}`} at ${localClock(Date.parse(e.at), r.tz)}${e.note === undefined ? "" : `: ${e.note}`}`,
         ]),
       ),
       section("Description:", description === undefined ? [] : [textLines(description, "  ")]),
