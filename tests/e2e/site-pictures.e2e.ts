@@ -21,6 +21,9 @@ const SITE_PICTURES = fileURLToPath(new URL("../../site/pictures/", import.meta.
 
 test.skip(process.env["TTASKS_SITE_PICTURES"] === undefined, "taken on request only");
 test.skip(({ browserName }) => browserName !== "chromium", "pictures are taken in Chromium");
+// The start page shows a picture up to 1,152 px wide: taken at twice the density, it stays sharp on
+// a laptop's high-density screen.
+test.use({ deviceScaleFactor: 2 });
 
 /** The demo's ID in a world that has it. */
 const demoOf = (world: World): string => {
