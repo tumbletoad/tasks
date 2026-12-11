@@ -112,12 +112,13 @@ export const updating = (view: UpdateView | undefined): boolean =>
 
 /**
  * The version the side menu offers: a newer one while the person lets the app look for them, and
- * no update to it runs or just put it in place. A failed attempt offers it again.
+ * no update to it runs or just put it in place. A failed attempt offers it again, and so does one
+ * that a rollback has undone since.
  */
 export function offered(view: UpdateView | undefined): string | null {
   if (view === undefined || !view.eligible || !view.check || view.newer === null) return null;
   const attempt = view.attempt;
-  if (attempt !== null && attempt.state !== "failed" && attempt.to === view.newer) return null;
+  if (attempt?.to === view.newer && (updating(view) || attempt.to === view.installed)) return null;
   return view.newer;
 }
 

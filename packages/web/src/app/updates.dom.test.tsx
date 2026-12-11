@@ -300,16 +300,17 @@ describe("[A2.3.12.6.update.page] Settings > About's updates", () => {
 });
 
 describe("[A2.3.12.6.update.page] the side menu", () => {
-  test("offers a newer version only while the check is on and no update to it runs or put it in place", () => {
+  test("offers a newer version only while the check is on and no update to it runs or put it in place, also after a rollback", () => {
     const view = (over: Record<string, unknown>) => viewOf({ ...STATUS, ...over });
     expect(offered(view({}))).toBe("0.4.0");
     expect(offered(view({ newer: null }))).toBeNull();
     expect(offered(view({ eligible: false }))).toBeNull();
     expect(offered(view({ check: false }))).toBeNull();
     expect(offered(view({ attempt: { state: "updating", id: "x", to: "0.4.0" } }))).toBeNull();
-    expect(
-      offered(view({ attempt: { state: "updated", id: "x", from: "0.3.0", to: "0.4.0" } })),
-    ).toBeNull();
+    const updated = { state: "updated", id: "x", from: "0.3.0", to: "0.4.0" };
+    expect(offered(view({ installed: "0.4.0", attempt: updated }))).toBeNull();
+    // `ttasks update --rollback` went back to 0.3.0 since: 0.4.0 is offered again.
+    expect(offered(view({ attempt: updated }))).toBe("0.4.0");
     expect(
       offered(view({ attempt: { state: "failed", id: "x", to: "0.4.0", message: "m" } })),
     ).toBe("0.4.0");
