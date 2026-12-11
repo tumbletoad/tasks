@@ -432,7 +432,7 @@ export function noSuchSpace(
     message: isAbsolute(named)
       ? "The service has no space in that folder."
       : "The service has no space by that ID or name.",
-    hint: `${CLI_NAME} space list also shows the closed ones.`,
+    hint: `Run ${CLI_NAME} space list.`,
   };
 }
 
@@ -832,7 +832,9 @@ export async function spaceCommand(
         if (new Set(chosen.map((row) => row.id)).size > 1)
           throw new UsageError("Several spaces match: name it by its folder");
         const id = chosen[0]?.id;
-        if (id === undefined) throw new UsageError("No space of the service matches");
+        if (id === undefined) {
+          return printError(io, globals.json, noSuchSpace(io, globals, wanted, folder ?? wanted));
+        }
         const result = await call("space/use", { space: id });
         out(result, () => {
           io.stdout(`New tabs and commands without --space now use ${chosen[0]?.name ?? id}.\n`);
