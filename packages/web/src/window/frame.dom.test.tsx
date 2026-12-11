@@ -71,6 +71,17 @@ describe("[A7.3.12.frame.web.focus] a frame takes the focus only in a window", (
   });
 });
 
+/** Lets the frame the page is waiting for pass, and what it runs. */
+const nextFrame = () =>
+  act(
+    () =>
+      new Promise<void>((done) => {
+        requestAnimationFrame(() => {
+          done();
+        });
+      }),
+  );
+
 describe("[A7.keys.window-chain.web] a window that follows another gives the focus back to where the first opened", () => {
   test("an add closes its window and opens what it made before a frame passes; closed, the focus is on the button again", async () => {
     const opener = document.createElement("button");
@@ -107,12 +118,12 @@ describe("[A7.keys.window-chain.web] a window that follows another gives the foc
         </I18n>,
       );
     });
-    await act(() => new Promise((done) => requestAnimationFrame(() => done(undefined))));
+    await nextFrame();
     act(() => {
       root.render(null);
     });
-    await act(() => new Promise((done) => requestAnimationFrame(() => done(undefined))));
-    await act(() => new Promise((done) => requestAnimationFrame(() => done(undefined))));
+    await nextFrame();
+    await nextFrame();
     expect(document.activeElement).toBe(opener);
     opener.remove();
   });
