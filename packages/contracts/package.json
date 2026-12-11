@@ -21,6 +21,7 @@
     "./pages": "./src/pages.ts",
     "./project-status": "./src/project-status.ts",
     "./newer-work": "./src/newer-work.ts",
+    "./update-feed": "./src/update-feed.ts",
     "./generated/client.ts": "./generated/client.ts",
     "./generated/http-routes.ts": "./generated/http-routes.ts",
     "./generated/cli-spec.json": "./generated/cli-spec.json",

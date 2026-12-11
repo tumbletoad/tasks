@@ -1,6 +1,6 @@
 // `ttasks update [--from <archive> | --rollback | --repair] [--yes] [--stop-runs]` and `ttasks
-// update --check`: the installed version replaces itself with the newest stable release, which it
-// asks GitHub for and downloads (latest.ts), or from a local release archive; goes back to the
+// update --check`: the installed version replaces itself with the newest release, which its update
+// feed names and which it downloads (latest.ts), or from a local release archive; goes back to the
 // version before the last switch; or finishes an update that was cut off. `--check` only says
 // whether a newer release exists. Both ask through the proxy the environment names. The updater is the service's
 // (`@ttasks/service/version-update`), loaded only for this command; it verifies the archive with
@@ -151,13 +151,19 @@ async function runUpdate(
       latest = await update.checkLatest({ facts: hostFacts(io.env, io.platform) });
     } catch (error) {
       if (error instanceof update.UpdateError) return fail(error.message, error.exitCode);
+      if (error instanceof update.LatestError) {
+        return fail(
+          `${error.message} Nothing was changed. With a release's files at hand: ${CLI_NAME} update --from <archive>`,
+          1,
+        );
+      }
       throw error;
     }
     const newer = latest.newer;
     if (parsed.verb === "check" || (newer === undefined && !latest.interrupted)) {
       if (globals.json) {
         const found =
-          newer === undefined ? null : { version: newer.version, page: newer.page ?? null };
+          newer === undefined ? null : { version: newer.version, page: newer.page };
         io.stdout(
           `${JSON.stringify({ ok: true, installed: latest.installed, newer: found, interrupted: latest.interrupted })}\n`,
         );
@@ -166,7 +172,13 @@ async function runUpdate(
           laidOut(io, "stdout", `An update was cut off. To finish it: ${CLI_NAME} update\n`),
         );
       } else if (newer === undefined) {
-        io.stdout(laidOut(io, "stdout", `${PRODUCT_NAME} ${latest.installed} is up to date.\n`));
+        io.stdout(
+          laidOut(
+            io,
+            "stdout",
+            `No newer version of ${PRODUCT_NAME} is out. You have ${latest.installed}.\n`,
+          ),
+        );
       } else {
         io.stdout(
           laidOut(
@@ -175,8 +187,7 @@ async function runUpdate(
             `${PRODUCT_NAME} ${newer.version} is out (you have ${latest.installed}). To update: ${CLI_NAME} update\n`,
           ),
         );
-        if (newer.page !== undefined)
-          io.stdout(laidOut(io, "stdout", `What's new: ${newer.page}\n`));
+        io.stdout(laidOut(io, "stdout", `What's new: ${newer.page}\n`));
       }
       return 0;
     }

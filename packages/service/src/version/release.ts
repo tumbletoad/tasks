@@ -1,6 +1,7 @@
 // A release's files as the updater reads them: the archive, named after its
 // version and platform, and beside it `SHA256SUMS` with its raw Ed25519 signature
-// `SHA256SUMS.sig`. The build writes them (scripts/build/: platforms.ts, signing.ts and archive.ts
+// `SHA256SUMS.sig`; the update feed that names the release's version; and TTasks's own addresses
+// that lead to them. The build writes them (scripts/build/: platforms.ts, signing.ts and archive.ts
 // take their names, the key format and the check of a signature from here), and the updater of an
 // installed version verifies them with the keys its own build carries before anything of the
 // archive is unpacked or run (verifyRelease). One module for both, so the writer and the reader
@@ -8,7 +9,8 @@
 import { createHash, createPublicKey, verify, type KeyObject } from "node:crypto";
 import { closeSync, fstatSync, openSync, readSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { PRODUCT_ID } from "@ttasks/brand";
+import { PRODUCT_ID, WEBSITE } from "@ttasks/brand";
+import type { UpdateFeed } from "@ttasks/contracts/update-feed";
 import { ED25519_KEY_LINE, RELEASE_KEY_PLACEHOLDER } from "./release-keys.ts";
 
 // ---------------------------------------------------------------------------------------------
@@ -53,14 +55,13 @@ export const RAW_SIGNATURE = `${SUMS_FILE}.sig`;
 export const SSH_SIGNATURE = `${SUMS_FILE}.sshsig`;
 
 // ---------------------------------------------------------------------------------------------
-// What a release holds: the release workflow publishes exactly these files, and an updater that
-// looks at the release page finds them by these names.
+// What a release holds: the release workflow publishes exactly these files, and an updater
+// downloads them by these names.
 
 /**
- * The one line's bootstrap, Linux's and macOS's
- * (`curl -fsSL …/releases/latest/download/install.sh | sh`) or Windows's
- * (`irm …/releases/latest/download/install.ps1 | iex`): the only names without a version, so the
- * newest release's is always at the same address.
+ * The one line's bootstrap, Linux's and macOS's (`curl -fsSL <address>/install.sh | sh`) or
+ * Windows's (`irm <address>/install.ps1 | iex`): with the feed, the only names without a version,
+ * so the newest release's is always at the same address.
  */
 export const bootstrapFile = (kind: "sh" | "ps1"): string => `install.${kind}`;
 
@@ -68,10 +69,18 @@ export const bootstrapFile = (kind: "sh" | "ps1"): string => `install.${kind}`;
 export const installerFile = (kind: "sh" | "ps1", version: string): string =>
   `install-${version}.${kind}`;
 
+/** The update feed of a release: its version, which a copy compares with its own. */
+export const FEED_FILE = "latest.json";
+
+/** The text of `version`'s update feed. A release, a rehearsal and a test build all write this. */
+export const feedText = (version: string): string =>
+  `${JSON.stringify({ version } satisfies UpdateFeed)}\n`;
+
 /** Every file of the release of `version`, sorted by name. */
 export function releaseAssets(version: string): string[] {
   return [
     ...PLATFORMS.map((platform) => archiveName(version, platform)),
+    FEED_FILE,
     SUMS_FILE,
     RAW_SIGNATURE,
     SSH_SIGNATURE,
@@ -81,6 +90,27 @@ export function releaseAssets(version: string): string[] {
     bootstrapFile("ps1"),
   ].sort();
 }
+
+// ---------------------------------------------------------------------------------------------
+// TTasks's own addresses. An installed copy, a bootstrap and the release notes name only these;
+// redirect rules on the domain lead each to wherever the releases live, so a move of the
+// repository strands no copy. The release run checks before publishing that each leads to its
+// release, and after publishing that each serves its files (scripts/release/github.ts).
+
+export const PUBLIC_ORIGIN = `https://${WEBSITE}`;
+
+/** The newest release's update feed. */
+export const FEED_PATH = `/updates/${FEED_FILE}`;
+
+/** A file of the release of `version`. */
+export const downloadPath = (version: string, name: string): string =>
+  `/downloads/v${version}/${name}`;
+
+/** The page of the release of `version`, with its notes. */
+export const notesPath = (version: string): string => `/releases/v${version}`;
+
+/** The newest release's bootstrap: what the short install line fetches. */
+export const bootstrapPath = (kind: "sh" | "ps1"): string => `/${bootstrapFile(kind)}`;
 
 /** Reads RFC 4251 wire data: uint32 lengths and the strings they announce. */
 export class SshReader {

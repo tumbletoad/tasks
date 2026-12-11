@@ -2,7 +2,9 @@
 // the repository settings a release depends on, the draft that holds a release until its files are
 // complete, and publishing it once every file, downloaded back, checks out the way a person's
 // machine checks it. version.ts and settings.ts decide; this module only reads what GitHub has and
-// does what was decided. Nothing here makes or deletes a tag, or deletes a release.
+// does what was decided. Nothing here makes or deletes a tag, or deletes a release. It also asks
+// TTasks's own addresses on the domain whether they lead to the release: each one's first hop
+// before publishing, and what each serves after it.
 //
 // A release's tag always exists before the run touches its release, so GitHub ignores the release's
 // target. The run still names the default branch as the target: GitHub refuses the job's token any
@@ -13,8 +15,16 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { PRODUCT_NAME } from "../../packages/brand/src/index.ts";
+import { readFeed } from "../../packages/service/src/version/latest.ts";
 import { RELEASE_PUBLIC_KEYS } from "../../packages/service/src/version/release-keys.ts";
 import {
+  bootstrapFile,
+  bootstrapPath,
+  downloadPath,
+  FEED_FILE,
+  FEED_PATH,
+  notesPath,
+  PUBLIC_ORIGIN,
   ReleaseError,
   releaseAssets,
   verifyRelease,
@@ -37,6 +47,7 @@ import {
 } from "../install/render.ts";
 import { repoRoot } from "../run.ts";
 import { isOnMain, keysAt } from "./plan.ts";
+import { checkFeed } from "./feed.ts";
 import { keyLinesIn, Refusal } from "./release.ts";
 import {
   RELEASE_ENVIRONMENT,
@@ -251,17 +262,17 @@ export function releaseReadiness(repo: string, version: string, gh: Gh = runGh):
 
 /**
  * The release's own text, above GitHub's generated list of the pull requests it holds. Linux and
- * macOS: the one line, by this release's exact tag, and what macOS refuses of an app that is not
- * notarised. Windows: its own one line by the exact tag, then the installer from a folder of the
- * release's files with the command that runs it, and what Windows does with a program that is not
- * signed.
+ * macOS: the one line, by this release's exact version on TTasks's own address (the run checks that
+ * it leads here before it publishes), and what macOS refuses of an app that is not notarised.
+ * Windows: its own one line the same way, then the installer from a folder of the release's files
+ * with the command that runs it, and what Windows does with a program that is not signed.
  */
-export const notes = (repo: string, version: string): string =>
+export const notes = (version: string): string =>
   [
     `On Linux, or in Terminal on a Mac with Apple silicon, install ${PRODUCT_NAME} ${version} in one line:`,
     "",
     "```sh",
-    `curl -fsSL https://github.com/${repo}/releases/download/${releaseTag(version)}/install.sh | sh`,
+    `curl -fsSL ${PUBLIC_ORIGIN}${downloadPath(version, bootstrapFile("sh"))} | sh`,
     "```",
     "",
     `On a Mac it puts ${PRODUCT_NAME} in \`~/Applications\`. ${NOT_NOTARISED_ON_MAC}`,
@@ -269,7 +280,7 @@ export const notes = (repo: string, version: string): string =>
     `On Windows, install ${PRODUCT_NAME} ${version} in one line in PowerShell:`,
     "",
     "```powershell",
-    `irm https://github.com/${repo}/releases/download/${releaseTag(version)}/install.ps1 | iex`,
+    `irm ${PUBLIC_ORIGIN}${downloadPath(version, bootstrapFile("ps1"))} | iex`,
     "```",
     "",
     `Or put this release's files in one folder and run its installer from PowerShell in that folder:`,
@@ -308,7 +319,7 @@ function createDraft(gh: Gh, repo: string, version: string): void {
     "--title",
     `${PRODUCT_NAME} ${version}`,
     "--notes",
-    notes(repo, version),
+    notes(version),
     "--generate-notes",
     ...(version.includes("-") ? ["--prerelease"] : []),
   ]);
@@ -373,6 +384,7 @@ export function checkReleaseFolder(
     throw new Refusal(`The release holds files it should not: ${extra.join(", ")}.`);
   const missing = expected.filter((name) => !present.includes(name));
   if (missing.length > 0) throw new Refusal(`The release lacks ${missing.join(", ")}.`);
+  checkFeed(dist, version);
   const sums = readFileSync(join(dist, SUMS_FILE));
   const raw = readFileSync(join(dist, RAW_SIGNATURE));
   const armored = readFileSync(join(dist, SSH_SIGNATURE), "utf8");
@@ -441,15 +453,166 @@ function releaseFiles(dist: string): Record<string, string> {
   return files;
 }
 
+// ---------------------------------------------------------------------------------------------
+// TTasks's own addresses on the domain
+
+/**
+ * Where each of TTasks's own addresses must send a request for the release of `version` in `repo`:
+ * the redirect rules on the domain, which are the owner's to set.
+ */
+export function routes(repo: string, version: string): [path: string, to: string][] {
+  const releases = `https://github.com/${repo}/releases`;
+  const tag = releaseTag(version);
+  return [
+    [FEED_PATH, `${releases}/latest/download/${FEED_FILE}`],
+    [downloadPath(version, SUMS_FILE), `${releases}/download/${tag}/${SUMS_FILE}`],
+    ...(["sh", "ps1"] as const).map((kind): [string, string] => [
+      bootstrapPath(kind),
+      `${releases}/latest/download/${bootstrapFile(kind)}`,
+    ]),
+    [notesPath(version), `${releases}/tag/${tag}`],
+  ];
+}
+
+const ASK_MS = 30_000;
+
+/** What came for `url`: a redirect's target, or the status, or no answer. */
+async function firstHop(url: string): Promise<string> {
+  try {
+    const answer = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(ASK_MS) });
+    await answer.body?.cancel();
+    const location = answer.headers.get("location");
+    return answer.status >= 300 && answer.status < 400 && location !== null
+      ? `a redirect to ${location}`
+      : `HTTP ${String(answer.status)}`;
+  } catch {
+    return "no answer";
+  }
+}
+
+/**
+ * Each of TTasks's own addresses whose first hop does not lead where `routes` says, in words:
+ * asked while the release is a draft, so a release nobody could install is never published.
+ */
+export async function routeProblems(
+  repo: string,
+  version: string,
+  origin: string = PUBLIC_ORIGIN,
+): Promise<string[]> {
+  const problems: string[] = [];
+  for (const [path, to] of routes(repo, version)) {
+    const came = await firstHop(`${origin}${path}`);
+    if (came !== `a redirect to ${to}`) {
+      problems.push(`${origin}${path}: expected a redirect to ${to}, came ${came}.`);
+    }
+  }
+  return problems;
+}
+
+/** What came for `url`, following redirects: its bytes, or why there are none, in words. */
+async function served(url: string): Promise<Buffer | string> {
+  try {
+    const answer = await fetch(url, { signal: AbortSignal.timeout(ASK_MS) });
+    if (!answer.ok) {
+      await answer.body?.cancel();
+      return `HTTP ${String(answer.status)}`;
+    }
+    return Buffer.from(await answer.arrayBuffer());
+  } catch {
+    return "no answer";
+  }
+}
+
+/**
+ * `pnpm release check-domain`: after publishing, whether TTasks's own addresses serve the release
+ * of `version`. Its SHA256SUMS at its versioned address always; the update feed and the two
+ * bootstraps only while it is the latest release, as GitHub says now, so a rerun of a later day
+ * checks what is true then. Each address is asked again, `tries` rounds `waitMs` apart, while it
+ * does not; then every one that still does not is named with what was expected and what came.
+ */
+export async function checkDomain(options: {
+  readonly repo: string;
+  readonly version: string;
+  readonly log: (line: string) => void;
+  readonly gh?: Gh;
+  readonly origin?: string;
+  readonly tries?: number;
+  readonly waitMs?: number;
+}): Promise<void> {
+  const { repo, version, log, gh = runGh, origin = PUBLIC_ORIGIN } = options;
+  const tag = releaseTag(version);
+  const release = releasesFor(gh, repo, tag).find((found) => !found.draft);
+  if (release === undefined) throw new Refusal(`${tag} is not published: there is nothing to check.`);
+  let latest: string | undefined;
+  try {
+    latest = gh(["api", `repos/${repo}/releases/latest`, "--jq", ".tag_name"]).toString().trim();
+  } catch (error) {
+    if (!notFound(error)) throw error;
+  }
+  const file = (name: string): Buffer => {
+    const asset = release.assets.find((a) => a.name === name);
+    if (asset === undefined) throw new Refusal(`${tag} has no ${name}.`);
+    return assetBytes(gh, repo, asset.id);
+  };
+  /** An address, what it must serve, and whether what came is that. */
+  const checks: { url: string; want: string; holds: (came: Buffer) => string | undefined }[] = [];
+  const same = (name: string, path: string) => {
+    const bytes = file(name);
+    checks.push({
+      url: `${origin}${path}`,
+      want: `this release's ${name}`,
+      holds: (came) => (came.equals(bytes) ? undefined : "other bytes"),
+    });
+  };
+  same(SUMS_FILE, downloadPath(version, SUMS_FILE));
+  if (latest === tag) {
+    checks.push({
+      url: `${origin}${FEED_PATH}`,
+      want: `an update feed that names ${version}`,
+      holds: (came) => {
+        const named = readFeed(came.toString("utf8"));
+        if (named === version) return undefined;
+        return named === undefined ? "an answer that is not an update feed" : `a feed that names ${named}`;
+      },
+    });
+    for (const kind of ["sh", "ps1"] as const) same(bootstrapFile(kind), bootstrapPath(kind));
+  } else {
+    log(`${tag} is not the latest release: only its own address is checked`);
+  }
+  const tries = options.tries ?? 10;
+  let open = checks.map((check) => ({ ...check, came: "" }));
+  for (let round = 1; open.length > 0; round += 1) {
+    for (const check of open) {
+      const answer = await served(check.url);
+      check.came = typeof answer === "string" ? answer : (check.holds(answer) ?? "");
+      if (check.came === "") log(`${check.url} serves ${check.want}`);
+    }
+    open = open.filter((check) => check.came !== "");
+    if (open.length === 0 || round >= tries) break;
+    await new Promise((resolve) => setTimeout(resolve, options.waitMs ?? 30_000));
+  }
+  if (open.length > 0) {
+    throw new Refusal(
+      [
+        `${tag} is already published, but not every one of ${PRODUCT_NAME}'s own addresses serves it:`,
+        ...open.map((check) => `${check.url}: expected ${check.want}, came ${check.came}.`),
+      ].join("\n"),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Publishing
+
 /**
  * `pnpm release publish`: the signed folder `dist` into the draft of `version` (a rerun uploads
  * only what an earlier one did not, and a file GitHub has already must be these bytes), every file
- * downloaded back and checked, the tag checked to still name `commit` on main, then the draft
- * published. It becomes GitHub's latest release unless it is a pre-release or a higher version
+ * downloaded back and checked, the tag checked to still name `commit` on main, each of TTasks's own
+ * addresses checked to lead to the release (routeProblems), then the draft published. It becomes GitHub's latest release unless it is a pre-release or a higher version
  * is published already (a fix tagged during an earlier version's run may publish first). A
  * published release is never changed.
  */
-export function publishRelease(options: {
+export async function publishRelease(options: {
   readonly repo: string;
   readonly dist: string;
   readonly version: string;
@@ -457,13 +620,15 @@ export function publishRelease(options: {
   readonly work: string;
   readonly log: (line: string) => void;
   readonly gh?: Gh;
+  /** TTasks's own origin, whose addresses must lead to the release. */
+  readonly origin?: string;
   /** What publishing checks against: main's release keys, and the commit's, and main itself. */
   readonly trust?: {
     readonly pinned: readonly string[];
     readonly installerKeys: readonly string[];
     readonly onMain: (commit: string) => boolean;
   };
-}): void {
+}): Promise<void> {
   const { repo, dist, version, commit, work, log, gh = runGh } = options;
   const problem = releaseVersionProblem(version);
   if (problem !== undefined) throw new Refusal(problem);
@@ -517,6 +682,16 @@ export function publishRelease(options: {
   checkReleaseFolder(work, version, trust.pinned, trust.installerKeys);
   log(`${tag}: every file, downloaded back, verifies with the pinned release keys`);
   checkPublishCommit(version, commit, tagCommit(gh, repo, tag), trust.onMain);
+  const problems = await routeProblems(repo, version, options.origin);
+  if (problems.length > 0) {
+    throw new Refusal(
+      [
+        `${tag} is not published: not every one of ${PRODUCT_NAME}'s own addresses leads to it.`,
+        ...problems,
+      ].join("\n"),
+    );
+  }
+  log(`${tag}: each of ${PRODUCT_NAME}'s own addresses leads to this release`);
   const latest = isLatest(version, publishedVersions(gh, repo));
   editRelease(gh, repo, tag, release.id, { draft: false, latest });
   log(latest ? `published ${tag}, the latest release` : `published ${tag}`);

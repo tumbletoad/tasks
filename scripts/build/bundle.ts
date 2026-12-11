@@ -39,7 +39,8 @@ import { isBuiltin } from "node:module";
 import { join, posix, relative } from "node:path";
 import * as esbuild from "esbuild";
 import ts from "typescript";
-import { ENV_PREFIX, PRODUCT_ID } from "../../packages/brand/src/index.ts";
+import { PRODUCT_ID } from "../../packages/brand/src/index.ts";
+import { TEST_RELEASES_VARIABLE } from "../install/render.ts";
 import { isTestVersion } from "../release/version.ts";
 
 export interface BuildIdentity {
@@ -151,15 +152,13 @@ export function trustEdit(keys: readonly string[]): SourceEdit {
   };
 }
 
-/** The variable that points a test build at a test's own releases: unset, it changes nothing. */
-export const TEST_RELEASES_VARIABLE = `${ENV_PREFIX}TEST_RELEASES`;
-
 /**
  * The edits that let a test build stand in for a release, only while TEST_RELEASES_VARIABLE names
  * a test's release server (tests/update/fixture.ts serveRelease): it asks that server for the
- * newest release instead of GitHub, and counts the keys it trusts as its release keys, so its
- * service looks for updates as a release's does. Unset, the build keeps the placeholder and
- * GitHub's address, and its service never looks. Only the test kit asks for these, with trustEdit.
+ * newest release instead of TTasks's own origin, and counts the keys it trusts as its release keys,
+ * so its service looks for updates as a release's does. Unset, the build keeps the placeholder and
+ * TTasks's own origin, and its service never looks. Only the test kit asks for these, with
+ * trustEdit.
  */
 export function testReleaseEdits(keys: readonly string[]): SourceEdit[] {
   const named = `process.env[${literal(TEST_RELEASES_VARIABLE)}]`;
@@ -172,14 +171,9 @@ export function testReleaseEdits(keys: readonly string[]): SourceEdit[] {
     },
     {
       file: "packages/service/src/version/latest.ts",
-      find: "export const GITHUB: ReleaseSource = {",
-      // The original object stays as the other branch.
-      replace: [
-        `const TEST_RELEASES: string | undefined = ${named};`,
-        "export const GITHUB: ReleaseSource = TEST_RELEASES !== undefined",
-        '  ? { latest: TEST_RELEASES + "/api/latest", downloads: TEST_RELEASES + "/dl" }',
-        "  : {",
-      ].join("\n"),
+      find: "export const RELEASE_ORIGIN: string = ",
+      // The origin stays as the other branch.
+      replace: `export const RELEASE_ORIGIN: string = ${named} ?? `,
     },
   ];
 }

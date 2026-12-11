@@ -62,6 +62,7 @@ import { bundle } from "../../build/bundle.ts";
 import { LAUNCHD_WRAPPER, POSIX_LAUNCHER, type WindowsLaunchers } from "../../build/launchers.ts";
 import { loadPin } from "../../build/node-runtime.ts";
 import { archiveName, hostPlatform, type Platform } from "../../build/platforms.ts";
+import { FEED_FILE, feedText } from "../../../packages/service/src/version/release.ts";
 import {
   opensshPublicKey,
   parseOpensshPublicKey,
@@ -328,6 +329,7 @@ export function releaseOf(folder: string, dist: string, key: KeyObject, work: st
   writeFileSync(join(dist, archive), packFolder(folder, platform));
   writeSums(dist, [archive]);
   signSums(dist, key, join(work, "signing-check"));
+  writeFileSync(join(dist, FEED_FILE), feedText(version));
   const publicKey = opensshPublicKey(createPublicKey(key));
   return {
     dist,

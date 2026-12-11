@@ -1,5 +1,5 @@
 // The newest release as `ttasks update` finds and downloads it, against a release served on this
-// machine: nothing in this file reaches GitHub.
+// machine at TTasks's own paths: nothing in this file reaches the internet.
 import { once } from "node:events";
 import {
   existsSync,
@@ -14,16 +14,9 @@ import {
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { RELEASE_REPOSITORY } from "@ttasks/brand";
 import { afterEach, describe, expect, test } from "vitest";
-import {
-  downloadNames,
-  downloadRelease,
-  findLatest,
-  LatestError,
-  type ReleaseSource,
-} from "./latest.ts";
-import { releaseAssets } from "./release.ts";
+import { downloadNames, downloadRelease, findLatest, LatestError, readFeed } from "./latest.ts";
+import { feedText } from "./release.ts";
 
 const cleanups: (() => void | Promise<void>)[] = [];
 afterEach(async () => {
@@ -39,14 +32,14 @@ function folder(): string {
 }
 
 interface Served {
-  readonly source: ReleaseSource;
+  readonly origin: string;
   /** Every request's path and all of its headers but `host`. */
   readonly seen: { path: string; headers: Record<string, unknown> }[];
 }
 
 /**
  * The whole of what a request says: the product's name, and what Node's fetch adds to every
- * request (formats, compression, no language). The release question asks for GitHub's format.
+ * request (formats, compression, no language).
  */
 const SENT = {
   connection: "keep-alive",
@@ -56,13 +49,12 @@ const SENT = {
   "sec-fetch-mode": "cors",
   "accept-encoding": "gzip, deflate",
 };
-const ASKED = { ...SENT, accept: "application/vnd.github+json" };
 
-/** A release server: `latest` answers the API, `files` the downloads by path. */
-async function serve(
-  latest: { status: number; body: unknown },
-  files: Record<string, Buffer | "break"> = {},
-): Promise<Served> {
+/** One answer: a status with a body, a redirect, or a body that breaks off. */
+type Answer = { status: number; body?: string | Buffer } | { to: string } | "break";
+
+/** A server of its own: each path's answer; any other path answers 404. */
+async function serve(answers: Record<string, Answer>): Promise<Served> {
   const seen: Served["seen"] = [];
   const server: Server = createServer((req: IncomingMessage, res) => {
     const path = req.url ?? "";
@@ -70,13 +62,8 @@ async function serve(
     const headers: Record<string, unknown> = { ...req.headers };
     delete headers["host"];
     seen.push({ path, headers });
-    if (path === "/api/latest") {
-      res.writeHead(latest.status, { "content-type": "application/json" });
-      res.end(JSON.stringify(latest.body));
-      return;
-    }
-    const file = files[path];
-    if (file === "break") {
+    const answer = answers[path] ?? { status: 404 };
+    if (answer === "break") {
       res.writeHead(200, { "content-length": "1000000" });
       res.flushHeaders();
       // The body breaks off once its first part is on its way.
@@ -85,19 +72,20 @@ async function serve(
       });
       return;
     }
-    if (file === undefined) {
-      res.writeHead(404);
+    if ("to" in answer) {
+      res.writeHead(302, { location: answer.to });
       res.end();
       return;
     }
-    res.writeHead(200);
-    res.end(file);
+    res.writeHead(answer.status);
+    res.end(answer.body);
   });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   cleanups.push(
     () =>
       new Promise<void>((resolve) => {
+        server.closeAllConnections();
         server.close(() => {
           resolve();
         });
@@ -105,17 +93,13 @@ async function serve(
   );
   const address = server.address();
   const port = typeof address === "object" && address !== null ? address.port : 0;
-  const base = `http://127.0.0.1:${String(port)}`;
-  return { source: { latest: `${base}/api/latest`, downloads: `${base}/dl` }, seen };
+  return { origin: `http://127.0.0.1:${String(port)}`, seen };
 }
 
-const release = (version: string, extra: Record<string, unknown> = {}) => ({
-  tag_name: `v${version}`,
-  draft: false,
-  prerelease: false,
-  html_url: `https://github.com/${RELEASE_REPOSITORY}/releases/tag/v${version}`,
-  assets: releaseAssets(version).map((name) => ({ name })),
-  ...extra,
+/** The feed as the domain's rule serves it: a redirect to the release's file. */
+const feed = (body: string): Record<string, Answer> => ({
+  "/updates/latest.json": { to: "/release/latest.json" },
+  "/release/latest.json": { status: 200, body },
 });
 
 const refusal = async (promise: Promise<unknown>): Promise<string> => {
@@ -128,58 +112,54 @@ const refusal = async (promise: Promise<unknown>): Promise<string> => {
   throw new Error("expected a refusal");
 };
 
-describe("[A2.3.12.6.update.latest] ttasks update finds the newest stable release and downloads its files for this platform", () => {
-  test("the newest release: its version and page, from one request that carries nothing but the product's name", async () => {
-    const served = await serve({ status: 200, body: release("0.4.0") });
-    expect(await findLatest(served.source)).toEqual({
+describe("[A2.3.12.6.update.latest] ttasks update finds the newest release by its update feed and downloads its files for this platform", () => {
+  test("the feed a release writes is read as its version, with the notes page at TTasks's own address, from requests that carry nothing but the product's name", async () => {
+    const served = await serve(feed(feedText("0.4.0")));
+    expect(await findLatest(served.origin)).toEqual({
       version: "0.4.0",
-      page: `https://github.com/${RELEASE_REPOSITORY}/releases/tag/v0.4.0`,
+      page: `${served.origin}/releases/v0.4.0`,
     });
-    expect(served.seen).toEqual([{ path: "/api/latest", headers: ASKED }]);
+    expect(served.seen).toEqual([
+      { path: "/updates/latest.json", headers: SENT },
+      { path: "/release/latest.json", headers: SENT },
+    ]);
+    // A field it does not know is passed over; a pre-release is a version like any other.
+    expect(readFeed('{"version":"0.5.0-rc.1","notes":"later"}')).toBe("0.5.0-rc.1");
   });
 
-  test("a release that is not complete, a draft, a pre-release, a tag that is no version, and a limit are refused in words; with no release published, none is found", async () => {
-    const incomplete = release("0.4.0", { assets: [{ name: "SHA256SUMS" }] });
-    const cases: [{ status: number; body: unknown }, RegExp][] = [
-      [{ status: 200, body: incomplete }, /0\.4\.0 is not complete on GitHub yet/],
-      [{ status: 200, body: release("0.4.0", { draft: true }) }, /does not name a stable version/],
+  test("only a feed that was read says which version is newest: every other answer is a check that could not be made, in plain words", async () => {
+    const cases: [Record<string, Answer>, string][] = [
+      [{}, "Could not check for updates (HTTP 404)."],
+      [{ "/updates/latest.json": { status: 503 } }, "Could not check for updates (HTTP 503)."],
       [
-        { status: 200, body: release("0.4.0", { prerelease: true }) },
-        /does not name a stable version/,
+        { "/updates/latest.json": { to: "/elsewhere" }, "/elsewhere": { status: 404 } },
+        "Could not check for updates (HTTP 404).",
       ],
-      [{ status: 200, body: release("../0.4.0") }, /does not name a stable version/],
-      [{ status: 200, body: { tag_name: "latest" } }, /does not name a stable version/],
-      [{ status: 403, body: {} }, /limits how often one address may ask/],
-      [{ status: 500, body: {} }, /GitHub answered 500/],
+      [feed("<!doctype html><title>TTasks</title>"), "Could not check for updates: the answer was not an update feed."],
+      [feed('{"tag_name":"v0.4.0"}'), "Could not check for updates: the answer was not an update feed."],
+      [feed('{"version":"../0.4.0"}'), "Could not check for updates: the answer was not an update feed."],
+      [feed('{"version":"latest"}'), "Could not check for updates: the answer was not an update feed."],
     ];
-    for (const [answer, words] of cases) {
-      const served = await serve(answer);
-      expect(await refusal(findLatest(served.source)), JSON.stringify(answer)).toMatch(words);
+    for (const [answers, words] of cases) {
+      const served = await serve(answers);
+      expect(await refusal(findLatest(served.origin)), JSON.stringify(answers)).toBe(words);
     }
-    expect(await findLatest((await serve({ status: 404, body: {} })).source)).toBeUndefined();
-    // A page somewhere else is not offered.
-    const elsewhere = await serve({
-      status: 200,
-      body: release("0.4.0", { html_url: "https://example.org/x" }),
-    });
-    expect((await findLatest(elsewhere.source))?.page).toBeUndefined();
-    // Nothing listens: the network is named, not a crash.
-    expect(
-      await refusal(
-        findLatest({ latest: "http://127.0.0.1:9/api/latest", downloads: "http://127.0.0.1:9" }),
-      ),
-    ).toMatch(/GitHub could not be reached/);
+    // Nothing listens.
+    expect(await refusal(findLatest("http://127.0.0.1:9"))).toBe(
+      "Could not check for updates: nothing answered.",
+    );
   });
 
-  test("downloads the archive, SHA256SUMS and its signature by the exact tag, owner-only, and keeps a complete file for the next try", async () => {
+  test("downloads the archive, SHA256SUMS and its signature by the exact version at TTasks's own address, owner-only, and keeps a complete file for the next try", async () => {
     const names = downloadNames("0.4.0", "linux-x64");
     expect(names).toEqual(["ttasks-0.4.0-linux-x64.tar.gz", "SHA256SUMS", "SHA256SUMS.sig"]);
-    const files = Object.fromEntries(
-      names.map((name) => [`/dl/v0.4.0/${name}`, Buffer.from(`bytes of ${name}`)]),
-    );
-    const served = await serve({ status: 200, body: {} }, files);
+    const files = names.map((name): [string, Answer] => [
+      `/downloads/v0.4.0/${name}`,
+      { status: 200, body: Buffer.from(`bytes of ${name}`) },
+    ]);
+    const served = await serve(Object.fromEntries(files));
     const dir = join(folder(), "downloads", "0.4.0");
-    const archive = await downloadRelease("0.4.0", "linux-x64", dir, served.source);
+    const archive = await downloadRelease("0.4.0", "linux-x64", dir, served.origin);
     expect(archive).toBe(join(dir, "ttasks-0.4.0-linux-x64.tar.gz"));
     expect(readdirSync(dir).sort()).toEqual([...names].sort());
     for (const name of names)
@@ -190,39 +170,38 @@ describe("[A2.3.12.6.update.latest] ttasks update finds the newest stable releas
     }
     // Each file is asked for with nothing but the product's name beside what fetch always sends.
     expect(served.seen).toEqual(
-      names.map((name) => ({ path: `/dl/v0.4.0/${name}`, headers: SENT })),
+      names.map((name) => ({ path: `/downloads/v0.4.0/${name}`, headers: SENT })),
     );
     // Again: the complete files are kept, nothing is asked for.
-    await downloadRelease("0.4.0", "linux-x64", dir, served.source);
+    await downloadRelease("0.4.0", "linux-x64", dir, served.origin);
     expect(served.seen).toHaveLength(names.length);
   });
 
   test("a transfer that breaks off, a missing file or one larger than a release file leaves no file behind", async () => {
     const [archive = "", sums = "", sig = ""] = downloadNames("0.4.0", "linux-x64");
     const dir = join(folder(), "0.4.0");
-    const broken = await serve({ status: 200, body: {} }, { [`/dl/v0.4.0/${archive}`]: "break" });
-    expect(await refusal(downloadRelease("0.4.0", "linux-x64", dir, broken.source))).toMatch(
-      /could not be downloaded: the transfer broke off/,
+    const broken = await serve({ [`/downloads/v0.4.0/${archive}`]: "break" });
+    expect(await refusal(downloadRelease("0.4.0", "linux-x64", dir, broken.origin))).toBe(
+      `${archive} could not be downloaded: the transfer broke off.`,
     );
     expect(readdirSync(dir)).toEqual([]);
-    const missing = await serve(
-      { status: 200, body: {} },
-      { [`/dl/v0.4.0/${archive}`]: Buffer.from("a") },
-    );
-    expect(await refusal(downloadRelease("0.4.0", "linux-x64", dir, missing.source))).toMatch(
-      /SHA256SUMS could not be downloaded \(GitHub answered 404\)/,
+    const missing = await serve({
+      [`/downloads/v0.4.0/${archive}`]: { status: 200, body: Buffer.from("a") },
+    });
+    expect(await refusal(downloadRelease("0.4.0", "linux-x64", dir, missing.origin))).toBe(
+      "SHA256SUMS could not be downloaded (HTTP 404).",
     );
     expect(readdirSync(dir)).toEqual([archive]);
     rmSync(join(dir, archive));
-    const large = await serve(
-      { status: 200, body: {} },
-      {
-        [`/dl/v0.4.0/${archive}`]: Buffer.alloc(64),
-        [`/dl/v0.4.0/${sums}`]: Buffer.alloc(1),
-        [`/dl/v0.4.0/${sig}`]: Buffer.alloc(1),
-      },
+    expect(await refusal(downloadRelease("0.4.0", "linux-x64", dir, "http://127.0.0.1:9"))).toBe(
+      `${archive} could not be downloaded: nothing answered.`,
     );
-    expect(await refusal(downloadRelease("0.4.0", "linux-x64", dir, large.source, 32))).toMatch(
+    const large = await serve({
+      [`/downloads/v0.4.0/${archive}`]: { status: 200, body: Buffer.alloc(64) },
+      [`/downloads/v0.4.0/${sums}`]: { status: 200, body: Buffer.alloc(1) },
+      [`/downloads/v0.4.0/${sig}`]: { status: 200, body: Buffer.alloc(1) },
+    });
+    expect(await refusal(downloadRelease("0.4.0", "linux-x64", dir, large.origin, 32))).toMatch(
       /larger than a release file can be/,
     );
     expect(existsSync(join(dir, `${archive}.part`))).toBe(false);
@@ -232,10 +211,11 @@ describe("[A2.3.12.6.update.latest] ttasks update finds the newest stable releas
 
   test("a full disk or a folder this account may not write is said as that, with the folder; complete files stay", async () => {
     const names = downloadNames("0.4.0", "linux-x64");
-    const files = Object.fromEntries(
-      names.map((name) => [`/dl/v0.4.0/${name}`, Buffer.from(`bytes of ${name}`)]),
-    );
-    const served = await serve({ status: 200, body: {} }, files);
+    const files = names.map((name): [string, Answer] => [
+      `/downloads/v0.4.0/${name}`,
+      { status: 200, body: Buffer.from(`bytes of ${name}`) },
+    ]);
+    const served = await serve(Object.fromEntries(files));
     const dir = join(folder(), "0.4.0");
     // Each small file comes in one chunk: the third file's write finds the drive full.
     let writes = 0;
@@ -247,7 +227,7 @@ describe("[A2.3.12.6.update.latest] ttasks update finds the newest stable releas
       },
     };
     const said = await refusal(
-      downloadRelease("0.4.0", "linux-x64", dir, served.source, undefined, full),
+      downloadRelease("0.4.0", "linux-x64", dir, served.origin, undefined, full),
     );
     expect(said).toBe(
       `The download could not be kept in ${dir}: there is no room left on its drive.`,
@@ -259,7 +239,7 @@ describe("[A2.3.12.6.update.latest] ttasks update finds the newest stable releas
       },
     };
     expect(
-      await refusal(downloadRelease("0.4.0", "linux-x64", dir, served.source, undefined, denied)),
+      await refusal(downloadRelease("0.4.0", "linux-x64", dir, served.origin, undefined, denied)),
     ).toBe(`The download could not be kept in ${dir}: this account may not write there.`);
     // The two complete files stayed and were not asked for again; the third is still missing.
     expect(readdirSync(dir).sort()).toEqual(names.slice(0, 2).sort());

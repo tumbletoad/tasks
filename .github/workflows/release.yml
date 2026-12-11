@@ -415,8 +415,8 @@ jobs:
 
   # The draft is made if there is none, and gets every file (a rerun uploads only what an earlier
   # one did not, and a file GitHub has already must be these bytes), every file is downloaded back
-  # and checked as a person's machine checks it, the tag must still name the commit on main, and
-  # the draft is published. A published release is never changed. It names the gate itself, so that
+  # and checked as a person's machine checks it, the tag must still name the commit on main, each
+  # of TTasks's own addresses must lead to the release, and the draft is published. A published release is never changed. It names the gate itself, so that
   # no change to attest's condition can publish without it.
   publish:
     needs: [plan, hold, gate, attest]
@@ -450,3 +450,32 @@ jobs:
           VERSION: ${{ needs.plan.outputs.version }}
           COMMIT: ${{ needs.plan.outputs.commit }}
         run: pnpm release publish --dist "$RUNNER_TEMP/signed/current" --version "$VERSION" --commit "$COMMIT" --work "$RUNNER_TEMP/published"
+
+  # TTasks's own addresses on the domain serve the published release: its SHA256SUMS always, and
+  # while it is the latest release the update feed and the two bootstraps. A failure names each
+  # address with what was expected and what came; the release stays published, and a rerun of this
+  # job checks again by itself once the domain's rules are fixed.
+  domain:
+    needs: [plan, publish]
+    if: needs.plan.outputs.mode == 'release' && needs.publish.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.plan.outputs.commit }}
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          cache: false
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Check that TTasks's own addresses serve the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: pnpm release check-domain --version "$VERSION"

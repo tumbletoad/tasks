@@ -248,7 +248,7 @@ if (testLine) {
       INSTALL_MS,
       "powershell.exe",
       ["-NoProfile", "-Command", `irm ${served.origin}/install-test.ps1 | iex`],
-      { env: { TTASKS_TEST_RELEASE: served.origin }, live },
+      { env: { TTASKS_TEST_RELEASES: served.origin }, live },
     );
     said = pasted.said;
     check("the pasted line makes this account's daily install", pasted.status === 0, pasted.said);

@@ -13,6 +13,8 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import { once } from "node:events";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -39,13 +41,16 @@ import {
 } from "../../packages/service/src/version/release.ts";
 import { repoRoot } from "../run.ts";
 import { gatherArchives } from "./gather.ts";
+import { checkFeed } from "./feed.ts";
 import {
+  checkDomain,
   checkReleaseFolder,
   GhError,
   holdRelease,
   notes,
   publishRelease,
   releaseReadiness,
+  routes,
   type Gh,
 } from "./github.ts";
 import { isOnMain, planOutputs, planRun } from "./plan.ts";
@@ -106,6 +111,41 @@ beforeAll(() => {
 afterAll(() => {
   rmSync(work, { recursive: true, force: true });
 });
+/** An answer of TTasks's own origin in a test: a redirect, or a status with bytes. */
+type DomainAnswer =
+  | { readonly to: string }
+  | { readonly status: number; readonly body?: Buffer | undefined };
+
+/** TTasks's own origin served on this machine, answering each path as `answer` says. */
+async function domain(answer: (path: string) => DomainAnswer): Promise<string> {
+  const server = createServer((req, res) => {
+    const said = answer(req.url ?? "");
+    if ("to" in said) res.writeHead(302, { location: said.to });
+    else res.writeHead(said.status);
+    res.end("body" in said ? said.body : undefined);
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  closing.push(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+  const address = server.address();
+  return `http://127.0.0.1:${String(typeof address === "object" && address !== null ? address.port : 0)}`;
+}
+const closing: (() => void)[] = [];
+afterAll(() => {
+  for (const close of closing) close();
+});
+
+/** The domain's rules as the owner sets them for `repo`, with `except`'s paths answered 404. */
+const rules =
+  (repo: string, version: string, except: readonly string[] = []) =>
+  (path: string): DomainAnswer => {
+    const to = new Map(routes(repo, version)).get(path);
+    return to === undefined || except.includes(path) ? { status: 404 } : { to };
+  };
+
 
 /**
  * A release archive whose updater trusts `trusts` (key lines written in its lib/, as a build
@@ -689,6 +729,11 @@ describe("[A2.3.12.8.build.release-rehearsal] a rehearsal signs what a release w
     const folder = folderOf("rehearsal-files", version, [...PLATFORMS], []);
     rehearsalSign(folder, [RELEASE_KEY_PLACEHOLDER]);
     checkRehearsalFiles(folder, version);
+    // Its update feed names its own version, as the product reads it.
+    checkFeed(folder, version);
+    expect(() => {
+      checkFeed(folder, "0.1.0-rehearsal.5.2");
+    }).toThrow(/names 0.1.0-rehearsal.5.1/);
     writeFileSync(join(folder, "notes.txt"), "not a release file");
     expect(() => {
       checkRehearsalFiles(folder, version);
@@ -973,7 +1018,7 @@ describe("[A2.3.12.8.build.release-tag] a version tag starts a release only when
     expect(none.calls).toEqual([]);
   });
 
-  test("publishing makes the draft, uploads every file, checks them downloaded back, and only then publishes", () => {
+  test("publishing makes the draft, uploads every file, checks them downloaded back and TTasks's own addresses, and only then publishes", async () => {
     const folder = folderOf("publish-run", "0.2.0", [...PLATFORMS]);
     ciSign(folder);
     const commit = "c".repeat(40);
@@ -1024,10 +1069,11 @@ describe("[A2.3.12.8.build.release-tag] a version tag starts a release only when
       };
       return { gh, patches, names: () => assets.map((a) => a.name).sort() };
     }
+    const ready = await domain(rules("o/r", "0.2.0"));
     let n = 0;
-    const publish = (gh: Gh) => {
+    const publish = (gh: Gh, origin = ready) => {
       n += 1;
-      publishRelease({
+      return publishRelease({
         repo: "o/r",
         dist: folder,
         version: "0.2.0",
@@ -1035,12 +1081,13 @@ describe("[A2.3.12.8.build.release-tag] a version tag starts a release only when
         work: join(work, `published-${String(n)}`),
         log: () => undefined,
         gh,
+        origin,
         trust: { pinned: [pinned], installerKeys: [pinned], onMain: (c) => c === commit },
       });
     };
 
     const first = github(["0.1.0"]);
-    publish(first.gh);
+    await publish(first.gh);
     expect(first.names()).toEqual(readdirSync(folder).sort());
     expect(first.patches).toHaveLength(1);
     expect(first.patches[0]).toEqual(
@@ -1055,15 +1102,110 @@ describe("[A2.3.12.8.build.release-tag] a version tag starts a release only when
 
     // A fix published during this version's run stays the latest.
     const behind = github(["0.2.1"]);
-    publish(behind.gh);
+    await publish(behind.gh);
     expect(behind.patches[0]).toContain("make_latest=false");
 
     // Bytes that GitHub serves back otherwise are never published.
     const changed = github([], (data) => Buffer.concat([data, Buffer.from("x")]));
-    expect(() => {
-      publish(changed.gh);
-    }).toThrow(Refusal);
+    await expect(publish(changed.gh)).rejects.toThrow(Refusal);
     expect(changed.patches).toEqual([]);
+
+    // Nor is a release that an address of TTasks's own does not lead to: each one is named.
+    const [feedRoute = ["", ""], sumsRoute = ["", ""]] = routes("o/r", "0.2.0");
+    const missing = await domain(rules("o/r", "0.2.0", [feedRoute[0]]));
+    const unrouted = github([]);
+    await expect(publish(unrouted.gh, missing)).rejects.toThrow(
+      `v0.2.0 is not published: not every one of TTasks's own addresses leads to it.\n${missing}${feedRoute[0]}: expected a redirect to ${feedRoute[1]}, came HTTP 404.`,
+    );
+    const elsewhere = await domain((path) =>
+      path === sumsRoute[0] ? { to: "https://github.com/o/old/releases/download/v0.2.0/SHA256SUMS" } : rules("o/r", "0.2.0")(path),
+    );
+    await expect(publish(unrouted.gh, elsewhere)).rejects.toThrow(
+      `${elsewhere}${sumsRoute[0]}: expected a redirect to ${sumsRoute[1]}, came a redirect to https://github.com/o/old/releases/download/v0.2.0/SHA256SUMS.`,
+    );
+    expect(unrouted.patches).toEqual([]);
+  });
+
+  test("after publishing, TTasks's own addresses serve the release: the moving ones only while it is the latest, and each that does not is named", async () => {
+    const files: Record<string, Buffer> = {
+      SHA256SUMS: Buffer.from("sums of 0.2.0\n"),
+      "latest.json": Buffer.from('{"version":"0.2.0"}\n'),
+      "install.sh": Buffer.from("bootstrap sh"),
+      "install.ps1": Buffer.from("bootstrap ps1"),
+    };
+    const names = Object.keys(files);
+    const gh = (latest: string): Gh => (args) => {
+      const path = args.find((arg) => arg.startsWith("repos/")) ?? "";
+      if (path === "repos/o/r/releases/latest") return Buffer.from(`${latest}\n`);
+      if (path === "repos/o/r/releases") {
+        return Buffer.from(
+          JSON.stringify({
+            id: 9,
+            draft: false,
+            assets: names.map((name, id) => ({ id, name })),
+          }),
+        );
+      }
+      const asset = /\/releases\/assets\/(\d+)$/.exec(path)?.[1];
+      if (asset !== undefined) return files[names[Number(asset)] ?? ""] ?? Buffer.alloc(0);
+      throw new Error(`the fake has no answer for ${args.join(" ")}`);
+    };
+    /** The domain serving each address's file, with `over` in place of some. */
+    const serving = (over: Record<string, DomainAnswer> = {}) =>
+      domain(
+        (path) =>
+          over[path] ??
+          (path === "/downloads/v0.2.0/SHA256SUMS"
+            ? { status: 200, body: files["SHA256SUMS"] }
+            : path === "/updates/latest.json"
+              ? { status: 200, body: files["latest.json"] }
+              : path === "/install.sh" || path === "/install.ps1"
+                ? { status: 200, body: files[path.slice(1)] }
+                : { status: 404 }),
+      );
+    const check = async (latest: string, origin: string) => {
+      const said: string[] = [];
+      await checkDomain({
+        repo: "o/r",
+        version: "0.2.0",
+        log: (line) => said.push(line),
+        gh: gh(latest),
+        origin,
+        tries: 2,
+        waitMs: 0,
+      });
+      return said;
+    };
+
+    const good = await serving();
+    expect(await check("v0.2.0", good)).toEqual([
+      `${good}/downloads/v0.2.0/SHA256SUMS serves this release's SHA256SUMS`,
+      `${good}/updates/latest.json serves an update feed that names 0.2.0`,
+      `${good}/install.sh serves this release's install.sh`,
+      `${good}/install.ps1 serves this release's install.ps1`,
+    ]);
+
+    // A stale bootstrap beside a correct feed is that, and only that.
+    const stale = await serving({ "/install.ps1": { status: 200, body: Buffer.from("older") } });
+    await expect(check("v0.2.0", stale)).rejects.toThrow(
+      `v0.2.0 is already published, but not every one of TTasks's own addresses serves it:\n${stale}/install.ps1: expected this release's install.ps1, came other bytes.`,
+    );
+    const older = await serving({
+      "/updates/latest.json": { status: 200, body: Buffer.from('{"version":"0.1.0"}') },
+      "/downloads/v0.2.0/SHA256SUMS": { status: 404 },
+    });
+    await expect(check("v0.2.0", older)).rejects.toThrow(
+      `${older}/downloads/v0.2.0/SHA256SUMS: expected this release's SHA256SUMS, came HTTP 404.\n${older}/updates/latest.json: expected an update feed that names 0.2.0, came a feed that names 0.1.0.`,
+    );
+
+    // A release that is not the latest (a fix of an older line) has only its own address checked.
+    expect(await check("v0.3.0", older).catch((error: unknown) => String(error))).toMatch(
+      /SHA256SUMS: expected this release's SHA256SUMS, came HTTP 404\.$/,
+    );
+    expect(await check("v0.3.0", stale)).toEqual([
+      "v0.2.0 is not the latest release: only its own address is checked",
+      `${stale}/downloads/v0.2.0/SHA256SUMS serves this release's SHA256SUMS`,
+    ]);
   });
 
   test("the plan reads the settings and the releases from GitHub, and a setting it cannot read stops a release", () => {
@@ -1301,6 +1443,7 @@ describe("[A2.3.12.8.build.release-files] the signing job signs exactly the arch
       "install-0.2.0.sh",
       "install.ps1",
       "install.sh",
+      "latest.json",
       "ttasks-0.2.0-darwin-arm64.tar.gz",
       "ttasks-0.2.0-linux-arm64.tar.gz",
       "ttasks-0.2.0-linux-x64.tar.gz",
@@ -1315,6 +1458,19 @@ describe("[A2.3.12.8.build.release-files] the signing job signs exactly the arch
       checkReleaseFolder(folder, "0.2.0", [pinned]);
     }).toThrow(/lacks install.sh/);
     writeFileSync(join(folder, "install.sh"), bootstrapText);
+    // The update feed is the one the product's own reader reads as this version.
+    const feedPath = join(folder, "latest.json");
+    expect(readFileSync(feedPath, "utf8")).toBe('{"version":"0.2.0"}\n');
+    for (const [text, reason] of [
+      ['{"version":"0.1.0"}\n', /latest.json names 0.1.0, where this release is 0.2.0/],
+      ["<html></html>", /latest.json is not an update feed the product reads/],
+    ] as const) {
+      writeFileSync(feedPath, text);
+      expect(() => {
+        checkReleaseFolder(folder, "0.2.0", [pinned]);
+      }).toThrow(reason);
+    }
+    writeFileSync(feedPath, '{"version":"0.2.0"}\n');
     const other = opensshPublicKey(generateKeyPairSync("ed25519").publicKey);
     expect(() => {
       checkReleaseFolder(folder, "0.2.0", [other]);
@@ -1370,7 +1526,7 @@ describe("[A2.3.12.8.build.release-notes] the release's text gives a command a p
       ...template.matchAll(/\[Parameter\(Mandatory = \$true\)\]\[string\]\$(\w+)/g),
     ].map((m) => m[1] ?? "");
     const command =
-      notes("owner/repo", "1.2.3")
+      notes("1.2.3")
         .split("\n")
         .find((line) => line.includes("-File .\\install-1.2.3.ps1")) ?? "";
     expect(required.length).toBeGreaterThan(0);
@@ -1385,7 +1541,7 @@ describe("[A2.3.12.8.build.release-notes] the release's text gives a command a p
       "win-x64": "Windows",
       "darwin-arm64": "Mac",
     };
-    const text = notes("owner/repo", "1.2.3");
+    const text = notes("1.2.3");
     for (const platform of PLATFORMS) {
       expect(text).toMatch(new RegExp(`On [^\\n]*\\b${system[platform]}\\b[^\\n]*in one line`));
     }

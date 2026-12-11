@@ -1,5 +1,5 @@
 // The service's half of the update from inside the app (hub/updates.ts), on a fixture install
-// against a fixture release served on 127.0.0.1: nothing here reaches GitHub, and the hand-over is
+// against a fixture release served on 127.0.0.1: nothing here reaches the internet, and the hand-over is
 // a stand-in (the real one, under systemd, is updates-hand-over.test.ts).
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -51,7 +51,7 @@ async function service(label: string, over: Partial<UpdatesOptions> = {}) {
   const { root, facts } = await fixtureInstall(made.dir, os);
   const layout = resolveLayout(facts);
   const release = fixtureRelease(join(made.dir, "r2"), "0.2.0", os, key, { launcher: "two" });
-  const served = await serveRelease(release.dist, "0.2.0");
+  const served = await serveRelease(release.dist);
   cleanups.push(served.close);
   const handed: { command: string; args: readonly string[] }[] = [];
   const handOver: HandOver = (command, args) => {
@@ -71,7 +71,7 @@ async function service(label: string, over: Partial<UpdatesOptions> = {}) {
     manager: "manual",
     log,
     blocking: () => Promise.resolve(runs),
-    source: served.source,
+    origin: served.origin,
     handOver,
     ...over,
   };
@@ -117,22 +117,21 @@ describe("[A2.3.12.6.update.service-check] the service looks for a newer release
     expect(s.updates.status()).toMatchObject({
       checked: { ok: true },
       checking: false,
-      newer: { version: "0.2.0", page: null },
+      newer: { version: "0.2.0", page: `${s.served.origin}/releases/v0.2.0` },
     });
-    expect(s.served.asked()).toBe(1);
+    // The feed, through the domain's redirect.
+    expect(s.served.asked()).toBe(2);
   });
 
   test("a check that failed shows as that, in words; an install that does not check never asks", async () => {
-    const s = await service("svc-failed", {
-      source: { latest: "http://127.0.0.1:9/api/latest", downloads: "http://127.0.0.1:9/dl" },
-    });
+    const s = await service("svc-failed", { origin: "http://127.0.0.1:9" });
     await s.updates.checkNow();
     const status = s.updates.status();
     expect(status.newer).toBeNull();
-    expect(status.checked).toMatchObject({ ok: false });
-    expect(status.checked?.ok === false ? status.checked.message : "").toMatch(
-      /GitHub could not be reached/,
-    );
+    expect(status.checked).toMatchObject({
+      ok: false,
+      message: "Could not check for updates: nothing answered.",
+    });
 
     const off = await service("svc-ineligible", { eligible: false });
     off.updates.start();
@@ -258,12 +257,12 @@ describe("[A2.3.12.6.update.service-check] the service looks for a newer release
     const restarted = new Updates(s.options);
     expect(restarted.status().attempt).toEqual({ state: "downloading", id, to: "0.2.0" });
     // The updater stopped before it took the attempt over: its words, against this ID.
-    settleAttempt(state, id, "GitHub could not be reached (ENOTFOUND).");
+    settleAttempt(state, id, "Could not check for updates: nothing answered.");
     expect(restarted.status().attempt).toEqual({
       state: "failed",
       id,
       to: "0.2.0",
-      message: "GitHub could not be reached (ENOTFOUND).",
+      message: "Could not check for updates: nothing answered.",
     });
     // An attempt the updater took over is its own: a late settle changes nothing.
     writeAttempt(state, {

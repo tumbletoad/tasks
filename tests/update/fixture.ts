@@ -23,12 +23,15 @@ import { PRODUCT_ID } from "../../packages/brand/src/index.ts";
 import type { HostFacts } from "../../packages/service/src/hub/paths.ts";
 import { writeVersionManifest } from "../../packages/service/src/version/folder.ts";
 import { finishInstall } from "../../packages/service/src/version/install.ts";
-import type { ReleaseSource } from "../../packages/service/src/version/latest.ts";
+import { readFeed } from "../../packages/service/src/version/latest.ts";
 import {
   archiveName,
+  downloadPath,
+  FEED_FILE,
+  FEED_PATH,
+  feedText,
   hostPlatform,
   osOf,
-  releaseAssets,
   type Platform,
 } from "../../packages/service/src/version/release.ts";
 import { currentVersion } from "../../packages/service/src/version/switch.ts";
@@ -155,7 +158,7 @@ function packFiles(files: readonly FileEntry[], os: NodeJS.Platform, manifest: B
 
 /**
  * A signed release of a fixture version in the new folder `dist`: the archive, SHA256SUMS and its
- * signatures by `key`. `files` replaces the version's files (a look-alike, a hostile entry).
+ * signatures by `key`, and the update feed. `files` replaces the version's files (a look-alike, a hostile entry).
  */
 export function fixtureRelease(
   dist: string,
@@ -175,6 +178,7 @@ export function fixtureRelease(
   writeSums(dist, [archive]);
   signSums(dist, key, join(dist, ".signing"));
   rmSync(join(dist, ".signing"), { recursive: true, force: true });
+  writeFileSync(join(dist, FEED_FILE), feedText(version));
   return { dist, archive: join(dist, archive), version };
 }
 
@@ -337,31 +341,36 @@ export function tree(dir: string, skip: (path: string) => boolean = () => false)
 }
 
 /**
- * The release in `dist` served on 127.0.0.1 as GitHub serves one: the releases API's document
- * for `version` and its files by tag. `asked` counts the requests; `close` stops the server.
+ * The release in `dist` served on 127.0.0.1 at TTasks's own addresses, each a redirect to the file
+ * as the domain's rules send it on: the update feed, and the files of the version it names. A
+ * `dist` without a feed has no release: every address answers 404. `asked` counts the requests;
+ * `close` stops the server.
  */
 export async function serveRelease(
   dist: string,
-  version: string,
-): Promise<{ source: ReleaseSource; asked: () => number; close: () => void }> {
+): Promise<{ origin: string; asked: () => number; close: () => void }> {
   let asked = 0;
+  const feed = join(dist, FEED_FILE);
+  const version = existsSync(feed) ? readFeed(readFileSync(feed, "utf8")) : undefined;
+  const files = version === undefined ? undefined : downloadPath(version, "");
   const server = createServer((req, res) => {
     asked += 1;
     const path = req.url ?? "";
-    if (path === "/api/latest") {
-      res.writeHead(200, { "content-type": "application/json" });
-      res.end(
-        JSON.stringify({
-          tag_name: `v${version}`,
-          draft: false,
-          prerelease: false,
-          assets: releaseAssets(version).map((name) => ({ name })),
-        }),
-      );
+    const hop =
+      version === undefined
+        ? undefined
+        : path === FEED_PATH
+          ? FEED_FILE
+          : files !== undefined && path.startsWith(files)
+            ? path.slice(files.length)
+            : undefined;
+    if (hop !== undefined) {
+      res.writeHead(302, { location: `/release/${hop}` });
+      res.end();
       return;
     }
-    const name = path.slice(`/dl/v${version}/`.length);
-    if (!path.startsWith(`/dl/v${version}/`) || !existsSync(join(dist, name))) {
+    const name = path.slice("/release/".length);
+    if (!path.startsWith("/release/") || name.includes("/") || !existsSync(join(dist, name))) {
       res.writeHead(404);
       res.end();
       return;
@@ -372,9 +381,9 @@ export async function serveRelease(
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const address = server.address();
-  const base = `http://127.0.0.1:${String(typeof address === "object" && address !== null ? address.port : 0)}`;
+  const port = typeof address === "object" && address !== null ? address.port : 0;
   return {
-    source: { latest: `${base}/api/latest`, downloads: `${base}/dl` },
+    origin: `http://127.0.0.1:${String(port)}`,
     asked: () => asked,
     close: () => {
       server.close();
