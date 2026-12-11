@@ -59,6 +59,12 @@ describe("[A2.3.9.cli.open] ttasks open", () => {
 
   test("the opener gets the URL; --space and --task become the tab's route", SLOW, async () => {
     const w = await world("ob");
+    // The space's first task is M-1: Open checks that a task it opens is there.
+    const added = await runMain(["add", "Water the plants", "--space", "Mira"], {
+      home: w.home,
+      tty: true,
+    });
+    expect(added.code, added.stderr).toBe(0);
     const opened: string[] = [];
     const openUrl = (url: string) => {
       opened.push(url);
@@ -76,6 +82,14 @@ describe("[A2.3.9.cli.open] ttasks open", () => {
     const match = URL_SHAPE.exec(opened[0] ?? "");
     const to = decodeURIComponent(match?.[3] ?? "");
     expect(to).toMatch(/^\/s\/sp_[0-9a-z]{26}\/task\/M-1$/);
+    // A task the space does not have opens nothing.
+    const none = await runMain(["open", "--space", "Mira", "--task", "M-99"], {
+      home: w.home,
+      tty: true,
+      main: { openUrl },
+    });
+    expect(none.code).toBe(3);
+    expect(none.stderr).toContain("No task has this reference in this space.");
     // A folder no space of the service is in opens nothing.
     const refused = await runMain(["open", "--space", join(w.root, "s", "mira-copy")], {
       home: w.home,

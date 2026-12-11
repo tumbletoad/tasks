@@ -449,6 +449,24 @@ export async function openCommand(
         return printError(io, globals.json, bodyOf(asAppError(error)));
       }
     }
+    // A task the space does not have opens nothing: the page would show an empty window.
+    if (task !== undefined) {
+      try {
+        await session.call(
+          "op/call",
+          {
+            op: "task.get",
+            input: { task },
+            ...(space === undefined ? {} : { space }),
+            ...(globals.json ? {} : { text: { platform: io.platform, result: false } }),
+          },
+          { timeoutMs: 10_000 },
+        );
+      } catch (error) {
+        const body = bodyOf(asAppError(error));
+        if (body.code === "not_found") return printError(io, globals.json, body);
+      }
+    }
     let refused: WindowRefusal | undefined;
     if (app !== undefined) {
       let without: boolean;

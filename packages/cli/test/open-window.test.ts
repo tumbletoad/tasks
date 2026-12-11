@@ -58,6 +58,12 @@ describe("[A2.3.9.cli.open-window] ttasks open starts the window, else the brows
     SLOW,
     async () => {
       const w = await world("wa");
+      // The space's first task is M-1: Open checks that a task it opens is there.
+      const added = await runMain(["add", "Water the plants", "--space", "Mira"], {
+        home: w.home,
+        tty: true,
+      });
+      expect(added.code, added.stderr).toBe(0);
       const folder = versionFolder(w);
       const opened: string[] = [];
       const openUrl = (url: string) => {
