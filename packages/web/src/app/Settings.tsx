@@ -7,16 +7,7 @@
 // names the version of each part that runs and updates them, or says plainly that this copy does
 // not update itself.
 import { useParams } from "@tanstack/react-router";
-import {
-  useCallback,
-  useContext,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-} from "react";
+import { useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   Button,
   Label,
@@ -33,6 +24,7 @@ import { useT, type Translate } from "../i18n/intl.tsx";
 import { useSheet } from "../keys/Sheet.tsx";
 import { actionOf } from "../keys/keymap.ts";
 import { useKeyLabel } from "../keys/labels.ts";
+import { moveAmongLinks } from "../keys/links.ts";
 import { DEFAULT_THEME } from "../theme/preference.ts";
 import { WindowFrame, WindowOverlay } from "../window/Window.tsx";
 import { About } from "./About.tsx";
@@ -266,26 +258,9 @@ export function SettingsWindow({ section }: { readonly section: Section | "" }) 
  */
 function Sections({ shown }: { readonly shown: Section }) {
   const t = useT();
-  const move = (event: KeyboardEvent<HTMLUListElement>) => {
-    const links = [...event.currentTarget.querySelectorAll("a")];
-    const at = links.findIndex((link) => link === document.activeElement);
-    const to =
-      event.key === "ArrowDown"
-        ? at + 1
-        : event.key === "ArrowUp"
-          ? at - 1
-          : event.key === "Home"
-            ? 0
-            : event.key === "End"
-              ? links.length - 1
-              : undefined;
-    if (to === undefined || at < 0) return;
-    event.preventDefault();
-    links[(to + links.length) % links.length]?.focus();
-  };
   return (
     <nav aria-label={t("nav.settings")}>
-      <ul className={styles.sections} onKeyDown={move}>
+      <ul className={styles.sections} onKeyDown={moveAmongLinks}>
         {SECTIONS.map((section) => (
           <li key={section}>
             <SettingsLink

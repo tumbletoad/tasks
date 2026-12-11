@@ -29,6 +29,7 @@ import { Button, Dialog, DialogTrigger, Modal, ModalOverlay, Popover } from "rea
 import { TUTORIAL_SPACE } from "@ttasks/brand";
 import { SignedOut } from "../api.ts";
 import { useT } from "../i18n/intl.tsx";
+import { moveAmongLinks } from "../keys/links.ts";
 import { keepClosed, useSayClosed } from "./closed.tsx";
 import { useFailure } from "./failure.ts";
 import { useToast } from "./frame.ts";
@@ -99,6 +100,21 @@ export function SpaceSwitcher({
   const failure = useFailure();
   const sayClosed = useSayClosed();
   const [list, setList] = useState<SpaceList | "failed" | undefined>(undefined);
+  // The menu opens on the current space, also when the list arrives after it opened, unless the
+  // person already went elsewhere in it.
+  const onCurrent = useCallback(
+    (spaces: HTMLUListElement | null) => {
+      const dialog = spaces?.closest('[role="dialog"]');
+      if (spaces == null || dialog == null || list === undefined) return;
+      const active = document.activeElement;
+      if (active !== dialog && dialog.contains(active)) return;
+      (
+        spaces.querySelector<HTMLElement>('a[aria-current="page"]') ??
+        spaces.querySelector<HTMLElement>("a")
+      )?.focus();
+    },
+    [list],
+  );
   const [busy, setBusy] = useState<string | undefined>(undefined);
   const [adding, setAdding] = useState<SpaceFormMode | undefined>(undefined);
   const tutorial = useTutorial(say);
@@ -220,7 +236,7 @@ export function SpaceSwitcher({
                 <p className={styles.note}>{t("space.listFailed")}</p>
               ) : (
                 <>
-                  <ul className={styles.spaces}>
+                  <ul className={styles.spaces} ref={onCurrent} onKeyDown={moveAmongLinks}>
                     {(list?.spaces ?? []).map((item) => {
                       const current = item.id === space;
                       const isDefault = list?.default === item.id;

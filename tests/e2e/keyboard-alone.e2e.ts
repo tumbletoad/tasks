@@ -5,7 +5,7 @@
 // Made-up text.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { linkTab, picture, showsSpace, signIn, taskWindow } from "./page.ts";
+import { linkTab, picture, showsSpace, signIn, spaceSwitcher, taskWindow } from "./page.ts";
 import { SLOW_MS, topProjects } from "./world.ts";
 
 const titles = (page: Page) => page.locator('main [data-row-line] [data-part="title"]');
@@ -227,5 +227,36 @@ test.describe("[A7.keys.compose.e2e] c in a window goes to the composer", () => 
     await expect(composer).toBeFocused();
     await page.keyboard.type("Posts ordered");
     await expect(composer).toHaveText("Posts ordered");
+  });
+});
+
+test.describe("[A7.keys.opens-on-choice.e2e] A menu opens on what is chosen", () => {
+  test("the space menu opens on the current space and ↓ goes to the next; the agent picker on the chosen agent", async ({
+    page,
+    world,
+  }) => {
+    const added = (await world.op(world.mira.id, "task.add", {
+      tasks: [{ title: `Paint the shed (${test.info().project.name})`, inbox: true }],
+    })) as { tasks: { ref: string }[] };
+    const ref = added.tasks[0]?.ref ?? "";
+    await signIn(page, world, `/s/${world.mira.id}/open`);
+    await showsSpace(page, world.mira.name);
+
+    await spaceSwitcher(page, world.mira.name).focus();
+    await page.keyboard.press("Enter");
+    const spaces = page.getByRole("dialog", { name: "Spaces on this computer" }).getByRole("link");
+    await expect(spaces.first()).toBeVisible();
+    await expect(page.getByRole("link", { name: world.mira.name, exact: true })).toBeFocused();
+    const at = await spaces.evaluateAll((links) => links.indexOf(document.activeElement as never));
+    await page.keyboard.press("ArrowDown");
+    await expect(spaces.nth((at + 1) % (await spaces.count()))).toBeFocused();
+    await page.keyboard.press("Escape");
+
+    await page.goto(`${world.origin}/s/${world.mira.id}/task/${ref}`);
+    const window = taskWindow(page, ref);
+    await expect(window).toBeVisible({ timeout: SLOW_MS });
+    await window.locator('[data-part="agent"]').focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator('[data-part="agent-accounts"] [aria-selected="true"]')).toBeFocused();
   });
 });
