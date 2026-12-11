@@ -1,0 +1,123 @@
+name: site
+
+# Publishes the site (site/) to Cloudflare Workers static assets, as hosting/wrangler.jsonc sets
+# it up, then asks the live site whether it answers as the tests' imitation of the host does
+# (pnpm site-check). It publishes site/ as of the release GitHub calls the latest, whatever
+# started the run, so the docs stay the manual of the version an install gets and the install
+# lines follow the same release: after a release run has finished with success, and by hand. By
+# hand it may publish main instead: for the first publish before any release, and for a fix to the
+# site alone, which brings main's docs along.
+#
+# Only the publish job sees the token, in the `site` environment, which only main may use. It
+# installs Wrangler from hosting/'s own lockfile and nothing else.
+on:
+  workflow_run:
+    workflows: [release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      what:
+        description: What to publish
+        type: choice
+        options: [the latest release, main]
+        default: the latest release
+
+permissions: {}
+
+# A publish finishes; the next one waits its turn.
+concurrency:
+  group: site
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    # A rehearsal of the release (a pull request's, or one started by hand) publishes nothing.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      commit: ${{ steps.plan.outputs.commit }}
+    steps:
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          WHAT: ${{ inputs.what }}
+          MAIN: ${{ github.sha }}
+        run: |
+          if [ "$WHAT" = main ]; then
+            echo "Publishing main at $MAIN."
+            echo "commit=$MAIN" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! tag=$(gh api "repos/$REPOSITORY/releases/latest" --jq .tag_name 2> "$RUNNER_TEMP/error"); then
+            if grep -q "HTTP 404" "$RUNNER_TEMP/error"; then
+              echo "::notice::There is no release yet, so nothing is published. To publish main, start this workflow by hand and choose main."
+              exit 0
+            fi
+            cat "$RUNNER_TEMP/error" >&2
+            exit 1
+          fi
+          commit=$(gh api "repos/$REPOSITORY/commits/$tag" --jq .sha)
+          echo "Publishing $tag at $commit."
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: plan
+    if: needs.plan.outputs.commit != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: site
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.commit }}
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: hosting/package.json
+
+      - run: pnpm install --frozen-lockfile
+        working-directory: hosting
+
+      - run: pnpm exec wrangler deploy
+        working-directory: hosting
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: "false"
+
+  check:
+    needs: [plan, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.commit }}
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          cache: true
+
+      - run: pnpm install --frozen-lockfile
+
+      # A new version takes a few seconds to answer everywhere.
+      - name: pnpm site-check
+        run: |
+          for attempt in 1 2 3; do
+            pnpm site-check && exit 0
+            sleep 20
+          done
+          exit 1
