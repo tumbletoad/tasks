@@ -94,7 +94,8 @@ describe("[A1.5.backup.page] Settings > Backups: where backups go, and deleting 
       expect(kept).toEqual({ removed: 0, freed: 0, kept: [row.name] });
       // The attached files of the folder a space's backups go to now never go with them.
       expect((await page("backups_delete", { backups: [row.id], files: true })).status).toBe(400);
-      const deleted = (await page("backups_delete", { backups: [row.id] })).result as BackupsDeleted;
+      const deleted = (await page("backups_delete", { backups: [row.id] }))
+        .result as BackupsDeleted;
       expect(deleted).toMatchObject({ removed: 1, kept: [] });
       expect(deleted.freed).toBeGreaterThan(0);
       expect(listBackups(join(drive, id)).backups).toEqual([]);

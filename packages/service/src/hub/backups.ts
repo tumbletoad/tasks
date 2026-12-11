@@ -135,7 +135,8 @@ type Refusal =
 /** Why a proof backup failed, in a person's words: after the folder took a file, it is the space's. */
 function proofCause(error: unknown): { readonly reason: Refusal; readonly why: string } {
   const { code, limit } = (error ?? {}) as { code?: unknown; limit?: unknown };
-  if (limit === FREE_DISK_SPACE) return { reason: "full", why: "there is not enough free room on it" };
+  if (limit === FREE_DISK_SPACE)
+    return { reason: "full", why: "there is not enough free room on it" };
   if (
     code === "STORAGE_CORRUPT" ||
     code === "SPACE_MANIFEST_DAMAGED" ||
@@ -324,7 +325,8 @@ export class Backups {
     const given = input["folder"];
     let folder: string | undefined;
     if (given !== null) {
-      if (typeof given !== "string" || given.length > 4096) throw invalid("folder", "Expected a folder");
+      if (typeof given !== "string" || given.length > 4096)
+        throw invalid("folder", "Expected a folder");
       const home = this.#o.home ?? this.#o.data;
       const form = storedForm(given.trim(), home, this.#o.platform);
       if (typeof form === "string") throw invalid("folder", "Expected a full path to a folder");
@@ -334,12 +336,13 @@ export class Backups {
     const fallback = space === undefined ? this.#o.own : (this.#chosen ?? this.#o.own);
     if (folder !== undefined && this.#same(folder, fallback)) folder = undefined;
 
-    const concerned = (space === undefined
-      ? spaces.filter((v) => {
-          const id = (v.id ?? v.registered) as Id<"sp">;
-          return readSpaceSettings(this.#o.state, id).backupsFolder === undefined;
-        })
-      : [space]
+    const concerned = (
+      space === undefined
+        ? spaces.filter((v) => {
+            const id = (v.id ?? v.registered) as Id<"sp">;
+            return readSpaceSettings(this.#o.state, id).backupsFolder === undefined;
+          })
+        : [space]
     ).map((view) => ({ view, id: (view.id ?? view.registered) as Id<"sp"> }));
     const before =
       space === undefined
@@ -376,7 +379,11 @@ export class Backups {
     const shown = this.#o.shown(root);
     if (!isFolder(root)) this.#refused("not_there", `${shown} is not there`, root);
     if (this.#within(this.#o.data, root) || this.#within(root, this.#o.data)) {
-      this.#refused("inside_home", `${shown} holds ${PRODUCT_NAME}'s own folder or is inside it`, root);
+      this.#refused(
+        "inside_home",
+        `${shown} holds ${PRODUCT_NAME}'s own folder or is inside it`,
+        root,
+      );
     }
     for (const view of this.#o.spaces()) {
       const folder = this.#o.folderOf(view.entry);
@@ -439,7 +446,12 @@ export class Backups {
       } catch (error) {
         const { reason, why } = proofCause(error);
         const name = view.name === undefined ? "" : ` of ${view.name}`;
-        this.#refused(reason, `A backup${name} into ${shown} failed: ${why}${after()}`, root, proofs.length);
+        this.#refused(
+          reason,
+          `A backup${name} into ${shown} failed: ${why}${after()}`,
+          root,
+          proofs.length,
+        );
       }
     }
     return proofs;
@@ -493,7 +505,12 @@ export class Backups {
     for (const id of ids as unknown[]) {
       const parts = typeof id === "string" ? id.split("/") : [];
       const [key, space, name, identity] = parts;
-      if (parts.length !== 4 || !isId(space, "sp") || name === undefined || identity === undefined) {
+      if (
+        parts.length !== 4 ||
+        !isId(space, "sp") ||
+        name === undefined ||
+        identity === undefined
+      ) {
         throw invalid("backups", "Expected backups the list shows");
       }
       const root = this.#folders().find((f) => this.#key(f) === key);
@@ -511,7 +528,10 @@ export class Backups {
       const [only, ...more] = [...wanted.keys()];
       const current = [...this.#currentDirs().values()];
       if (only === undefined || more.length > 0 || current.some((dir) => this.#same(dir, only))) {
-        throw invalid("files", "Attached files go only with all of a space's backups in a folder it left");
+        throw invalid(
+          "files",
+          "Attached files go only with all of a space's backups in a folder it left",
+        );
       }
     }
     let removed = 0;

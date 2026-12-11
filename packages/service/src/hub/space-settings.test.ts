@@ -74,8 +74,8 @@ describe("[A1.5.backup.outside-home] the default backups folder is made durably 
     // There: the space's folder is made in it.
     const chosen = join(root, "chosen");
     mkdirSync(chosen);
-    expect(
-      readyBackupsFolder({ root: chosen, dir: join(chosen, "sp_fixture"), own: false }),
-    ).toBe(join(chosen, "sp_fixture"));
+    expect(readyBackupsFolder({ root: chosen, dir: join(chosen, "sp_fixture"), own: false })).toBe(
+      join(chosen, "sp_fixture"),
+    );
   });
 });

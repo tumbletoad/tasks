@@ -153,7 +153,12 @@ export function backupIdentity(listed: ListedBackup): string {
   };
   return createHash("sha256")
     .update(
-      JSON.stringify([listed.state, listed.sidecar ?? null, look(listed.sidecarFile), look(listed.file)]),
+      JSON.stringify([
+        listed.state,
+        listed.sidecar ?? null,
+        look(listed.sidecarFile),
+        look(listed.file),
+      ]),
     )
     .digest("base64url")
     .slice(0, 22);

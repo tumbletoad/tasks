@@ -1,11 +1,7 @@
 // Settings > Backups' model: each folder's backups as the service read them, grouped by space, and
 // what a delete of a choice of them takes. A space is known by its ID; a folder only says where its
 // backups are. Pure, so the page and its tests share it.
-import type {
-  BackupRow,
-  BackupsRead,
-  BackupsView,
-} from "@ttasks/contracts/backups";
+import type { BackupRow, BackupsRead, BackupsView } from "@ttasks/contracts/backups";
 
 /** One folder of a space's backups, as far as it was read. */
 export interface GroupFolder {
@@ -51,7 +47,9 @@ const folderOf = (
 
 /** The newest backup's time in a group, for ordering removed spaces. */
 const newestOf = (group: Group): string =>
-  group.folders.flatMap((f) => f.backups).reduce((at, b) => (b.created_at > at ? b.created_at : at), "");
+  group.folders
+    .flatMap((f) => f.backups)
+    .reduce((at, b) => (b.created_at > at ? b.created_at : at), "");
 
 /**
  * The spaces' backups: each space on this computer with its folder now first (also while it is read,
@@ -78,21 +76,20 @@ export function groupsOf(view: BackupsView, reads: ReadonlyMap<string, BackupsRe
   const others = new Set<string>();
   for (const read of reads.values()) {
     if (read.state !== "read") continue;
-    for (const s of read.spaces) if (!known.has(s.space) && s.backups.length > 0) others.add(s.space);
+    for (const s of read.spaces)
+      if (!known.has(s.space) && s.backups.length > 0) others.add(s.space);
   }
   const removed = [...others]
-    .map(
-      (id): Group => ({
-        id,
-        name: view.removed.find((r) => r.id === id)?.name,
-        listed: false,
-        checked: undefined,
-        folders: view.folders.flatMap((f) => {
-          const folder = folderOf(f.key, f.path, false, reads.get(f.key), id);
-          return folder.backups.length > 0 ? [folder] : [];
-        }),
+    .map((id): Group => ({
+      id,
+      name: view.removed.find((r) => r.id === id)?.name,
+      listed: false,
+      checked: undefined,
+      folders: view.folders.flatMap((f) => {
+        const folder = folderOf(f.key, f.path, false, reads.get(f.key), id);
+        return folder.backups.length > 0 ? [folder] : [];
       }),
-    )
+    }))
     .sort((a, b) => newestOf(b).localeCompare(newestOf(a)));
   return [...listed, ...removed];
 }

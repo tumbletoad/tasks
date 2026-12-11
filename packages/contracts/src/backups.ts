@@ -34,12 +34,8 @@ export interface BackupsView {
 export type BackupKindName = "daily" | "manual" | "pre-migrate" | "pre-claim";
 
 /** A backup's state as its files show it, without a restore: `ok` is complete. */
-export type BackupStateName =
-  | "ok"
-  | "missing_data"
-  | "size_mismatch"
-  | "invalid_sidecar"
-  | "missing_sidecar";
+type BackupStateName =
+  "ok" | "missing_data" | "size_mismatch" | "invalid_sidecar" | "missing_sidecar";
 
 export interface BackupRow {
   /** What the page sends to delete it: it binds the delete to the backup as it was listed. */

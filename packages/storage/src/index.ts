@@ -110,7 +110,6 @@ export {
   listBackups,
   removeBackupLeftovers,
   type BackupHistory,
-  type BackupListing,
   type ListedBackup,
 } from "./backup/list.ts";
 export { backupIdentity, removeEmptyFolder, removeListedBackup } from "./backup/remove.ts";

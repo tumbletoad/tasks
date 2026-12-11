@@ -247,7 +247,9 @@ describe("[A2.3.10.cli.space] ttasks space through the service", () => {
     // With no space named, the one open space is the copy, and the copy is what is backed up.
     const only = await user(["space", "backup", "--json"]);
     expect(only.code, only.stdout + only.stderr).toBe(0);
-    const copyBackups = backupsListed((await user(["space", "backups", copyFolder, "--json"])).stdout);
+    const copyBackups = backupsListed(
+      (await user(["space", "backups", copyFolder, "--json"])).stdout,
+    );
     for (const ran of [byId, only]) {
       const backedUp = (parsed(ran.stdout)["backup"] as { name: string }).name;
       expect(copyBackups).toContainEqual(expect.objectContaining({ name: backedUp }));
@@ -322,7 +324,9 @@ describe("[A2.3.10.cli.space] ttasks space through the service", () => {
     const toOdd = await env(oddFolder);
     expect(toOdd.code, toOdd.stdout + toOdd.stderr).toBe(0);
     const oddName = (parsed(toOdd.stdout)["backup"] as { name: string }).name;
-    const oddBackups = backupsListed((await user(["space", "backups", oddFolder, "--json"])).stdout);
+    const oddBackups = backupsListed(
+      (await user(["space", "backups", oddFolder, "--json"])).stdout,
+    );
     expect(oddBackups).toContainEqual(expect.objectContaining({ name: oddName }));
     expect((await user(["space", "open", lifeFolder])).code).toBe(0);
   }, 180_000);

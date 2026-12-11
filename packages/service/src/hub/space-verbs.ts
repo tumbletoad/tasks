@@ -221,9 +221,12 @@ function backupsAway(folder: string): AppError {
 
 /** When the newest backup of a space's folders was made. */
 const newest = (group: {
-  readonly folders: readonly ({ readonly backups: readonly { readonly created_at: string }[] } | {
-    readonly away: true;
-  })[];
+  readonly folders: readonly (
+    | { readonly backups: readonly { readonly created_at: string }[] }
+    | {
+        readonly away: true;
+      }
+  )[];
 }): string =>
   group.folders
     .flatMap((f) => ("backups" in f ? f.backups : []))
@@ -692,8 +695,7 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
    * Any other folder is named only when it holds some of the space's backups or leftovers.
    */
   type FolderBackups = (
-    | ReturnType<typeof backupsIn>
-    | { readonly folder: string; readonly away: true }
+    ReturnType<typeof backupsIn> | { readonly folder: string; readonly away: true }
   ) & { readonly current?: true };
   const spaceBackups = (id: Id<"sp">, listed: boolean, own?: string): FolderBackups[] =>
     host.backups.foldersOf(id).flatMap(({ dir, present }, i): FolderBackups[] => {

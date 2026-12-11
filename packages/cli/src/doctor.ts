@@ -211,7 +211,8 @@ function localChecks(io: Io, layout: Layout, now: number): Check[] {
   const state = layout.state;
   // The data folder is hidden (`~/.ttasks`), so the row says where it is. The backups folder is the
   // one chosen on Settings > Backups, else TTasks' own.
-  const backups = loadMachineConfig(layout.config, io.platform).config.backups.folder ?? layout.backups;
+  const backups =
+    loadMachineConfig(layout.config, io.platform).config.backups.folder ?? layout.backups;
   const where = `Your data and settings are in ${layout.data}. By default each space's backups are in a folder of its own in ${backups}; ${CLI_NAME} space list shows each space's.`;
   if (!existsSync(state)) {
     checks.push({

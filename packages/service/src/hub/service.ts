@@ -840,7 +840,11 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
       spaces: () => spaceManager().described(),
       folderOf: (entry) => spaceManager().folderOf(entry),
       backUp: async (entry, dir) => {
-        const done = await runAdmin({ kind: "backup", folder: spaceManager().folderOf(entry), backupDir: dir });
+        const done = await runAdmin({
+          kind: "backup",
+          folder: spaceManager().folderOf(entry),
+          backupDir: dir,
+        });
         if (done.kind !== "backup") throw new StorageError("BACKUP_FAILED", "No backup was made");
         if (done.searchIndexDamaged === true) spaceManager().repairSearch(entry);
         return { at: Date.parse(done.backup.created_at), missing: done.missing ?? [] };

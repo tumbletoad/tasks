@@ -34,7 +34,11 @@ describe("[A1.5.backup.remove] a backup a person deletes", () => {
     const a = await createFixtureSpace(root);
     const dir = join(root, "backups");
     mkdirSync(dir);
-    const kept = await backupSpace(checked, a.folder, { backupDir: dir, kind: "daily", now: () => NOON });
+    const kept = await backupSpace(checked, a.folder, {
+      backupDir: dir,
+      kind: "daily",
+      now: () => NOON,
+    });
     const gone = await backupSpace(checked, a.folder, {
       backupDir: dir,
       kind: "manual",
@@ -52,7 +56,11 @@ describe("[A1.5.backup.remove] a backup a person deletes", () => {
     const { folder } = await createFixtureSpace(root);
     const dir = join(root, "backups");
     mkdirSync(dir);
-    const made = await backupSpace(checked, folder, { backupDir: dir, kind: "daily", now: () => NOON });
+    const made = await backupSpace(checked, folder, {
+      backupDir: dir,
+      kind: "daily",
+      now: () => NOON,
+    });
     const listed = listedIn(dir);
     const identity = backupIdentity(listed);
     // Another program writes other bytes under the backup's name.
@@ -69,7 +77,11 @@ describe("[A1.5.backup.remove] a backup a person deletes", () => {
     const { folder } = await createFixtureSpace(root);
     const dir = join(root, "backups");
     mkdirSync(dir);
-    const made = await backupSpace(checked, folder, { backupDir: dir, kind: "daily", now: () => NOON });
+    const made = await backupSpace(checked, folder, {
+      backupDir: dir,
+      kind: "daily",
+      now: () => NOON,
+    });
     rmSync(made.sidecarFile);
     const listed = listedIn(dir);
     expect(listed.state).toBe("missing_sidecar");

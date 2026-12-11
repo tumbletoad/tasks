@@ -55,7 +55,9 @@ describe("[A2.3.10.cli.space-use] ttasks space use: the machine's default space"
     const backups = await user(["space", "backups", "--json"]);
     expect(backups.code, backups.stdout + backups.stderr).toBe(0);
     const listed = parsed(backups.stdout)["folders"] as { backups?: { name: string }[] }[];
-    expect(listed.flatMap((f) => f.backups ?? [])).toContainEqual(expect.objectContaining({ name }));
+    expect(listed.flatMap((f) => f.backups ?? [])).toContainEqual(
+      expect.objectContaining({ name }),
+    );
     const recover = await user(["space", "recover"]);
     expect(recover.code, recover.stdout + recover.stderr).toBe(0);
     expect(recover.stdout).toBe("Life needs no recovery.\n");

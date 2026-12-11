@@ -141,7 +141,8 @@ export interface SpaceBackups {
  * The folder a person is told of when backups cannot go: a chosen folder as they chose it, which
  * TTasks never makes, else the space's folder in TTasks' own.
  */
-export const missingFolderOf = (folder: SpaceBackups): string => (folder.own ? folder.dir : folder.root);
+export const missingFolderOf = (folder: SpaceBackups): string =>
+  folder.own ? folder.dir : folder.root;
 
 /** The space's folder in its own backups folder, else in the chosen default, else in TTasks' own. */
 export function backupsFolderOf(

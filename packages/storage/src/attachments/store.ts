@@ -494,7 +494,8 @@ export function removeStore(root: string): number {
   }
   const folder = join(root, STORE_FOLDER);
   const hashes = join(folder, HASH_FOLDER);
-  for (const prefix of list(hashes)) if (/^[0-9a-f]{2}$/.test(prefix)) removeIfEmpty(join(hashes, prefix));
+  for (const prefix of list(hashes))
+    if (/^[0-9a-f]{2}$/.test(prefix)) removeIfEmpty(join(hashes, prefix));
   removeIfEmpty(hashes);
   removeIfEmpty(folder);
   return freed;

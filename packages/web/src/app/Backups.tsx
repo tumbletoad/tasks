@@ -84,10 +84,9 @@ const sheet = classes(setupCss, [
 
 /** The service's sentence for a refusal, as the folder window says it. */
 const said = (error: unknown): Error & { code: string } =>
-  Object.assign(
-    new Error(error instanceof Refused && error.said !== undefined ? error.said : ""),
-    { code: error instanceof Refused ? error.code : "failed" },
-  );
+  Object.assign(new Error(error instanceof Refused && error.said !== undefined ? error.said : ""), {
+    code: error instanceof Refused ? error.code : "failed",
+  });
 
 const KINDS = {
   daily: "backups.daily",
@@ -142,10 +141,7 @@ export function Backups() {
   );
   useEffect(load, [load]);
 
-  const groups = useMemo(
-    () => (view === undefined ? [] : groupsOf(view, reads)),
-    [view, reads],
-  );
+  const groups = useMemo(() => (view === undefined ? [] : groupsOf(view, reads)), [view, reads]);
 
   if (api === undefined || view === undefined) {
     return failed ? <p className={settings.description}>{t("backups.failed")}</p> : null;
@@ -154,9 +150,12 @@ export function Backups() {
   const afterChange = (done: BackupsChanged) => {
     load(done.view);
     const now = done.view;
-    const where = (choosing?.space === undefined
-      ? now.chosen
-      : now.spaces.find((s) => s.id === choosing.space?.id)?.folder) ?? now.chosen ?? now.own;
+    const where =
+      (choosing?.space === undefined
+        ? now.chosen
+        : now.spaces.find((s) => s.id === choosing.space?.id)?.folder) ??
+      now.chosen ??
+      now.own;
     setChanged(
       [
         t("backups.changed", { folder: where }),
@@ -214,7 +213,9 @@ export function Backups() {
   const defaultKey = view.folders.find((f) => f.path === (view.chosen ?? view.own))?.key;
   const show = (key: string) => {
     api.backupsShow(key).catch((error: unknown) => {
-      say(error instanceof Refused && error.said !== undefined ? error.said : t("backups.notShown"));
+      say(
+        error instanceof Refused && error.said !== undefined ? error.said : t("backups.notShown"),
+      );
     });
   };
   const nothing = groups.every((g) => g.folders.every((f) => f.backups.length === 0));
@@ -307,9 +308,7 @@ export function Backups() {
               : t("backups.folderOf", { name: choosing.space.name ?? choosing.space.id })
           }
           lead={t("backups.chooseLead")}
-          start={
-            (choosing.space === undefined ? view.chosen : choosing.space.folder) ?? ""
-          }
+          start={(choosing.space === undefined ? view.chosen : choosing.space.folder) ?? ""}
           onClose={() => {
             setChoosing(undefined);
           }}
@@ -318,7 +317,9 @@ export function Backups() {
             ? {}
             : {
                 onClear: () => change(null, choosing.space),
-                clearLabel: t(choosing.space === undefined ? "backups.useOwn" : "backups.useDefault"),
+                clearLabel: t(
+                  choosing.space === undefined ? "backups.useOwn" : "backups.useDefault",
+                ),
               })}
         />
       )}
@@ -392,9 +393,13 @@ function SpaceBackups({
           changeLabel={t("backups.changeOf", { name })}
           chosen={chosen}
           onToggle={onToggle}
-          onDeleteAll={leftBehind(folder) ? () => {
-            onDeleteAll(folder);
-          } : undefined}
+          onDeleteAll={
+            leftBehind(folder)
+              ? () => {
+                  onDeleteAll(folder);
+                }
+              : undefined
+          }
         />
       ))}
     </section>
@@ -555,7 +560,9 @@ function DeleteDialog({
               })}
             </p>
           ))}
-          <p className={sheet.lead}>{t("backups.confirmGone", { count: deletion.count, size: sizeText(deletion.size) })}</p>
+          <p className={sheet.lead}>
+            {t("backups.confirmGone", { count: deletion.count, size: sizeText(deletion.size) })}
+          </p>
           {files === undefined ? null : (
             <p className={sheet.note} data-machine="">
               {t("backups.confirmFiles", { folder: files.path, size: sizeText(files.filesSize) })}
@@ -571,10 +578,14 @@ function DeleteDialog({
           ) : null}
           {deletion.newest.length > 0 ? (
             <p className={sheet.note}>
-              {t("backups.confirmNewest", { names: list(deletion.newest.map((g) => g.name ?? g.id)) })}
+              {t("backups.confirmNewest", {
+                names: list(deletion.newest.map((g) => g.name ?? g.id)),
+              })}
             </p>
           ) : null}
-          {deletion.unchecked ? <p className={sheet.note}>{t("backups.confirmUnchecked")}</p> : null}
+          {deletion.unchecked ? (
+            <p className={sheet.note}>{t("backups.confirmUnchecked")}</p>
+          ) : null}
           <div className={sheet.actions}>
             <Button className={sheet.secondary} slot="close">
               {t("backups.cancel", { count: deletion.count })}

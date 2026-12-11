@@ -675,7 +675,11 @@ export async function spaceCommand(
           const rows = spaces.flatMap((s) => backupsOf(s.folders).map(backupRow));
           spaces.forEach((s, i) => {
             if (i > 0) io.stdout("\n");
-            print(`${s.name ?? s.id}${s.listed ? "" : " (no longer listed)"}, in `, s.folders, rows);
+            print(
+              `${s.name ?? s.id}${s.listed ? "" : " (no longer listed)"}, in `,
+              s.folders,
+              rows,
+            );
           });
         });
         return 0;

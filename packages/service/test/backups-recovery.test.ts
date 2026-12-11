@@ -460,7 +460,11 @@ describe("[A1.5.backup.folder-away] a backups folder set for the space that is n
         { folder: set, current: true, away: true },
       ]);
       const latest = await refused(
-        call(user, "space/restore", { backup: "latest", of: work.folder, to: join(spaces, "copy") }),
+        call(user, "space/restore", {
+          backup: "latest",
+          of: work.folder,
+          to: join(spaces, "copy"),
+        }),
       );
       expect(latest).toMatchObject({ code: "not_found", data: { reason: "no_backup" } });
       expect(String(latest["message"])).toContain(`${set} (not there)`);
