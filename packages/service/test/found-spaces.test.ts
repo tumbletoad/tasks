@@ -126,6 +126,7 @@ describe("[A7.3.12.page.close] The page's Close is space close: the space leaves
   interface Listed {
     readonly spaces: readonly { id: string; name: string; state: string; copy?: string }[];
     readonly closed: readonly { id: string; name: string; folder: string }[];
+    readonly unopened: readonly { id?: string; reason?: string; action?: string }[];
   }
   const listed = async () => (await page("/api/v1/space/list", {})).result as Listed;
 
@@ -183,12 +184,16 @@ describe("[A7.3.12.page.close] The page's Close is space close: the space leaves
       };
       writeFileSync(join(w.home, "spaces", "damson", "space.db"), "not a database ".repeat(400));
       const refused = (await page("/api/v1/space/open", { folder: closed.folder })) as {
-        error?: { code?: string; message?: string };
+        error?: { code?: string; data?: { reason?: string } };
       };
-      expect(refused.error?.code).toBe("space_unavailable");
-      expect(refused.error?.message).toMatch(
-        /^The space could not be opened\. Try again\. If it keeps failing, restore its newest backup into a new folder: /u,
-      );
+      expect(refused.error).toMatchObject({
+        code: "space_unavailable",
+        data: { reason: "damaged" },
+      });
+      // The way out the refusal leads to: the space menu lists it with Restore.
+      expect((await listed()).unopened).toEqual([
+        expect.objectContaining({ id: made.id, reason: "damaged", action: "restore" }),
+      ]);
     },
     SLOW,
   );

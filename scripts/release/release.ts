@@ -30,7 +30,12 @@ import {
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { PRODUCT_ID } from "../../packages/brand/src/index.ts";
 import { RELEASE_PUBLIC_KEYS } from "../../packages/service/src/version/release-keys.ts";
-import { releaseAssets, trustedKeys } from "../../packages/service/src/version/release.ts";
+import {
+  FEED_FILE,
+  feedText,
+  releaseAssets,
+  trustedKeys,
+} from "../../packages/service/src/version/release.ts";
 import { readTarGz, readZip } from "../build/archive.ts";
 import { ARCHIVE_NAME } from "../build/platforms.ts";
 import {
@@ -392,6 +397,7 @@ function signFolder(
     writeFileSync(join(dist, name), renderBootstrap(version, installers[kind], build, kind));
     written.push(name);
   }
+  writeFileSync(join(dist, FEED_FILE), feedText(version));
   if (options.kind === "rehearsal") {
     writeFileSync(join(dist, TEST_KEY_FILE), `${signed.publicKey} ${TEST_KEY_COMMENT}\n`);
   }

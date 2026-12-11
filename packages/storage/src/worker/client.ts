@@ -328,6 +328,11 @@ export class StorageWorker {
   #nextId = 1;
   #failure: StorageError | undefined;
   #closing: Promise<void> | undefined;
+  /**
+   * Told when a call answers STORAGE_CORRUPT: SQLite met damage in a file this worker reads. The
+   * space's owner checks its live database then, and that check alone decides.
+   */
+  onCorrupt: (() => void) | undefined;
 
   private constructor(worker: Worker, report: DriverReport, onSlow?: (call: SlowCall) => void) {
     this.#worker = worker;
@@ -341,8 +346,13 @@ export class StorageWorker {
         const ranMs = Math.round(Math.min(reply.ms, took));
         onSlow({ kind: pending.kind, waitedMs: Math.round(took) - ranMs, ranMs });
       }
-      if (reply.ok) pending.resolve(reply.value);
-      else pending.reject(StorageError.fromJSON(reply.error));
+      if (reply.ok) {
+        pending.resolve(reply.value);
+        return;
+      }
+      const error = StorageError.fromJSON(reply.error);
+      if (error.code === "STORAGE_CORRUPT") this.onCorrupt?.();
+      pending.reject(error);
     });
     worker.on("error", () => {
       this.#fail(workerFailed("The storage worker failed"));

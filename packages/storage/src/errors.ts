@@ -170,6 +170,7 @@ export interface SerializedStorageError {
   backup?: string;
   files?: MissingFile[];
   limit?: string;
+  causeCode?: StorageErrorCode;
 }
 
 export class StorageError extends Error {
@@ -185,6 +186,11 @@ export class StorageError extends Error {
   readonly files: readonly MissingFile[] | undefined;
   /** BUNDLE_LIMIT_EXCEEDED's: which limit, in the words of the policy (backup/policy.ts). */
   readonly limit: string | undefined;
+  /**
+   * BACKUP_FAILED's: the code of the failure it wraps. STORAGE_CORRUPT says the snapshot of the
+   * live database failed its check, which a check of the live file then decides about.
+   */
+  readonly causeCode: StorageErrorCode | undefined;
 
   constructor(
     code: StorageErrorCode,
@@ -195,6 +201,7 @@ export class StorageError extends Error {
       backup?: string | undefined;
       files?: readonly MissingFile[] | undefined;
       limit?: string | undefined;
+      causeCode?: StorageErrorCode | undefined;
     } = {},
   ) {
     // Never a cause: a binding's error can carry data, and a cause prints with the error.
@@ -205,6 +212,7 @@ export class StorageError extends Error {
     this.backup = options.backup;
     this.files = options.files;
     this.limit = options.limit;
+    this.causeCode = options.causeCode;
   }
 
   /** Whether the same request may be retried unchanged. */
@@ -225,6 +233,7 @@ export class StorageError extends Error {
       ...(this.backup === undefined ? {} : { backup: this.backup }),
       ...(this.files === undefined ? {} : { files: this.files.map((f) => ({ ...f })) }),
       ...(this.limit === undefined ? {} : { limit: this.limit }),
+      ...(this.causeCode === undefined ? {} : { causeCode: this.causeCode }),
     };
   }
 
@@ -235,6 +244,7 @@ export class StorageError extends Error {
       backup: value.backup,
       files: value.files,
       limit: value.limit,
+      causeCode: value.causeCode,
     });
   }
 }

@@ -106,6 +106,7 @@ export { backupSpace, makeDurableFolder } from "./backup/backup.ts";
 export {
   backupHistories,
   compareInHistory,
+  historiesAcross,
   listBackups,
   removeBackupLeftovers,
   type BackupHistory,
@@ -115,6 +116,7 @@ export { backupIdentity, removeEmptyFolder, removeListedBackup } from "./backup/
 export { applyRetention, dailyBackupDue, planRetention } from "./backup/retention.ts";
 export { finishInterruptedRestore } from "./restore/folders.ts";
 export { READ_ONLY_COPY, restoreBackup } from "./restore/restore.ts";
+export { backupFault } from "./restore/fault.ts";
 // The ways out of a space whose check failed.
 export { restoreLatest, rescueSpace } from "./restore/rescue.ts";
 // Export bundles: the exporter, and the reader every side that opens a bundle shares.

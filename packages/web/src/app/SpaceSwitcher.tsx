@@ -14,7 +14,8 @@
 // list is read when the switcher appears, each time it opens, when the tab is shown again and every
 // few minutes while it is shown, so the mark comes and goes with the backups.
 //
-// A restored copy is marked as one, with its folder, whatever else keeps it read-only.
+// A restored copy is marked as one, with its folder, whatever else keeps it read-only. A damaged
+// space is marked as one: its tab says what happened and offers Restore.
 //
 // Tutorial, while the list does not hold it, opens the tutorial's space, or makes it the first time.
 //
@@ -264,7 +265,11 @@ export function SpaceSwitcher({
                                   {t("space.restoredCopy")}
                                 </span>
                               ) : item.state === "read_only" ? (
-                                <span className={styles.state}>{t("space.readOnly")}</span>
+                                <span className={styles.state} data-reason={item.reason}>
+                                  {t(
+                                    item.reason === "damaged" ? "space.damaged" : "space.readOnly",
+                                  )}
+                                </span>
                               ) : item.shipped === true ? (
                                 <span className={styles.state}>{t("space.shipped")}</span>
                               ) : null}

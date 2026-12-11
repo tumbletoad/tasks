@@ -5,6 +5,7 @@ import type { ClosedSpace } from "../api.ts";
 import type { Gone } from "../store/store.ts";
 import {
   isServed,
+  noteOf,
   notOpen,
   usableHere,
   type NotOpen,
@@ -46,7 +47,11 @@ export function unshownLead(list: SpaceList | "unread", here: Unshown): Lead {
     listed !== undefined &&
     (here.copy === undefined || listed.copy === undefined || listed.copy === here.copy);
   if (same) {
-    const waiting = notOpen(list).find((s) => s.id === here.space);
+    // Served, and still not loaded, with a way out: a damaged space whose file the tab's read
+    // met. It leads with what happened and its button, not with a load that fails again.
+    const waiting =
+      notOpen(list).find((s) => s.id === here.space) ??
+      (listed.action === undefined ? undefined : { ...noteOf(listed), name: listed.name });
     return waiting === undefined
       ? { kind: "reload", why: "open" }
       : { kind: "waiting", space: waiting };

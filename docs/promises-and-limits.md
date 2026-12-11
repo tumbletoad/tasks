@@ -153,6 +153,11 @@ lists only what is built; each section ends with its limits.
   yourself. When the disk is full or fails, it says so and restores no older one in its place.
 - `ttasks space rescue` writes every readable row saved before it began, also while the space is in
   use, and copies each readable attached file beside them.
+- A space whose database file is damaged says so wherever you look, takes no more changes, and keeps
+  its backups. Restore, or `ttasks space restore latest --in-place`, brings it back from a new
+  backup of all the file still holds when TTasks finds nothing missing in it, else from this copy's
+  newest backup that restores, and says which. The page asks first. Nothing replaces the damaged
+  file without your word, and it is kept beside the space.
 - A restored copy cannot be edited until you make it the current copy, and says which backup it came
   from. A restore never resumes a run or an agent session the backup held open, and an agent opened
   before it changes nothing in the restored space.
@@ -191,6 +196,14 @@ lists only what is built; each section ends with its limits.
   that folder on this disk: choose a folder on the drive, not the folder it is mounted on.
 - A space that waits for its upgrade cannot be read, backed up or exported until the upgrade runs.
   Its existing backups still list and restore.
+- Damage to an index that still reads can pass the check at opening, until a full check or a read
+  meets it.
+- TTasks finds rows missing from a damaged file by its indexes: rows gone from a table and from
+  every index of it alike are not seen.
+- TTasks does not put a damaged space together from the rows that still read: `ttasks space rescue`
+  writes them out.
+- When a damaged space comes back from an earlier backup, the work since that backup is only what
+  `ttasks space rescue` can still read.
 
 ## Your spaces on this computer
 
@@ -202,9 +215,9 @@ lists only what is built; each section ends with its limits.
 - A space another computer used last says so. Use it on this computer (`ttasks space claim`) backs
   it up first and changes nothing when it cannot; a readable file you edited on the other computer
   is moved to `rescued/`, never lost.
-- A space that did not open says why and offers the fix: Try again, Try the upgrade again, or
+- A space that did not open says why and offers the fix: Try again, Try the upgrade again,
   Recover, which replays a crash's unfinished change into a checked copy and keeps the old folder
-  beside it. When the copy does not check out, nothing changes.
+  beside it, or Restore for a damaged one. When the copy does not check out, nothing changes.
 - A space that takes no change, such as a restored copy, says why before you act, keeps what you
   typed to copy, and never sends it later by itself. So does a tab whose space was closed or
   restored since it loaded.
@@ -550,7 +563,9 @@ lists only what is built; each section ends with its limits.
 
 - Logs hold no task text, and there is no telemetry. Task text leaves TTasks only where you send it:
   what you copy, what an agent reads, and what a paired phone reads.
-- The look for a new release sends nothing about you or your spaces; GitHub sees your address.
+- The look for a new release and a download send nothing about you or your spaces. Cloudflare,
+  which answers for ttasks.app, and GitHub, which holds the releases, see your address; a download
+  also shows the version and the platform.
 
 ## Installing, updating and uninstalling
 
@@ -574,6 +589,8 @@ lists only what is built; each section ends with its limits.
 - Every update ends by checking how each space opened. When one is not usable, it names it and how
   to go back, and exits with code 8; it never rolls back by itself.
 - An update or an install never ends a background run or restarts the service unasked.
+- TTasks says no newer version is out only once it has read the newest release's own word on it;
+  any other answer is a check that could not be made, and says so.
 - Updating leaves your spaces and settings alone, though a new version may upgrade a space. Old
   versions are deleted, but never the one `--rollback` goes back to, one still running, or one
   holding a file TTasks did not put there.
@@ -593,6 +610,8 @@ lists only what is built; each section ends with its limits.
 
 - The one-line install trusts the release page for the script it runs; that script pins the
   installer.
+- A network that blocks ttasks.app but not GitHub can neither check for updates nor install by the
+  one line.
 - TTasks's Windows programs are not signed: Smart App Control can refuse them.
 - TTasks's Mac app is not signed by an Apple developer or notarised: what the one-line install
   puts there opens, but macOS refuses a copy downloaded in a browser or received by AirDrop.

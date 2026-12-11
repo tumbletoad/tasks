@@ -109,6 +109,21 @@ ttasks space open &lt;your space&#39;s folder&gt;
 <p>This replaces your space with the backup. The space as it was is kept beside it, in its own
 folder. When neither the backup nor your space holds a file a note attaches, the restore names it
 and stops; add <code>--without-missing-files</code> to restore every task and note without those files.</p>
+<h2 id="when-a-spaces-file-is-damaged">When a space&#39;s file is damaged</h2>
+<p>A disk fault can damage a space&#39;s database file. TTasks checks the file each time it opens a space,
+and again when a read or a backup meets damage. A damaged space says so on its page, in
+<code><span>ttasks</span> <span>space</span> <span>list</span></code> and in <code><span>ttasks</span> <span>doctor</span></code>. Nothing more is written into it, and its existing
+backups are kept.</p>
+<p>To bring it back, choose <strong>Restore</strong> on its page, or run:</p>
+<pre><code class="language-sh">ttasks space restore latest --in-place &lt;space&gt;
+</code></pre>
+<p>It first makes a new backup of everything the file still holds, and takes it when TTasks finds
+nothing missing in it. Otherwise it takes the newest backup of this copy that restores, and says
+which. Changes made after that backup are not in it, so to keep what can still be read of them, run
+<code><span>ttasks</span> <span>space</span> <span>rescue</span> <span>&lt;space&gt;</span></code> first. When no backup of this copy restores, it changes nothing, and
+<code><span>ttasks</span> <span>space</span> <span>rescue</span> <span>&lt;space&gt;</span></code> writes out what can still be read. The page asks before it restores,
+and names the backup&#39;s date, or says it was made just now. The damaged folder is kept beside the
+space.</p>
 <h2 id="when-a-space-does-not-open">When a space does not open</h2>
 <p>The page says why, and what to do. When nothing else works,
 <code><span>ttasks</span> <span>space</span> <span>rescue</span></code> writes every row it can still read into the space&#39;s <code>exchange/rescued/</code>

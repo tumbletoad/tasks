@@ -4,7 +4,8 @@
 // folder new spaces go to that this machine does not list, offered by name wherever a space is
 // opened. Use it on this computer: `space/claim` of the copy the tab shows. Try again, Try the
 // upgrade again and Recover: `space/open` and `space/recover` of the folder the page shows, while
-// the space is still in the state the button is for. Close: `space/close` of the copy the page
+// the space is still in the state the button is for. Restore, for a damaged space: the backup it
+// would take (`space/restore_offer`), and once the person agreed, that backup in place. Close: `space/close` of the copy the page
 // shows, which first answers with the space's background runs it would cut short, as Update does,
 // and closes only with `stop`; a closed space in the spaces folder is then offered again by name. And Settings' readable
 // files: where they are, and their refresh, the same `view/rebuild` as the command line. The
@@ -88,17 +89,23 @@ function described(
 
 /**
  * A folder whose space the service took on its list but could not serve, such as one whose
- * database is damaged: the refusal says why and the way out, as the space menu says it.
+ * database is damaged: the refusal says why and the way out, as the space menu says it, and that
+ * the button is there: the place that asked has none.
  */
 function served(result: unknown): unknown {
   const { space } = result as { space?: { id?: unknown; state?: unknown; reason?: unknown } };
   if (typeof space?.id === "string") return result;
   const reason = typeof space?.reason === "string" ? (space.reason as SpaceReason) : undefined;
+  const state = typeof space?.state === "string" ? space.state : "unavailable";
+  const words = wayOutOf(state, reason, "page");
   throw new AppError({
     code: "space_unavailable",
     message:
-      wayOutOf(typeof space?.state === "string" ? space.state : "unavailable", reason, "page") ??
-      "The space could not be opened.",
+      words === undefined
+        ? "The space could not be opened."
+        : pageWayOf(state, reason) === undefined
+          ? words
+          : `${words} It is in the space menu now, with that button.`,
     data: { reason: reason ?? "not_served", retryable: false },
   });
 }
@@ -152,6 +159,8 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
   readonly claim: Verb;
   readonly again: Verb;
   readonly recover: Verb;
+  readonly restoreOffer: Verb;
+  readonly restore: Verb;
   readonly close: Verb;
   readonly tutorial: Verb;
 } {
@@ -211,7 +220,7 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
     for (const view of host.spaces.manager.list()) {
       if ((view.id ?? view.registered) !== space) continue;
       if (shownPath(platform, host.userHome, entryFolder(view.entry)) !== folder) continue;
-      const way = pageWayOf(view.state, view.reason);
+      const way = host.spaces.manager.pageWay(view.entry);
       if (way !== undefined && way === action && ways.includes(way)) {
         return { space, entry: view.entry, way };
       }
@@ -348,6 +357,31 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
     recover: async (params, cls) => {
       const { space, entry } = waiting(params, ["recover"]);
       return now(space, await run("space/recover", { space: entryFolder(entry) }, cls));
+    },
+    restoreOffer: async (params, cls) => {
+      const { entry } = waiting(params, ["restore"]);
+      const before = params["before"];
+      return run(
+        "space/restore_offer",
+        { space: entryFolder(entry), ...(typeof before === "string" ? { before } : {}) },
+        cls,
+      );
+    },
+    restore: async (params, cls) => {
+      const { space, entry } = waiting(params, ["restore"]);
+      const backup = params["backup"];
+      if (typeof backup !== "string" || !/^[A-Za-z0-9._-]{1,200}$/u.test(backup)) {
+        throw invalid("backup", "Expected the backup the page showed");
+      }
+      const result = await run("space/restore", { backup, space: entryFolder(entry) }, cls);
+      // The folder that keeps the damaged space, as the person reads it.
+      const { replaced } = result as { replaced?: unknown };
+      return {
+        ...now(space, result),
+        ...(typeof replaced === "string"
+          ? { replaced: shownPath(platform, host.userHome, replaced) }
+          : {}),
+      };
     },
     close: async (params, cls) => {
       const space = spaceOf(params);

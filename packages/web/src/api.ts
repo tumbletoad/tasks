@@ -250,16 +250,28 @@ export interface WayOutAnswer {
   readonly id: string;
   readonly state?: string;
   readonly copy?: string;
+  /** After a restore in place: the folder that keeps the space as it was, as the person reads it. */
+  readonly replaced?: string;
 }
 
 function wayOutAnswer(value: unknown): WayOutAnswer {
-  const { id, state, copy } = (value ?? {}) as Record<string, unknown>;
+  const { id, state, copy, replaced } = (value ?? {}) as Record<string, unknown>;
   if (typeof id !== "string") throw new Refused(200, "unknown");
   return {
     id,
     ...(typeof state === "string" ? { state } : {}),
     ...(typeof copy === "string" && /^[0-9a-f]{24}$/u.test(copy) ? { copy } : {}),
+    ...(typeof replaced === "string" && replaced.length <= 4096 ? { replaced } : {}),
   };
+}
+
+/** The backup Restore would take for a damaged space, before the person agrees. */
+export interface RestoreOffer {
+  readonly backup: string;
+  /** When the backup was made, in ms. */
+  readonly madeAt: number;
+  /** A new backup of everything the database still held, in which nothing was seen missing. */
+  readonly whole: boolean;
 }
 
 /** A space folder this machine does not list, in the folder new spaces go to. */
@@ -687,6 +699,40 @@ export class Api {
   ): Promise<WayOutAnswer> {
     const route = action === "recover" ? "recover" : "again";
     return wayOutAnswer(await this.#result(`/api/v1/space/${route}`, { space, folder, action }));
+  }
+
+  /**
+   * Restore, for a damaged space `space` in `folder` as the page showed it: the backup a restore
+   * in place would take now, after `before` (one that did not restore) when given. Asking makes a
+   * new backup of all the space's database still holds first, which is the one offered when it is
+   * whole.
+   */
+  async restoreOffer(space: string, folder: string, before?: string): Promise<RestoreOffer> {
+    const {
+      backup,
+      made_at: madeAt,
+      whole,
+    } = await this.#result<Record<string, unknown>>("/api/v1/space/restore_offer", {
+      space,
+      folder,
+      action: "restore",
+      ...(before === undefined ? {} : { before }),
+    });
+    if (
+      typeof backup !== "string" ||
+      typeof madeAt !== "string" ||
+      Number.isNaN(Date.parse(madeAt))
+    ) {
+      throw new Refused(200, "unknown");
+    }
+    return { backup, madeAt: Date.parse(madeAt), whole: whole === true };
+  }
+
+  /** The backup `backup` that Restore offered, in place of the damaged space. */
+  async restore(space: string, folder: string, backup: string): Promise<WayOutAnswer> {
+    return wayOutAnswer(
+      await this.#result("/api/v1/space/restore", { space, folder, action: "restore", backup }),
+    );
   }
 
   /**

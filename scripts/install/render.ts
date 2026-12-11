@@ -13,19 +13,19 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import {
-  ENV_PREFIX,
-  PRODUCT_ID,
-  PRODUCT_NAME,
-  RELEASE_REPOSITORY,
-} from "../../packages/brand/src/index.ts";
+import { ENV_PREFIX, PRODUCT_ID, PRODUCT_NAME } from "../../packages/brand/src/index.ts";
 import {
   ED25519_KEY_LINE,
   RELEASE_KEY_PLACEHOLDER,
   RELEASE_PUBLIC_KEYS,
 } from "../../packages/service/src/version/release-keys.ts";
 import { isVersionName } from "../../packages/service/src/version/folder.ts";
-import { bootstrapFile, installerFile } from "../../packages/service/src/version/release.ts";
+import {
+  bootstrapFile,
+  downloadPath,
+  installerFile,
+  PUBLIC_ORIGIN,
+} from "../../packages/service/src/version/release.ts";
 import { isTestVersion } from "../release/version.ts";
 
 export type InstallerKind = "sh" | "ps1";
@@ -147,19 +147,20 @@ const BOOTSTRAP_TEMPLATES: Readonly<Record<InstallerKind, string>> = {
 };
 
 /**
- * The variable a test build of the Windows bootstrap takes a server's origin from, in place of
- * GitHub's: the release's own path (`/<repository>/releases/download/v<version>`) it adds itself.
+ * The variable that points a test build at a test's own server in place of TTasks's own origin,
+ * with the same paths: the updater of a test build (scripts/build/bundle.ts testReleaseEdits) and
+ * a test build's Windows bootstrap read it. Unset, it changes nothing.
  */
-export const TEST_RELEASE_VARIABLE = `${ENV_PREFIX}TEST_RELEASE`;
+export const TEST_RELEASES_VARIABLE = `${ENV_PREFIX}TEST_RELEASES`;
 
 /**
  * The bootstrap of a release (bootstrap.sh, bootstrap.ps1): short enough to read, it downloads the
- * release's installer and files by the exact tag, takes the installer only when its SHA-256 is the
- * one written here, and runs it, which verifies the archive with its pinned keys before anything
- * from it runs. `installer` is the text of install-<v>.sh or install-<v>.ps1 as it ships. A release
- * build names the release on GitHub and nothing else; a test build of the Windows bootstrap may be
- * pointed at a test's own server instead (TEST_RELEASE_VARIABLE), as the Linux one's tests give it
- * a stand-in curl.
+ * release's installer and files by the exact version from TTasks's own address, takes the installer
+ * only when its SHA-256 is the one written here, and runs it, which verifies the archive with its
+ * pinned keys before anything from it runs. `installer` is the text of install-<v>.sh or
+ * install-<v>.ps1 as it ships. A release build names TTasks's own address and nothing else; a test
+ * build of the Windows bootstrap may be pointed at a test's own server instead
+ * (TEST_RELEASES_VARIABLE), as the Linux one's tests give it a stand-in curl.
  */
 export function renderBootstrap(
   version: string,
@@ -168,19 +169,20 @@ export function renderBootstrap(
   kind: InstallerKind,
 ): string {
   if (!isVersionName(version)) throw new Error("not a version name");
-  const path = `/${RELEASE_REPOSITORY}/releases/download/v${version}`;
-  const github = `https://github.com${path}`;
+  const path = downloadPath(version, "").slice(0, -1);
+  const base = `${PUBLIC_ORIGIN}${path}`;
   return substitute(readFileSync(BOOTSTRAP_TEMPLATES[kind], "utf8"), {
     PRODUCT: PRODUCT_ID,
     PRODUCT_NAME,
     VERSION: version,
-    REPOSITORY: RELEASE_REPOSITORY,
     INSTALLER: installerName(kind, version, build),
     INSTALLER_SHA256: createHash("sha256").update(installer, "utf8").digest("hex"),
+    BASE_TEXT: base,
+    // Windows's, a PowerShell expression: a test build's may name a test's server.
     BASE:
       build === "test"
-        ? `$(if ($env:${TEST_RELEASE_VARIABLE}) { $env:${TEST_RELEASE_VARIABLE} + '${path}' } else { '${github}' })`
-        : `'${github}'`,
+        ? `$(if ($env:${TEST_RELEASES_VARIABLE}) { $env:${TEST_RELEASES_VARIABLE} + '${path}' } else { '${base}' })`
+        : `'${base}'`,
   });
 }
 

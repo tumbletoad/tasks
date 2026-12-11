@@ -4,7 +4,8 @@
 //   1. The daily install, with neither -Root nor TTASKS_HOME. A build's or a rehearsal's folder
 //      holds the test bootstrap: then the line a person pastes, `irm <address> | iex`, in the stock
 //      Windows PowerShell, against the folder served over HTTP here. A release's own bootstrap names
-//      only GitHub, so for a release's folder its installer runs with -Source, the second way.
+//      only TTasks's own address, which serves nothing while the release is a draft, so for a
+//      release's folder its installer runs with -Source, the second way.
 //   2. Read back: the program and the command, the Start menu shortcut's target, arguments, icon
 //      and AppUserModelID (Shell.Application, as Explorer reads it), the one PATH entry and the
 //      Settings > Apps entry from the registry. The installed window says ready and takes a second
@@ -248,7 +249,7 @@ if (testLine) {
       INSTALL_MS,
       "powershell.exe",
       ["-NoProfile", "-Command", `irm ${served.origin}/install-test.ps1 | iex`],
-      { env: { TTASKS_TEST_RELEASE: served.origin }, live },
+      { env: { TTASKS_TEST_RELEASES: served.origin }, live },
     );
     said = pasted.said;
     check("the pasted line makes this account's daily install", pasted.status === 0, pasted.said);

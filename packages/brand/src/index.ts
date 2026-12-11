@@ -33,12 +33,16 @@ export const ANDROID_APP_ID = `com.tumbletoad.${PRODUCT_ID}`;
 export const DESKTOP_APP_ID = `com.tumbletoad.${PRODUCT_ID}`;
 
 /**
- * The public repository, `owner/name` on GitHub. Its releases ship the builds and updates, and
- * every link to the source, the licence or a release is made from it.
+ * The public repository, `owner/name` on GitHub: where the source and the releases live. Links to
+ * the source and the licence are made from it. An installed copy never names it: it asks
+ * TTasks's own addresses on the website, which lead here (service version/release.ts).
  */
 export const RELEASE_REPOSITORY = "tumbletoad/tasks";
 
-/** The product's website, by its host: Settings > About links to it. */
+/**
+ * The product's website, by its host: Settings > About links to it, and its addresses lead to the
+ * updates and the downloads.
+ */
 export const WEBSITE = "ttasks.app";
 
 /** The MCP server key in every agent configuration. Clients namespace tools with it. */

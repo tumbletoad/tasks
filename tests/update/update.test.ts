@@ -44,7 +44,7 @@ import {
   type TrialInput,
   type TrialRun,
 } from "../../packages/service/src/version/trial.ts";
-import type { ReleaseSource } from "../../packages/service/src/version/latest.ts";
+import { LatestError } from "../../packages/service/src/version/latest.ts";
 import { readAttempt } from "../../packages/service/src/version/attempt.ts";
 import {
   checkLatest,
@@ -1697,33 +1697,29 @@ describe("[A2.3.12.6.update.trial] before its switch an update tries the new ver
   });
 });
 
-describe("[A2.3.12.6.update.latest] ttasks update without an archive installs the newest stable release, downloaded and verified with the installed keys", () => {
-  /** The release in `dist` served over local HTTP, closed after the test. */
-  async function serveRelease(dist: string, version: string): Promise<ReleaseSource> {
-    const served = await serveOver(dist, version);
+describe("[A2.3.12.6.update.latest] ttasks update without an archive installs the newest release its feed names, downloaded and verified with the installed keys", () => {
+  /** The release in `dist` served over local HTTP, closed after the test: its origin. */
+  async function serveRelease(dist: string): Promise<string> {
+    const served = await serveOver(dist);
     cleanups.push(served.close);
-    return served.source;
+    return served.origin;
   }
 
-  test("while no release is published, nothing is newer: the check and the update say it is up to date", async () => {
+  test("with no feed to read, as before a first release, the check could not be made: it never says up to date", async () => {
     const w = await world("latest-none");
-    const served = await serveOver(w.dir, "0.9.9");
-    cleanups.push(served.close);
-    // The release question is answered 404, as GitHub answers it before a first release.
-    const none = { ...served.source, latest: `${served.source.downloads}/none` };
-    const looked = await checkLatest({ facts: w.options.facts }, none);
-    expect(looked).toMatchObject({ installed: "0.1.0", latest: undefined, newer: undefined });
-    expect(await updateToLatest(w.options, looked.latest, none)).toMatchObject({
-      outcome: "current",
-      version: "0.1.0",
-    });
-    expect(w.said).toContain("TTasks 0.1.0 is up to date.");
+    const none = await serveRelease(join(w.dir, "no-release"));
+    const failed = await checkLatest({ facts: w.options.facts }, none).catch(
+      (error: unknown) => error,
+    );
+    expect(failed).toBeInstanceOf(LatestError);
+    expect((failed as LatestError).message).toBe("Could not check for updates (HTTP 404).");
+    expect(w.said).toEqual([]);
   });
 
   test("a newer release is downloaded, installed as from an archive, and its download goes; then it is up to date", async () => {
     const w = await world("latest");
     const r2 = fixtureRelease(join(w.dir, "r2"), "0.2.0", os, key, { launcher: "two" });
-    const source = await serveRelease(r2.dist, "0.2.0");
+    const source = await serveRelease(r2.dist);
     const found = await checkLatest({ facts: w.options.facts }, source);
     expect(found.installed).toBe("0.1.0");
     expect(found.newer?.version).toBe("0.2.0");
@@ -1779,7 +1775,7 @@ describe("[A2.3.12.6.update.latest] ttasks update without an archive installs th
       version: "0.2.0",
     });
     expect(existsSync(join(w.state, UPDATE_JOURNAL))).toBe(false);
-    expect(w.said.at(-1)).toBe("TTasks 0.2.0 is up to date.");
+    expect(w.said.at(-1)).toBe("No newer version of TTasks is out. You have 0.2.0.");
   });
 
   test("background runs are waited for before the download, so the wait counts from the press; given up, nothing is downloaded", async () => {
@@ -1788,31 +1784,32 @@ describe("[A2.3.12.6.update.latest] ttasks update without an archive installs th
     const runs = new FakeRuns(running);
     w.control.runs = runs;
     const r2 = fixtureRelease(join(w.dir, "r2"), "0.2.0", os, key, { launcher: "two" });
-    const served = await serveOver(r2.dist, "0.2.0");
+    const served = await serveOver(r2.dist);
     cleanups.push(served.close);
-    const latest = { version: "0.2.0", page: undefined };
+    const latest = { version: "0.2.0", page: "" };
     const updating = updateToLatest(
       { ...w.options, runs: { waitMs: 60_000, decide: () => Promise.resolve("give_up") } },
       latest,
-      served.source,
+      served.origin,
     );
     await until(() => w.said.some((line) => line.startsWith("New runs wait")), "the wait");
     // While it waits for the runs, nothing has been downloaded.
     expect(served.asked()).toBe(0);
     runs.set([]);
     expect(await updating).toMatchObject({ outcome: "updated", to: "0.2.0" });
-    expect(served.asked()).toBe(3);
+    // Three files, each through the domain's redirect.
+    expect(served.asked()).toBe(6);
 
     const again = await world("latest-runs-given-up");
     again.control.runs = new FakeRuns(running);
     const r3 = fixtureRelease(join(again.dir, "r3"), "0.3.0", os, key, { launcher: "three" });
-    const third = await serveOver(r3.dist, "0.3.0");
+    const third = await serveOver(r3.dist);
     cleanups.push(third.close);
     await refusal(
       updateToLatest(
         { ...again.options, runs: { waitMs: 30, decide: () => Promise.resolve("give_up") } },
-        { version: "0.3.0", page: undefined },
-        third.source,
+        { version: "0.3.0", page: "" },
+        third.origin,
       ),
     );
     expect(third.asked()).toBe(0);
@@ -1826,11 +1823,11 @@ describe("[A2.3.12.6.update.latest] ttasks update without an archive installs th
   test("two updates at once: one installs, the other waits for it and finds it current; a download of another version goes", async () => {
     const w = await world("latest-twice");
     const r2 = fixtureRelease(join(w.dir, "r2"), "0.2.0", os, key, { launcher: "two" });
-    const source = await serveRelease(r2.dist, "0.2.0");
+    const source = await serveRelease(r2.dist);
     // What an earlier try at another version left.
     mkdirSync(join(w.state, "downloads", "0.1.5"), { recursive: true });
     writeFileSync(join(w.state, "downloads", "0.1.5", "SHA256SUMS"), "old");
-    const latest = { version: "0.2.0", page: undefined };
+    const latest = { version: "0.2.0", page: "" };
     const results = await Promise.all([
       updateToLatest(w.options, latest, source),
       updateToLatest(w.options, latest, source),
@@ -1846,10 +1843,8 @@ describe("[A2.3.12.6.update.latest] ttasks update without an archive installs th
     const r2 = fixtureRelease(join(w.dir, "r2"), "0.2.0", os, key, { launcher: "two" });
     // The archive is not the one SHA256SUMS lists.
     writeFileSync(r2.archive, Buffer.concat([readFileSync(r2.archive), Buffer.from("x")]));
-    const source = await serveRelease(r2.dist, "0.2.0");
-    const failed = await refusal(
-      updateToLatest(w.options, { version: "0.2.0", page: undefined }, source),
-    );
+    const source = await serveRelease(r2.dist);
+    const failed = await refusal(updateToLatest(w.options, { version: "0.2.0", page: "" }, source));
     expect(failed.exitCode).toBe(5);
     expect(currentOf(w.root, os)).toBe("0.1.0");
     // Nothing changed but the attempt's own record, which says why in the updater's words.
@@ -1866,12 +1861,13 @@ describe("[A2.3.12.6.update.latest] ttasks update without an archive installs th
     expect(existsSync(join(w.state, "downloads", "0.2.0"))).toBe(false);
 
     const old = fixtureRelease(join(w.dir, "r0"), "0.0.9", os, key, { launcher: "zero" });
-    const older = await serveRelease(old.dist, "0.0.9");
+    const older = await serveRelease(old.dist);
     expect((await checkLatest({ facts: w.options.facts }, older)).newer).toBeUndefined();
     // Looked at again under the lock: nothing older is downloaded or installed.
-    expect(
-      await updateToLatest(w.options, { version: "0.0.9", page: undefined }, older),
-    ).toMatchObject({ outcome: "current", version: "0.1.0" });
+    expect(await updateToLatest(w.options, { version: "0.0.9", page: "" }, older)).toMatchObject({
+      outcome: "current",
+      version: "0.1.0",
+    });
     expect(currentOf(w.root, os)).toBe("0.1.0");
     expect(existsSync(join(w.state, "downloads"))).toBe(false);
     // An archive of an older version given to the online path is refused under the lock too.

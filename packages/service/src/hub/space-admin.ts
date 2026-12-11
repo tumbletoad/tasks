@@ -18,7 +18,13 @@ export type AdminJob =
       /** The label of the space's human, `user`. */
       readonly ownerLabel: string;
     }
-  | { readonly kind: "backup"; readonly folder: string; readonly backupDir: string }
+  | {
+      readonly kind: "backup";
+      readonly folder: string;
+      readonly backupDir: string;
+      /** The space's database is damaged: a copy that fails its check is made again from its tables. */
+      readonly rebuild?: boolean;
+    }
   | {
       readonly kind: "export";
       readonly folder: string;
@@ -110,6 +116,8 @@ export type AdminResult =
       readonly backup: AdminBackup;
       /** The backup found the space's search index damaged (BackupRecord.searchIndexRemade). */
       readonly searchIndexDamaged?: true;
+      /** Made again from the damaged space's tables, with every row (BackupRecord.rebuilt). */
+      readonly rebuilt?: true;
       /** The files neither the space nor its backups hold, by name. */
       readonly missing?: readonly string[];
     }
@@ -147,6 +155,7 @@ export type AdminReply =
       readonly code?: string;
       readonly backup?: string;
       readonly limit?: string;
+      readonly causeCode?: string;
     };
 
 /** A job that failed: its storage code, which maps to an error body. */
@@ -157,11 +166,14 @@ export class AdminFailed extends Error {
   readonly backup: string | undefined;
   /** Which limit, for BUNDLE_LIMIT_EXCEEDED. */
   readonly limit: string | undefined;
-  constructor(code: string | undefined, backup?: string, limit?: string) {
+  /** What a BACKUP_FAILED wraps (StorageError.causeCode). */
+  readonly causeCode: string | undefined;
+  constructor(code: string | undefined, backup?: string, limit?: string, causeCode?: string) {
     super("The space's storage work failed");
     this.code = code;
     this.backup = backup;
     this.limit = limit;
+    this.causeCode = causeCode;
   }
 }
 
@@ -175,7 +187,7 @@ export function runAdmin(job: AdminJob): Promise<AdminResult> {
     worker.once("message", (reply: AdminReply) => {
       settled = true;
       if (reply.ok) resolve(reply.result);
-      else reject(new AdminFailed(reply.code, reply.backup, reply.limit));
+      else reject(new AdminFailed(reply.code, reply.backup, reply.limit, reply.causeCode));
       void worker.terminate();
     });
     worker.once("error", () => {

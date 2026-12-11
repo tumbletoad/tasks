@@ -96,6 +96,7 @@ import {
   type BackupKind,
   type BackupSidecar,
 } from "./sidecar.ts";
+import { rebuildCopy } from "./rebuild.ts";
 import { checkSnapshot, copySnapshot, databaseBytes, type SnapshotFacts } from "./snapshot.ts";
 
 export { BACKUP_TEMP_PREFIX };
@@ -108,6 +109,11 @@ export interface SpaceBackupOptions {
   /** Milliseconds since 1970. Default: Date.now. */
   now?: () => number;
   busyTimeoutMs?: number;
+  /**
+   * The live database failed its check and the person asked for the way back: a copy that fails
+   * its check is made again from its tables (rebuild.ts), and is a backup when it is then whole.
+   */
+  rebuild?: boolean;
 }
 
 /** A complete backup: its two files and what its sidecar says. */
@@ -123,6 +129,8 @@ export interface BackupRecord {
    * own index is damaged and needs the same.
    */
   searchIndexRemade?: true;
+  /** The copy was made again from its tables, and holds every row the space holds (`rebuild`). */
+  rebuilt?: true;
   /** The files neither the space nor the backups folder holds whole, by their notes' names. */
   lostFiles?: MissingFile[];
 }
@@ -204,8 +212,14 @@ export async function backupSpaceWith(
 function backupFailed(error: unknown): StorageError {
   if (error instanceof StorageError && error.code === "BUNDLE_LIMIT_EXCEEDED") return error;
   if (error instanceof StorageError && error.code === "BACKUP_FAILED") return error;
-  const cause = error instanceof StorageError ? error.code : "an unexpected error";
-  return new StorageError("BACKUP_FAILED", `The backup failed (${cause})`);
+  const cause = error instanceof StorageError ? error.code : undefined;
+  return new StorageError(
+    "BACKUP_FAILED",
+    `The backup failed (${cause ?? "an unexpected error"})`,
+    {
+      causeCode: cause,
+    },
+  );
 }
 
 /**
@@ -275,16 +289,25 @@ async function writeBackup(
 
     let facts: SnapshotFacts;
     let searchIndexRemade = false;
+    let rebuilt = false;
     try {
       facts = checkSnapshot(checked, copy, options.busyTimeoutMs);
     } catch (error) {
       if (!(error instanceof StorageError) || error.code !== "STORAGE_CORRUPT") throw error;
-      // The search index is derived from the tasks: damage in it alone must not cost a backup.
-      // The copy is this backup's own, so its index is made again and the copy checked once more.
-      // Damage anywhere else still fails the check.
-      remakeCopyIndex(checked, copy, options.busyTimeoutMs, seams.steps ?? SCHEMA_STEPS);
+      const steps = seams.steps ?? SCHEMA_STEPS;
+      if (options.rebuild === true) {
+        // Indexes and the search index are derived from the tables: made again from them, the copy
+        // is whole when every table reads, and the check below says whether it is.
+        rebuildCopy(checked, copy, steps, options.busyTimeoutMs);
+        rebuilt = true;
+      } else {
+        // The search index is derived from the tasks: damage in it alone must not cost a backup.
+        // The copy is this backup's own, so its index is made again and the copy checked once
+        // more. Damage anywhere else still fails the check.
+        remakeCopyIndex(checked, copy, options.busyTimeoutMs, steps);
+        searchIndexRemade = true;
+      }
       facts = checkSnapshot(checked, copy, options.busyTimeoutMs);
-      searchIndexRemade = true;
     }
     refresh();
     seams.at?.("checked");
@@ -392,6 +415,7 @@ async function writeBackup(
       sidecarFile,
       sidecar,
       ...(searchIndexRemade ? { searchIndexRemade } : {}),
+      ...(rebuilt ? { rebuilt } : {}),
       ...(lost.length === 0 ? {} : { lostFiles: lost }),
     };
   } catch (error) {

@@ -1,7 +1,7 @@
 # @@PRODUCT_NAME@@ @@VERSION@@ for Windows, installed for you alone, without administrator rights, in one
 # line in PowerShell:
 #
-#   irm https://github.com/@@REPOSITORY@@/releases/latest/download/install.ps1 | iex
+#   irm @@BASE_TEXT@@/install.ps1 | iex
 #
 # It puts the program in %USERPROFILE%\.local\share\@@PRODUCT@@, the command `@@PRODUCT@@` in
 # %USERPROFILE%\.local\bin with one entry on your Path, and @@PRODUCT_NAME@@ in the Start menu and in
@@ -19,7 +19,7 @@
 #   4. removes the temporary folder.
 # Everything is inside the one block below, which its last line closes: a download cut off before
 # it runs nothing. Nothing it downloads is marked as coming from the internet. This script itself is
-# trusted as GitHub serves it; the installer only by the SHA-256 written here; the archive only by
+# trusted as it is served; the installer only by the SHA-256 written here; the archive only by
 # the release's signature, which the installer checks.
 & {
   Set-StrictMode -Version 3.0

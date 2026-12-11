@@ -1,7 +1,7 @@
 #!/bin/sh
 # @@PRODUCT_NAME@@ @@VERSION@@ for Linux and macOS, installed for you alone, without root, in one line:
 #
-#   curl -fsSL https://github.com/@@REPOSITORY@@/releases/latest/download/install.sh | sh
+#   curl -fsSL @@BASE_TEXT@@/install.sh | sh
 #
 # It puts the program in ~/.local/share/@@PRODUCT@@, the command `@@PRODUCT@@` in ~/.local/bin,
 # @@PRODUCT_NAME@@ in your app menu (Linux) or in ~/Applications (macOS), and its service, which
@@ -16,14 +16,14 @@
 #      and the archive against SHA256SUMS before anything from the archive runs, and changes
 #      nothing when a check fails. A first install ends with @@PRODUCT_NAME@@ open in its window
 #      when there is a display.
-# `--source <folder>` takes these files from a folder instead of the release page. `--sample`, for a
+# `--source <folder>` takes these files from a folder instead of downloading them. `--sample`, for a
 # test or rehearsal build (`| sh -s -- --sample`), also makes a test sample and a demo to try it on.
 # Everything is in functions that the last line runs: a download cut off before it runs nothing.
 
 PRODUCT='@@PRODUCT@@'
 PRODUCT_NAME='@@PRODUCT_NAME@@'
 VERSION='@@VERSION@@'
-BASE='https://github.com/@@REPOSITORY@@/releases/download/v@@VERSION@@'
+BASE='@@BASE_TEXT@@'
 INSTALLER='@@INSTALLER@@'
 INSTALLER_SHA256='@@INSTALLER_SHA256@@'
 
