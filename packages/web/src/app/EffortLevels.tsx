@@ -9,6 +9,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ComponentProps,
   type KeyboardEvent,
   type ReactNode,
 } from "react";
@@ -34,7 +35,7 @@ import type { Msg } from "../row/model.ts";
 import { useLive, useServes } from "../store/hooks.ts";
 import { classes } from "./css.ts";
 import { useToast } from "./frame.ts";
-import { CrossIcon, DownIcon, MoreIcon, PlusIcon, UpIcon } from "./Icons.tsx";
+import { ChevronIcon, CrossIcon, DownIcon, MoreIcon, PlusIcon, UpIcon } from "./Icons.tsx";
 import {
   heldBy,
   heldCount,
@@ -71,6 +72,7 @@ const styles = classes(css, [
   "menu",
   "more",
   "name",
+  "pick",
   "problem",
   "select",
   "time",
@@ -490,8 +492,8 @@ function LevelRow(props: RowProps) {
             })
           }
         />
-        <select
-          className={`${styles.select} ${styles.unit}`}
+        <Select
+          className={styles.unit}
           data-part="level-unit"
           aria-label={t("levels.unitOf", { n })}
           value={shownUnit}
@@ -509,7 +511,7 @@ function LevelRow(props: RowProps) {
               {t("levels.unit", { unit: u })}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       <div className={`${styles.cell} ${styles.about}`}>
         <Cell
@@ -617,9 +619,8 @@ function Question({
           trash: held.trash,
         })}
       </span>
-      <select
+      <Select
         ref={select}
-        className={styles.select}
         data-part="level-ask-to"
         aria-label={t("levels.moveTo", { name: level.key })}
         value={to}
@@ -635,7 +636,7 @@ function Question({
             </option>
           ))}
         <option value={NO_SIZE}>{t("levels.noSize")}</option>
-      </select>
+      </Select>
       <Button
         className={styles.act}
         data-part="level-ask-remove"
@@ -783,5 +784,15 @@ function Cell(props: CellProps) {
         </span>
       )}
     </>
+  );
+}
+
+/** A field's choices drawn by the page, not the engine: the same field and arrow in each browser. */
+function Select({ className, ...props }: ComponentProps<"select">) {
+  return (
+    <span className={className === undefined ? styles.pick : `${styles.pick} ${className}`}>
+      <select className={styles.select} {...props} />
+      <ChevronIcon />
+    </span>
   );
 }

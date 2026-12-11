@@ -99,6 +99,31 @@
   text-overflow: ellipsis;
 }
 
+/* The engine's own arrow and face go; the page's chevron stands over the field's end. */
+.select {
+  appearance: none;
+  padding-inline-end: 28px;
+}
+
+.pick {
+  position: relative;
+  display: grid;
+  min-width: 0;
+}
+
+.pick > svg {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 8px;
+  margin-block: auto;
+  color: var(--k-muted);
+  pointer-events: none;
+}
+
+.pick:has(:disabled) > svg {
+  opacity: 0.5;
+}
+
 .input[aria-invalid="true"] {
   box-shadow: inset 0 0 0 1.5px var(--k-late);
 }
@@ -190,10 +215,6 @@
   padding: 8px 10px;
   border-radius: 8px;
   background: var(--k-sunken);
-}
-
-.ask .select {
-  width: auto;
 }
 
 .ask .act {

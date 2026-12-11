@@ -111,6 +111,11 @@ test.describe("[A5.3.7.e2e.levels-grid] a space's effort levels changed in Setti
           `They belong to the space ${keyboard.name} and travel with its backups.`,
         );
         await whole(page);
+        // A unit is the page's own field with its chevron in every browser, not the engine's select.
+        await expect(level(page, "XS").locator('[data-part="level-unit"]')).toHaveCSS(
+          "appearance",
+          "none",
+        );
         await shots(page, world, "levels-1440");
 
         // Add: the new level's name has the focus; Enter saves it.
