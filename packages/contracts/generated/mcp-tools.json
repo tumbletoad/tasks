@@ -684,6 +684,11 @@
             "pattern": "^r[1-9][0-9]{0,6}d[1-9][0-9]?$",
             "type": "string"
           },
+          "cwd": {
+            "description": "Your working folder, as an absolute path",
+            "maxLength": 4096,
+            "type": "string"
+          },
           "depth": {
             "description": "Levels below the root; default all",
             "maximum": 32,

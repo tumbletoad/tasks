@@ -1501,3 +1501,10 @@ describe("[A3.answers.inbox-flag] update_task's inbox puts a task in the Inbox w
     expect(read).toContain("Under: Inbox fixture project");
   });
 });
+
+describe("[A3.answers.tree-cwd] list_tree takes cwd, as the other reads of tasks do", () => {
+  test("a list of the space with cwd is answered", async () => {
+    const text = await tool("list_tree", { root: "space", cwd: "/nowhere/in/particular" });
+    expect(text).toMatch(/^Tree of the space: /u);
+  });
+});
