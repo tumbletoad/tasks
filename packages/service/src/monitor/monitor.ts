@@ -16,8 +16,9 @@
 //   starts only once the one before it is gone. Doctor's probe is one of them.
 // - A child that failed is started again only after a wait, longer each time, and only when asked.
 //   A missing or unfitting monitor is not asked again until recheck().
-// - Each child starts with the agent homes TTasks knows (homes.ts). When they change, a child
-//   started with others ends, and a request out on it goes again on the next one.
+// - Each child starts with the newest agent homes TTasks told it (homes.ts), read once when it was
+//   told none. When they change, a child started with other homes ends and a request out on it goes
+//   again on the next one; a new name alone is taken by the running child.
 //
 // Nothing TTAM writes reaches the log: the log gets fixed words and numbers only.
 import { spawn, type ChildProcessByStdio } from "node:child_process";
@@ -97,7 +98,7 @@ export type MonitorLog = (
 export interface MonitorOptions {
   /** Finds the monitor each time a child starts. */
   readonly command: () => Promise<MonitorCommand>;
-  /** The agent homes TTasks knows, read each time a child starts. Default: none. */
+  /** The agent homes TTasks knows, read when a child starts and homes() told none. Default: none. */
   readonly homes?: () => Promise<readonly KnownHome[]>;
   readonly times?: Partial<MonitorTimes>;
   readonly log?: MonitorLog;
@@ -123,7 +124,7 @@ interface Child {
   readonly gone: Promise<void>;
   /** The `--home` arguments it started with, and each home's name by its label. */
   readonly homes: string;
-  readonly names: ReadonlyMap<string, string>;
+  names: ReadonlyMap<string, string>;
   build: MonitorBuild | null;
   ready: boolean;
   ending: boolean;
@@ -181,7 +182,7 @@ function lines(stream: Readable, onLine: (text: string) => void, onTooLong: () =
 export class Monitor {
   readonly #command: () => Promise<MonitorCommand>;
   readonly #homes: () => Promise<readonly KnownHome[]>;
-  /** Homes told by homes() for the child that starts next, or while it starts: it takes these. */
+  /** The newest homes homes() told: every child starts with these. */
   #told: readonly KnownHome[] | undefined;
   readonly #times: MonitorTimes;
   readonly #log: MonitorLog;
@@ -255,16 +256,19 @@ export class Monitor {
   }
 
   /**
-   * The agent homes TTasks knows are now `homes`. A child started with others ends, and a request
-   * out on it goes again on the next child, which starts with these: what the page shows stays
-   * until that answer.
+   * The agent homes TTasks knows are now `homes`. A child started with other homes ends, and a
+   * request out on it goes again on the next child, which starts with these: what the page shows
+   * stays until that answer. A child started with the same homes takes their names.
    */
   homes(homes: readonly KnownHome[]): void {
-    if (this.#starting) this.#told = homes;
+    this.#told = homes;
     const child = this.#child;
     if (this.#closed || child === undefined || child.ending) return;
-    if (JSON.stringify(givenHomes(homes).args) === child.homes) return;
-    this.#told = homes;
+    const given = givenHomes(homes);
+    if (JSON.stringify(given.args) === child.homes) {
+      child.names = given.names;
+      return;
+    }
     const sent = child.sent;
     if (sent !== undefined) {
       for (const timer of sent.timers) clearTimeout(timer);
@@ -363,7 +367,6 @@ export class Monitor {
     try {
       await Promise.all([...this.#children].map((c) => c.gone));
       const told = this.#told;
-      this.#told = undefined;
       [command, homes] = await Promise.all([
         this.#command(),
         told === undefined ? this.#homes().catch(() => []) : Promise.resolve(told),
@@ -376,7 +379,6 @@ export class Monitor {
     }
     // Homes told while they were read are the newer.
     homes = this.#told ?? homes;
-    this.#told = undefined;
     if (this.#closed) return;
     if (!command.ok) {
       this.#setVerdict({ kind: "missing" });

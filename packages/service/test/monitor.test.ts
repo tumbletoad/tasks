@@ -674,4 +674,34 @@ describe("[A5.agents.homes] the agent homes TTasks knows go to TTAM Core, under 
       ["codex:ttasks-1=/home/mira/.codex-spare", "claude:ttasks-1=/fixture/claude-work"],
     ]);
   });
+
+  test("a home renamed in Settings comes back under its new name from the same child", async () => {
+    const { monitor, pids } = setup({ homes: () => Promise.resolve([work]) });
+    snapshotOf(await monitor.ask());
+    monitor.homes([{ ...work, name: "Claude Code · day job" }]);
+    expect(names(await monitor.ask())).toEqual([["claude", "Claude Code · day job"]]);
+    expect(pids()).toHaveLength(1);
+  });
+
+  test("homes told while no child runs are not lost: the next child starts with the newest", async () => {
+    const third: KnownHome = {
+      app: "claude-code",
+      path: "/fixture/claude-third",
+      name: "Claude Code · third",
+    };
+    const { monitor, homes } = setup({ homes: () => Promise.resolve([spare]) });
+    snapshotOf(await monitor.ask());
+    monitor.homes([spare, work]);
+    monitor.homes([spare, work, third]);
+    expect(names(await monitor.ask())).toEqual([
+      ["codex", "Codex · spare"],
+      ["claude", "Claude Code · work"],
+      ["claude", "Claude Code · third"],
+    ]);
+    expect(homes()[1]).toEqual([
+      "codex:ttasks-1=/home/mira/.codex-spare",
+      "claude:ttasks-1=/fixture/claude-work",
+      "claude:ttasks-2=/fixture/claude-third",
+    ]);
+  });
 });
