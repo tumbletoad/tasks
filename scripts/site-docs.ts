@@ -9,6 +9,7 @@ import { join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Marked, Parser, type Token, type Tokens } from "marked";
 import { PRODUCT_NAME, RELEASE_REPOSITORY } from "../packages/brand/src/index.ts";
+import { escape, shareTags, unescape } from "./site-share.ts";
 
 /** The repository: the docs are read from it by their paths in it. */
 const REPO = fileURLToPath(new URL("../", import.meta.url));
@@ -18,21 +19,6 @@ const USER_DOCS = "docs/user";
 const PICTURES = "pictures";
 /** Markdown outside docs/user rendered among the docs: a promise to the person belongs on the site. */
 const ALSO_RENDERED = ["docs/promises-and-limits.md"];
-
-const escape = (text: string): string =>
-  text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-
-const unescape = (text: string): string =>
-  text
-    .replaceAll("&lt;", "<")
-    .replaceAll("&gt;", ">")
-    .replaceAll("&quot;", '"')
-    .replaceAll("&#39;", "'")
-    .replaceAll("&amp;", "&");
 
 /**
  * A heading's anchor as GitHub makes it, so a link to `page.md#section` lands on the same heading
@@ -203,6 +189,8 @@ function contents(index: string, places: Places, pages: ReadonlySet<string>): Gr
 interface Frame {
   /** The way from the page to the site's root: `../` from a page of the docs, `/` for 404.html. */
   readonly root: string;
+  /** The page's file in site/, for its one address and its card; 404.html, which has neither, has none. */
+  readonly file?: string;
   readonly title: string;
   readonly description: string;
   /** The place of the site's own navigation the page belongs to. */
@@ -212,7 +200,7 @@ interface Frame {
 }
 
 /** A page of the site around its body: the site's head, its navigation and its footer. */
-function frame({ root, title, description, current, body, bodyClass }: Frame): string {
+function frame({ root, file, title, description, current, body, bodyClass }: Frame): string {
   const here = (place: Frame["current"]) => (place === current ? ' aria-current="page"' : "");
   const docsIndex = root === "/" ? "/docs/index.html" : "index.html";
   return `<!doctype html>
@@ -224,7 +212,7 @@ function frame({ root, title, description, current, body, bodyClass }: Frame): s
     <link rel="icon" href="${root}brand/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="${root}brand/icon-192.png" />
     <link rel="stylesheet" href="${root}theme.css" />
-    <link rel="stylesheet" href="${root}site.css" />
+    <link rel="stylesheet" href="${root}site.css" />${file === undefined ? "" : shareTags({ file, title, description }).map((tag) => `\n    ${tag}`).join("")}
   </head>
   <body${bodyClass === undefined ? "" : ` class="${bodyClass}"`}>
     <a class="skip" href="#page">Skip to the page</a>
@@ -247,7 +235,8 @@ ${body}
         ${PRODUCT_NAME} is source-available under the Sustainable Use License 1.0: use it and change it for
         your own work, but do not sell it or offer it as a paid service.
         <span class="links"><a href="${REPOSITORY}/blob/main/LICENSE">The licence</a> ·
-        <a href="${REPOSITORY}">The source</a></span>
+        <a href="${REPOSITORY}">The source</a> ·
+        <a href="${REPOSITORY}/issues">Report a problem</a></span>
       </p>
     </footer>
   </body>
@@ -295,6 +284,7 @@ ${page.body.trimEnd()}
     </div>`;
   return frame({
     root: "../",
+    file: `docs/${page.file}`,
     title: page.file === "index.html" ? page.title : `${page.title} · ${PRODUCT_NAME} docs`,
     description: page.description,
     current: "docs",
