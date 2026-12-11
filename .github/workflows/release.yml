@@ -457,7 +457,7 @@ jobs:
   # job checks again by itself once the domain's rules are fixed.
   domain:
     needs: [plan, publish]
-    if: needs.plan.outputs.mode == 'release' && needs.publish.result == 'success'
+    if: ${{ !cancelled() && needs.plan.outputs.mode == 'release' && needs.publish.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

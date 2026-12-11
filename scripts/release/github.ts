@@ -475,6 +475,8 @@ export function routes(repo: string, version: string): [path: string, to: string
 }
 
 const ASK_MS = 30_000;
+/** The redirects the updater and the bootstraps follow. */
+const REDIRECTS = new Set([301, 302, 307, 308]);
 
 /** What came for `url`: a redirect's target, or the status, or no answer. */
 async function firstHop(url: string): Promise<string> {
@@ -482,7 +484,7 @@ async function firstHop(url: string): Promise<string> {
     const answer = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(ASK_MS) });
     await answer.body?.cancel();
     const location = answer.headers.get("location");
-    return answer.status >= 300 && answer.status < 400 && location !== null
+    return REDIRECTS.has(answer.status) && location !== null
       ? `a redirect to ${location}`
       : `HTTP ${String(answer.status)}`;
   } catch {

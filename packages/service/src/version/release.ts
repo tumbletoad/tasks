@@ -95,7 +95,9 @@ export function releaseAssets(version: string): string[] {
 // TTasks's own addresses. An installed copy, a bootstrap and the release notes name only these;
 // redirect rules on the domain lead each to wherever the releases live, so a move of the
 // repository strands no copy. The release run checks before publishing that each leads to its
-// release, and after publishing that each serves its files (scripts/release/github.ts).
+// release, and after publishing that each serves its files (scripts/release/github.ts). These
+// paths and the file names above never change: every copy that reads them is older than the
+// release that would change them.
 
 export const PUBLIC_ORIGIN = `https://${WEBSITE}`;
 

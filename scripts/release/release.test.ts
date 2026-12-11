@@ -113,13 +113,14 @@ afterAll(() => {
 });
 /** An answer of TTasks's own origin in a test: a redirect, or a status with bytes. */
 type DomainAnswer =
-  { readonly to: string } | { readonly status: number; readonly body?: Buffer | undefined };
+  | { readonly to: string; readonly status?: number }
+  | { readonly status: number; readonly body?: Buffer | undefined };
 
 /** TTasks's own origin served on this machine, answering each path as `answer` says. */
 async function domain(answer: (path: string) => DomainAnswer): Promise<string> {
   const server = createServer((req, res) => {
     const said = answer(req.url ?? "");
-    if ("to" in said) res.writeHead(302, { location: said.to });
+    if ("to" in said) res.writeHead(said.status ?? 302, { location: said.to });
     else res.writeHead(said.status);
     res.end("body" in said ? said.body : undefined);
   });
@@ -137,12 +138,18 @@ afterAll(() => {
   for (const close of closing) close();
 });
 
-/** The domain's rules as the owner sets them for `repo`, with `except`'s paths answered 404. */
+/**
+ * The domain's rules as the owner sets them for `repo`, each with one of the redirects that are
+ * followed, with `except`'s paths answered 404.
+ */
 const rules =
   (repo: string, version: string, except: readonly string[] = []) =>
   (path: string): DomainAnswer => {
-    const to = new Map(routes(repo, version)).get(path);
-    return to === undefined || except.includes(path) ? { status: 404 } : { to };
+    const all = routes(repo, version);
+    const at = all.findIndex(([from]) => from === path);
+    const to = all[at]?.[1];
+    if (to === undefined || except.includes(path)) return { status: 404 };
+    return { to, status: [301, 302, 307, 308][at % 4] ?? 302 };
   };
 
 /**
@@ -1122,6 +1129,13 @@ describe("[A2.3.12.8.build.release-tag] a version tag starts a release only when
     );
     await expect(publish(unrouted.gh, elsewhere)).rejects.toThrow(
       `${elsewhere}${sumsRoute[0]}: expected a redirect to ${sumsRoute[1]}, came a redirect to https://github.com/o/old/releases/download/v0.2.0/SHA256SUMS.`,
+    );
+    // A status that names a place but is no redirect the updater follows is not a route.
+    const unfollowed = await domain((path) =>
+      path === feedRoute[0] ? { to: feedRoute[1], status: 304 } : rules("o/r", "0.2.0")(path),
+    );
+    await expect(publish(unrouted.gh, unfollowed)).rejects.toThrow(
+      `${unfollowed}${feedRoute[0]}: expected a redirect to ${feedRoute[1]}, came HTTP 304.`,
     );
     expect(unrouted.patches).toEqual([]);
   });

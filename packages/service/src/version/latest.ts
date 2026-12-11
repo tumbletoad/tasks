@@ -40,6 +40,8 @@ export class LatestError extends Error {
 
 /** How long one request may take before it is given up. */
 const REQUEST_MS = 30_000;
+/** A feed is a few bytes: a larger answer is no feed, and is not read further. */
+const MAX_FEED_BYTES = 64 * 1024;
 /** GitHub's own limit on a release asset: a larger answer is not a release file. */
 const MAX_FILE_BYTES = 2 * 1024 ** 3;
 
@@ -53,6 +55,26 @@ async function request(url: string, timeoutMs: number): Promise<Response | "time
   } catch (error) {
     return (error as Error).name === "TimeoutError" ? "timeout" : "none";
   }
+}
+
+/**
+ * The text of `answer`'s body when it is at most `max` bytes, "timeout" when the request's time
+ * ran out on it, or undefined when it is larger or breaks off.
+ */
+async function readText(answer: Response, max: number): Promise<string | "timeout" | undefined> {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    for await (const chunk of (answer.body ?? []) as AsyncIterable<Uint8Array>) {
+      size += chunk.byteLength;
+      // Leaving the loop cancels the rest of the body.
+      if (size > max) return undefined;
+      chunks.push(chunk);
+    }
+  } catch (error) {
+    return (error as Error).name === "TimeoutError" ? "timeout" : undefined;
+  }
+  return Buffer.concat(chunks).toString("utf8");
 }
 
 /**
@@ -77,15 +99,20 @@ export function readFeed(text: string): string | undefined {
  * The newest release, as its update feed names it. Anything but a feed that was read is a
  * LatestError: only a feed says whether this copy is up to date.
  */
-export async function findLatest(origin: string = RELEASE_ORIGIN): Promise<LatestRelease> {
-  const answer = await request(`${origin}${FEED_PATH}`, REQUEST_MS);
+export async function findLatest(
+  origin: string = RELEASE_ORIGIN,
+  timeoutMs = REQUEST_MS,
+): Promise<LatestRelease> {
+  const answer = await request(`${origin}${FEED_PATH}`, timeoutMs);
   if (answer === "timeout") throw new LatestError("The update check timed out.");
   if (answer === "none") throw new LatestError("Could not check for updates: nothing answered.");
   if (!answer.ok) {
     await answer.body?.cancel();
     throw new LatestError(`Could not check for updates (HTTP ${String(answer.status)}).`);
   }
-  const text = await answer.text().catch(() => undefined);
+  // The request's time bound holds for its body too.
+  const text = await readText(answer, MAX_FEED_BYTES);
+  if (text === "timeout") throw new LatestError("The update check timed out.");
   const version = text === undefined ? undefined : readFeed(text);
   if (version === undefined) {
     throw new LatestError("Could not check for updates: the answer was not an update feed.");

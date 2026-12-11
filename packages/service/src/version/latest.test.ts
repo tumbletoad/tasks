@@ -50,8 +50,16 @@ const SENT = {
   "accept-encoding": "gzip, deflate",
 };
 
-/** One answer: a status with a body, a redirect, or a body that breaks off. */
-type Answer = { status: number; body?: string | Buffer } | { to: string } | "break";
+/**
+ * One answer: a status with a body, a redirect, a body that breaks off, or one that stalls before
+ * or after its headers.
+ */
+type Answer =
+  | { status: number; body?: string | Buffer }
+  | { to: string }
+  | "break"
+  | "stall"
+  | "stall after headers";
 
 /** A server of its own: each path's answer; any other path answers 404. */
 async function serve(answers: Record<string, Answer>): Promise<Served> {
@@ -63,6 +71,12 @@ async function serve(answers: Record<string, Answer>): Promise<Served> {
     delete headers["host"];
     seen.push({ path, headers });
     const answer = answers[path] ?? { status: 404 };
+    if (answer === "stall") return;
+    if (answer === "stall after headers") {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.write('{"version":');
+      return;
+    }
     if (answer === "break") {
       res.writeHead(200, { "content-length": "1000000" });
       res.flushHeaders();
@@ -151,6 +165,11 @@ describe("[A2.3.12.6.update.latest] ttasks update finds the newest release by it
         feed('{"version":"latest"}'),
         "Could not check for updates: the answer was not an update feed.",
       ],
+      // A feed is read up to 64 KiB: a larger answer is none, even when it would parse.
+      [
+        feed(JSON.stringify({ version: "0.4.0", more: "x".repeat(64 * 1024) })),
+        "Could not check for updates: the answer was not an update feed.",
+      ],
     ];
     for (const [answers, words] of cases) {
       const served = await serve(answers);
@@ -160,6 +179,13 @@ describe("[A2.3.12.6.update.latest] ttasks update finds the newest release by it
     expect(await refusal(findLatest("http://127.0.0.1:9"))).toBe(
       "Could not check for updates: nothing answered.",
     );
+    // An answer that stalls, before its headers or in its body, is a check that timed out.
+    for (const stall of ["stall", "stall after headers"] as const) {
+      const served = await serve({ "/updates/latest.json": stall });
+      expect(await refusal(findLatest(served.origin, 300)), stall).toBe(
+        "The update check timed out.",
+      );
+    }
   });
 
   test("downloads the archive, SHA256SUMS and its signature by the exact version at TTasks's own address, owner-only, and keeps a complete file for the next try", async () => {
