@@ -7,6 +7,8 @@
 # Dependencies and build output.
 node_modules/
 dist/
+# What Wrangler keeps beside its configuration.
+hosting/.wrangler/
 # What a hand-run `tsc -b` leaves; no command of the repository writes one.
 *.tsbuildinfo
 

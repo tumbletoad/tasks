@@ -1,0 +1,14 @@
+// The site at ttasks.app: Cloudflare Workers static assets serving site/ as it is, with no Worker
+// script. The domain is attached once in Cloudflare's dashboard, so no route is named here and the
+// token that publishes needs no right on the domain. scripts/site-host.ts imitates this routing.
+{
+  "name": "ttasks-site",
+  "compatibility_date": "2026-12-11",
+  "assets": {
+    "directory": "../site",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page",
+  },
+  "workers_dev": false,
+  "preview_urls": false,
+}
