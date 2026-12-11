@@ -821,6 +821,7 @@ A5.routines.capture
 A5.routines.e2e
 A5.routines.e2e.agent
 A5.routines.e2e.agent-activity
+A5.routines.e2e.from-project
 A5.routines.e2e.refresh
 A5.routines.e2e.undo
 A5.routines.e2e.window

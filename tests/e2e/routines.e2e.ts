@@ -1,6 +1,6 @@
 // A routine a person does, on a space on the new storage, against the real service, through three
 // weeks: the service's writer and the page each move their clock on together (WorldOptions.clock).
-// Made from the Routines page, checked off early, a missed week that stays one late time, Skip and
+// Made from the Routines page and from a project's page, checked off early, a missed week that stays one late time, Skip and
 // its Undo, a Done, Pause and Resume from its card, and Finish for good behind its dialog with its
 // Undo. A weekly review's steps written into its description and read after a reload when it is
 // due, a note left on it, Done, and Move to Trash with its Undo. Then the screens at 1,440 and
@@ -624,6 +624,46 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
         }
       }
     });
+  });
+});
+
+test.describe("[A5.routines.e2e.from-project] New routine in a project makes it there", () => {
+  test("a project without routines offers New routine, its window starts in the project, and the routine is listed there", async ({
+    page,
+    routines: world,
+  }) => {
+    test.setTimeout(120_000);
+    const tree = treeOf(world);
+    const TITLE_HERE = "Send the essay to the editor";
+    await page.clock.install({ time: Date.now() });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await signIn(page, world, `/s/${tree.id}/project/${tree.essays.id}`);
+    const routines = main(page).locator('[data-part="project-routines"]');
+    await expect(routines.locator('[data-part="routine-new"]')).toBeVisible({ timeout: SLOW_MS });
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await picture(page, `project-offers-${String(width)}.png`, { fullPage: true });
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    const opened = await newRoutine(page);
+    await expect(opened.locator('[data-part="in"]')).toHaveText(
+      `${tree.writing.title} › ${tree.essays.title}`,
+    );
+    await page.keyboard.press("Escape");
+    await makeRoutine(page, TITLE_HERE, "every monday");
+    await expect(routines.getByRole("heading", { name: "Routines" })).toBeVisible();
+    await expect(item(page, TITLE_HERE)).toBeVisible({ timeout: SLOW_MS });
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await picture(page, `project-made-${String(width)}.png`, { fullPage: true });
+    }
+    // It is the project's: the page of the project that holds it lists it too, and the top's does not.
+    await page.goto(`${world.origin}/s/${tree.id}/project/${tree.writing.id}`);
+    await expect(item(page, TITLE_HERE)).toBeVisible({ timeout: SLOW_MS });
+    await page.goto(`${world.origin}/s/${tree.id}/project/${tree.home.id}`);
+    await expect(main(page).locator('[data-part="routine-new"]')).toBeVisible({ timeout: SLOW_MS });
+    await expect(item(page, TITLE_HERE)).toHaveCount(0);
   });
 });
 
