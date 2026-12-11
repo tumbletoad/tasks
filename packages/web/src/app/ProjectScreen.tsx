@@ -36,6 +36,7 @@ import { RoutineItem } from "../routine/Routine.tsx";
 import { projectRoutines } from "../routine/model.ts";
 import { useRoutineWindow } from "../routine/address.ts";
 import routineCss from "../routine/Routine.module.css";
+import { useNewWindow } from "../window/history.ts";
 import { refusalText } from "../folder/FolderDialog.tsx";
 import { PlacePicker } from "../task/PlacePicker.tsx";
 import { ArchivedLine, useArchive } from "./Archived.tsx";
@@ -66,7 +67,7 @@ const styles = classes(css, [
   "done",
   "acts",
 ]);
-const routineStyles = classes(routineCss, ["aligned", "alignedHead"]);
+const routineStyles = classes(routineCss, ["aligned", "alignedHead", "add"]);
 // The brief reads as a task's and a routine's do, on the screen and in the window.
 const { brief: briefClass } = classes(taskCss, ["brief"]);
 
@@ -578,7 +579,7 @@ export function ProjectScreen({
               </Link>
             </p>
           )}
-          <ProjectRoutines project={project} clock={clock} />
+          <ProjectRoutines project={project} clock={clock} adds={holds} />
         </>
       )}
     </>
@@ -587,18 +588,31 @@ export function ProjectScreen({
 
 /**
  * The project's routines and those of the projects in it, after its open tasks under a quiet line:
- * they count in none of its views.
+ * they count in none of its views. New routine closes it, also while it holds none, and the window
+ * it opens starts in this project.
  */
-function ProjectRoutines({ project, clock }: { readonly project: string; readonly clock: Clock }) {
+function ProjectRoutines({
+  project,
+  clock,
+  adds,
+}: {
+  readonly project: string;
+  readonly clock: Clock;
+  /** The project takes new work: New routine is offered. */
+  readonly adds: boolean;
+}) {
   const t = useT();
   const state = useLive();
   const actions = useRoutineActions();
   const windows = useRoutineWindow();
+  const newRoutine = useNewWindow("routine");
   const routines = projectRoutines(state.nodes, state.routines.values(), project);
-  if (routines.length === 0) return null;
+  if (routines.length === 0 && !adds) return null;
   return (
     <section data-part="project-routines" className={routineStyles.aligned}>
-      <h2 className={routineStyles.alignedHead}>{t("project.routines")}</h2>
+      {routines.length === 0 ? null : (
+        <h2 className={routineStyles.alignedHead}>{t("project.routines")}</h2>
+      )}
       {routines.map(({ routine, place }) => (
         <RoutineItem
           key={routine.id}
@@ -612,6 +626,17 @@ function ProjectRoutines({ project, clock }: { readonly project: string; readonl
           }}
         />
       ))}
+      {adds ? (
+        <button
+          type="button"
+          className={routineStyles.add}
+          data-part="routine-new"
+          onClick={newRoutine.open}
+        >
+          <PlusIcon />
+          {t("routine.new")}
+        </button>
+      ) : null}
     </section>
   );
 }

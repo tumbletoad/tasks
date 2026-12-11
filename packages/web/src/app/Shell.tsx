@@ -539,7 +539,10 @@ function Frame({ space }: { readonly space: string }) {
                 ) : shown === "project" && project !== undefined ? (
                   <ProjectAt id={project} />
                 ) : shown === "new-routine" && state.space !== undefined ? (
-                  <NewRoutineWindow space={space} />
+                  <NewRoutineWindow
+                    space={space}
+                    place={"project" in here ? here.project : undefined}
+                  />
                 ) : null}
                 <Toast
                   toast={ended ? withoutAction(toast) : toast}

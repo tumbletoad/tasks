@@ -73,14 +73,9 @@ export function landingLead(list: SpaceList, justClosed: ClosedSpace | undefined
   return waiting === undefined ? { kind: "choose" } : { kind: "waiting", space: waiting };
 }
 
-/**
- * The spaces to go to: those served, the person's own before those that come with the app, without
- * the tab's own space and the one the lead is about.
- */
-export function goTo(list: SpaceList, without: readonly (string | undefined)[]): SpaceItem[] {
-  const served = list.spaces.filter((s) => isServed(s) && !without.includes(s.id));
-  return [...served.filter((s) => s.shipped !== true), ...served.filter((s) => s.shipped === true)];
-}
+/** The spaces to go to: those served, without the tab's own space and the one the lead is about. */
+export const goTo = (list: SpaceList, without: readonly (string | undefined)[]): SpaceItem[] =>
+  list.spaces.filter((s) => isServed(s) && !without.includes(s.id));
 
 /** Whether a new tab has a default to open: when not, Make default is offered on the person's own. */
 export const hasServedDefault = (list: SpaceList, chosen: string | null): boolean =>
