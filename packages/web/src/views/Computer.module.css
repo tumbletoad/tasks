@@ -106,11 +106,8 @@
   color: var(--k-muted);
 }
 
-/* Facts in a row, each after a middle dot. */
+/* Facts in a row (`facts` in base.css). */
 .meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 6px;
   min-width: 0;
   overflow-wrap: anywhere;
   font-size: 0.8125rem;
@@ -128,11 +125,6 @@
 .app > svg {
   width: 12px;
   height: 12px;
-}
-
-.meta > span + span::before {
-  content: "·";
-  margin-inline-end: 6px;
 }
 
 .nested {
@@ -155,15 +147,7 @@
   font-weight: 400;
 }
 
-.account {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 6px;
-}
-
-.account > span + span::before {
-  content: "·";
-  margin-inline-end: 6px;
+.account > * + *::before {
   font-weight: 400;
   color: var(--k-muted);
 }
@@ -214,18 +198,13 @@
 }
 
 .figure {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 6px;
   font-size: 0.8125rem;
   line-height: 1.125rem;
   font-variant-numeric: tabular-nums;
   color: var(--k-text-2);
 }
 
-.figure > span + span::before {
-  content: "·";
-  margin-inline-end: 6px;
+.figure > * + *::before {
   color: var(--k-muted);
 }
 

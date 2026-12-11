@@ -204,6 +204,12 @@ a {
   outline-offset: -2px;
 }
 
+/* Facts on a line, a middle dot between each. They flow as words do, so a long fact wraps inside
+   itself, and each dot is held to the fact before it, so a line that wraps starts with a fact. */
+.facts > * + *::before {
+  content: "\00a0\00a0·\00a0 ";
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;

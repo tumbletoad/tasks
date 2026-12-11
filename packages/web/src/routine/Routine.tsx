@@ -32,7 +32,6 @@ const styles = classes(css, [
   "title",
   "open",
   "line",
-  "part",
   "late",
   "skip",
   "group",
@@ -259,38 +258,34 @@ export function RoutineItem({
             {routine.title}
           </button>
         )}
-        <div className={styles.line}>
+        <div className={`${styles.line} facts`}>
           {place === undefined ? null : (
-            <span className={`${styles.part} ${styles.place}`} data-part="routine-place">
+            <span className={styles.place} data-part="routine-place">
               {place.slot === undefined ? null : (
                 <span className={`${styles.dot} slot-${String(place.slot)}`} aria-hidden="true" />
               )}
               <span dir="auto">{place.text}</span>
             </span>
           )}
-          <span className={styles.part} data-part="routine-part">
-            {line}
-          </span>
+          <span data-part="routine-part">{line}</span>
           {routine.paused && !finished ? null : (
             <span
               data-part="routine-part"
-              className={when.id === "routine.late" ? `${styles.part} ${styles.late}` : styles.part}
+              className={when.id === "routine.late" ? styles.late : undefined}
             >
               {t(when.id, when.values)}
             </span>
           )}
           {last === undefined ? null : (
-            <span className={styles.part} data-part="routine-part">
-              {t(last.id, last.values)}
-            </span>
+            <span data-part="routine-part">{t(last.id, last.values)}</span>
           )}
           {run === undefined ? null : (
             <span
               data-part="routine-run"
               className={
                 run.id === "routine.running" || run.id === "routine.couldNotStart"
-                  ? styles.part
-                  : `${styles.part} ${styles.late}`
+                  ? undefined
+                  : styles.late
               }
             >
               {t(run.id, run.values)}
