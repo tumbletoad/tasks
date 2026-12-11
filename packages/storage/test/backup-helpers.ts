@@ -1,7 +1,15 @@
 // Shared set-up for the backup, migration and restore tests: commits written through the
 // write path, as the testkit builds its sample, the facts a sidecar records, read from a
 // live space, and copies of a folder tree taken at a crash point. Fixture data only.
-import { cpSync, readdirSync, readFileSync, statSync } from "node:fs";
+import {
+  closeSync,
+  cpSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeSync,
+} from "node:fs";
 import { createHash } from "node:crypto";
 import { join, relative } from "node:path";
 import { expect } from "vitest";
@@ -59,6 +67,34 @@ export async function writeCommits(
     return Number(opened.conn.prepare("SELECT last_seq FROM space").get()?.["last_seq"]);
   } finally {
     tree.close();
+  }
+}
+
+/**
+ * Damages the space's database file as a disk does: the root page of `object` overwritten, with
+ * nothing open on the file. The caller has closed every connection to it.
+ */
+export async function damagePage(folder: string, object: string): Promise<void> {
+  const conn = await rawWriter(folder);
+  let page: number;
+  let size: number;
+  try {
+    conn.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+    page = Number(
+      conn.prepare("SELECT rootpage FROM sqlite_master WHERE name = $name").get({ name: object })?.[
+        "rootpage"
+      ],
+    );
+    size = Number(conn.pragma("page_size"));
+  } finally {
+    conn.close();
+  }
+  expect(page).toBeGreaterThan(1);
+  const fd = openSync(join(folder, DATABASE_FILE), "r+");
+  try {
+    writeSync(fd, Buffer.alloc(size, 0x5a), 0, size, (page - 1) * size);
+  } finally {
+    closeSync(fd);
   }
 }
 

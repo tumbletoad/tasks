@@ -331,3 +331,16 @@ describe("[A1.5.attachments.doctor] doctor names the files a space lost for good
     );
   });
 });
+
+describe("[A2.3.1.doctor.damaged] doctor warns of a damaged space", () => {
+  test("a damaged space is a warning with its way back, read-only or not open", () => {
+    for (const state of ["read_only", "unavailable"]) {
+      const check = spacesCheck(
+        [{ entry: 0, name: "Work", state, reason: "damaged", message: "Its way back." }],
+        0,
+      );
+      expect(check.status, state).toBe("warn");
+      expect(check.detail).toBe(`Work: ${state} (damaged). Its way back.`);
+    }
+  });
+});

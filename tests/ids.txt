@@ -53,6 +53,7 @@ A1.5.backup.newest-work
 A1.5.backup.no-replace
 A1.5.backup.outside-home
 A1.5.backup.own-folder
+A1.5.backup.rebuild
 A1.5.backup.retention
 A1.5.backup.rotation
 A1.5.backup.trial-restore
@@ -124,8 +125,10 @@ A1.5.writer.named-space
 A1.5.writer.worker
 A1.writes.order
 A2.3.1.default-space
+A2.3.1.doctor.damaged
 A2.3.1.hub.claimed-folders
 A2.3.1.hub.claimed-folders.writes
+A2.3.1.hub.damaged
 A2.3.1.hub.failed-migration
 A2.3.1.hub.migration-timeout
 A2.3.1.hub.search-after-migration
@@ -721,8 +724,10 @@ A5.3.3.e2e.sidebar-width
 A5.3.3.e2e.switcher-order
 A5.3.3.e2e.top-row
 A5.3.3.e2e.ways-out
+A5.3.3.web.damaged
 A5.3.3.web.folds
 A5.3.3.web.landing
+A5.3.3.web.restore
 A5.3.3.web.route
 A5.3.3.web.task-host
 A5.3.3.web.views

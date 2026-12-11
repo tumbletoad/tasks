@@ -1,0 +1,171 @@
+// A space whose database file is damaged, the way a disk damages it: it opens read-only and says
+// so, a write is refused in one short line, and `space restore latest --in-place` brings it back,
+// from a new backup of all the file still holds when that is whole, else from this copy's newest
+// backup that restores. Services run in this process on temporary homes; fixture spaces only.
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import type { RpcSession } from "@ttasks/bridge/protocol";
+import { backupSpace, createSpace } from "@ttasks/storage";
+import { checkedDriver } from "@ttasks/testkit";
+import { CLI_NAME } from "@ttasks/brand";
+import { afterEach, describe, expect, test } from "vitest";
+import { damagePage, readFacts, writeCommits } from "../../storage/test/backup-helpers.ts";
+import { FIXTURE_MACHINE } from "../../storage/test/fixture-requests.ts";
+import { DAMAGED_REFUSAL } from "../src/hub/space-ways.ts";
+import { startService, type RunningService } from "../src/hub/service.ts";
+import {
+  backupsOf,
+  readLog,
+  registerSpaces,
+  removeRuntimeDir,
+  serviceEnv,
+  stateOf,
+  tempRoot,
+} from "./harness.ts";
+import { classSession, errorOf } from "./ops-helpers.ts";
+
+const SLOW = 120_000;
+const running: RunningService[] = [];
+const sessions: RpcSession[] = [];
+const cleanups: (() => void)[] = [];
+
+afterEach(async () => {
+  for (const s of sessions.splice(0)) s.close();
+  for (const service of running.splice(0)) {
+    await service.stop();
+    removeRuntimeDir(service);
+  }
+  for (const cleanup of cleanups.splice(0)) cleanup();
+});
+
+/**
+ * A home whose machine.json names a new machine, and in its spaces folder a space with commits,
+ * a backup made before the damage when `backedUp`, then `object`'s page damaged.
+ */
+async function damagedSpace(label: string, object: string, backedUp = true) {
+  const { root, cleanup } = tempRoot(label);
+  cleanups.push(cleanup);
+  // The machine the fixture's commits are written as (backup-helpers.ts writeCommits).
+  const machine = FIXTURE_MACHINE.id;
+  const home = join(root, "h");
+  mkdirSync(stateOf(home), { recursive: true, mode: 0o700 });
+  writeFileSync(
+    join(stateOf(home), "machine.json"),
+    JSON.stringify({
+      machine_id: machine,
+      name: "fixture-machine",
+      created_at: "2026-12-11T08:00:00.000Z",
+    }),
+    { mode: 0o600 },
+  );
+  const spaces = join(root, "spaces");
+  mkdirSync(spaces);
+  const created = createSpace(await checkedDriver(), join(spaces, "work"), {
+    name: "Work",
+    ownerLabel: "Mira Okafor",
+    machineId: machine,
+  });
+  const { folder } = created;
+  const spaceId = created.space.spaceId;
+  await writeCommits(folder, 6);
+  let older: string | undefined;
+  if (backedUp) {
+    const dir = backupsOf(home, spaceId);
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    older = (await backupSpace(await checkedDriver(), folder, { backupDir: dir, kind: "daily" }))
+      .name;
+  }
+  await writeCommits(folder, 3, "after");
+  const counts = (await readFacts(folder)).counts;
+  await damagePage(folder, object);
+  registerSpaces(home, [folder]);
+  const service = await startService({
+    env: serviceEnv(home),
+    identity: () => ({ root: false, elevated: false, package: null }),
+    say: () => undefined,
+    maintenance: false,
+  });
+  running.push(service);
+  await service.spacesSettled;
+  const user = await classSession(home, service.endpoint.path, "cli-interactive");
+  sessions.push(user);
+  return { home, spaces, folder, spaceId, older, counts, service, user };
+}
+
+const call = (s: RpcSession, method: string, params: Record<string, unknown>) =>
+  s.call(method, params, { timeoutMs: 120_000 }) as Promise<Record<string, unknown>>;
+
+async function refused(promise: Promise<unknown>): Promise<Record<string, unknown>> {
+  try {
+    await promise;
+  } catch (error) {
+    return errorOf(error) as unknown as Record<string, unknown>;
+  }
+  throw new Error("expected a refusal");
+}
+
+describe("[A2.3.1.hub.damaged] a space whose database file is damaged", () => {
+  test(
+    "opens read-only and says so, refuses a write in one line, and restore latest in place loses nothing when a new backup is whole",
+    async () => {
+      const { home, spaces, folder, spaceId, counts, service, user } = await damagedSpace(
+        "damagedindex",
+        "changes_entity",
+      );
+      expect(service.spaces()).toEqual([
+        expect.objectContaining({ state: "read_only", reason: "damaged" }),
+      ]);
+      expect(service.spaces()[0]?.message).toContain(
+        `${CLI_NAME} space restore latest --in-place <folder>`,
+      );
+      expect(readLog(home)).toContainEqual(
+        expect.objectContaining({ ev: "space.damaged", check: "quick_check" }),
+      );
+      const write = await refused(
+        call(user, "op/call", {
+          op: "task.add",
+          input: { tasks: [{ title: "Fixture task" }], request_id: "fixture-damaged-000001" },
+          space: spaceId,
+        }),
+      );
+      expect(write).toMatchObject({ code: "read_only", message: DAMAGED_REFUSAL });
+
+      const restored = await call(user, "space/restore", { backup: "latest", space: folder });
+      expect(restored).toMatchObject({ whole: true, space: { state: "open" } });
+      expect(restored["skipped"]).toBeUndefined();
+      // Every task the damaged file held, also those written after the daily backup.
+      const after = (await readFacts(folder)).counts;
+      expect([after["tasks"], after["nodes"]]).toEqual([counts["tasks"], counts["nodes"]]);
+      // The damaged folder is kept beside the space.
+      expect(readdirSync(spaces).some((name) => name.startsWith("work.replaced-"))).toBe(true);
+      expect(service.spaces()).toEqual([expect.objectContaining({ state: "open" })]);
+    },
+    SLOW,
+  );
+
+  test(
+    "a damaged table: the space's backup is refused as damaged, and restore latest in place takes the backup from before",
+    async () => {
+      const { folder, older, user } = await damagedSpace("damagedtable", "tasks");
+      const backup = await refused(call(user, "space/backup", { space: folder }));
+      expect(backup).toMatchObject({ code: "read_only", data: { reason: "damaged" } });
+      expect(String(backup["message"])).toContain("database file is damaged");
+      const restored = await call(user, "space/restore", { backup: "latest", space: folder });
+      expect(restored).toMatchObject({ whole: false, backup: older, space: { state: "open" } });
+    },
+    SLOW,
+  );
+
+  test(
+    "with no backup of this copy, restore latest in place changes nothing and names rescue",
+    async () => {
+      const { folder, spaces, user } = await damagedSpace("damagednone", "tasks", false);
+      const body = await refused(call(user, "space/restore", { backup: "latest", space: folder }));
+      expect(body).toMatchObject({ code: "not_found" });
+      expect(String(body["hint"])).toContain(`${CLI_NAME} space rescue`);
+      expect(readdirSync(spaces)).toEqual(["work"]);
+      expect(existsSync(join(folder, "space.db"))).toBe(true);
+    },
+    SLOW,
+  );
+});
