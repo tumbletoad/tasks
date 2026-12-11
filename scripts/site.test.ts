@@ -1,16 +1,36 @@
-// The site (site/) is static files that open from any host as they are: whole, loading nothing from
-// another host, running no script, and showing the product's current name, icon, font and colours,
-// the install lines a release serves, and the user docs (docs/user/) as pages.
-import { mkdtempSync, readdirSync, readFileSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
+// The site (site/) is static files, served as hosting/ sets the host up: whole as the host answers
+// (site-host.ts), loading nothing from another host, running no script, and showing the product's
+// current name, icon, font and colours, the install lines a release serves, and the user docs
+// (docs/user/) as pages.
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
-import { dirname, join, posix, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
+import ts from "typescript";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { RELEASE_REPOSITORY } from "../packages/brand/src/index.ts";
+import { RELEASE_REPOSITORY, WEBSITE } from "../packages/brand/src/index.ts";
+import {
+  TUTORIAL_CHAPTERS,
+  TUTORIAL_FOR_AGENTS,
+  TUTORIAL_LAST,
+  TUTORIAL_PAGE,
+} from "../packages/service/src/hub/tutorial-steps.ts";
 import { bootstrapFile } from "../packages/service/src/version/release.ts";
 import { NOT_NOTARISED_ON_MAC, UNSIGNED_ON_WINDOWS, WINDOWS_VERIFIER } from "./release/github.ts";
 import { anchorOf, docsPages } from "./site-docs.ts";
 import { repositoryFiles } from "./machine-facts.ts";
 import { repoRoot } from "./run.ts";
+import { checkSite } from "./site-check.ts";
+import { answer, isServed, serveSite, shortPath } from "./site-host.ts";
 import { cardFiles, docsFolderFiles, SITE, siteCopies } from "./site.ts";
 import { addressOf, CARD, SITE_URL } from "./site-share.ts";
 
@@ -75,57 +95,42 @@ function addresses(
 }
 
 /**
- * The file in the site that an absolute address of the site leads to, as the host answers it: a
- * folder's index, the file itself, or the page without its `.html`. Undefined for an address of
- * another host or of nothing in the site.
- */
-function ofSite(site: Site, address: string): string | undefined {
-  if (!address.startsWith(`${SITE_URL}/`)) return undefined;
-  const path = address.slice(SITE_URL.length + 1).replace(/[?#].*$/, "");
-  const file = path === "" || path.endsWith("/") ? `${path}index.html` : path;
-  return [file, `${file}.html`].find((candidate) => site.has(candidate));
-}
-
-/** An address within the site as the path of its file there, or undefined for one that leaves. */
-function inSite(from: string, address: string): string | undefined {
-  if (/^[a-z][a-z0-9+.-]*:|^\/\//i.test(address)) return undefined;
-  const path = address.replace(/[?#].*$/, "");
-  return path.startsWith("/")
-    ? path.slice(1)
-    : posix.normalize(posix.join(posix.dirname(from), path));
-}
-
-/**
- * What in the site's pages and stylesheets leads nowhere: a file loaded from another host or not in
- * the site, a link to a file the site lacks or to a heading its page lacks, a link out that is not
- * HTTPS. Only the files `checked` admits are read.
+ * What in the site's pages and stylesheets leads nowhere, as the host answers (site-host.ts): a file
+ * loaded from another host or by an address the host does not answer with it, a link to an address
+ * the host does not answer with a page (a redirect is a second request) or to a heading its page
+ * lacks, a link out that is not HTTPS, and a named address of the site that is not a page's or a
+ * file's own. Only the files `checked` admits are read.
  */
 function broken(site: Site, checked: (path: string) => boolean = () => true): string[] {
+  const files = new Set([...site.keys()].filter(isServed));
+  /** The file an address of the site is answered with, or undefined when it is none or elsewhere. */
+  const fileAt = (address: URL): string | undefined => {
+    const found = address.origin === SITE_URL ? answer(files, address.pathname) : undefined;
+    return found?.status === 200 ? found.file : undefined;
+  };
   const found: string[] = [];
   for (const path of site.keys()) {
     if (!/\.(html|css|xml|txt)$/.test(path) || !checked(path)) continue;
+    const at = `${SITE_URL}${path.endsWith(".html") ? shortPath(path) : `/${path}`}`;
     const { loads, links, names } = addresses(site, path);
     for (const address of names) {
-      if (ofSite(site, address) === undefined) found.push(`${path} names ${address}`);
+      if (fileAt(new URL(address)) === undefined) found.push(`${path} names ${address}`);
     }
     for (const address of loads) {
-      const file = inSite(path, address);
-      if (file === undefined || !site.has(file)) found.push(`${path} loads ${address}`);
+      const relative = !/^[a-z][a-z0-9+.-]*:|^\/\//i.test(address);
+      if (!relative || fileAt(new URL(address, at)) === undefined) {
+        found.push(`${path} loads ${address}`);
+      }
     }
     for (const address of links) {
-      const file = inSite(path, address);
-      const anchor = /#(.+)$/.exec(address)?.[1];
-      if (file === undefined) {
-        const ours = address.startsWith(`${SITE_URL}/`);
-        if (!address.startsWith("https://") || (ours && ofSite(site, address) === undefined)) {
-          found.push(`${path} leads to ${address}`);
-        }
-      } else if (address.startsWith("#")) {
-        if (!text(site, path).includes(`id="${anchor ?? ""}"`))
-          found.push(`${path} leads to ${address}`);
-      } else if (!site.has(file)) {
-        found.push(`${path} leads to ${address}`);
-      } else if (anchor !== undefined && !text(site, file).includes(`id="${anchor}"`)) {
+      const url = new URL(address, at);
+      if (url.origin !== SITE_URL) {
+        if (url.protocol !== "https:") found.push(`${path} leads to ${address}`);
+        continue;
+      }
+      const file = fileAt(url);
+      const anchor = url.hash.slice(1);
+      if (file === undefined || (anchor !== "" && !text(site, file).includes(`id="${anchor}"`))) {
         found.push(`${path} leads to ${address}`);
       }
     }
@@ -140,7 +145,7 @@ describe("[A7.site.whole] the site is whole as static files", () => {
     expect(broken(committed())).toEqual([]);
   });
 
-  test("an address of the site that leads to no page or file is found, and a page loads nothing by such an address", () => {
+  test("an address of the site that leads to no page or file, or only by a redirect, is found, and a page loads nothing by such an address", () => {
     const site = new Map<string, Buffer | string>(committed());
     site.set(
       "docs/tasks.html",
@@ -150,6 +155,8 @@ describe("[A7.site.whole] the site is whole as static files", () => {
 <meta property="og:url" content="http://${SITE_URL.slice("https://".length)}/docs/tasks" />
 <a href="${SITE_URL}/docs/gone">gone</a>
 <a href="${SITE_URL}/docs/tasks">here</a>
+<a href="agents.html">one request more</a>
+<a href="../docs">one request more</a>
 <img src="${SITE_URL}/brand/favicon.svg" />`,
     );
     site.set("sitemap.xml", `${text(site, "sitemap.xml")}<loc>${SITE_URL}/missing</loc>`);
@@ -157,6 +164,8 @@ describe("[A7.site.whole] the site is whole as static files", () => {
       [
         `docs/tasks.html loads ${SITE_URL}/brand/favicon.svg`,
         `docs/tasks.html leads to ${SITE_URL}/docs/gone`,
+        "docs/tasks.html leads to agents.html",
+        "docs/tasks.html leads to ../docs",
         `docs/tasks.html names ${SITE_URL}/docs/nowhere`,
         `docs/tasks.html names ${SITE_URL}/brand/no-card.png`,
         `docs/tasks.html names http://${SITE_URL.slice("https://".length)}/docs/tasks`,
@@ -343,11 +352,11 @@ describe("[A7.site.docs] the user docs are pages of the site, in the order the i
     );
   });
 
-  test("links between pages, to their headings and to the pictures lead within the site, the promises' too", () => {
+  test("links between pages lead to their short addresses and headings, and pictures within the site, the promises' too", () => {
     expect(broken(site, fromDocs)).toEqual([]);
-    expect(page("docs/install.html")).toContain('href="agents.html#open-a-task"');
-    expect(page("docs/first-space.html")).toContain('href="index.html"');
-    expect(page("docs/install.html")).toContain('href="promises-and-limits.html#installing"');
+    expect(page("docs/install.html")).toContain('href="agents#open-a-task"');
+    expect(page("docs/first-space.html")).toContain('href="./"');
+    expect(page("docs/install.html")).toContain('href="promises-and-limits#installing"');
   });
 
   test("a relative link to a file the site does not render stops the build, naming the file and the link", () => {
@@ -416,12 +425,9 @@ describe("[A7.site.docs] the user docs are pages of the site, in the order the i
       [...page(path).matchAll(/<a rel="(prev|next)" href="([^"]+)">/g)].map(
         (m) => `${m[1] ?? ""} ${m[2] ?? ""}`,
       );
-    expect(pager("docs/index.html")).toEqual(["next install.html"]);
-    expect(pager("docs/first-space.html")).toEqual(["prev install.html", "next agents.html"]);
-    expect(pager("docs/agents.html")).toEqual([
-      "prev first-space.html",
-      "next promises-and-limits.html",
-    ]);
+    expect(pager("docs/index.html")).toEqual(["next install"]);
+    expect(pager("docs/first-space.html")).toEqual(["prev install", "next agents"]);
+    expect(pager("docs/agents.html")).toEqual(["prev first-space", "next promises-and-limits"]);
   });
 
   test("headings take GitHub's anchors, so a link from GitHub lands on the same heading", () => {
@@ -521,5 +527,156 @@ describe("[A7.site.card] the card for a shared link is one picture, 1,200 by 630
     const card = committed().get(CARD.file) ?? Buffer.alloc(0);
     expect(card.subarray(1, 4).toString()).toBe("PNG");
     expect([card.readUInt32BE(16), card.readUInt32BE(20)]).toEqual([1200, 630]);
+  });
+});
+
+describe("[A7.site.host] the host answers a page at its short address, leads its other addresses there, and answers what the site lacks with the nearest 404 page", () => {
+  test("as the host's own routing does with automatic trailing slashes and a 404 page", () => {
+    const files = new Set([
+      "index.html",
+      "file.html",
+      "folder/index.html",
+      "style.css",
+      "404.html",
+      "folder/404.html",
+    ]);
+    const answers = Object.fromEntries(
+      [
+        "/",
+        "/index",
+        "/index.html",
+        "/file",
+        "/file.html",
+        "/file/",
+        "/file/index",
+        "/file/index.html",
+        "/folder",
+        "/folder.html",
+        "/folder/",
+        "/folder/index",
+        "/folder/index.html",
+        "/style.css",
+        "/style",
+        "/no/such",
+        "/folder/no/such",
+      ].map((path) => {
+        const found = answer(files, path);
+        return [
+          path,
+          `${String(found.status)} ${found.status === 307 ? found.location : found.file}`,
+        ];
+      }),
+    );
+    expect(answers).toEqual({
+      "/": "200 index.html",
+      "/index": "307 /",
+      "/index.html": "307 /",
+      "/file": "200 file.html",
+      "/file.html": "307 /file",
+      "/file/": "307 /file",
+      "/file/index": "307 /file",
+      "/file/index.html": "307 /file",
+      "/folder": "307 /folder/",
+      "/folder.html": "307 /folder/",
+      "/folder/": "200 folder/index.html",
+      "/folder/index": "307 /folder/",
+      "/folder/index.html": "307 /folder/",
+      "/style.css": "200 style.css",
+      "/style": "404 404.html",
+      "/no/such": "404 404.html",
+      "/folder/no/such": "404 folder/404.html",
+    });
+  });
+
+  test("hosting/wrangler.jsonc sets the host up so: site/, automatic trailing slashes, the 404 page", () => {
+    const at = new URL("../hosting/wrangler.jsonc", import.meta.url);
+    const { config } = ts.parseConfigFileTextToJson(at.pathname, readFileSync(at, "utf8")) as {
+      config: { assets: Record<string, string> };
+    };
+    expect(config.assets).toEqual({
+      directory: "../site",
+      html_handling: "auto-trailing-slash",
+      not_found_handling: "404-page",
+    });
+  });
+});
+
+describe("[A7.site.shipped] every link to the docs that a release shipped keeps landing on its heading", () => {
+  const shipped = readFileSync(new URL("site-shipped.txt", import.meta.url), "utf8")
+    .split("\n")
+    .filter((line) => line !== "");
+
+  test("every link the tutorial writes is in the list of shipped links", () => {
+    const tutorial = JSON.stringify([
+      TUTORIAL_CHAPTERS,
+      TUTORIAL_LAST,
+      TUTORIAL_PAGE,
+      TUTORIAL_FOR_AGENTS,
+    ]);
+    const written = [
+      ...tutorial.matchAll(
+        new RegExp(`https://${WEBSITE.replaceAll(".", "\\.")}(/docs/[^\\s)"\\\\]*)`, "g"),
+      ),
+    ].map((m) => m[1] ?? "");
+    expect(written.length).toBeGreaterThan(15);
+    expect([...new Set(written)].filter((link) => !shipped.includes(link))).toEqual([]);
+  });
+
+  test("each shipped link leads to a page of the site that has its heading", () => {
+    const site = committed();
+    const files = new Set([...site.keys()].filter(isServed));
+    const lost = shipped.filter((link) => {
+      const url = new URL(link, SITE_URL);
+      let found = answer(files, url.pathname);
+      if (found.status === 307) found = answer(files, found.location);
+      const heading = url.hash.slice(1);
+      return (
+        found.status !== 200 ||
+        (heading !== "" && !text(site, found.file).includes(`id="${heading}"`))
+      );
+    });
+    expect(lost, "a renamed heading keeps its old anchor").toEqual([]);
+  });
+});
+
+test("[A7.site.rules] the site has no file at an address the domain's own rules answer", () => {
+  const taken = [...committed().keys()].filter(
+    (path) => /^install\.(sh|ps1)$/.test(path) || /^(updates|downloads|releases)\//.test(path),
+  );
+  expect(taken).toEqual([]);
+});
+
+describe("[A7.site.live] the check of the live site holds the host to what the tests imitate", () => {
+  test("it finds nothing on the site as the tests serve it", async () => {
+    const site = await serveSite(SITE);
+    try {
+      expect(await checkSite(site.origin)).toEqual([]);
+    } finally {
+      await site.close();
+    }
+  });
+
+  test("it finds a host that serves each file at its own path and without the headers", async () => {
+    const server = createServer((request, response) => {
+      const path = new URL(request.url ?? "/", "http://site").pathname;
+      const file = join(SITE, path.endsWith("/") ? `${path}index.html` : path);
+      const [status, data] =
+        existsSync(file) && statSync(file).isFile()
+          ? [200, readFileSync(file)]
+          : [404, readFileSync(join(SITE, "404.html"))];
+      response.writeHead(status, { "content-type": "text/html" }).end(data);
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const address = server.address();
+    const origin = `http://127.0.0.1:${String(typeof address === "object" && address !== null ? address.port : 0)}`;
+    try {
+      const problems = await checkSite(origin);
+      expect(problems).toContain("/install answers 404, not 200");
+      expect(problems).toContain("/install.html answers 200, not 307");
+      expect(problems).toContain("/no/such/page has Referrer-Policy: none");
+      expect(problems).toContain("/site.css has the type text/html");
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
   });
 });

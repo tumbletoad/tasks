@@ -1,0 +1,7 @@
+# Every answer of the host, the 404 page and its redirects included: nothing comes from another
+# host, nothing runs, no other site may frame a page, and a link out carries no address of ours.
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff
+  Permissions-Policy: camera=(), microphone=(), geolocation=()

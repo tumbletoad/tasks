@@ -1,13 +1,14 @@
 // How a page of the site is found and shared: its one address, the card a chat app or a social site
 // shows for a link to it, and the sitemap and robots.txt that lead a search engine to every page. A
-// page's one address has no `.html`; the host answers it and sends the file's own address there, so
-// the links between the pages and the product's links to `<page>.html#<heading>` keep working.
+// page's one address is its short address (site-host.ts), which the host sends the file's own
+// address to, so the product's links to `<page>.html#<heading>` keep working.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { PRODUCT_NAME, WEBSITE } from "../packages/brand/src/index.ts";
 import { wordmarkFile } from "../packages/brand/src/icons.ts";
 import { WASHI } from "../packages/brand/src/palette.ts";
+import { shortPath } from "./site-host.ts";
 
 export const escape = (text: string): string =>
   text
@@ -32,9 +33,8 @@ export const inter = (file: string): string =>
 
 export const SITE_URL = `https://${WEBSITE}`;
 
-/** A page's one address, from its file in site/: without `.html`, and a folder's index as the folder. */
-export const addressOf = (file: string): string =>
-  `${SITE_URL}/${file.replace(/(^|\/)index\.html$/, "$1").replace(/\.html$/, "")}`;
+/** A page's one address, from its file in site/. */
+export const addressOf = (file: string): string => `${SITE_URL}${shortPath(file)}`;
 
 /** The start page, whose lead is the card's line. */
 const START = new URL("../site/index.html", import.meta.url);

@@ -24,15 +24,15 @@
   <body>
     <a class="skip" href="#page">Skip to the page</a>
     <header class="bar">
-      <a class="home" href="../index.html">
+      <a class="home" href="../">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../brand/wordmark-paper.svg" />
           <img src="../brand/wordmark-ink.svg" alt="TTasks" width="177" height="48" />
         </picture>
       </a>
       <nav aria-label="Site">
-        <a href="../install.html">Install</a>
-        <a href="index.html" aria-current="page">Docs</a>
+        <a href="../install">Install</a>
+        <a href="./" aria-current="page">Docs</a>
         <a href="https://github.com/tumbletoad/tasks">Source</a>
       </nav>
     </header>
@@ -40,12 +40,12 @@
       <details class="contents">
         <summary>Contents</summary>
         <nav aria-label="Docs">
-          <a class="top" href="index.html">TTasks docs</a>
-          <p class="group">Start</p><ul><li><a href="install.html">Install TTasks</a></li></ul>
-          <p class="group">Every day</p><ul><li><a href="add-tasks.html">Add a task</a></li><li><a href="views.html">Today and the other views</a></li><li><a href="tasks.html">Work on a task</a></li><li><a href="side-panel.html">Keep work beside the list</a></li><li><a href="search.html">Search</a></li><li><a href="projects.html">Projects</a></li><li><a href="routines.html">Routines</a></li><li><a href="library.html">The Library</a></li></ul>
-          <p class="group">Agents</p><ul><li><a href="agents.html">Connect your agent apps</a></li><li><a href="open-in-an-agent.html">Hand a task to an agent</a></li><li><a href="background-runs.html">Let an agent work in the background</a></li><li><a href="agents-at-work.html">See what agents do</a></li></ul>
-          <p class="group">Your data</p><ul><li><a href="your-data.html" aria-current="page">Where your data is</a></li><li><a href="backups.html">Backups and restore</a></li></ul>
-          <p class="group">Reference</p><ul><li><a href="keys.html">Keys</a></li><li><a href="command-line.html">The command line</a></li><li><a href="update-and-remove.html">Update or remove TTasks</a></li><li><a href="phone.html">Your phone</a></li><li><a href="promises-and-limits.html">What TTasks promises, and what it does not</a></li></ul>
+          <a class="top" href="./">TTasks docs</a>
+          <p class="group">Start</p><ul><li><a href="install">Install TTasks</a></li></ul>
+          <p class="group">Every day</p><ul><li><a href="add-tasks">Add a task</a></li><li><a href="views">Today and the other views</a></li><li><a href="tasks">Work on a task</a></li><li><a href="side-panel">Keep work beside the list</a></li><li><a href="search">Search</a></li><li><a href="projects">Projects</a></li><li><a href="routines">Routines</a></li><li><a href="library">The Library</a></li></ul>
+          <p class="group">Agents</p><ul><li><a href="agents">Connect your agent apps</a></li><li><a href="open-in-an-agent">Hand a task to an agent</a></li><li><a href="background-runs">Let an agent work in the background</a></li><li><a href="agents-at-work">See what agents do</a></li></ul>
+          <p class="group">Your data</p><ul><li><a href="your-data" aria-current="page">Where your data is</a></li><li><a href="backups">Backups and restore</a></li></ul>
+          <p class="group">Reference</p><ul><li><a href="keys">Keys</a></li><li><a href="command-line">The command line</a></li><li><a href="update-and-remove">Update or remove TTasks</a></li><li><a href="phone">Your phone</a></li><li><a href="promises-and-limits">What TTasks promises, and what it does not</a></li></ul>
         </nav>
       </details>
       <main id="page">
@@ -59,7 +59,7 @@ no account and no server of its own.</p>
 <p>Inside it, <code>space.db</code> holds your tasks, projects, pages, notes and the history of every change.
 Leave the folder where it is while TTasks runs, and keep it out of a folder that a sync service
 such as OneDrive or Dropbox copies. Why, and how TTasks treats such a folder, is under
-<a href="promises-and-limits.html#your-spaces-on-this-computer">Your spaces on this computer</a>.</p>
+<a href="promises-and-limits#your-spaces-on-this-computer">Your spaces on this computer</a>.</p>
 <p>The name at the top of the side menu switches between your spaces. Its menu has <strong>New space</strong>,
 <strong>Open folder</strong> for a space folder you already have, and <strong>Make default</strong> for the space a new
 window opens and an agent you start yourself works in. Your first own space is the default until
@@ -80,18 +80,18 @@ each space;</li>
 <li><code>skills/</code>: your own versions of the skills agents follow, once you make one;</li>
 <li><code>spaces/</code>: your spaces, unless you put them elsewhere.</li>
 </ul>
-<p>Backups sit beside it, in <code>~/.ttasks-backups</code>. See <a href="backups.html">Backups and restore</a>.</p>
+<p>Backups sit beside it, in <code>~/.ttasks-backups</code>. See <a href="backups">Backups and restore</a>.</p>
 <h2 id="a-space-from-another-computer">A space from another computer</h2>
 <p>On the old computer, close the space first: <strong>Close</strong> beside it in the space menu, or
 <code><span>ttasks</span> <span>space</span> <span>close</span> <span>&lt;space&gt;</span></code>. A copy of an open space can miss its latest changes. Copy the whole folder to this computer, then choose <strong>Open
 folder</strong> in the space menu, or <strong>I already have a space</strong> on a first start. TTasks says the space
 was used last on another computer and offers <strong>Use it on this computer</strong>.</p>
 <p>What leaves your computer, and when, is under
-<a href="promises-and-limits.html#privacy">Privacy</a>.</p>
+<a href="promises-and-limits#privacy">Privacy</a>.</p>
         </article>
         <nav class="pager" aria-label="Previous and next">
-          <a rel="prev" href="agents-at-work.html"><span>Previous</span> See what agents do</a>
-          <a rel="next" href="backups.html"><span>Next</span> Backups and restore</a>
+          <a rel="prev" href="agents-at-work"><span>Previous</span> See what agents do</a>
+          <a rel="next" href="backups"><span>Next</span> Backups and restore</a>
         </nav>
       </main>
     </div>

@@ -24,15 +24,15 @@
   <body>
     <a class="skip" href="#page">Skip to the page</a>
     <header class="bar">
-      <a class="home" href="../index.html">
+      <a class="home" href="../">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../brand/wordmark-paper.svg" />
           <img src="../brand/wordmark-ink.svg" alt="TTasks" width="177" height="48" />
         </picture>
       </a>
       <nav aria-label="Site">
-        <a href="../install.html">Install</a>
-        <a href="index.html" aria-current="page">Docs</a>
+        <a href="../install">Install</a>
+        <a href="./" aria-current="page">Docs</a>
         <a href="https://github.com/tumbletoad/tasks">Source</a>
       </nav>
     </header>
@@ -40,12 +40,12 @@
       <details class="contents">
         <summary>Contents</summary>
         <nav aria-label="Docs">
-          <a class="top" href="index.html">TTasks docs</a>
-          <p class="group">Start</p><ul><li><a href="install.html">Install TTasks</a></li></ul>
-          <p class="group">Every day</p><ul><li><a href="add-tasks.html">Add a task</a></li><li><a href="views.html">Today and the other views</a></li><li><a href="tasks.html">Work on a task</a></li><li><a href="side-panel.html">Keep work beside the list</a></li><li><a href="search.html">Search</a></li><li><a href="projects.html">Projects</a></li><li><a href="routines.html">Routines</a></li><li><a href="library.html" aria-current="page">The Library</a></li></ul>
-          <p class="group">Agents</p><ul><li><a href="agents.html">Connect your agent apps</a></li><li><a href="open-in-an-agent.html">Hand a task to an agent</a></li><li><a href="background-runs.html">Let an agent work in the background</a></li><li><a href="agents-at-work.html">See what agents do</a></li></ul>
-          <p class="group">Your data</p><ul><li><a href="your-data.html">Where your data is</a></li><li><a href="backups.html">Backups and restore</a></li></ul>
-          <p class="group">Reference</p><ul><li><a href="keys.html">Keys</a></li><li><a href="command-line.html">The command line</a></li><li><a href="update-and-remove.html">Update or remove TTasks</a></li><li><a href="phone.html">Your phone</a></li><li><a href="promises-and-limits.html">What TTasks promises, and what it does not</a></li></ul>
+          <a class="top" href="./">TTasks docs</a>
+          <p class="group">Start</p><ul><li><a href="install">Install TTasks</a></li></ul>
+          <p class="group">Every day</p><ul><li><a href="add-tasks">Add a task</a></li><li><a href="views">Today and the other views</a></li><li><a href="tasks">Work on a task</a></li><li><a href="side-panel">Keep work beside the list</a></li><li><a href="search">Search</a></li><li><a href="projects">Projects</a></li><li><a href="routines">Routines</a></li><li><a href="library" aria-current="page">The Library</a></li></ul>
+          <p class="group">Agents</p><ul><li><a href="agents">Connect your agent apps</a></li><li><a href="open-in-an-agent">Hand a task to an agent</a></li><li><a href="background-runs">Let an agent work in the background</a></li><li><a href="agents-at-work">See what agents do</a></li></ul>
+          <p class="group">Your data</p><ul><li><a href="your-data">Where your data is</a></li><li><a href="backups">Backups and restore</a></li></ul>
+          <p class="group">Reference</p><ul><li><a href="keys">Keys</a></li><li><a href="command-line">The command line</a></li><li><a href="update-and-remove">Update or remove TTasks</a></li><li><a href="phone">Your phone</a></li><li><a href="promises-and-limits">What TTasks promises, and what it does not</a></li></ul>
         </nav>
       </details>
       <main id="page">
@@ -60,7 +60,7 @@ and each task has its own as <strong>Knowledge</strong> in its window.</p>
 <ul>
 <li><strong>Details</strong>: the text <strong>For agents</strong>, which every agent working below it follows, and a
 description, each with a pen; the description has its <strong>Versions</strong> as a task&#39;s does (see
-<a href="tasks.html#what-a-task-holds">What a task holds</a>). The space&#39;s Library holds the space&#39;s brief
+<a href="tasks#what-a-task-holds">What a task holds</a>). The space&#39;s Library holds the space&#39;s brief
 here too; a project&#39;s brief stands above its tabs.</li>
 <li><strong>Pages</strong>: what was learned, one subject a page.</li>
 <li><strong>Sources</strong>: a mail, a ticket, a document or a web page the work depends on.</li>
@@ -71,7 +71,7 @@ sees their titles too, and opens those that matter for its work.</li>
 <h2 id="pages">Pages</h2>
 <p><strong>New page</strong> asks for a title and opens the page. Type its text, in Markdown, and it is saved when
 you leave the field; <strong>Preview</strong> shows it as it will read. A page holds pictures as a
-description does: see <a href="tasks.html#pictures-in-a-text">Pictures in a text</a>. <strong>Versions</strong> lists every earlier
+description does: see <a href="tasks#pictures-in-a-text">Pictures in a text</a>. <strong>Versions</strong> lists every earlier
 version: <strong>Show</strong> one, and <strong>Restore</strong> to write it back. Below the text, <strong>Comments</strong> take a note
 on the page.</p>
 <p><strong>Add source</strong> takes a title and an address, or a key such as <code>jira:LUM-212</code>. <strong>Link a page</strong>
@@ -83,11 +83,11 @@ bin, which removes it; on a link the bin removes only the link.</p>
 <p>A project&#39;s Library offers <strong>Add a task for an agent to build this library</strong> while it holds no
 pages, and later <strong>Add a task for an agent to tidy this library</strong>. Each adds a task with its words
 for the agent: hand it to an agent as any other. See
-<a href="open-in-an-agent.html">Hand a task to an agent</a>.</p>
+<a href="open-in-an-agent">Hand a task to an agent</a>.</p>
         </article>
         <nav class="pager" aria-label="Previous and next">
-          <a rel="prev" href="routines.html"><span>Previous</span> Routines</a>
-          <a rel="next" href="agents.html"><span>Next</span> Connect your agent apps</a>
+          <a rel="prev" href="routines"><span>Previous</span> Routines</a>
+          <a rel="next" href="agents"><span>Next</span> Connect your agent apps</a>
         </nav>
       </main>
     </div>
