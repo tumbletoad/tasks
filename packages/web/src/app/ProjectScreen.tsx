@@ -47,10 +47,10 @@ import { ArchiveIcon, MoveIcon, PlusIcon } from "./Icons.tsx";
 import { classes } from "./css.ts";
 import { useTitle } from "./frame.ts";
 import css from "./ProjectScreen.module.css";
+import taskCss from "../task/Task.module.css";
 
 const styles = classes(css, [
   "head",
-  "brief",
   "quiet",
   "crumbs",
   "far",
@@ -67,6 +67,8 @@ const styles = classes(css, [
   "acts",
 ]);
 const routineStyles = classes(routineCss, ["aligned", "alignedHead"]);
+// The brief reads as a task's and a routine's do, on the screen and in the window.
+const { brief: briefClass } = classes(taskCss, ["brief"]);
 
 /** A tab is current only on its own address: the task list's is not current under `/library`. */
 const EXACT = { exact: true, includeSearch: false } as const;
@@ -196,12 +198,12 @@ export function Brief({ node }: { readonly node: NodeRow }) {
       }
       view={(text, pen) =>
         text === "" && pen === null ? null : (
-          <p className={styles.brief} data-part="project-brief">
+          <div className={briefClass} data-part="project-brief">
             <span className={text === "" ? styles.quiet : undefined} dir="auto">
               {text === "" ? t("text.addBrief") : text}
             </span>
             {pen}
-          </p>
+          </div>
         )
       }
     />
