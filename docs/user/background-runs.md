@@ -1,7 +1,7 @@
 # Let an agent work in the background
 
 A background run hands a task to an agent that works on it alone, in the task's folder, while you do
-something else. Its answer comes back to the task's notes and log. Claude Code and Codex can run in
+something else. Its answer comes back to the task's updates. Claude Code and Codex can run in
 the background, once Open is set up for them: see [Connect your agent apps](./agents.md).
 
 A run has full access unless you give it less: the agent does what it decides without asking you,
@@ -10,8 +10,7 @@ change files in the task's folder, and do anything else only as the app's own se
 **Read only** changes no file. A Claude Code run reads and searches files but runs no commands,
 whatever your own setup allows. A Codex run may run commands, in a sandbox that lets them read and
 change nothing. A Claude Code run stops at a step its access does not allow and asks you; a Codex
-run is refused the step and carries on. A `run_permission` left in `machine.toml` no longer has
-effect: the settings check names it as a key it does not know.
+run is refused the step and carries on.
 
 ## Start a run
 
@@ -40,7 +39,7 @@ auto-edit` or `--access read-only` narrows what it may do.
 
 ## While it works
 
-The task's notes and log say the agent is working, and it goes on when you close the page. When the
+The task's updates say the agent is working, and it goes on when you close the page. When the
 agent has said nothing for a while, they say for how long. **Stop** ends the agent and what it
 started. A task's run also shows in the Agents view; a project's run shows on the project's screen,
 and the space's in its Library.
@@ -52,7 +51,7 @@ no time limit ends a run.
 
 ## When it ends
 
-The run's answer shows in the task's notes and log, under a line that names the model it ran on,
+The run's answer shows in the task's updates, under a line that names the model it ran on,
 and Fast, Ultracode or a narrower access when the run had them. A run that needs you stops with
 its question: type your answer under it and press **Reply**, and the agent works on with it in a
 new run, with the same model and options, and the narrower of its access and the chip's. When its conversation can be picked up,
