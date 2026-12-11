@@ -123,7 +123,11 @@ export async function main(io: Io, options: MainOptions = {}): Promise<number> {
     }
     switch (command) {
       case "version":
-        io.stdout(`${PRODUCT_NAME} ${CLI_BUILD.version} (${CLI_BUILD.build})\n`);
+        io.stdout(
+          globals.json
+            ? `${JSON.stringify({ version: CLI_BUILD.version, build: CLI_BUILD.build })}\n`
+            : `${PRODUCT_NAME} ${CLI_BUILD.version} (${CLI_BUILD.build})\n`,
+        );
         return 0;
       case "serve": {
         if (args.length > 0)

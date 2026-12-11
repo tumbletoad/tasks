@@ -61,6 +61,25 @@ describe("[A2.3.10.cli.help] help for every command", () => {
     }
   });
 
+  test("the list shows what a person runs first, and what agents and scripts use under a heading of its own", () => {
+    const list = shortHelp();
+    const theirs = list.indexOf("\nWhat agents and scripts use:\n");
+    expect(list.indexOf("\nWhat you run:\n")).toBeLessThan(theirs);
+    const at = (command: string) => list.search(new RegExp(`^ {2}${command} {2,}`, "m"));
+    for (const command of ["open", "space", "doctor", "version"]) {
+      expect(at(command), command).toBeLessThan(theirs);
+    }
+    for (const command of ["show", "find", "mcp", "serve"]) {
+      expect(at(command), command).toBeGreaterThan(theirs);
+    }
+  });
+
+  test("version --json prints the version as JSON", async () => {
+    const io = recorder(["version", "--json"]);
+    expect(await main(io)).toBe(0);
+    expect(Object.keys(JSON.parse(io.out) as object)).toEqual(["version", "build"]);
+  });
+
   test("[A2.3.10.cli.help.lines] each command in the list says what it does in a line of its own, so two that share an operation tell apart", () => {
     const lines = shortHelp()
       .split("\n")
