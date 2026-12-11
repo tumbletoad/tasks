@@ -82,8 +82,8 @@ root_made=''
 root_new=''
 root=''
 
-# Whether current names this version. The finish puts current back when it fails, so only a crash
-# or a signal after its switch leaves it so.
+# Whether current names this version. The finish puts current back when it fails, so only a crash,
+# a signal or Ctrl+C at its question after its switch leaves it so.
 current_is_new() {
   [ -L "$root/current" ] && [ "$(readlink -- "$root/current" 2> /dev/null)" = "versions/$VERSION" ]
 }
@@ -108,7 +108,7 @@ cleanup() {
     [ -z "$work" ] || rm -rf -- "$work"
     [ -z "$staging" ] || rm -rf -- "$staging"
     if current_is_new; then
-      say 33 "current names $VERSION now, so it stays installed."
+      say 33 "$PRODUCT_NAME $VERSION is installed, but the install stopped before its end."
     fi
   elif [ -n "$root_new" ]; then
     rm -rf -- "$root_new"
@@ -731,14 +731,18 @@ set -- install --finish
 [ -z "$target_new" ] || set -- "$@" --created "versions/$VERSION"
 [ -z "$marker_new" ] || set -- "$@" --created home.marker
 [ -z "$sample" ] || set -- "$@" --sample
-if "$target/bin/$PRODUCT" "$@" 9<&-; then
-  :
-else
-  code=$?
+code=0
+"$target/bin/$PRODUCT" "$@" 9<&- || code=$?
+# A finish that stopped after its switch (Ctrl+C at its question whether to restart the service)
+# has installed this version all the same.
+[ "$code" -eq 0 ] || current_is_new ||
   fail "The new version did not finish the install (exit $code): see above."
-fi
 # Done: nothing of this run is removed any more.
 target_new=''
 marker_new=''
 versions_new=''
 root_new=''
+if [ "$code" -ne 0 ]; then
+  say 33 "$PRODUCT_NAME $VERSION is installed, but the install stopped before its end (exit $code): see above."
+  exit "$code"
+fi

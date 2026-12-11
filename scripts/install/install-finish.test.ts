@@ -5,7 +5,7 @@
 // a refused download ran nothing: each writes a file when it runs, in any way, and the canary
 // folder must stay empty. One file per part (install-*.test.ts), so the parts run side by side.
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { PRODUCT_ID } from "../../packages/brand/src/index.ts";
+import { PRODUCT_ID, PRODUCT_NAME } from "../../packages/brand/src/index.ts";
 import { checkVersionFolder } from "../../packages/service/src/version/folder.ts";
 import { fork, spawnSync } from "node:child_process";
 import { join } from "node:path";
@@ -190,8 +190,9 @@ describe("[A2.3.12.4.install.replace] installing again, a newer version, and a f
       rmSync(receipt, { recursive: true });
       writeFileSync(receipt, kept);
 
-      // A version whose finish switches current and dies, as a crash after the switch does: the
-      // script keeps the folder that current names, and home.marker, instead of removing them.
+      // A version whose finish switches current and dies, as a crash or a Ctrl+C after the switch
+      // does: the version is installed, and the script keeps the folder that current names and
+      // home.marker, and says so.
       const dying = join(work, "dying", "0.1.0-dev.5");
       variantFolder(base, join(work, "dying-src"), { version: "0.1.0-dev.5" });
       writeFileSync(join(work, "dying-src", "lib", `${PRODUCT_ID}.mjs`), SWITCH_THEN_DIE);
@@ -205,7 +206,10 @@ describe("[A2.3.12.4.install.replace] installing again, a newer version, and a f
         // An earlier install's root, and one this run makes: both stay.
         const crashed = install({ root: into }, died);
         expect(crashed.status, output(crashed)).not.toBe(0);
-        expect(crashed.stderr).toMatch(/current names 0\.1\.0-dev\.5 now, so it stays installed/);
+        expect(crashed.stderr).toContain(
+          `${PRODUCT_NAME} 0.1.0-dev.5 is installed, but the install stopped before its end (exit 9)`,
+        );
+        expect(crashed.stderr).not.toMatch(/did not finish the install/);
         if (windows) expect(readFileSync(join(into, "current"), "utf8")).toBe("0.1.0-dev.5");
         else expect(linkTarget(join(into, "current"))).toBe("versions/0.1.0-dev.5");
         expect(existsSync(join(into, "versions", "0.1.0-dev.5", "manifest.json"))).toBe(true);
