@@ -96,8 +96,9 @@ const noteWith = (window: Locator, text: string): Locator =>
   window.locator('[data-entry="note"]').filter({ hasText: text });
 
 /**
- * Brings `scope` into view and waits until every picture in it is drawn: each preview holds its
- * picture, read once it came near the screen, and every picture there has loaded.
+ * Brings `scope` into view and waits until every picture in it is drawn: each preview and each
+ * picture a text places holds its picture, read once it came near the screen, and every picture
+ * there has loaded.
  */
 async function drawn(scope: Locator): Promise<void> {
   await scope.scrollIntoViewIfNeeded();
@@ -108,8 +109,8 @@ async function drawn(scope: Locator): Promise<void> {
           const loaded = (img: HTMLImageElement | null) =>
             img !== null && img.complete && img.naturalWidth > 0;
           return (
-            [...root.querySelectorAll("figure")].every((figure) =>
-              loaded(figure.querySelector("img")),
+            [...root.querySelectorAll("figure, [data-part='placed']")].every((holder) =>
+              loaded(holder.querySelector("img")),
             ) && [...root.querySelectorAll("img")].every(loaded)
           );
         }),
@@ -213,10 +214,12 @@ test.describe("[A1.5.attachments.view.e2e] A note's files show in a task's updat
       try {
         const shot = await context.newPage();
         const window = await opened(shot, world, ref);
+        // A picture drawn above a file moves the file down: press it once they stand.
+        await drawn(noteWith(window, "The sketch"));
+        await drawn(noteWith(window, "The board as it is today"));
         const lost = noteWith(window, "And the log from Tuesday.");
         await lost.getByRole("button", { name: /^Save app\.log/ }).click();
         await expect(lost.locator("[data-lost]")).toHaveCount(1);
-        await drawn(noteWith(window, "The sketch"));
         await picture(shot, `files-${theme}-1440.png`);
         expect(await axeFound(shot), `axe in ${theme}`).toEqual([]);
         await noteWith(window, "The sketch").locator('[data-part="placed"]').click();
