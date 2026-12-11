@@ -168,7 +168,7 @@ const macLines = (
   style: TerminalStyle,
 ): string[] => [
   ...(mac !== undefined && app ? [`the ${PRODUCT_NAME} app, in ${style.dim(mac.app)}`] : []),
-  ...(pathLine ? ["the PATH line it added to ~/.zprofile"] : []),
+  ...(pathLine ? [`the PATH line it added, in ${style.dim("~/.zprofile")}`] : []),
 ];
 
 const backupsLines = (facts: UninstallFacts, style: TerminalStyle): string[] =>

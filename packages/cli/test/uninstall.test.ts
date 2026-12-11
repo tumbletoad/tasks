@@ -598,7 +598,7 @@ describe("[A2.cli.uninstall.mac] ttasks uninstall and the daily macOS install's 
         });
         expect(ran.code, ran.stdout + ran.stderr).toBe(0);
         expect(ran.stdout).toContain(`the TTasks app, in ${app}`);
-        expect(ran.stdout).toContain("the PATH line it added to ~/.zprofile");
+        expect(ran.stdout).toContain("the PATH line it added, in ~/.zprofile");
         expect(existsSync(app)).toBe(false);
         expect(existsSync(join(home, "Applications"))).toBe(false);
         expect(readFileSync(join(home, ".zprofile"), "utf8")).toBe("eval mine\n");
