@@ -2986,6 +2986,21 @@ interface Conflict {
 const asText = (value: unknown): string =>
   typeof value === "string" ? value : value === undefined ? "" : JSON.stringify(value);
 
+/**
+ * A conflicting field's value as a read shows it: a place as a call sends it back, a task's state
+ * by its word, else its stored text, cut.
+ */
+function conflictValue(c: Conflict): string {
+  if (typeof c.place === "string") return JSON.stringify(c.place);
+  if (c.value === undefined) return "(none)";
+  const value = c.value as Record<string, unknown> | null;
+  if (typeof value === "object" && value !== null) {
+    if (typeof value["lifecycle"] === "string") return value["lifecycle"];
+    if (typeof value["wrap_state"] === "string") return wrapWords(value["wrap_state"]) ?? "";
+  }
+  return JSON.stringify(clip(asText(c.value), 60));
+}
+
 /** What the conflicts of a refusal are, by its reason, when they are not changes since the base. */
 const CONFLICT_LEADS: ReadonlyMap<unknown, string> = new Map([
   ["already_wrapped", "Wrapped up already"],
@@ -3030,9 +3045,7 @@ export function renderError(body: ErrorBody, random?: Random): string {
       title: (kept, total) => `Current values (${String(kept)} of ${String(total)})`,
       units: conflicts
         .slice(0, 5)
-        .map((c) => [
-          `- ${where(c)} = ${typeof c.place === "string" ? JSON.stringify(c.place) : c.value === undefined ? "(none)" : JSON.stringify(clip(asText(c.value), 60))} by ${asText(c.by)}`,
-        ]),
+        .map((c) => [`- ${where(c)} = ${conflictValue(c)} by ${asText(c.by)}`]),
     });
   }
   if (candidates.length > 0) {

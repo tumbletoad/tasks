@@ -893,3 +893,38 @@ describe("[A3.digest.blocked-on] who blocks a task, in its digest", () => {
     expect(renderResult("task.get", digest)).not.toContain("Ana Reyes");
   });
 });
+
+describe("[A3.answers.conflict-words] a conflict shows a task's state as a read does", () => {
+  test("a finish or a wrap-up since the base is named by its word, not its stored form", () => {
+    const by = "agent:manual";
+    const text = renderError({
+      code: "conflict",
+      message: "A field changed after the base: read again.",
+      data: {
+        conflicts: [
+          {
+            task: "M-18",
+            field: "lifecycle",
+            value: { lifecycle: "completed", completed_at: 1_796_967_446_688, completed_by: by },
+            version: 153,
+            by,
+            at,
+          },
+          {
+            task: "M-18",
+            field: "wrap",
+            value: { wrap_state: "wrapped", outcome: "Outline on M-29 runs 19 minutes." },
+            version: 153,
+            by,
+            at,
+          },
+        ],
+      },
+    });
+    expect(split(text).inside).toEqual([
+      "Current values (2 of 2)",
+      `- M-18 lifecycle = completed by ${by}`,
+      `- M-18 wrap = wrapped by ${by}`,
+    ]);
+  });
+});
