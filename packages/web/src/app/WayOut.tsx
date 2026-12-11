@@ -2,7 +2,7 @@
 // again, Try the upgrade again, Recover, or Restore, which asks first (Restore.tsx), bound to the
 // space's ID and its folder as the list shows it. While it works it says so; a refusal says why in
 // the service's words.
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Button } from "react-aria-components";
 import { Refused, type RestoreOffer, type WayOutAnswer } from "../api.ts";
 import { useT } from "../i18n/intl.tsx";
@@ -15,7 +15,7 @@ import setup from "./Setup.module.css";
 import { commandWord, listSpaces, type PageWay } from "./spaces.ts";
 import css from "./WayOut.module.css";
 
-const styles = classes(css, ["error", "status", "way"]);
+const styles = classes(css, ["buttons", "error", "status", "way"]);
 const buttons = classes(setup, ["primary", "secondary"]);
 
 export function WayOut({
@@ -24,6 +24,7 @@ export function WayOut({
   action,
   name,
   primary = false,
+  beside,
   onDone,
   onChanged,
   onOffered,
@@ -35,6 +36,8 @@ export function WayOut({
   readonly name: string | undefined;
   /** The button is the one thing to do where it stands. */
   readonly primary?: boolean;
+  /** Another button for the same space, on the button's line. */
+  readonly beside?: ReactNode;
   /** The space is served now: open, or read-only. */
   readonly onDone: (answer: WayOutAnswer) => void;
   /** The space may be in another state than the place shows: it reads the space again. */
@@ -110,13 +113,16 @@ export function WayOut({
 
   return (
     <div className={styles.way} data-part="way-out" data-way={action}>
-      <Button
-        className={primary ? buttons.primary : buttons.secondary}
-        isDisabled={working}
-        onPress={press}
-      >
-        {t("wayOut.action", { action })}
-      </Button>
+      <div className={styles.buttons}>
+        <Button
+          className={primary ? buttons.primary : buttons.secondary}
+          isDisabled={working}
+          onPress={press}
+        >
+          {t("wayOut.action", { action })}
+        </Button>
+        {beside}
+      </div>
       <p className={styles.status} role="status" dir="auto">
         {working ? t("wayOut.working", { action, name: named }) : null}
       </p>

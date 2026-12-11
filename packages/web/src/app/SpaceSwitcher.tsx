@@ -7,7 +7,8 @@
 //
 // Close is `ttasks space close`: the space leaves the list and its folder stays as it is, and a
 // toast offers to open it again (closed.tsx). A tab that showed it goes where a new tab goes. With
-// background runs of the space working, Close asks first, since closing stops them.
+// background runs of the space working, Close asks first, since closing stops them. A space that
+// is not open has Forget, `ttasks space forget`, which asks first over the closed popover.
 //
 // A space whose backups are not working (its daily backup failed, or the newest one does not
 // restore) has a quiet mark on the trigger and a note in the popover that says what to run. The
@@ -36,6 +37,7 @@ import { useFailure } from "./failure.ts";
 import { useToast } from "./frame.ts";
 import { CheckIcon, ChevronIcon } from "./Icons.tsx";
 import { useAuth, useMachineApi } from "./session.tsx";
+import { ForgetDialog, type ForgetEntry } from "./Forget.tsx";
 import { NotOpenNotes } from "./NotOpen.tsx";
 import { openedFor } from "./opened.ts";
 import { useFoundSpaces } from "./FoundSpaces.tsx";
@@ -120,6 +122,7 @@ export function SpaceSwitcher({
   const [adding, setAdding] = useState<SpaceFormMode | undefined>(undefined);
   const tutorial = useTutorial(say);
   const [asking, setAsking] = useState<{ item: SpaceItem; runs: number } | undefined>(undefined);
+  const [forgetting, setForgetting] = useState<ForgetEntry | undefined>(undefined);
   const navigate = useNavigate();
 
   const failed = useCallback(
@@ -339,6 +342,10 @@ export function SpaceSwitcher({
                         });
                       }}
                       onChanged={load}
+                      onForget={(entry) => {
+                        close();
+                        setForgetting(entry);
+                      }}
                     />
                   )}
                   {troubles.map((trouble) => (
@@ -385,6 +392,15 @@ export function SpaceSwitcher({
         </Popover>
       </DialogTrigger>
       <AddSpace mode={adding} onMode={setAdding} here={space} />
+      {forgetting === undefined ? null : (
+        <ForgetDialog
+          entry={forgetting}
+          onForgotten={load}
+          onClose={() => {
+            setForgetting(undefined);
+          }}
+        />
+      )}
       {asking === undefined ? null : (
         <ModalOverlay
           ref={dimMotion}

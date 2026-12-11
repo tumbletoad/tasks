@@ -769,6 +769,15 @@ export class Api {
     };
   }
 
+  /**
+   * Forget a space that is not open, by its ID and its folder as the list showed it: it comes off
+   * this computer's list, and no folder, file or backup is touched. The service refuses when that
+   * entry is no longer one that is not open.
+   */
+  async forgetSpace(space: string, folder: string): Promise<void> {
+    await this.#result("/api/v1/space/forget", { space, folder });
+  }
+
   /** The spaces in the folder new spaces go to that this machine does not list. */
   async foundSpaces(): Promise<FoundSpaces> {
     const reply = await this.#result<{ spaces?: unknown }>("/api/v1/space/found", {});

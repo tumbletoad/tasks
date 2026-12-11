@@ -97,6 +97,11 @@ export interface NotOpen {
   readonly usable?: string;
   readonly folder?: string;
   readonly action?: PageWay;
+  /**
+   * The space is open from this other folder: the entry is an old one, which no way out is for and
+   * Forget takes off the list.
+   */
+  readonly openFrom?: string;
   /** `opening`, or another word when the service gave no words of its own. */
   readonly why: string;
   /** Why, and what to do, in the service's words. */
@@ -122,7 +127,19 @@ export function notOpen(list: SpaceList): NotOpen[] {
         ...(s.copy !== undefined && usableHere(s, undefined) ? { usable: s.copy } : {}),
         ...noteOf(s),
       })),
-    ...list.unopened.filter((s) => !isServed(s)).map(noteOf),
+    ...list.unopened
+      .filter((s) => !isServed(s))
+      .map((s): NotOpen => {
+        const open = list.spaces.find((other) => other.id === s.id && isServed(other));
+        if (open?.folder === undefined) return noteOf(s);
+        return {
+          why: s.reason ?? "other",
+          ...(s.id === undefined ? {} : { id: s.id }),
+          ...(s.folder === undefined ? {} : { folder: s.folder }),
+          name: open.name,
+          openFrom: open.folder,
+        };
+      }),
   ];
 }
 
