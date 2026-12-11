@@ -190,7 +190,7 @@ describe("[A2.3.10.cli.exit-codes] exit codes and output", () => {
     );
   });
 
-  test("no service: exit 6 with the no-service message, and tasks alone still answers", async () => {
+  test("no service: exit 6 with the no-service message, tasks alone still answers, and --help needs none", async () => {
     const home = mkdtempSync(join(tmpdir(), "kc-"));
     try {
       const json = recorder(["status", "--json"], { TTASKS_HOME: home });
@@ -212,6 +212,13 @@ describe("[A2.3.10.cli.exit-codes] exit codes and output", () => {
       const bare = recorder([], { TTASKS_HOME: home });
       expect(await main(bare)).toBe(0);
       expect(bare.out).toContain("not running");
+      // Help needs no service: --help prints the help that ttasks help prints, and nothing else.
+      const help = recorder(["--help"], { TTASKS_HOME: home });
+      expect(await main(help)).toBe(0);
+      const asked = recorder(["help"], { TTASKS_HOME: home });
+      expect(await main(asked)).toBe(0);
+      expect(help.out).toBe(asked.out);
+      expect(help.out).not.toContain("not running");
       const unknown = recorder(["frobnicate"], { TTASKS_HOME: home });
       expect(await main(unknown)).toBe(2);
       // A slot no step has filled yet is a usage error. `mcp` is filled (the bridge, mcp.test.ts).
