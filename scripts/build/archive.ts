@@ -7,10 +7,29 @@
 // gzip header's OS byte fixed to Unix, which zlib would otherwise set from the machine that writes.
 // The readers are the product's (packages/service/src/version/archive.ts), whose updater unpacks a
 // release with them: the build uses them to extract the official Node binary from nodejs.org's
-// archives and to read back what it wrote. No zip64 when writing.
+// archives and TTAM Core from TTAM's, and to read back what it wrote. No zip64 when writing.
 import { crc32, deflateRawSync, gzipSync } from "node:zlib";
+import { readTarGz, readZip } from "../../packages/service/src/version/archive.ts";
+import type { Platform } from "./platforms.ts";
 
-export { readTarGz, readZip } from "../../packages/service/src/version/archive.ts";
+export { readTarGz, readZip };
+
+/**
+ * Reads `archive`, a download for `platform` (a zip for Windows, else a gzipped tar), and returns
+ * what gives each file by its path in it, naming `name` in the error when there is none.
+ */
+export function archivePicker(
+  archive: Buffer,
+  platform: Platform,
+  name: string,
+): (path: string) => Buffer {
+  const entries = platform === "win-x64" ? readZip(archive) : readTarGz(archive);
+  return (path) => {
+    const found = entries.find((e) => e.path === path);
+    if (found?.type !== "file") throw new Error(`${name} has no file ${path}`);
+    return found.data;
+  };
+}
 
 export interface FileEntry {
   /** Forward-slash path relative to the archive root, without a leading slash. */

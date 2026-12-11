@@ -1,12 +1,14 @@
-// A fake `ttam query`, built from one of TTAM's recorded conversations (fixtures/ttam/): it writes
-// the recording's hello, answers the n-th request it serves with the recording's n-th snapshot (the
-// last one again after that), after the `waiting` lines the recording wrote before it, and keeps
-// TTAM's rules: one request served and one waiting, `busy` for a further one, the recorded errors
-// for a line that is no request, the permission the recording applied in `usage`, and exit 0 when
-// its input ends or `end` comes, with no answer to a request still served. It runs as `node ttam.ts --conversation=<file> [--mode=<mode>] query`.
+// A fake TTAM Core (`ttam-core query`), built from one of TTAM's recorded conversations
+// (fixtures/ttam/): it writes the recording's hello, answers the n-th request it serves with the
+// recording's n-th snapshot (the last one again after that), after the `waiting` lines the recording
+// wrote before it, and keeps TTAM's rules: one request served and one waiting, `busy` for a further
+// one, the recorded errors for a line that is no request, `cached` for a `live` request without
+// --live-usage or when the recording had usage queries off, and exit 0 when its input ends or `end`
+// comes, with no answer to a request still served. It runs as
+// `node ttam.ts --conversation=<file> [--mode=<mode>] query [--live-usage]`.
 //
 // --mode makes it misbehave:
-//   no_query     exits 2 at once, as a build without `ttam query` does
+//   no_query     exits 2 at once, as a build that does not understand its arguments does
 //   silent       writes no hello
 //   not_hello    writes a snapshot line where the hello belongs
 //   version=S,Q  its hello names schema version S and query version Q
@@ -38,8 +40,9 @@
 // shape (ttamAgent builds an agent): read again for each request, and added to the recording's
 // homes and agents, so a test makes an agent whose session TTasks started appear and go.
 //
-// --log=<file> gets a JSON line with its PID at the start, so a test can see that it is gone, and
-// one with each `get`'s ID and usage. Fixture data only. No fake outlives its test: it ends after --max-ms (default 120 s) whatever it does.
+// --log=<file> gets a JSON line at the start with its PID, so a test can see that it is gone, and
+// whether it got --live-usage; and one with each `get`'s ID and usage. Fixture data only. No fake
+// outlives its test: it ends after --max-ms (default 120 s) whatever it does.
 import { appendFileSync, readFileSync } from "node:fs";
 
 const options = new Map(
@@ -63,7 +66,10 @@ function modeNow(): string {
   }
 }
 const log = options.get("log");
-if (log !== undefined) appendFileSync(log, `${JSON.stringify({ pid: process.pid })}\n`);
+const liveUsage = options.has("live-usage");
+if (log !== undefined) {
+  appendFileSync(log, `${JSON.stringify({ pid: process.pid, liveUsage })}\n`);
+}
 setTimeout(() => process.exit(3), Number(options.get("max-ms") ?? "120000")).unref();
 
 /** `hold`: waits until the mode is another, and returns that one. */
@@ -82,7 +88,8 @@ const mode = await released();
 process.stdin.off("end", endHeld);
 if (mode === "none") process.exit(1);
 
-if (process.argv.at(-1) !== "query" || mode === "no_query") {
+const words = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
+if (words.length !== 1 || words[0] !== "query" || mode === "no_query") {
   process.stderr.write("error: unrecognized subcommand\n");
   process.exit(2);
 }
@@ -107,7 +114,8 @@ const waits = snapshots.map((snapshot) => {
   const from = written.findLastIndex((line, i) => i < at && line["type"] === "snapshot") + 1;
   return written.slice(from, at).filter((line) => line["type"] === "waiting");
 });
-// The recording's own configuration: usage queries off when a `live` request got `cached`.
+// Usage queries are off without --live-usage, or when the recording's own configuration had them
+// off: a `live` request got `cached`.
 const asked = new Map<unknown, unknown>();
 for (const r of records) {
   if (r.from !== "consumer" || r.line === undefined) continue;
@@ -118,7 +126,8 @@ for (const r of records) {
     // The recording's line that is no JSON.
   }
 }
-const usageOff = snapshots.some((s) => asked.get(s["id"]) === "live" && s["usage"] === "cached");
+const usageOff =
+  !liveUsage || snapshots.some((s) => asked.get(s["id"]) === "live" && s["usage"] === "cached");
 
 const write = (value: unknown): void => {
   process.stdout.write(`${JSON.stringify(value)}\n`);

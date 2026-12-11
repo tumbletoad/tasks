@@ -1,11 +1,13 @@
-// The Agent Monitor's child: one `ttam query` that the service starts when something asks for
-// agents, and the line conversation with it (TTAM's docs/json-schema.md, "Lines").
+// The Agent Monitor's child: one `ttam-core query` that the service starts when something asks for
+// agents, and the line conversation with it (TTAM's docs/json-schema.md, "Lines"). The child may
+// ask the agent apps' usage services when a request says `live`; doctor's probe, which only reads
+// the hello, is not given that leave.
 //
 // - One request is outstanding at a time, for every asker together. An ask while one is out waits
 //   for the next request, which goes right after the answer and serves every ask made meanwhile:
 //   its pass starts after each of them asked. `busy` means ask again.
 // - No answer in time marks the monitor slow first, and later ends the child.
-// - The child is ended by closing its input: closing only its output would leave an idle `ttam
+// - The child is ended by closing its input: closing only its output would leave an idle `ttam-core
 //   query` running. What is left two seconds later is killed. Ten minutes after the last answer,
 //   with no request since, it is ended the same way, and so it is when the service stops.
 // - When the service itself dies, the child's input closes with it and TTAM ends by itself: the
@@ -60,7 +62,7 @@ const MONITOR_TIMES: Readonly<MonitorTimes> = {
 /** A TTAM line longer than this fails the child. */
 const MONITOR_LINE_MAX_BYTES = 8 * 1024 * 1024;
 
-/** What to start: a `ttam` found, or why there is none. */
+/** What to start: the monitor found, or that there is none. */
 export type MonitorCommand =
   | {
       readonly ok: true;
@@ -69,7 +71,7 @@ export type MonitorCommand =
       readonly env: Readonly<Record<string, string | undefined>>;
       readonly cwd: string;
     }
-  | { readonly ok: false; readonly reason: "not_found" | "script" };
+  | { readonly ok: false };
 
 export type MonitorAnswer =
   | { readonly ok: true; readonly snapshot: MonitorSnapshot }
@@ -90,7 +92,7 @@ export type MonitorLog = (
 ) => void;
 
 export interface MonitorOptions {
-  /** Finds `ttam` each time a child starts. */
+  /** Finds the monitor each time a child starts. */
   readonly command: () => Promise<MonitorCommand>;
   readonly times?: Partial<MonitorTimes>;
   readonly log?: MonitorLog;
@@ -130,10 +132,7 @@ function verdictOf(
   build: MonitorBuild | null,
 ): MonitorProblem | undefined {
   if (schema === MONITOR_SCHEMA_VERSION && query === MONITOR_QUERY_VERSION) return undefined;
-  const newer =
-    (typeof schema === "number" && schema > MONITOR_SCHEMA_VERSION) ||
-    (typeof query === "number" && query > MONITOR_QUERY_VERSION);
-  return { kind: "does_not_fit", monitor: newer ? "newer" : "older", found: build };
+  return { kind: "does_not_fit", found: build };
 }
 
 /** Splits a child's output into lines; bytes after the last line end are no line. */
@@ -327,18 +326,18 @@ export class Monitor {
       await Promise.all([...this.#children].map((c) => c.gone));
       command = await this.#command();
     } catch {
-      command = { ok: false, reason: "not_found" };
+      command = { ok: false };
     } finally {
       this.#starting = false;
     }
     if (this.#closed) return;
     if (!command.ok) {
-      this.#setVerdict({ kind: "not_installed", reason: command.reason });
+      this.#setVerdict({ kind: "missing" });
       return;
     }
     let proc: Proc;
     try {
-      proc = spawn(command.file, [...(command.args ?? []), "query"], {
+      proc = spawn(command.file, [...(command.args ?? []), "query", "--live-usage"], {
         cwd: command.cwd,
         env: command.env,
         stdio: ["pipe", "pipe", "pipe"],
@@ -459,7 +458,7 @@ export class Monitor {
     try {
       snapshot = readSnapshot(line.line, MONITOR_SCHEMA_VERSION);
     } catch {
-      this.#setVerdict({ kind: "does_not_fit", monitor: "other_shape", found: child.build });
+      this.#setVerdict({ kind: "does_not_fit", found: child.build });
       return;
     }
     for (const timer of sent.timers) clearTimeout(timer);
@@ -476,9 +475,9 @@ export class Monitor {
   #exited(child: Child, code: number | null): void {
     for (const timer of child.timers) clearTimeout(timer);
     if (child.ending || child !== this.#child) return;
-    // A build without `ttam query` does not understand its arguments.
+    // A build that does not understand its arguments exits 2 before its hello.
     if (!child.ready && code === 2) {
-      this.#setVerdict({ kind: "not_installed", reason: "no_query" });
+      this.#setVerdict({ kind: "does_not_fit", found: null });
       return;
     }
     this.#fail(child, "exited");
@@ -557,7 +556,7 @@ function probeMonitor(
   if (!command.ok) {
     return Promise.resolve({
       fits: false,
-      problem: { kind: "not_installed", reason: command.reason },
+      problem: { kind: "missing" },
     });
   }
   const failed = (reason: MonitorFailure): MonitorProbe => ({
@@ -617,7 +616,7 @@ function probeMonitor(
       if (first === undefined) {
         done(
           code === 2
-            ? { fits: false, problem: { kind: "not_installed", reason: "no_query" } }
+            ? { fits: false, problem: { kind: "does_not_fit", found: null } }
             : failed(code === null ? "no_hello" : "exited"),
         );
         return;

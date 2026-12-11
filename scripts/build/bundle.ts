@@ -683,6 +683,7 @@ export function thirdPartyText(
   return [
     `Third-party software in this build's lib/ and ui/ folders, each with its licence.`,
     `Node.js and the libraries it bundles are in licenses/node.txt.`,
+    `TTAM Core's licence is in licenses/ttam-core.txt, and those of what it is built from in licenses/ttam-core-third-party.txt.`,
     "",
     ...packages.flatMap((p) => [rule, p.title, rule, "", p.text, ""]),
   ].join("\n");

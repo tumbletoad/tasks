@@ -37,12 +37,12 @@ describe("[A7.3.12.settings.about] what the service tells Settings > About", () 
           backups: "/home/mira/.ttasks-backups",
         },
       },
-      { fits: false, problem: { kind: "not_installed", reason: "not_found" } },
+      { fits: false, problem: { kind: "missing" } },
     );
     expect(view).toEqual({
       service: { version: "1.2.3", build: "b1" },
       platform: "Linux 6.8.0 x64",
-      monitor: { fits: false, problem: { kind: "not_installed", reason: "not_found" } },
+      monitor: { fits: false, problem: { kind: "missing" } },
       places: {
         program: "~/.local/share/ttasks/1.2.3",
         data: "~/.ttasks",

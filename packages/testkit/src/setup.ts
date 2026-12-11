@@ -6,12 +6,11 @@
 // one, or passes a fake through the launch service's seams (`FAKE_SYSTEMD_RUN`).
 //
 // It also names an Agent Monitor that does not exist, so no service a test starts in its own
-// process runs the `ttam` of the machine the tests run on (a child started with a clean
-// environment gets the same from testEnv). A test of the monitor starts the test kit's fake. And it
-// gives the worker the run's scratch home, which the product takes for the account's (TTASKS_TEST_HOME), so
-// a service a test starts in its own process, or a child that inherits this environment, never
-// names the person's home. The worker's own HOME stays: tools such as Playwright find their caches
-// there.
+// process runs a real one (a child started with a clean environment gets the same from testEnv).
+// A test of the monitor starts the test kit's fake. And it gives the worker the run's scratch home,
+// which the product takes for the account's (TTASKS_TEST_HOME), so a service a test starts in its
+// own process, or a child that inherits this environment, never names the person's home. The
+// worker's own HOME stays: tools such as Playwright find their caches there.
 //
 // Every generated test draws from one seed: a fixed one, so a pull request never meets a sequence
 // that is not its own by chance; FC_SEED to replay one; a new one in the nightly deep job

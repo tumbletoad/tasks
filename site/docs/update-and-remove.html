@@ -65,16 +65,20 @@ from the same release into one folder, and run:</p>
 <p>This goes back to the version before the last update. An update that was cut off is finished or
 undone when the service starts again, or by <code><span>ttasks</span> <span>update</span> <span>--repair</span></code>; <code><span>ttasks</span> <span>version</span></code> then says
 which version you have.</p>
+<h2 id="mend-ttasks">Mend TTasks</h2>
+<p>When <code><span>ttasks</span> <span>doctor</span></code> or the Agents page says a part of TTasks is missing or does not fit, such as
+its Agent Monitor, run the <a href="install.html#install">one-line install</a> again. If it says the version
+is already there but is not the signed release, do what it says and run it once more.</p>
 <h2 id="remove-ttasks">Remove TTasks</h2>
 <p>Choose how much goes before you start: once TTasks is removed, the <code>ttasks</code> command is gone too.</p>
 <pre><code class="language-sh">ttasks uninstall
 ttasks uninstall --delete-settings
 ttasks uninstall --delete-data
 </code></pre>
-<p>The first removes the program and its command, the window, the service, and TTasks&#39;s entries in
-your agent apps and your apps (on Windows the Start menu, Path and Settings &gt; Apps entries; on
-macOS TTasks in <code>~/Applications</code> and the line it added to <code>~/.zprofile</code>). It keeps all your data:
-settings, skills, spaces and backups.</p>
+<p>The first removes the program with its Agent Monitor and its command, the window, the service,
+and TTasks&#39;s entries in your agent apps and your apps (on Windows the Start menu, Path and
+Settings &gt; Apps entries; on macOS TTasks in <code>~/Applications</code> and the line it added to
+<code>~/.zprofile</code>). It keeps all your data: settings, skills, spaces and backups.</p>
 <p>The second also removes TTasks&#39;s settings and working files (<code>config/</code>, <code>state/</code> and <code>cache/</code> in
 <code>~/.ttasks</code>). It keeps your skills, the agent work folders that hold files, this computer&#39;s
 identity, your spaces and their backups.</p>

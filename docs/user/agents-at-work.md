@@ -18,9 +18,10 @@ that day, or whose runs ended then. A run that changed nothing still says what c
 
 Each row is an ordinary task: open it to see its updates, with its runs, **Stop** and what changed.
 
-When the Agent Monitor (TTAM) is installed on this computer, the view also shows **On this
-computer**: the other agents running here. The gauge beside **Settings** at the foot of the side
-menu opens **Plan usage**: how much of each account's limits is used, and when each resets.
+Below them, **On this computer** shows the other agents running here. The gauge beside
+**Settings** at the foot of the side menu opens **Plan usage**: how much of each account's limits
+is used, and when each resets. Both come from TTasks's Agent Monitor, TTAM Core; when the view says
+it is missing, see [Mend TTasks](./update-and-remove.md#mend-ttasks).
 What the monitor reads, and what it never passes on, is under
 [The Agent Monitor](../promises-and-limits.md#the-agent-monitor).
 
