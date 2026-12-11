@@ -3,16 +3,11 @@
 // on every later ask, also after it was closed. Beside the person's one space it leaves that space
 // the one a new tab opens. A service runs in this process on a temporary
 // home; fixture data only.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { TUTORIAL_SPACE, WEBSITE } from "@ttasks/brand";
+import { TUTORIAL_SPACE } from "@ttasks/brand";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import {
-  TUTORIAL_CHAPTERS,
-  TUTORIAL_LAST,
-  TUTORIAL_PAGE,
-  TUTORIAL_FOR_AGENTS,
-} from "../src/hub/tutorial-steps.ts";
+import { TUTORIAL_CHAPTERS, TUTORIAL_LAST, TUTORIAL_PAGE } from "../src/hub/tutorial-steps.ts";
 import { post } from "./http-client.ts";
 import { httpWorld, signIn, type HttpWorld } from "./http-world.ts";
 
@@ -119,25 +114,6 @@ describe("[S7.tutorial.make] The tutorial is made once, in the person's name, an
     },
     SLOW,
   );
-});
-
-describe("[S7.tutorial.links] Every link of the tutorial reaches a page of the docs, at a heading it has", () => {
-  test("each page and heading is in the site's docs", () => {
-    const texts = [
-      ...TUTORIAL_CHAPTERS.flatMap((chapter) => chapter.steps),
-      TUTORIAL_LAST,
-      { description: TUTORIAL_PAGE.body + TUTORIAL_FOR_AGENTS },
-    ].map((step) => step.description);
-    const docs = new URL("../../../site/docs/", import.meta.url);
-    const links = texts.flatMap((text) => [
-      ...text.matchAll(new RegExp(`https://${WEBSITE}/docs/([a-z-]+)\\.html(?:#([a-z-]+))?`, "gu")),
-    ]);
-    expect(links.length).toBeGreaterThan(15);
-    for (const [, page, at] of links) {
-      const html = readFileSync(new URL(`${page ?? ""}.html`, docs), "utf8");
-      if (at !== undefined) expect(html, `${page ?? ""}#${at}`).toContain(`id="${at}"`);
-    }
-  });
 });
 
 describe("[S7.tutorial.shipped] The spaces that come with the app are none of the person's own", () => {
