@@ -278,7 +278,7 @@
         {
           "field": "text",
           "flag": "--text",
-          "help": "Your words for the agent: saved on the task as this launch's request",
+          "help": "Your words for the agent: in the copy, or saved on the task as its request",
           "repeat": false,
           "required": false,
           "type": "string"

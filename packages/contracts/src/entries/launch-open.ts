@@ -36,7 +36,7 @@ const LaunchOpenInput = z.strictObject({
     .describe("The instance to open in, from this computer's; leave out to Copy")
     .optional(),
   text: safeText(USER_LIMITS.note)
-    .describe("Your words for the agent: saved on the task as this launch's request")
+    .describe("Your words for the agent: in the copy, or saved on the task as its request")
     .optional(),
   request: z
     .string()
