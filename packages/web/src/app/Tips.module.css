@@ -2,7 +2,9 @@
    shows at the window's corner first. */
 .tip {
   position: fixed;
-  z-index: 50;
+  /* Over every layer, also the menus, which React Aria places at 100000: a level's tip in a menu
+     lies across the menu's other choices. */
+  z-index: 100001;
   max-width: min(320px, calc(100vw - 16px));
   padding: 4px 8px;
   border: 1px solid var(--k-line-strong);

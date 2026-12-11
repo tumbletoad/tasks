@@ -46,6 +46,23 @@ const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/gu, "
 const sideways = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
+/**
+ * Whether what the page draws at the middle of `target` is `target` itself, over everything else.
+ * Hit-testing skips a tip, which takes no pointer events and which an open menu makes inert: it
+ * takes both back while it is measured.
+ */
+const onTop = (target: Locator) =>
+  target.evaluate((element: HTMLElement) => {
+    const box = element.getBoundingClientRect();
+    const inert = element.inert;
+    element.inert = false;
+    element.style.pointerEvents = "auto";
+    const at = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    element.style.pointerEvents = "";
+    element.inert = inert;
+    return at !== null && element.contains(at);
+  });
+
 /** The names that do not show whole: past their element, or past the window. By more than a pixel. */
 const cut = (names: Locator) =>
   names.evaluateAll((cells) =>
@@ -101,6 +118,8 @@ test.describe("[A5.3.7.e2e.effort-scales] one level, ten levels and the longest 
           await level(said).hover();
           await expect(tooltip).toHaveText(tipOf(said, scale));
           await expect(level(said)).toHaveAccessibleDescription(tipOf(said, scale));
+          // The tip lies over the menu's other choices, not under them.
+          expect(await onTop(tooltip)).toBe(true);
           await picture(page, `effort-card-tip-${String(at)}-1440.png`);
           for (const name of earlier) {
             await level(name).hover();
