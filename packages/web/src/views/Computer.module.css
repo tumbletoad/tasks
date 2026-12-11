@@ -115,16 +115,17 @@
   color: var(--k-muted);
 }
 
-/* The app's name after its mark, which stands on the text's middle. */
+/* The app's name after its mark, which stands on the text's middle. The space is the mark's own,
+   so the dot after the name stands as close as after any fact. */
 .app {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
 }
 
 .app > svg {
   width: 12px;
   height: 12px;
+  margin-inline-end: 5px;
 }
 
 .nested {
@@ -145,11 +146,6 @@
 .inner > .title {
   font-size: 0.8125rem;
   font-weight: 400;
-}
-
-.account > * + *::before {
-  font-weight: 400;
-  color: var(--k-muted);
 }
 
 .item[data-limited] .top > .state {
@@ -202,10 +198,6 @@
   line-height: 1.125rem;
   font-variant-numeric: tabular-nums;
   color: var(--k-text-2);
-}
-
-.figure > * + *::before {
-  color: var(--k-muted);
 }
 
 .window[data-limited] .figure {

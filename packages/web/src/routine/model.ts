@@ -126,22 +126,15 @@ export function whoOf(row: RoutineRow, instances: readonly Instance[], t: Transl
   return label ?? t("routine.agentMissing", { label: row.by });
 }
 
-/** Its schedule in words, and who does it: "Every Saturday · you". */
-export function lineOf(
-  row: RoutineRow,
-  instances: readonly Instance[],
-  t: Translate,
-  wording: ScheduleWording,
-): string {
+/** Its schedule in words: "Every Saturday". */
+export function scheduleOf(row: RoutineRow, t: Translate, wording: ScheduleWording): string {
   const rule = parseRule(row.rule);
   // A paused Refresh runs when it is pressed, whatever schedule waits for its Resume.
-  const schedule =
-    row.role === "refresh" && row.paused && row.lifecycle === "active"
-      ? t("refresh.pressed")
-      : rule === undefined
-        ? row.rule
-        : scheduleWords(rule, wording);
-  return t("routine.line", { schedule, by: whoOf(row, instances, t) });
+  return row.role === "refresh" && row.paused && row.lifecycle === "active"
+    ? t("refresh.pressed")
+    : rule === undefined
+      ? row.rule
+      : scheduleWords(rule, wording);
 }
 
 const clockTime = (ms: number, clock: Clock): string =>

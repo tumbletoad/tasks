@@ -204,10 +204,26 @@ a {
   outline-offset: -2px;
 }
 
-/* Facts on a line, a middle dot between each. They flow as words do, so a long fact wraps inside
-   itself, and each dot is held to the fact before it, so a line that wraps starts with a fact. */
-.facts > * + *::before {
-  content: "\00a0\00a0·\00a0 ";
+/* Facts on a line, a quiet middle dot after each but the last. A fact that does not fit on the
+   rest of the line moves to the next one whole, its dot staying with the fact before it; only a
+   fact wider than the line breaks inside itself. The gap after the dot matches the space before
+   it, and shows at neither end of a line. */
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.5em;
+}
+
+.facts > * {
+  min-width: 0;
+}
+
+.facts > :not(:last-child)::after {
+  content: "·";
+  margin-inline-start: 0.5em;
+  font-weight: 400;
+  color: var(--k-muted);
 }
 
 .visually-hidden {

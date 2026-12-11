@@ -22,7 +22,15 @@ import priorityCss from "../row/priority.module.css";
 import { sayMsg } from "../row/say.ts";
 
 const { cue } = classes(priorityCss, ["cue"]);
-import { lastOf, lineOf, routineGroups, runOf, whenOf, type RoutinePlace } from "./model.ts";
+import {
+  lastOf,
+  routineGroups,
+  runOf,
+  scheduleOf,
+  whenOf,
+  whoOf,
+  type RoutinePlace,
+} from "./model.ts";
 
 const styles = classes(css, [
   "item",
@@ -116,7 +124,7 @@ export function RoutineItem({
   const t = useT();
   const list = useList();
   const { locale } = useIntl();
-  const line = lineOf(routine, instances, t, { t, list, locale });
+  const schedule = scheduleOf(routine, t, { t, list, locale });
   const when = whenOf(routine, clock);
   const last = lastOf(routine, clock);
   // A paused routine runs only when pressed: what its last run did shows as for any other.
@@ -267,7 +275,8 @@ export function RoutineItem({
               <span dir="auto">{place.text}</span>
             </span>
           )}
-          <span data-part="routine-part">{line}</span>
+          <span data-part="routine-part">{schedule}</span>
+          <span data-part="routine-part">{whoOf(routine, instances, t)}</span>
           {routine.paused && !finished ? null : (
             <span
               data-part="routine-part"

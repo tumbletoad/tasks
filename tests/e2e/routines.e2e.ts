@@ -13,14 +13,14 @@ import {
   chip,
   choose,
   eachTheme,
-  ledByDots,
+  expectWords,
   pathOf,
   picture,
   promptField,
   showMore,
   showsSpace,
   signIn,
-  expectWords,
+  splitFacts,
 } from "./page.ts";
 import { CODEX_INSTANCE, SLOW_MS, type World } from "./world.ts";
 
@@ -565,7 +565,7 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
           expect(await axeFound(page, ["main"])).toEqual([]);
           if (width === 390) {
             expect(await splitDates(page)).toEqual([]);
-            expect(await ledByDots(page)).toEqual([]);
+            expect(await splitFacts(page)).toEqual([]);
           }
           const opened = await card(page);
           await expect(opened.locator('[data-part="routine-entry"]')).toHaveCount(2);
@@ -768,9 +768,13 @@ test.describe("[A5.routines.e2e.agent] a routine an agent does, made on the page
     });
     await closeWindow(page);
     const line = item(page, MAIL);
-    await expect(line).toContainText(`Every day at 07:00 · ${CODEX_INSTANCE.label}`, {
-      timeout: SLOW_MS,
-    });
+    await expect(line.locator('[data-part="routine-part"]').first()).toHaveText(
+      "Every day at 07:00",
+      { timeout: SLOW_MS },
+    );
+    await expect(line.locator('[data-part="routine-part"]').nth(1)).toHaveText(
+      CODEX_INSTANCE.label,
+    );
     const ref = (await line.getAttribute("data-ref")) ?? "";
     const ended = () =>
       expect(line.locator('[data-part="routine-run"]')).toHaveText("ended without finishing", {
@@ -970,10 +974,9 @@ test.describe("[A5.routines.e2e.refresh] Refresh in the top bar: made by its fir
     await closeWindow(page);
     // Its row on the Routines page says so too.
     await page.goto(`${world.origin}/s/${tree.id}/routines`);
-    await expect(item(page, "Refresh")).toContainText(
-      `Runs when you press Refresh · ${CODEX_INSTANCE.label}`,
-      { timeout: SLOW_MS },
-    );
+    const parts = item(page, "Refresh").locator('[data-part="routine-part"]');
+    await expect(parts.first()).toHaveText("Runs when you press Refresh", { timeout: SLOW_MS });
+    await expect(parts.nth(1)).toHaveText(CODEX_INSTANCE.label);
     await expect(main(page).locator('[data-part="routines-paused"]')).toContainText("Refresh");
     // A press runs it now, and the agent holds its turn: Refresh works.
     world.codex(ref, ["gate"]);

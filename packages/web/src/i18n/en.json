@@ -1605,7 +1605,6 @@
   "schedule.yearWeekday": "The {ordinal, select, first {first} second {second} third {third} fourth {fourth} other {last}} {weekday} of {month}, {interval, plural, one {every year} other {every # years}}",
   "schedule.yearWorking": "The {position, select, first {first} other {last}} working day of {month}, {interval, plural, one {every year} other {every # years}}",
   "schedule.at": "{schedule} at {time}",
-  "routine.line": "{schedule} · {by}",
   "routine.byYou": "you",
   "routine.agentMissing": "{label}, not set up on this computer",
   "routine.running": "working now",
