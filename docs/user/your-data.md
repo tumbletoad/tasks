@@ -15,7 +15,7 @@ such as OneDrive or Dropbox copies. Why, and how TTasks treats such a folder, is
 
 To move a space, close it, move its folder, and choose **Open folder** for where it is now. A
 space moved without closing it first stays in the space menu under its earlier folder: **Forget**
-takes that off the list, and touches no folder, file or backup.
+takes that entry off the list.
 
 The name at the top of the side menu switches between your spaces. Its menu has **New space**,
 **Open folder** for a space folder you already have, and **Make default** for the space a new
