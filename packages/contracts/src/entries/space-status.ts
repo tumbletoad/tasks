@@ -1,6 +1,7 @@
 // space.status: orientation and session status.
 import { z } from "zod";
 import { defineEntry } from "../define.ts";
+import { ProjectPath } from "../pages.ts";
 import {
   AsOf,
   Cwd,
@@ -13,6 +14,7 @@ import {
   patterns,
 } from "../schemas.ts";
 import { AS_OF, M14, M15, PORTAL, SPACE_ID } from "./fixture.ts";
+import { LUMEN } from "./page-read.ts";
 
 const INCLUDE = ["today", "week", "new", "review", "blocked", "unwrapped", "changes"] as const;
 /** `24h`, `7d` or an ISO date and time with an offset, with seconds and fractions optional. */
@@ -86,6 +88,7 @@ export const SpaceStatusResult = z.strictObject({
         .max(40)
         .describe('The project (its ID) or "space" the session was started on; calls name a task')
         .optional(),
+      path: ProjectPath.optional(),
       instance: z.string().describe("Agent instance").optional(),
       app: z.string().describe("Agent app").optional(),
       notes_for_agents: Count.describe("Notes from the user to agents on the task").optional(),
@@ -296,6 +299,24 @@ export const spaceStatus = defineEntry({
               "Compare the task with what each size says belongs on it ...",
           },
         ],
+      },
+    },
+    {
+      title: "A session started on a project, before it names a task",
+      input: {},
+      output: {
+        as_of: AS_OF,
+        date: "2026-11-12",
+        time_zone: "Europe/Lisbon",
+        space: { id: SPACE_ID, name: "Mira", ref_prefix: "M" },
+        session: {
+          state: "bound",
+          on: LUMEN.project,
+          path: "Client work/Lumen Health",
+          instance: "claude-code",
+          app: "claude-code",
+        },
+        counts: { statuses: STATUS_COUNTS, new: 0 },
       },
     },
   ],

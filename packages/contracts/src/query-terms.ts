@@ -25,10 +25,15 @@ export type QueryKey = (typeof QUERY_KEYS)[number];
 export type QueryOp = ":" | "<" | "<=" | ">" | ">=";
 
 /**
- * Keys whose filter another key now is: `project:` finds a project and all below it at any depth.
- * A query that says one is refused with the key to write, not read as words that find nothing.
+ * Words people write for `project:`, which finds a project and all below it at any depth: `under`
+ * is the tools' field for a place, which also takes a task. A query that says one is refused with
+ * the key to write, not read as words that find nothing.
  */
-const NAMED_NOW: Readonly<Record<string, QueryKey>> = { in: "project", area: "project" };
+const NAMED_NOW: Readonly<Record<string, QueryKey>> = {
+  in: "project",
+  area: "project",
+  under: "project",
+};
 
 /** Words people write for a key, read as the key they mean. */
 const QUERY_KEY_ALIASES: Readonly<Record<string, QueryKey>> = {

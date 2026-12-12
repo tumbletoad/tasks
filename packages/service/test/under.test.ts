@@ -93,8 +93,8 @@ describe("[S2.under.service] one field for where a task sits, sent and read back
     expect(added.warnings.join()).toContain("tasks.0.under");
   });
 
-  test("a search by in: or area: is refused with project:, which finds the project and all below", async () => {
-    for (const q of ["in:Home", "area:Home"]) {
+  test("a search by in:, area: or under: is refused with project:, which finds the project and all below", async () => {
+    for (const q of ["in:Home", "area:Home", "under:Home"]) {
       const refused = await w.refused("task.search", { q });
       expect(refused.code, q).toBe("invalid_input");
       expect(refused.toBody().data, q).toMatchObject({ suggestions: ["project"] });
