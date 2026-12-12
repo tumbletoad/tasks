@@ -120,3 +120,56 @@ describe("[A5.3.26.web.markdown] task Markdown is elements of an allow-list, nev
     },
   );
 });
+
+describe("[A5.3.26.web.markdown.flow] a text wrapped at a fixed width flows; lines a person broke keep their breaks", () => {
+  test("an agent's paragraph wrapped at 78 characters reads as one paragraph", () => {
+    expect(
+      html(
+        "The export keeps rows up to the fold and drops the ones below it, so a report\nthat runs past the fold loses its totals. Ana asked for the totals to move to\nthe top.",
+      ),
+    ).toContain(
+      "<p>The export keeps rows up to the fold and drops the ones below it, so a report that runs past the fold loses its totals. Ana asked for the totals to move to the top.</p>",
+    );
+  });
+
+  test("a list item wrapped onto an indented second line flows, its neighbours as they are", () => {
+    expect(
+      html(
+        "- Move the totals to the top of the export so that a report running past the\n  fold keeps them.\n- Ask Ana",
+      ),
+    ).toContain(
+      "<ul><li>Move the totals to the top of the export so that a report running past the fold keeps them.</li><li>Ask Ana</li></ul>",
+    );
+  });
+
+  test("an address, a list of things on short lines and a poem-like block keep every break", () => {
+    expect(html("Ana Reyes\nKeizersgracht 12\n1015 CS Amsterdam")).toContain(
+      "<p>Ana Reyes<br/>Keizersgracht 12<br/>1015 CS Amsterdam</p>",
+    );
+    expect(html("Call Ana about the invoice\nBook the van for Friday\nflour\nsugar")).toContain(
+      "<p>Call Ana about the invoice<br/>Book the van for Friday<br/>flour<br/>sugar</p>",
+    );
+    expect(
+      html("The rain on the shed roof\nkeeps time with the kettle\nand nobody minds the leak"),
+    ).toContain(
+      "<p>The rain on the shed roof<br/>keeps time with the kettle<br/>and nobody minds the leak</p>",
+    );
+  });
+
+  test("long lines that each end a sentence keep their breaks", () => {
+    const said =
+      "I talked to the supplier and the parts arrive on Tuesday, maybe on Wednesday.\nWe need to tell the client before Friday, and ask them about the second order!\nShall I write to them?";
+    expect(html(said)).toContain(
+      "<p>I talked to the supplier and the parts arrive on Tuesday, maybe on Wednesday.<br/>We need to tell the client before Friday, and ask them about the second order!<br/>Shall I write to them?</p>",
+    );
+  });
+
+  test("two spaces or a backslash at a line's end is a break the writer meant, also in a paragraph that flows", () => {
+    const out = html(
+      "The export keeps rows up to the fold and drops the ones below it, so a report\nthat runs past the fold loses its totals, which Ana wants at the top now.  \nSigned off by Ana\\\nand by Ben",
+    );
+    expect(out).toContain(
+      "<p>The export keeps rows up to the fold and drops the ones below it, so a report that runs past the fold loses its totals, which Ana wants at the top now.  <br/>Signed off by Ana<br/>and by Ben</p>",
+    );
+  });
+});
