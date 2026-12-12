@@ -956,4 +956,49 @@ test.describe("[A7.3.12.m5-06.e2e.fold] The description's More stands exactly wh
     await expect(less).toHaveCount(0);
     await expect(more).toHaveCount(0);
   });
+
+  test("a folded text ends on a whole line, also with paragraphs, a list and inline code", async ({
+    page,
+    world,
+  }) => {
+    // Nine lines with four breaks between paragraphs above the ninth: ten line heights end inside
+    // it, in every browser.
+    const text = [
+      "The export dialog refuses every file over ten megabytes.",
+      "Steps: open the dialog, pick a large file, press Export.",
+      "- the server's limit in `export.toml`\n- the dialog's words\n- the log\n- the retry",
+      "The log shows an answer of `413` within a second.",
+      "Raise the limit, or say it in the dialog.  \nThe second is cheaper, and it can ship this week.",
+      "A paragraph after the fold.",
+      "And the last.",
+    ].join("\n\n");
+    const ref = await addTask(world, {
+      title: `Fold the export's notes (${test.info().project.name})`,
+      inbox: true,
+      description: text,
+    });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const context = (await openTask(page, world, ref)).locator('[data-part="context"]');
+    const fold = context.locator('[data-clamped="true"]');
+    await expect(fold).toBeVisible({ timeout: SLOW_MS });
+    // Each line of the words against the fold's end: none crosses it, and the last shown ends just
+    // above it, its letters a few pixels inside its line's box.
+    const ends = () =>
+      fold.evaluate((box) => {
+        const bottom = box.getBoundingClientRect().bottom;
+        const range = document.createRange();
+        const lines: DOMRect[] = [];
+        const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+          range.selectNodeContents(node);
+          lines.push(...[...range.getClientRects()].filter((line) => line.height > 0));
+        }
+        return {
+          crossing: lines.filter((line) => line.top < bottom - 0.5 && line.bottom > bottom + 0.5)
+            .length,
+          last: lines.some((line) => line.bottom <= bottom + 0.5 && bottom - line.bottom < 4),
+        };
+      });
+    await expect.poll(ends).toEqual({ crossing: 0, last: true });
+  });
 });

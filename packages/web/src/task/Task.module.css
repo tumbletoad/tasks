@@ -18,13 +18,14 @@
   line-height: 1.3125rem;
 }
 
-/* A long text in a task's window, folded at ten of its lines until More (fold.tsx). */
+/* A long text in a task's window, folded at ten of its lines until More, on a whole line where
+   ten line heights would cut one (`--folded`, fold.tsx). */
 .fold {
   --fold: 10;
 }
 
 .fold[data-clamped="true"] {
-  max-height: calc(var(--fold) * 1lh);
+  max-height: var(--folded, calc(var(--fold) * 1lh));
   overflow: hidden;
 }
 
