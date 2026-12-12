@@ -57,6 +57,8 @@ ttasks space claim ~/.ttasks/spaces/<name>
 
 ## Look inside an older backup
 
+Try **Activity**, a text's **Versions** or the **Trash** first.
+
 ```sh
 ttasks space restore latest --to restored-space
 ```
