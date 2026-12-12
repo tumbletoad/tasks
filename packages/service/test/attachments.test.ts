@@ -269,7 +269,7 @@ describe("[A1.5.attachments.service] files on notes, through the service", () =>
     expect(byPath.status).toBe(400);
   });
 
-  test("the page places a picture in a description, a page and a new task, and reads it typed", async () => {
+  test("the page places a picture in a description, a routine's, a page and a new task, and reads it typed", async () => {
     const uploaded = await send(port, {
       method: "POST",
       path: "/api/v1/files/upload",
@@ -350,6 +350,28 @@ describe("[A1.5.attachments.service] files on notes, through the service", () =>
       view: "routine",
       sections: { notes: [{ files: shown((noted["files"] as string[])[0]) }] },
     });
+    // A routine's description places its pictures as a task's does, and names them in the answer.
+    const changed = await op("routine.manage", {
+      action: "change",
+      routine,
+      description: words,
+      uploads: shot,
+      base: (await call("task.get", { task: routine }))["as_of"],
+    });
+    const [inRoutine] = (changed.body.result as unknown as { files: string[] }).files;
+    expect(await call("task.get", { task: routine, sections: ["description"] })).toMatchObject({
+      sections: { description: placed(String(inRoutine)), description_files: shown(inRoutine) },
+    });
+    // Files go with the text that names them.
+    const alone = await op("routine.manage", {
+      action: "change",
+      routine,
+      priority: 2,
+      uploads: shot,
+      base: (await call("task.get", { task: routine }))["as_of"],
+    });
+    expect(alone.status).toBe(400);
+    expect(JSON.stringify(alone.body)).toContain("Files go with the text that names them");
     expect(await call("page.read", { target })).toMatchObject({ files: shown(inPage) });
     const space = await call("page.read", { target: "space" });
     const onSpace = await op("page.write", {
