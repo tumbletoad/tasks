@@ -68,6 +68,9 @@ jobs:
           path: ${{ steps.playwright.outputs.path }}
           key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}-${{ matrix.browser }}
 
+      - if: runner.os == 'Linux'
+        run: bash .github/apt-image-sources.sh
+
       # The cache holds the browsers, not the system libraries they need on Linux: those come
       # from apt. It is saved right after the download, so a run whose tests fail still fills it.
       - if: steps.browsers.outputs.cache-hit != 'true' && runner.os == 'Linux'

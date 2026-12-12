@@ -6,6 +6,7 @@
 #
 # Usage: apt-install.sh <package>...
 set -euo pipefail
+bash "$(dirname "$0")/apt-image-sources.sh"
 for try in 1 2 3 4; do
   if sudo apt-get update -qq; then break; fi
   if [ "$try" -eq 4 ]; then
