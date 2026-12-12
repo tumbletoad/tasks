@@ -485,7 +485,12 @@ function TroubleNote({
   readonly onMade: () => void;
 }) {
   const t = useT();
-  const now = useBackUpNow(trouble.id, onMade);
+  const say = useToast();
+  // The note goes once the backup passed: the files it leaves out are said where they stay seen.
+  const now = useBackUpNow(trouble.id, (lost) => {
+    if (lost !== undefined) say(lost);
+    onMade();
+  });
   return (
     <div className={className} data-part="backup-trouble" data-why={trouble.why}>
       <p className={note.text} dir="auto">
@@ -503,9 +508,9 @@ function TroubleNote({
         <p className={way.status} role="status" dir="auto">
           {now.working ? t("backups.making") : null}
         </p>
-        {now.notMade === undefined ? null : (
+        {now.said === undefined ? null : (
           <p className={way.error} role="alert" dir="auto">
-            {withFolders(now.notMade)}
+            {withFolders(now.said)}
           </p>
         )}
       </div>

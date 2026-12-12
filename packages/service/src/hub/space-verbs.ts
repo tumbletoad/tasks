@@ -62,7 +62,7 @@ import type { JsonObject } from "@ttasks/bridge/protocol";
 import type { ConnectionClass } from "../local/index.ts";
 import { ambiguousError, findSpace, isAmbiguity } from "../ops/copies.ts";
 import { isUserClass, principalOf } from "../ops/index.ts";
-import { storageFailureBody } from "./space-errors.ts";
+import { overLimit, storageFailureBody } from "./space-errors.ts";
 import {
   AdminFailed,
   historyView,
@@ -284,6 +284,46 @@ export function viewNotKept(state: string): AppError {
     message: `${PRODUCT_NAME} keeps a space's view only while the space is open on this computer.`,
     hint: `Run ${CLI_NAME} space list to see why it is not open.`,
     data: { reason: "not_served", retryable: false, state },
+  });
+}
+
+/**
+ * A backup made now that failed, as `ttasks space backup` and Back up now say it: one that was made
+ * and kept but failed its trial restore is told from one that was not made. A bundle's size limit
+ * keeps its own words.
+ */
+export function backupFailure(error: unknown): AppError {
+  if (
+    !(error instanceof AdminFailed) ||
+    (error.code !== "BACKUP_FAILED" && error.code !== "BUNDLE_LIMIT_EXCEEDED") ||
+    overLimit(error.limit) !== undefined
+  ) {
+    return failure(error);
+  }
+  const body = storageFailureBody(error.code, undefined, error.limit);
+  const full = error.code === "BUNDLE_LIMIT_EXCEEDED";
+  const made = error.backup;
+  if (made !== undefined) {
+    return new AppError({
+      ...body,
+      message: full
+        ? `The backup ${made} was made, but the disk lacks the free space for its trial restore.`
+        : `The backup ${made} was made, but it does not pass a trial restore.`,
+      hint: full ? "Free some space, then make a new one." : "Make a new one.",
+    });
+  }
+  if (full) {
+    return new AppError({
+      ...body,
+      message: "No backup was made: the disk is nearly full.",
+      hint: "Free some space, then back up again.",
+    });
+  }
+  return new AppError({
+    ...body,
+    message: "No backup was made.",
+    hint: "Check that the disk has free space and that the backups folder can be written, then try again.",
+    data: { ...body.data, retryable: true },
   });
 }
 
@@ -1129,7 +1169,7 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
         ) {
           throw damagedBackup(viewOf(view.entry).message);
         }
-        throw failure(error);
+        throw backupFailure(error);
       }
     },
 

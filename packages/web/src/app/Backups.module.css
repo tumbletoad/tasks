@@ -57,8 +57,8 @@
   margin-inline-start: auto;
 }
 
-/* Why Back up now made no backup, under the space's name. */
-.notMade {
+/* What Back up now says under the space's name: the files left out, or why no backup passed. */
+.said {
   margin: 0;
   color: var(--k-late);
   font-size: 0.8125rem;

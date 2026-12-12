@@ -228,27 +228,44 @@ test.describe("[A1.5.backup.page-now-e2e] Back up now makes a backup from Settin
     await twoPictures(page, world, "done", home);
     await page.unroute("**/api/v1/space/backup");
 
-    // A disk without the room: said in the daily backup's words, with the step that helps.
+    // A backup made whose trial restore failed: said in the service's words, and the list is read
+    // again, as the backup stays.
+    const kept = "manual-20261212T101500.000Z-e1-s9";
     await page.route("**/api/v1/space/backup", (route) =>
       route.fulfill({
-        status: 500,
+        status: 503,
         json: {
           error: {
             code: "storage_failed",
-            message: "The disk lacks the free space for it, with 1 GB to spare.",
-            data: { cause: "BUNDLE_LIMIT_EXCEEDED" },
+            message: `The backup ${kept} was made, but it does not pass a trial restore.`,
+            hint: "Make a new one.",
+            data: { cause: "BACKUP_FAILED" },
           },
         },
       }),
     );
+    const readAgain = page.waitForRequest("**/api/v1/machine/backups_read");
     await now.click();
-    const notMade = mira.locator('[data-part="not-made"]');
-    await expect(notMade).toHaveText(
-      "No backup was made: the disk has too little free space. Free some space, then try again.",
+    const said = mira.locator('[data-part="backup-said"]');
+    await expect(said).toHaveText(
+      `The backup ${kept} was made, but it does not pass a trial restore. Make a new one.`,
     );
-    await expect(lines).toHaveCount(count + 1);
+    await readAgain;
+    await expect(now).toHaveText("Back up now");
     expect(await axeFound(page, ['[data-part="backups"]'])).toEqual([]);
     await twoPictures(page, world, "refused", home);
+    await page.unroute("**/api/v1/space/backup");
+
+    // A backup that leaves out a file the space lost names it, as the command does.
+    await page.route("**/api/v1/space/backup", (route) =>
+      route.fulfill({ json: { result: { id: world.mira.id, missing: ["receipt.txt"] } } }),
+    );
+    await now.click();
+    await expect(said).toHaveText(
+      "The backup leaves out this file, which no copy held whole: receipt.txt",
+    );
+    await expect(now).toHaveText("Back up now");
+    await twoPictures(page, world, "lost", home);
     await page.unroute("**/api/v1/space/backup");
   });
 });

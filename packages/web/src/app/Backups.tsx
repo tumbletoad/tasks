@@ -63,7 +63,7 @@ const styles = classes(css, [
   "kind",
   "list",
   "made",
-  "notMade",
+  "said",
   "path",
   "quiet",
   "row",
@@ -166,8 +166,16 @@ export function Backups() {
     },
     [api],
   );
+  // A backup another tab made makes no change the feed carries: the list is read again on coming back.
   useEffect(() => {
     void load();
+    const visible = () => {
+      if (document.visibilityState === "visible") void load();
+    };
+    document.addEventListener("visibilitychange", visible);
+    return () => {
+      document.removeEventListener("visibilitychange", visible);
+    };
   }, [load]);
 
   const groups = useMemo(() => (view === undefined ? [] : groupsOf(view, reads)), [view, reads]);
@@ -477,7 +485,7 @@ function SpaceBackups({
   readonly onMade: () => Promise<void>;
 }) {
   const t = useT();
-  const now = useBackUpNow(group.id, onMade);
+  const now = useBackUpNow(group.id, () => onMade());
   const total = group.folders.reduce(
     (sum, f) => sum + f.filesSize + f.backups.reduce((s, b) => s + b.size, 0),
     0,
@@ -527,9 +535,9 @@ function SpaceBackups({
           </div>
         )}
       </div>
-      {now.notMade === undefined ? null : (
-        <p className={styles.notMade} role="alert" data-part="not-made" dir="auto">
-          {withFolders(now.notMade)}
+      {now.said === undefined ? null : (
+        <p className={styles.said} role="alert" data-part="backup-said" dir="auto">
+          {withFolders(now.said)}
         </p>
       )}
       {words === undefined ? null : <p className={styles.quiet}>{words}</p>}

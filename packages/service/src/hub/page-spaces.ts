@@ -445,8 +445,11 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
       const shown =
         views.find((view) => view.state === "open" || view.state === "read_only") ?? views[0];
       if (shown === undefined) throw changed();
-      await run("space/backup", { space: entryFolder(shown.entry) }, cls);
-      return { id: space };
+      const done = (await run("space/backup", { space: entryFolder(shown.entry) }, cls)) as {
+        readonly missing?: readonly string[];
+      };
+      // The files the space has lost, which the backup leaves out: the page names them.
+      return { id: space, ...(done.missing === undefined ? {} : { missing: done.missing }) };
     },
     tutorial: async (_params, cls) => {
       const path = p.join(host.layout.spaces, TUTORIAL_FOLDER);

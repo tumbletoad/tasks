@@ -180,7 +180,10 @@ export class StorageError extends Error {
   readonly sqliteCode: number | undefined;
   /** A failed migration's: the state it was tried on. */
   readonly attempt: MigrationAttempt | undefined;
-  /** BACKUP_NOT_BROUGHT_FORWARD's: the backup's file name, never its path. */
+  /**
+   * The backup's file name, never its path: BACKUP_NOT_BROUGHT_FORWARD's, and a proven backup's
+   * that was made and kept but failed its trial restore (backup/barrier.ts).
+   */
   readonly backup: string | undefined;
   /** FILES_MISSING's: the files, by the names a person gave them. Never in the message. */
   readonly files: readonly MissingFile[] | undefined;

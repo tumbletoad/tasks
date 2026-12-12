@@ -19,6 +19,8 @@ import type {
   BackupsView,
 } from "@ttasks/contracts/backups";
 import { listBackups, newId } from "@ttasks/storage";
+import { AdminFailed } from "../src/hub/space-admin.ts";
+import { backupFailure } from "../src/hub/space-verbs.ts";
 import { configOf } from "./harness.ts";
 import { post } from "./http-client.ts";
 import { httpWorld, signIn, type HttpWorld } from "./http-world.ts";
@@ -270,4 +272,30 @@ describe("[A1.5.backup.page-now] Back up now on Settings > Backups is the backup
       expect(existsSync(drive)).toBe(false);
     },
   );
+});
+
+describe("[A1.5.backup.failed-words] a backup made now that failed says whether one was made", () => {
+  const said = (error: AdminFailed) => {
+    const { message, hint } = backupFailure(error);
+    return `${message} ${hint ?? ""}`.trim();
+  };
+  test("one made and kept that failed its trial restore is named; one not made says so", () => {
+    const name = "manual-20261212T101500.000Z-e1-s9";
+    expect(said(new AdminFailed("BACKUP_FAILED", name))).toBe(
+      `The backup ${name} was made, but it does not pass a trial restore. Make a new one.`,
+    );
+    expect(said(new AdminFailed("BUNDLE_LIMIT_EXCEEDED", name, "the free disk space"))).toBe(
+      `The backup ${name} was made, but the disk lacks the free space for its trial restore. Free some space, then make a new one.`,
+    );
+    expect(said(new AdminFailed("BACKUP_FAILED"))).toBe(
+      "No backup was made. Check that the disk has free space and that the backups folder can be written, then try again.",
+    );
+    expect(said(new AdminFailed("BUNDLE_LIMIT_EXCEEDED", undefined, "the free disk space"))).toBe(
+      "No backup was made: the disk is nearly full. Free some space, then back up again.",
+    );
+    // A bundle's size limit keeps the service's own words.
+    expect(said(new AdminFailed("BUNDLE_LIMIT_EXCEEDED", undefined, "space.db"))).toBe(
+      "It is over a limit of a bundle: the space's database is over 16 GB.",
+    );
+  });
 });
