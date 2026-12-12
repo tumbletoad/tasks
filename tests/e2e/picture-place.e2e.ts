@@ -22,14 +22,17 @@ const screen = png(720, 420, (x, y) => {
 });
 
 /**
- * A plan drawn on squared paper, carrying EXIF as a PNG may: browsers differ on whether they turn
- * such a picture, so the space keeps no size for it.
+ * A plan drawn on squared paper, whose EXIF turns it a quarter: browsers differ on whether they turn
+ * such a PNG, so the space keeps no size for it.
  */
 const plan = (() => {
   const drawn = png(360, 360, (x, y) =>
     x % 40 === 0 || y % 40 === 0 ? [180, 196, 210] : [248, 246, 240],
   );
-  const data = Buffer.from("MM\0*\0\0\0\x08\0\0", "latin1");
+  const data = Buffer.from(
+    "MM\0*\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0\x06\0\0\0\0\0\0",
+    "latin1",
+  );
   const body = Buffer.concat([Buffer.from("eXIf", "latin1"), data]);
   const chunk = Buffer.alloc(12 + data.length);
   chunk.writeUInt32BE(data.length, 0);
