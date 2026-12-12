@@ -7,7 +7,7 @@
 // rows, and an expired cursor starts the search again by itself.
 import { useTaskRead } from "../task/Tasks.tsx";
 import { ProjectLink } from "../app/project-link.tsx";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { OutputOf } from "@ttasks/contracts";
 import { askField, isWanted, onWantResults, wantResults } from "../app/field.ts";
@@ -35,12 +35,23 @@ import {
   sortsByEffort,
   type Found,
   type SearchRow,
+  withWord,
   wordsOf,
 } from "./search.ts";
 import css from "./Search.module.css";
 import { TaskList, type GroupsOf } from "./TaskList.tsx";
 
-const styles = classes(css, ["line", "status", "action", "foot", "offer", "pages", "rest"]);
+const styles = classes(css, [
+  "line",
+  "status",
+  "action",
+  "foot",
+  "offer",
+  "pages",
+  "rest",
+  "nothing",
+  "close",
+]);
 const list = classes(listCss, ["label", "name"]);
 const routineStyles = classes(routineCss, ["aligned"]);
 const rowStyles = classes(libraryCss, ["rows", "row", "title", "brief", "meta"]);
@@ -51,6 +62,7 @@ const PAGES = 20;
 type FoundSource = NonNullable<OutputOf<"task.search">["sources"]>[number];
 type FoundRoutine = NonNullable<OutputOf<"task.search">["routines"]>[number];
 type FoundProject = NonNullable<OutputOf<"task.search">["projects"]>[number];
+type CloseWords = NonNullable<OutputOf<"task.search">["close"]>[number];
 
 interface FoundLibrary {
   /** Undefined until answered. */
@@ -188,6 +200,38 @@ function firstResult(): HTMLElement | null {
 /** How many frames the results wait for their first row to be drawn before giving up focus. */
 const FOCUS_FRAMES = 10;
 
+/** A word the search found nothing for, and the words the space holds close to it, each a press. */
+function CloseLine({ q, close }: { readonly q: string; readonly close: CloseWords }) {
+  const t = useT();
+  const navigate = useNavigate();
+  const space = useLive().space?.id ?? "";
+  return (
+    <span className={styles.close} data-part="close-words">
+      <span dir="auto">{t("search.close", { written: close.written })}</span>
+      {close.words.map((word) => (
+        <button
+          key={word}
+          type="button"
+          className={styles.action}
+          onClick={() => {
+            const next = withWord(q, close.written, word);
+            wantResults(next);
+            void navigate({
+              to: "/s/$space/search",
+              params: { space },
+              search: ({ task }) => (task === undefined ? {} : { task }),
+              state: { q: next },
+              replace: true,
+            });
+          }}
+        >
+          <span dir="auto">{word}</span>
+        </button>
+      ))}
+    </span>
+  );
+}
+
 function Results({ q }: ResultsProps) {
   const t = useT();
   const { api, live } = useContext(Session);
@@ -197,6 +241,7 @@ function Results({ q }: ResultsProps) {
   // The projects and routines come with the open tasks' first page, each time it is read.
   const [foundRoutines, setFoundRoutines] = useState<readonly FoundRoutine[]>([]);
   const [foundProjects, setFoundProjects] = useState<readonly FoundProject[]>([]);
+  const [close, setClose] = useState<readonly CloseWords[]>([]);
   const [sources] = useState(() => {
     // A search counts `today` in the page's zone, as the views do; its next pages keep that zone.
     const search = async (input: Parameters<typeof api.client.task.search>[0]) => {
@@ -206,6 +251,7 @@ function Results({ q }: ResultsProps) {
       if (input.scope === "active") {
         setFoundRoutines(answer.routines ?? []);
         setFoundProjects(answer.projects ?? []);
+        setClose(answer.close ?? []);
       }
       return answer;
     };
@@ -468,7 +514,18 @@ function Results({ q }: ResultsProps) {
           grouping="flat"
           filter={filter}
           groups={groups}
-          empty={ready && nothing && !found.failed ? t("search.none") : undefined}
+          empty={
+            !ready || !nothing || found.failed ? undefined : close.length === 0 ? (
+              t("search.none")
+            ) : (
+              <span className={styles.nothing}>
+                {t("search.none")}
+                {close.map((c) => (
+                  <CloseLine key={c.written} q={q} close={c} />
+                ))}
+              </span>
+            )
+          }
         />
       )}
       {reached >= 2 && done.state.more && done.state.phase !== "failed" ? (

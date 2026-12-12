@@ -1,6 +1,6 @@
-// The search index tables: one FTS5 table with its own copy of each document's text, and
-// `search_docs`, which maps each document to its entity, owning task, lifecycle and audience.
-// Schema 0.4 creates them (migrations/0004-schema-0.4.ts).
+// The search index tables: one FTS5 table with its own copy of each document's text,
+// `search_docs`, which maps each document to its entity, owning task, lifecycle and audience, and
+// `search_words`, FTS5's list of the words in the index, which stores nothing of its own.
 //
 // They are DERIVED: everything in them is rebuilt from the tasks and their text
 // (documents.ts rebuildSearchIndex). So a copy of a space is never judged by them. The exact-schema
@@ -12,13 +12,17 @@ import type { Connection } from "../driver.ts";
 /** The FTS5 table. FTS5 names its shadow tables after it. */
 export const SEARCH_FTS = "search_fts";
 
+/** The words of the index, each with how many documents hold it (FTS5's `fts5vocab`, row). */
+export const SEARCH_WORDS = "search_words";
+
 /** The suffixes of the shadow tables FTS5 makes for a table with stored content. */
 const FTS5_SHADOWS = ["data", "idx", "content", "docsize", "config"] as const;
 
-/** Every table name the search index uses: its two tables and the FTS5 shadow tables. */
+/** Every table name the search index uses: its tables and the FTS5 shadow tables. */
 const SEARCH_TABLE_NAMES: ReadonlySet<string> = new Set([
   "search_docs",
   SEARCH_FTS,
+  SEARCH_WORDS,
   ...FTS5_SHADOWS.map((suffix) => `${SEARCH_FTS}_${suffix}`),
 ]);
 

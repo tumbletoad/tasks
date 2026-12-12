@@ -337,3 +337,11 @@ export function searchGroups(
       sections: [{ key: group.key, tasks: group.tasks }],
     }));
 }
+
+/** `q` with each word written as `written` replaced by `word`. */
+export function withWord(q: string, written: string, word: string): string {
+  return q
+    .split(/(\s+)/u)
+    .map((part) => (part === written ? word : part))
+    .join("");
+}

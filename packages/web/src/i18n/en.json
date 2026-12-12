@@ -203,6 +203,7 @@
   "search.effort": "Effort {effort}",
   "search.noEffort": "No effort set",
   "search.none": "Nothing matches.",
+  "search.close": "Close to “{written}”:",
   "search.changed": "Results changed.",
   "search.refresh": "Refresh",
   "search.more": "Show more completed",

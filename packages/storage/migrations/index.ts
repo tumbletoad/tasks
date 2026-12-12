@@ -8,6 +8,7 @@ import { ATTACHMENTS_STEP } from "./1002-attachments.ts";
 import { BLOCKED_STEP } from "./1003-blocked.ts";
 import { ROUTINE_CHOICE_STEP } from "./1004-routine-choice.ts";
 import { PICTURE_SIZE_STEP } from "./1005-picture-size.ts";
+import { SEARCH_WORDS_STEP } from "./1006-search-words.ts";
 
 export const SCHEMA_STEPS: readonly SchemaStep[] = [
   TREE_STEP,
@@ -16,4 +17,5 @@ export const SCHEMA_STEPS: readonly SchemaStep[] = [
   BLOCKED_STEP,
   ROUTINE_CHOICE_STEP,
   PICTURE_SIZE_STEP,
+  SEARCH_WORDS_STEP,
 ];

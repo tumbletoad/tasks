@@ -93,6 +93,7 @@ A1.5.migration.barrier
 A1.5.migration.blocked-statuses
 A1.5.migration.proven-barrier
 A1.5.migration.rehearsal
+A1.5.migration.search-words
 A1.5.migration.stand-in-steps
 A1.5.projection.cli
 A1.5.projection.escape
@@ -475,6 +476,7 @@ A3.5.registry.lint-describe
 A3.5.registry.lint-rules
 A3.5.registry.soundness
 A3.5.registry.zod-ajv-parity
+A3.5.search.close
 A3.5.search.cursors
 A3.5.search.day-start
 A3.5.search.effort-exact
@@ -697,6 +699,7 @@ A5.3.13.e2e.search-kinds
 A5.3.13.e2e.search-now
 A5.3.13.web.capture
 A5.3.13.web.search
+A5.3.13.web.search-close
 A5.3.13.web.search-day
 A5.3.13.web.search-finished
 A5.3.13.web.search-now

@@ -68,7 +68,7 @@ export interface TaskListProps {
   /** The view's clock, when the view reads it too (Today's sections and strip). */
   readonly clock?: Clock;
   /** The line an empty view shows; none while the view does not know yet (a query on its way). */
-  readonly empty: string | undefined;
+  readonly empty: ReactNode | undefined;
   /** Tasks whose place in the view comes from a picture that is not current: their rows are muted. */
   readonly muted?: ReadonlySet<string>;
   /**

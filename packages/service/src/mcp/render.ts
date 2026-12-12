@@ -1806,6 +1806,17 @@ function searchRendered(
             ),
           ]
         : []),
+      // The words are the caller's and the space's: data, after TTasks's own line.
+      ...(result.close === undefined
+        ? []
+        : [
+            fixed("Words the space holds close to those written:"),
+            {
+              data: true,
+              fixed: true,
+              units: result.close.map((c) => [`${c.written}: ${c.words.join(", ")}`]),
+            },
+          ]),
       ...(total === 0 && holdsNoFilter(result.parsed)
         ? [
             fixed(

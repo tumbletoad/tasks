@@ -102,7 +102,7 @@ export function filterOf(word: string): QueryFilter | MistypedFilter | undefined
  * or one slip from it (two for a key of six letters or more). Keys of three letters or fewer are
  * too close to everyday words to guess at.
  */
-function misspelt(word: string, key: string): boolean {
+export function misspelt(word: string, key: string): boolean {
   if (key.length <= 3 || word[0] !== key[0]) return false;
   if (word.length >= 3 && key.startsWith(word)) return true;
   return editDistance(word, key) <= (key.length >= 6 ? 2 : 1);

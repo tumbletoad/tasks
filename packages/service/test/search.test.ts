@@ -1150,3 +1150,45 @@ describe("[A3.5.search.some-words] an agent's search that finds nothing with eve
     expect(lessons.some_words).toBe(true);
   });
 });
+
+describe("[A3.5.search.close] a search that finds nothing names the words the space holds close", () => {
+  beforeAll(() => {
+    submit(fx, [
+      { kind: "task.create", title: "Grimbolt gateway" },
+      { kind: "task.create", title: "Grimbolt audit" },
+      { kind: "task.create", title: "Grimbolts ledger" },
+    ]);
+  });
+
+  test("a slip of the keys names the close words, the nearest and most used first", async () => {
+    const found = await search({ q: "grimbolr" });
+    expect(TaskSearchResult.parse(found).close).toEqual([
+      { written: "grimbolr", words: ["grimbolt", "grimbolts"] },
+    ]);
+    expect(found.rows).toEqual([]);
+  });
+
+  test("reads the word as the index does, and keeps it as written", async () => {
+    expect((await search({ q: "Grímbolr" })).close).toEqual([
+      { written: "Grímbolr", words: ["grimbolt", "grimbolts"] },
+    ]);
+  });
+
+  test("names close words beside a filter, and none for a word the space holds", async () => {
+    expect((await search({ q: "grimbolr p<=1" })).close?.[0]?.written).toBe("grimbolr");
+    const held = await search({ q: "grimbolt p<=1" });
+    expect(held.rows).toEqual([]);
+    expect(held).not.toHaveProperty("close");
+    expect(await search({ q: "grimbo" })).not.toHaveProperty("close");
+  });
+
+  test("leaves phrases, excluded words and short words alone", async () => {
+    for (const q of ['"grimbolr"', "grimbolt -grimbolts -grimbolt", "grm"]) {
+      expect(await search({ q }), q).not.toHaveProperty("close");
+    }
+  });
+
+  test("names nothing when no word is close", async () => {
+    expect(await search({ q: "grxqzwvk" })).not.toHaveProperty("close");
+  });
+});
