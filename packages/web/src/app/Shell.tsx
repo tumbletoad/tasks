@@ -23,7 +23,7 @@ import { Dialog, Modal, ModalOverlay } from "react-aria-components";
 import { useEdits } from "../edit/useEdits.ts";
 import { useT } from "../i18n/intl.tsx";
 import { actionOf, is, noteInput, viewOf, windowOver } from "../keys/keymap.ts";
-import { arrive, inPanel, paneOf, reachList } from "../list/reach.ts";
+import { arrive, inPanel, paneOf, reachList, walk } from "../list/reach.ts";
 import { Going, waiting } from "../keys/waiting.ts";
 import { Sheet, SheetContext } from "../keys/Sheet.tsx";
 import { UnshownSpace } from "./Between.tsx";
@@ -260,12 +260,14 @@ function Frame({ space }: { readonly space: string }) {
   useEffect(() => {
     // j, k and the arrows from outside the list and a window (the page, the side menu after a view
     // was chosen): to the list's current row, or its first, so the next press moves in it. The
-    // list takes its own keys first.
+    // list takes its own keys first. A view without a task list walks its rows instead.
     const toList = (event: KeyboardEvent): boolean => {
       const move = actionOf(event, "list", singleKeys);
       if (move !== "next" && move !== "previous") return false;
       if (windowOver()) return false;
-      return reachList(paneOf(event.target instanceof Element ? event.target : null));
+      const from = event.target instanceof Element ? event.target : null;
+      const pane = paneOf(from);
+      return reachList(pane) || walk(pane, from, move);
     };
     const wait = waiting((key) => {
       setGoing(key !== undefined);

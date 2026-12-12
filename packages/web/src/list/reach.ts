@@ -48,11 +48,26 @@ export function takeFromPane(line: HTMLElement): void {
 }
 
 /**
- * Where a view without a task list is entered, in this order: its first row's title, its empty
- * line, its heading, or the first line of the log it is made of where it has no heading
- * (Activity's).
+ * A row of a view without a task list, as it takes the focus: a routine's title, a page's link, a
+ * line of Activity.
  */
-const WAY_IN = ["[data-row-title]", "[data-empty-line]", "h1, h2, ol[aria-label] > li"];
+const ROW = "[data-row-title]";
+
+/**
+ * Where a view without a task list is entered, in this order: its first row, its empty line, or
+ * its heading.
+ */
+const WAY_IN = [ROW, "[data-empty-line]", "h1, h2"];
+
+/**
+ * Focuses `target`. A heading or a line takes the focus only when told it may; the Tab order keeps
+ * passing it.
+ */
+function take(target: HTMLElement, options?: FocusOptions): boolean {
+  if (!target.hasAttribute("tabindex") && target.tabIndex < 0) target.tabIndex = -1;
+  target.focus(options);
+  return target === document.activeElement;
+}
 
 /** Focuses the main view's list row, or else its way in; false when it has neither yet. */
 function reachView(main: HTMLElement): boolean {
@@ -61,13 +76,34 @@ function reachView(main: HTMLElement): boolean {
   if (main.querySelector('[aria-busy="true"]') !== null) return false;
   for (const way of WAY_IN) {
     const target = main.querySelector<HTMLElement>(way);
-    if (target === null) continue;
-    // A heading or a line takes the focus only when told it may; the Tab order keeps passing it.
-    if (!target.hasAttribute("tabindex") && target.tabIndex < 0) target.tabIndex = -1;
-    target.focus({ preventScroll: true });
-    return target === document.activeElement;
+    if (target !== null) return take(target, { preventScroll: true });
   }
   return false;
+}
+
+/**
+ * j and k in a view without a task list: from the focus to the pane's next or previous row in page
+ * order, across its sections, staying at either end; from outside the rows' pane, to its first.
+ * False when the pane has no rows.
+ */
+export function walk(
+  pane: HTMLElement | null,
+  from: Element | null,
+  move: "next" | "previous",
+): boolean {
+  const rows = [...(pane?.querySelectorAll<HTMLElement>(ROW) ?? [])];
+  const first = rows[0];
+  if (first === undefined) return false;
+  if (from === null || pane?.contains(from) !== true || from === pane) return take(first);
+  const side =
+    move === "next" ? Node.DOCUMENT_POSITION_FOLLOWING : Node.DOCUMENT_POSITION_PRECEDING;
+  // A row that holds the focus, or holds what does, is neither before nor after it.
+  const beyond = rows.filter(
+    (row) => !row.contains(from) && (from.compareDocumentPosition(row) & side) !== 0,
+  );
+  const to = move === "next" ? beyond[0] : beyond.at(-1);
+  if (to === undefined) return true;
+  return take(to);
 }
 
 /**
