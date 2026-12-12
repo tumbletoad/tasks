@@ -6,13 +6,17 @@
 // The days count in the page's own time zone. Add routine makes it in one write, and the same entry
 // then shows the routine's window (window/history.ts). What is typed is kept for the tab
 // (window/draft.ts), so closing the window, Back and a reload lose none of it; Discard lets it go.
-import { useId, useRef, useState } from "react";
+// Pictures go in the description as in a new task's (files/textPictures.tsx), and are added with the
+// routine.
+import { useEffect, useId, useRef, useState } from "react";
 import { lastUsed, type Instance, type RoutineChoice } from "@ttasks/contracts/runs";
 import { parseRepeat } from "@ttasks/contracts/repeat";
 import { formatRule } from "@ttasks/contracts/schedule";
 import { trail } from "@ttasks/client/store";
 import type { Clock } from "@ttasks/client/today";
 import { classes } from "../app/css.ts";
+import { BarFiles } from "../files/BarFiles.tsx";
+import { PickPictures, usePictureField } from "../files/textPictures.tsx";
 import { useList, useT } from "../i18n/intl.tsx";
 import { keptChoice, routineRunChoice } from "../row/launch.ts";
 import { PersonIcon } from "../row/icons.tsx";
@@ -41,7 +45,7 @@ import css from "./Routine.module.css";
 // The new task's fields and rows: the windows are one thing to the person.
 const task = classes(taskCss, ["titleEdit", "brief"]);
 const chip = classes(chipCss, ["facts"]);
-const editor = classes(editorCss, ["box", "row", "field"]);
+const editor = classes(editorCss, ["box", "row", "field", "pen"]);
 const styles = classes(css, ["label", "lines", "preview", "late", "ask"]);
 
 /** What the window holds while it is written. */
@@ -146,7 +150,7 @@ export function NewRoutineFrame({
   /** This computer's agents: those that run in the background can do a routine. */
   readonly instances: readonly Instance[];
   readonly onClose: () => void;
-  /** Makes it; true once it is saved. */
+  /** Makes it; true once it is saved. Rejects when the store lost one of its pictures. */
   readonly onMake: (made: RoutineMade) => Promise<boolean>;
 }) {
   const t = useT();
@@ -169,6 +173,9 @@ export function NewRoutineFrame({
   };
   // One save at a time: a press while it is on its way does nothing, and the fields wait.
   const [saving, setSaving] = useState(false);
+  const pictures = usePictureField(space, "new.routine", description, draft.description);
+  /** The make waits for the pictures the description names to be uploaded. */
+  const [waiting, setWaiting] = useState(false);
   useGrow(wordsField, draft.words);
   useGrow(description, draft.description);
 
@@ -194,20 +201,28 @@ export function NewRoutineFrame({
   const add = () => {
     if (saving) return;
     if (lacking !== undefined) {
+      setWaiting(false);
       lacking.current?.focus();
       return;
     }
-    if (rule === undefined || missing) return;
+    if (rule === undefined || missing) {
+      setWaiting(false);
+      return;
+    }
+    const placed = pictures.save(draft.description);
+    setWaiting(placed.state === "uploading");
+    if (placed.state !== "ready") return;
     const sent = draft;
     kept.keep(sent);
     setSaving(true);
     const brief = sent.brief.trim();
-    const text = sent.description.trim();
+    const text = placed.words.trim();
     void onMake({
       routine: {
         title: sent.title.trim(),
         ...(brief === "" ? {} : { brief }),
-        ...(text === "" ? {} : { description: sent.description }),
+        ...(text === "" ? {} : { description: placed.words }),
+        ...(placed.uploads.length === 0 ? {} : { uploads: placed.uploads }),
         ...(sent.place === undefined ? {} : { under: sent.place }),
       },
       rule: formatRule(rule),
@@ -215,11 +230,25 @@ export function NewRoutineFrame({
       ...(agent === undefined
         ? {}
         : { agent: { key: agent.key, words: sent.words.trim(), choice: sent.choice ?? {} } }),
-    }).then((made) => {
-      setSaving(false);
-      if (made) kept.letGo(sent);
-    });
+    }).then(
+      (made) => {
+        setSaving(false);
+        if (!made) return;
+        if (kept.letGo(sent)) pictures.clear();
+        else placed.went();
+      },
+      (error: unknown) => {
+        setSaving(false);
+        // The store lost a picture: it goes again from this tab's bytes, and the make after it.
+        if (placed.lost(error)) setWaiting(true);
+      },
+    );
   };
+  // A make that waited goes once no picture the description names is on its way.
+  const uploading = pictures.files.some((file) => file.state === "uploading");
+  useEffect(() => {
+    if (waiting && !uploading) add();
+  });
 
   const where =
     draft.place === undefined
@@ -436,8 +465,14 @@ export function NewRoutineFrame({
                   event.preventDefault();
                   add();
                 }}
+                {...pictures.props}
               />
+              <PickPictures field={pictures} className={editor.pen} />
             </div>
+            <BarFiles
+              files={pictures.files.filter((file) => file.state !== "kept")}
+              actions={pictures.actions}
+            />
           </div>
         </>
       }

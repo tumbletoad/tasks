@@ -310,6 +310,46 @@ test.describe("[A1.5.attachments.text.e2e] A picture stands in a description and
   });
 });
 
+test.describe("[A1.5.attachments.text.e2e.routine] A new routine's description takes pictures", () => {
+  test("a picture pasted into the new routine's description is held through Escape and made with the routine, placed in its description", async ({
+    page,
+    world,
+  }) => {
+    await signIn(page, world, `/s/${world.mira.id}/routines`);
+    await showsSpace(page, world.mira.name);
+    const open = async () => {
+      await page.getByRole("main").locator('[data-part="routine-new"]').click();
+      const win = page.locator('[data-part="window-dialog"][data-ref="new-routine"]');
+      await expect(win.locator('[data-part="new-routine-title"]')).toBeFocused();
+      return win;
+    };
+    let win = await open();
+    const title = `Check the export dialog (${test.info().project.name})`;
+    await win.locator('[data-part="new-routine-title"]').fill(title);
+    await win.locator('[data-part="new-routine-schedule"]').fill("every monday");
+    const field = win.locator('[data-part="new-routine-description"]');
+    await field.fill("As it should look:\n");
+    await carry(field, "paste", [pictureOf("now.png", screenshot)]);
+    await expect(field).toHaveValue("As it should look:\n![now.png](attachment:1)");
+    await expect(win.locator('[data-part="bar-file"]')).toHaveCount(0, { timeout: SLOW_MS });
+
+    // Closed and opened again, the picture is still held for the routine.
+    await page.keyboard.press("Escape");
+    await expect(win).toHaveCount(0);
+    win = await open();
+    await expect(win.locator('[data-part="new-routine-description"]')).toHaveValue(
+      "As it should look:\n![now.png](attachment:1)",
+    );
+    await win.locator('[data-part="new-routine-description"]').press("ControlOrMeta+Enter");
+    await expect(win).toHaveCount(0, { timeout: SLOW_MS });
+    const routine = page.locator('[data-part="window-dialog"]');
+    await expect(routine.locator('[data-part="placed"]')).toHaveCount(1, { timeout: SLOW_MS });
+    await drawn(routine.locator('[data-part="placed"]'));
+    const ref = (await routine.getAttribute("data-ref")) ?? "";
+    expect(await description(world, ref)).toMatch(REFERENCE);
+  });
+});
+
 test.describe("[A1.5.attachments.text.e2e.screens] Pictures in texts in both themes", () => {
   test("a note's placed picture beside its strip, a description clamped above More, a page showing one, the box with a picture uploading and its Preview, at 1,440 and 390 px, axe clean", async ({
     browser,

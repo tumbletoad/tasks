@@ -8,6 +8,7 @@
 // you do with `repeat` on add_tasks and update_task.
 import { z } from "zod";
 import { defineEntry } from "../define.ts";
+import { Uploads } from "../files.ts";
 import {
   Base,
   DescriptionInput,
@@ -102,6 +103,9 @@ const RoutineManageInput = z.strictObject({
   title: TitleInput.describe("make, change: its title").optional(),
   brief: BriefInput.describe("make, change: one line").optional(),
   description: DescriptionInput.describe("make, change: Markdown").optional(),
+  uploads: Uploads.describe(
+    "make: pictures uploaded first, named in the description as attachment:N",
+  ).optional(),
   under: z
     .string()
     .max(250)

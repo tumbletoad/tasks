@@ -39,6 +39,7 @@ A1.5.attachments.run-brief
 A1.5.attachments.service
 A1.5.attachments.store
 A1.5.attachments.text.e2e
+A1.5.attachments.text.e2e.routine
 A1.5.attachments.text.e2e.screens
 A1.5.attachments.view
 A1.5.attachments.view.e2e
