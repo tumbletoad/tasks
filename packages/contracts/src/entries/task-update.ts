@@ -13,6 +13,7 @@ import {
   InsideFolders,
   Priority,
   Replayed,
+  Step,
   RepeatWords,
   RequestId,
   SOURCE_AGENT_MAX,
@@ -124,6 +125,7 @@ export const TaskUpdateResult = z.strictObject({
   ...InsideFolders,
   warnings: Warnings,
   replayed: Replayed.optional(),
+  step: Step.optional(),
 });
 
 export const taskUpdate = defineEntry({

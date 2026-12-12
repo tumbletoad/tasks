@@ -219,6 +219,7 @@ function written(result: TreeResult, space: SpaceState): WriteResult {
     incarnation: space.incarnation,
     seq: result.seq,
     ...(result.commit === undefined ? {} : { commit: result.commit }),
+    ...(result.step === true ? { step: true } : {}),
     results:
       history === undefined
         ? (result.rows ?? [])
@@ -325,6 +326,8 @@ export interface TreeResult {
   answer?: Record<string, unknown>;
   /** A preview's: the version of the preference it would change, 0 when the space holds none. */
   version?: number;
+  /** The commit became the principal's newest step on Undo (undo-rule.ts). */
+  step?: true;
   replayed?: true;
 }
 
@@ -891,14 +894,19 @@ export class TreeWriter {
         });
       });
       indexTreeChanges(this.#conn, seq, changes);
+      let step = false;
       if (plan !== undefined) {
         const target = plan.target;
         if (plan.kind === "undo") this.#conn.prepare(SQL.markUndone).run({ target, seq });
         else this.#conn.prepare(SQL.markRedone).run({ target });
       } else if (
+        // What a person's name writes with system origin is the space's own act, such as the
+        // tutorial's fill or the folders bound after a claim: nothing the person did, so no step.
         request.actor.actor_kind === "human" &&
+        request.actor.origin !== "system" &&
         this.#conn.prepare(SQL.markStep).run({ seq }).changes > 0
       ) {
+        step = true;
         // A new step ends what could be redone.
         this.#conn.prepare(SQL.deadUndone).run({ principal: request.actor.principal_id });
       }
@@ -909,6 +917,7 @@ export class TreeWriter {
         as_of: formatAsOf({ epoch: space.epoch, incarnation: space.incarnation, seq }),
         seq,
         commit,
+        ...(step ? { step: true } : {}),
         ...(said === undefined ? {} : { result: said }),
         ...rows,
       };

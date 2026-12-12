@@ -1169,7 +1169,7 @@ async function submit(
         principal_id: principalId,
         actor_kind: principal.actorKind,
         machine_id: call.host.machine.id as Id<"m">,
-        origin: principal.origin,
+        origin: principal.system === true ? "system" : principal.origin,
         ...(principal.session === undefined ? {} : { session_id: principal.session as Id<"se"> }),
         ...(principal.run === undefined ? {} : { run_id: principal.run as Id<"ru"> }),
       },
@@ -4079,12 +4079,16 @@ const ANSWERS: Readonly<Record<string, Answer>> = {
 
 /**
  * A write's answer: the entry's own (ANSWERS), from what the write stored, for its first answer,
- * a retry, or a call that failed after its commit.
+ * a retry, or a call that failed after its commit; with `step` when storage made its commit the
+ * caller's newest step on Undo, which the page then offers to take back.
  */
-function answerOf(view: View, stored: WriteResult): Promise<Record<string, unknown>> {
+async function answerOf(view: View, stored: WriteResult): Promise<Record<string, unknown>> {
   const answer = ANSWERS[view.entry.name];
   if (answer === undefined) throw opUnknown();
-  return answer(view, stored);
+  const said = await answer(view, stored);
+  return stored.step === true && stored.commit !== undefined
+    ? { ...said, step: stored.commit }
+    : said;
 }
 
 /**

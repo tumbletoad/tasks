@@ -291,6 +291,11 @@ export const WrapState = z.enum(["pending", "wrapped"]).describe("Wrap-up state"
 export const Replayed = z
   .boolean()
   .describe("True on a retry: what the write did, with names and lists as of now");
+/** A write that became the caller's newest step on Undo: its commit, the change Undo takes back. */
+export const Step = z
+  .string()
+  .regex(idPattern("op"))
+  .describe("This write is your newest Undo step: the change Undo takes back");
 export const Warnings = z.array(z.string()).describe("Warnings, one sentence each");
 
 /** A folder inside one whose change a write made: one that moved along with it, or stayed. */

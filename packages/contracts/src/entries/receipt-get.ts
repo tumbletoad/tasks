@@ -6,7 +6,16 @@
 // receipt by command ID, which adds an optional input.
 import { z } from "zod";
 import { defineEntry } from "../define.ts";
-import { AsOf, idPattern, Lifecycle, patterns, TaskId, TaskRef, Warnings } from "../schemas.ts";
+import {
+  AsOf,
+  idPattern,
+  Lifecycle,
+  patterns,
+  Step,
+  TaskId,
+  TaskRef,
+  Warnings,
+} from "../schemas.ts";
 import { AS_OF, M14, requestId } from "./fixture.ts";
 import { NewerWorkFields } from "./history-undo.ts";
 import { newerBy } from "../newer-work.ts";
@@ -143,6 +152,7 @@ export const ReceiptGetResult = z.union([
       .regex(idPattern("ai"))
       .describe("The authority incarnation it was decided under"),
     commit: z.string().regex(idPattern("op")).describe("The commit it wrote").optional(),
+    step: Step.optional(),
     kept: z
       .literal(true)
       .describe("An undo or redo that newer work kept: nothing changed, and it left the stack")
@@ -189,6 +199,7 @@ export interface StoredReceiptLike {
     status: string;
     as_of: string;
     commit?: string;
+    step?: true;
     kept?: true;
     why?: string;
     newer?: {
@@ -285,6 +296,7 @@ export function receiptResult(
     as_of: result.as_of,
     incarnation: stored.incarnation,
     ...(result.commit === undefined ? {} : { commit: result.commit }),
+    ...(result.step === true && result.commit !== undefined ? { step: result.commit } : {}),
     ...(result.kept === undefined ? {} : { kept: true }),
     ...(result.why === undefined ? {} : { why: result.why }),
     ...(result.newer === undefined ? {} : newerWorkJson(result.newer)),

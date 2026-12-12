@@ -431,6 +431,8 @@ export interface WriteResult {
   seq: number;
   /** The commit's `op_` ID, for `applied`. */
   commit?: Id<"op">;
+  /** The commit became the principal's newest step on Undo. */
+  step?: true;
   /**
    * An undo or redo that someone else's newer work stood in the way of: it changed nothing, its
    * step left the stack, and `newer` says whose work it was. Accepted, so a resend replays it.

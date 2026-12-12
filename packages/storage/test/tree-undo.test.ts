@@ -617,6 +617,21 @@ describe("[S2.tree.undo] Undo and Redo of the steps a person takes back, on the 
     expect(settings(id)).toMatchObject({ priority: 4 });
   });
 
+  test("a step's result says so; the space's own act in the person's name, with system origin, is none and leaves Redo", () => {
+    const id = task();
+    expect(send(["task.patch", { task: id, set: { priority: 2 } }]).step).toBe(true);
+    applied(undo());
+    const own = fx.send(
+      "task.patch",
+      { task: id, set: { status: "blocked" } },
+      { who: { ...fx.human, origin: "system" } },
+    );
+    expect(own.status).toBe("applied");
+    expect(own.step).toBeUndefined();
+    applied(redo());
+    expect(settings(id)).toMatchObject({ priority: 2, status: "blocked" });
+  });
+
   test("a date an agent changed since keeps the step: the agent's date stays, and the next Undo reaches the change before", () => {
     const id = task();
     send(["task.patch", { task: id, set: { priority: 1 } }]);

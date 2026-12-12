@@ -10,6 +10,7 @@ import {
   WriteAsOf,
   Base,
   Replayed,
+  Step,
   RequestId,
   SourceId,
   TaskRef,
@@ -98,6 +99,7 @@ const TaskDeleteResult = z.strictObject({
   commit: CommitId.describe("The change, which Undo names").optional(),
   as_of: WriteAsOf,
   replayed: Replayed.optional(),
+  step: Step.optional(),
 });
 
 export const taskDelete = defineEntry({

@@ -73,6 +73,11 @@ export interface Principal {
   /** The writer scope: receipts are keyed by it. Stable across processes. */
   readonly scope: string;
   readonly origin: "cli" | "ui" | "mcp";
+  /**
+   * The space's own act under the person's name, such as the tutorial's fill: its commits carry
+   * system origin, so none is a step on Undo. Its answers and refusals are still said for `origin`.
+   */
+  readonly system?: true;
   /** The session (`se_` ID): the credential carries it into every commit and log entry. */
   readonly session?: string;
   /**

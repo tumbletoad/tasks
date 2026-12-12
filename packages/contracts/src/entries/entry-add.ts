@@ -10,6 +10,7 @@ import {
   ENTRY_KINDS_IN,
   PastInput,
   Replayed,
+  Step,
   RequestId,
   TaskRef,
   SessionTask,
@@ -63,6 +64,7 @@ export const EntryAddResult = z.strictObject({
   files: z.array(FileId).describe("The attached files' IDs, in the order given").optional(),
   as_of: WriteAsOf,
   replayed: Replayed.optional(),
+  step: Step.optional(),
 });
 
 export const entryAdd = defineEntry({

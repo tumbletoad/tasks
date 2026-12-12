@@ -6,7 +6,7 @@ import { z } from "zod";
 import { defineEntry } from "../define.ts";
 import { PAGE_LIMITS } from "../pages.ts";
 import { safeText } from "../safe-text.ts";
-import { Base, Replayed, RequestId, WriteAsOf } from "../schemas.ts";
+import { Base, Replayed, RequestId, Step, WriteAsOf } from "../schemas.ts";
 import { AS_OF, AS_OF_NEXT, requestId } from "./fixture.ts";
 import { LUMEN } from "./page-read.ts";
 
@@ -22,6 +22,7 @@ const NodeInstructResult = z.strictObject({
   target: z.string().max(40).describe("The node's ID"),
   as_of: WriteAsOf,
   replayed: Replayed.optional(),
+  step: Step.optional(),
 });
 
 export const nodeInstruct = defineEntry({

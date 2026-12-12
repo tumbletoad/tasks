@@ -14,6 +14,7 @@ import {
   DescriptionInput,
   Priority,
   Replayed,
+  Step,
   RequestId,
   RunOptionsShape,
   BriefInput,
@@ -147,6 +148,7 @@ const RoutineManageResult = z.strictObject({
     .optional(),
   as_of: WriteAsOf,
   replayed: Replayed.optional(),
+  step: Step.optional(),
 });
 
 export const routineManage = defineEntry({

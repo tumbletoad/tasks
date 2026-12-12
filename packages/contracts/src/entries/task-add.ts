@@ -12,6 +12,7 @@ import {
   LogAdded,
   LogLeftOut,
   Replayed,
+  Step,
   RepeatWords,
   RequestId,
   SeveralMatch,
@@ -66,6 +67,7 @@ export const TaskAddResult = z.strictObject({
     .describe("One row per draft, in order"),
   warnings: Warnings,
   replayed: Replayed.optional(),
+  step: Step.optional(),
 });
 
 export const taskAdd = defineEntry({
