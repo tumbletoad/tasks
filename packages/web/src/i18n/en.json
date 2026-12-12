@@ -1449,6 +1449,7 @@
   "project.add": "Add project",
   "project.needsName": "A project without a folder needs a name.",
   "project.notAdded": "The project was not added. Try again.",
+  "project.discarded": "The new project's name and folder were discarded.",
   "row.chooseFolder": "Choose another folder",
   "row.openElsewhere": "This task's folder is on another computer. Nothing was started.",
   "toast.projectAdded": "Project {name} added{also, select, none {} other {. Also the folder of {also}}}",

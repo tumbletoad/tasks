@@ -1027,6 +1027,7 @@ A7.3.12.page.forget
 A7.3.12.panel.e2e
 A7.3.12.panel.e2e.kinds
 A7.3.12.panel.e2e.order
+A7.3.12.panel.e2e.scroll
 A7.3.12.panel.e2e.width
 A7.3.12.panel.file
 A7.3.12.panel.keys

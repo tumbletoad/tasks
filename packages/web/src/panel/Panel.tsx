@@ -3,7 +3,7 @@
 // share the person dragged its divider to, until the list would have less than its own room: then
 // it takes the main view's place, as it does when maximised.
 // Only the shown tab's thing is drawn, and a view's, out of sight, so it comes back as it was left:
-// also while the panel is hidden.
+// also while the panel is hidden. A tab drawn again comes back where it was scrolled to.
 // What is typed in a task is kept for the task (unsent.ts), so a tab that goes and comes back finds
 // it. It never animates its width; what it shows fades in.
 //
@@ -17,6 +17,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -399,6 +400,28 @@ export function SidePanel({
   }, [host.focusAsked, windowOpen]);
   const outside = useOutside(host);
   const hidden = mode === "hidden";
+  // Where each open tab's window was scrolled to, so a tab drawn again when it is shown comes back
+  // there; a kind kept drawn keeps its own. Not while it is being scrolled back.
+  const scrolled = useRef(new Map<string, number>());
+  const restoring = useRef<string | undefined>(undefined);
+  const open = state.tabs.map((tab) => `${tab.kind}:${tab.ref}`).join("\n");
+  useEffect(() => {
+    const keys = new Set(open.split("\n"));
+    for (const key of scrolled.current.keys()) if (!keys.has(key)) scrolled.current.delete(key);
+  }, [open]);
+  useLayoutEffect(() => {
+    const tab = now.current.shown;
+    if (tab === undefined || hidden || KINDS[tab.kind].kept === true) return;
+    const key = `${tab.kind}:${tab.ref}`;
+    const top = scrolled.current.get(key);
+    const pane = body.current?.querySelector<HTMLElement>(":scope > [data-pane]");
+    if (top === undefined || top === 0 || pane === null || pane === undefined) return;
+    restoring.current = key;
+    const stop = scrollBack(pane, top, () => {
+      restoring.current = undefined;
+    });
+    return stop;
+  }, [shownKey, hidden]);
   // The shown tab's body, and those of the kinds kept drawn, each in its own pane. A hidden panel
   // keeps those kinds drawn out of sight, as a hidden tab does.
   const drawn = state.tabs.filter(
@@ -468,6 +491,12 @@ export function SidePanel({
               tabIndex={-1}
               data-pane={here ? "" : undefined}
               inert={!here}
+              onScrollCapture={(event) => {
+                const at = event.target;
+                if (!here || restoring.current === key || !(at instanceof HTMLElement)) return;
+                // In the panel only the window's main column scrolls.
+                if (at.dataset["part"] === "window-main") scrolled.current.set(key, at.scrollTop);
+              }}
             >
               <InPanel value={tab}>
                 <PanelFocus value={startOf(key)}>
@@ -486,6 +515,42 @@ export function SidePanel({
       </div>
     </aside>
   );
+}
+
+/** What the person does to scroll or move on their own, which ends a scroll back. */
+const OWN_MOVES = ["wheel", "pointerdown", "keydown", "touchstart"] as const;
+
+/**
+ * Scrolls the window in `pane` back to `top` as soon as it is that long: its words and pictures may
+ * arrive after it is drawn. The person's own wheel, press or key ends it, as does the returned stop.
+ */
+function scrollBack(pane: HTMLElement, top: number, done: () => void): () => void {
+  const grows = new ResizeObserver(() => {
+    if (reached()) stop();
+  });
+  const arrives = new MutationObserver(() => {
+    if (reached()) stop();
+  });
+  function reached(): boolean {
+    const main = pane.querySelector<HTMLElement>('[data-part="window-main"]');
+    if (main === null) return false;
+    for (const child of main.children) grows.observe(child);
+    main.scrollTop = top;
+    return main.scrollTop >= top - 1;
+  }
+  function stop(): void {
+    grows.disconnect();
+    arrives.disconnect();
+    for (const type of OWN_MOVES) pane.removeEventListener(type, stop, true);
+    done();
+  }
+  if (reached()) {
+    stop();
+    return stop;
+  }
+  arrives.observe(pane, { childList: true, subtree: true });
+  for (const type of OWN_MOVES) pane.addEventListener(type, stop, true);
+  return stop;
 }
 
 /** How far, in CSS pixels, a pressed tab moves before it is dragged. */
