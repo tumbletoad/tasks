@@ -1056,7 +1056,6 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
     };
 
     test("another tab's kept edits show their words, where they came from, Copy and Discard, and nothing that sends them; Try again on this tab's own leaves them as they were, while on its way and refused again", async () => {
-      await new Promise((r) => setTimeout(r, 6_000));
       await refusedHere("Ana Reyes");
       // Two other tabs' refusals of the same field.
       act(() => {
@@ -1117,7 +1116,7 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
         lines()[2]?.querySelector<HTMLElement>('[data-part="keep-theirs"]')?.click();
       });
       expect(values()).toEqual(["Ana Reyes", "Ben Ito", "Cleo"].filter((v) => v !== gone));
-    }, 30_000);
+    });
 
     test("a lone kept edit of this tab, under a field that shows the saved value, shows its words with Copy; its Try again is named by the field", async () => {
       const field = await refusedHere(
