@@ -61,5 +61,5 @@ A project in the side menu opens its own screen with every open task under it. S
 
 Press `g`, then a view's letter: `t` Today, `i` Inbox, `o` Open, `z` All, `e` New, `r` Review, `w`
 Blocked, `b` Backlog, `c` Completed, `x` Trash, `u` Routines, `a` Agents, `v` Activity, `l` Library.
-`g` then `p` moves into the projects. `j` and `k` move through a list. `?` shows every key, and so does
-[Keys](./keys.md).
+`g` then `p` moves into the projects. `j` and `k` move through a list, and through the rows of
+Routines, Activity and the Library. `?` shows every key, and so does [Keys](./keys.md).

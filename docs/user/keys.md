@@ -54,6 +54,13 @@ Press `g`, then:
 | Delete or Ctrl+Backspace | Move the task to the Trash |
 | Shift+F10 or Menu | Open the task's menu |
 
+## On Routines, Activity and the Library
+
+| Key | Does |
+|---|---|
+| `j` or ↓, `k` or ↑ | Next row, previous row |
+| Enter | Open the routine or the page |
+
 ## In a task's window
 
 | Key | Does |

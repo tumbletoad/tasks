@@ -155,7 +155,7 @@ function Line({
   const [open, setOpen] = useState(false);
   const id = useId();
   return (
-    <li className={styles.line} data-seq={line.seq}>
+    <li className={styles.line} data-seq={line.seq} data-row-title="">
       <time className={styles.time} dateTime={new Date(line.at).toISOString()}>
         {formatWhen(line.at, clock)}
       </time>

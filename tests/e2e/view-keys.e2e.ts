@@ -1,8 +1,8 @@
 // Every view of the side menu two keys away: `g`, then the view's letter, which the side menu shows
 // while `g` waits. The focus lands on the view's first task, or on its empty line when it has none;
-// on a page without tasks, on its first row or else its heading. The ring says where it is, so j
-// and Tab go on from there. `g p` lands on the side menu's projects. Nothing goes anywhere while a
-// person types. Made-up text.
+// on a page without tasks, on its first row or else its heading, and j and k walk its rows. The
+// ring says where it is, so j and Tab go on from there. `g p` lands on the side menu's projects.
+// Nothing goes anywhere while a person types. Made-up text.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import { quickAdd, eachTheme, picture, showsSpace, signIn } from "./page.ts";
@@ -167,70 +167,118 @@ test.describe("[A7.keys.views.e2e] g and a view's letter go to that view", () =>
     await landedIn(page, "backlog");
   });
 
-  test("on Routines, Activity and the Library the focus lands on the first row's title, or else the page's heading or its log's first line, with its ring", async ({
+  test("on Routines, Activity and the Library the focus lands on the first row's title, or else the page's heading or its log's first line, with its ring; j and k walk the rows across the page's sections and stay at either end", async ({
     page,
     world,
   }) => {
     const space = world.mira.id;
     const own = test.info().project.name;
+    const greenhouse = `Greenhouse (${own})`;
+    await world.op(space, "group.manage", { action: "create", path: greenhouse });
+    const routine = (title: string, under?: string) =>
+      world.op(space, "routine.manage", {
+        action: "make",
+        title,
+        rule: "FREQ=WEEKLY;BYDAY=MO",
+        // Its first time far ahead: nothing of it is due while the test runs.
+        start: "2030-01-07",
+        tz: "UTC",
+        ...(under === undefined ? {} : { under }),
+      }) as Promise<{ routine: { ref: string } }>;
+    await routine(`Water the ferns (${own})`);
+    // Paused, it stands in the page's last section; it is the greenhouse's only work.
+    const paused = await routine(`Air the greenhouse (${own})`, greenhouse);
+    const { as_of: base } = (await world.op(space, "space.status", {})) as { as_of: string };
     await world.op(space, "routine.manage", {
-      action: "make",
-      title: `Water the ferns (${own})`,
-      rule: "FREQ=WEEKLY;BYDAY=MO",
-      // Its first time far ahead: nothing of it is due while the test runs.
-      start: "2030-01-07",
-      tz: "UTC",
+      action: "pause",
+      routine: paused.routine.ref,
+      base,
     });
-    await world.op(
-      space,
-      "page.write",
-      {
-        action: "create",
-        on: "space",
-        title: `Fern care (${own})`,
-        brief: "Fixture brief of a page",
-        body: "Fixture words of a page.",
-        why: "fixture page",
-      },
-      "agent",
-    );
+    for (const title of [`Fern care (${own})`, `Moss care (${own})`]) {
+      await world.op(
+        space,
+        "page.write",
+        {
+          action: "create",
+          on: "space",
+          title,
+          brief: "Fixture brief of a page",
+          body: "Fixture words of a page.",
+          why: "fixture page",
+        },
+        "agent",
+      );
+    }
     await signIn(page, world, `/s/${space}/inbox`);
     await showsSpace(page, world.mira.name);
     await expect(titles(page).first()).toBeVisible({ timeout: SLOW_MS });
 
-    /** The focus is on `wanted`, the first of its kind in the main view, and shows its ring. */
+    /** The focus is on the `nth` of `selector` in the main view (the last when -1), with its ring. */
+    const on = (selector: string, nth: number) =>
+      expect
+        .poll(
+          () =>
+            page.evaluate(
+              ([selector, nth]) => {
+                const at = document.activeElement;
+                const wanted = [...document.querySelectorAll(`main ${selector}`)].at(nth);
+                if (at === null || at !== wanted)
+                  return `${at?.tagName ?? "none"} ${at?.textContent ?? ""}`;
+                return at.matches(":focus-visible") ? "there" : "there, with no ring";
+              },
+              [selector, nth] as const,
+            ),
+          { timeout: SLOW_MS },
+        )
+        .toBe("there");
     const lands = async (letter: string, wanted: string) => {
       await page.keyboard.press("g");
       await page.keyboard.press(letter);
-      await expect
-        .poll(
-          () =>
-            page.evaluate((selector) => {
-              const at = document.activeElement;
-              const first = document.querySelector(`main ${selector}`);
-              if (at === null || at !== first)
-                return `${at?.tagName ?? "none"} ${at?.textContent ?? ""}`;
-              return at.matches(":focus-visible") ? "landed" : "landed, with no ring";
-            }, wanted),
-          { timeout: SLOW_MS },
-        )
-        .toBe("landed");
+      await on(wanted, 0);
     };
+    const routines = '[data-part="routine-open"]';
     await eachTheme(world, async (theme) => {
       for (const [letter, wanted, view] of [
-        ["u", '[data-part="routine-open"]', "routines"],
-        // The page above was an agent's: the log has a line.
+        ["u", routines, "routines"],
+        // The pages above were an agent's: the log has their lines.
         ["v", 'ol[aria-label="What agents did"] > li', "activity"],
         ["l", '[data-part="page-row"]', "library"],
       ] as const) {
         await lands(letter, wanted);
-        // The side menu's mark of the view moves over: the picture waits for it.
+        await page.keyboard.press("k");
+        await on(wanted, 0);
+        await page.keyboard.press("j");
+        await on(wanted, 1);
+        // The side menu's mark of the view moves over: the picture waits for it, or its cancel.
         await page.evaluate(() =>
-          Promise.all(document.getAnimations().map((animation) => animation.finished)),
+          Promise.all(
+            document.getAnimations().map((animation) => animation.finished.catch(() => undefined)),
+          ),
         );
         await picture(page, `view-keys-${view}-${theme}.png`);
+        await page.keyboard.press("ArrowUp");
+        await on(wanted, 0);
       }
     });
+
+    // Routines: the arrows walk from the coming routines into the paused ones, and stop at the last.
+    await lands("u", routines);
+    const count = await page.locator(`main ${routines}`).count();
+    for (let at = 1; at < count; at += 1) await page.keyboard.press("ArrowDown");
+    await expect(page.locator(`main [data-part="routines-paused"] ${routines}`)).toBeFocused();
+    await page.keyboard.press("j");
+    await on(routines, -1);
+    await page.keyboard.press("k");
+    await on(routines, -2);
+
+    // A project that holds only routines: opened from the side menu, j goes to its first.
+    const project = menu(page).locator("li[data-node] > div > a", { hasText: greenhouse });
+    await project.focus();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/project\/[^/?]+$/u);
+    await expect(project).toBeFocused();
+    await page.keyboard.press("j");
+    await on(routines, 0);
 
     // A Library with no page: its heading.
     await signIn(page, world, `/s/${world.quiet.id}/inbox`);
