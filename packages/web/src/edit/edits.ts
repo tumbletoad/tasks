@@ -1692,7 +1692,7 @@ export class Edits {
 
   /**
    * The commit an undo names, in its turn: a string as it is; a write's step from its answer, else
-   * from its receipt (no answer came). Null when either says the write was no step.
+   * from its receipt (no answer came, or it was lost). Null when either says the write was no step.
    */
   async #commitOf(named: Named): Promise<string | null | undefined> {
     if (typeof named === "string") return named;
@@ -1702,7 +1702,8 @@ export class Edits {
         : await this.#within(
             named.answer.then(
               (value) => ({ step: stepOf(value) }),
-              (error: unknown) => (error instanceof Unanswered ? undefined : { step: undefined }),
+              // Only the service's refusal says so: a reply lost on the way leaves it unknown.
+              (error: unknown) => (this.#decided(error) ? { step: undefined } : undefined),
             ),
           );
     if (answered !== undefined) return answered.step ?? null;

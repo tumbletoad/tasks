@@ -2330,6 +2330,32 @@ describe("[A5.3.12.web.undo-answer] Undo goes by what each write's answer says o
     expect(history(w)).toEqual([["history.undo", commitAt(11)]]);
   });
 
+  test("a new task whose reply is lost after Ctrl+Z took it: its receipt names the step, and Undo takes it back", async () => {
+    const w = new World([task(1)]);
+    await checkedOff(w, 1, 11);
+    let lose!: (error: Error) => void;
+    const reply = new Promise<never>((_, reject) => (lose = reject));
+    w.edits.added({ request: "rq-add", answer: reply }, "add", madeTask);
+    w.answer("receipt.get", (input) => ({
+      found: true,
+      request: input["request"],
+      status: "applied",
+      decided_at: "2026-11-12T10:00:00.000Z",
+      as_of: w.asOf(12),
+      incarnation: INCARNATION,
+      commit: commitAt(12),
+      step: commitAt(12),
+      results: [{ i: 0, status: "created", id: "t_00009" }],
+      warnings: [],
+    }));
+    w.answer("history.undo", back(w, "undone", commitAt(12), 13));
+    const undo = w.edits.undo();
+    lose(new Error("network"));
+    await undo;
+    expect(w.calls.map((c) => c.name).slice(1)).toEqual(["receipt.get", "history.undo"]);
+    expect(history(w)).toEqual([["history.undo", commitAt(12)]]);
+  });
+
   test("Ctrl+Z pressed right after Redo takes the step that Redo puts back", async () => {
     const w = new World([task(1), task(2)]);
     await checkedOff(w, 1, 11);
