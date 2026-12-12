@@ -93,7 +93,7 @@ export function Steps({
         (request) =>
           api.client.task.add({ tasks: [{ title: words, under: task.ref }], request_id: request }),
         () => undefined,
-        { undo: true, undone: { id: "toast.undid", values: { act: "add", thing: words } } },
+        { undone: { id: "toast.undid", values: { act: "add", thing: words } } },
       )
       .catch(() => {
         say(t("steps.notAdded"));

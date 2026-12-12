@@ -30,7 +30,7 @@ function noteWrites(client: Client, edits: Pick<Edits, "write">): NoteWrites {
     edits.write(
       (request, sent) => client.note.remove({ ...input, base: sent ?? base, request_id: request }),
       (result: RemoveResult) => (result.result === "no_change" ? undefined : msg),
-      { base, undo: true },
+      { base },
     );
   return {
     remove: (task, note, base) =>

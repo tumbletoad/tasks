@@ -42,7 +42,7 @@ function textWrites(client: Client, edits: Pick<Edits, "write">): TextWrites {
     send: (request: string, base: string | undefined) => Promise<T>,
     msg: Msg,
     base: string | undefined,
-  ) => edits.write(send, () => msg, { base, undo: true, kept: true });
+  ) => edits.write(send, () => msg, { base, kept: true });
   return {
     brief: (task, words, base) =>
       write(
@@ -79,7 +79,7 @@ function textWrites(client: Client, edits: Pick<Edits, "write">): TextWrites {
             request_id: request,
           }),
         () => ({ id: "toast.versionRestored", values: { name: task.title, when } }),
-        { base, undo: true },
+        { base },
       ),
     entry: (task, entry, words, base) =>
       write(

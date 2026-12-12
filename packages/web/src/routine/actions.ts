@@ -76,7 +76,6 @@ export function useRoutineActions(): RoutineActions & RoutineCardActions {
               ...(base === undefined ? {} : { base }),
             }),
           () => ({ id: "routine.saidChange", values: { thing: routine.title } }),
-          { undo: true },
         )
         .then(
           () => true,
@@ -106,7 +105,7 @@ export function useRoutineActions(): RoutineActions & RoutineCardActions {
                 : "routine.saidWords",
           values: { thing: routine.title },
         }),
-        { base, undo: true },
+        { base },
       );
     const trash = (routine: RoutineRow) => {
       void edits
@@ -118,7 +117,6 @@ export function useRoutineActions(): RoutineActions & RoutineCardActions {
               ...(base === undefined ? {} : { base }),
             }),
           () => ({ id: "routine.saidTrash", values: { thing: routine.title } }),
-          { undo: true },
         )
         .catch((failed: unknown) => {
           if (!live.failed(failed)) say(refusalText(failed, t("routine.notSaved")));
@@ -145,7 +143,6 @@ export function useRoutineActions(): RoutineActions & RoutineCardActions {
               ...(base === undefined ? {} : { base }),
             }),
           () => ({ id: SAID[action], values: { thing: routine.title } }),
-          { undo: true },
         )
         .catch((failed: unknown) => {
           if (!live.failed(failed)) say(refusalText(failed, t("routine.notSaved")));
@@ -229,7 +226,6 @@ export function useMakeRoutine(): (
         // "Repeat…" on a task is taken back as any change is; a new routine goes to the Trash.
         {
           ...(base === undefined ? {} : { base }),
-          undo: true,
           ...("task" in made
             ? {}
             : { undone: { id: "toast.undid", values: { act: "add", thing: made.title } } }),

@@ -65,7 +65,6 @@ export function useKnownWrites(on: string, onDone: () => void) {
           request_id: request,
         }),
       said,
-      { undo: true },
     );
   /** What the Library shows now, and a refusal said in `id`'s words. */
   const settled = (id: MessageId, title: string) =>
@@ -123,7 +122,6 @@ export function useKnownWrites(on: string, onDone: () => void) {
             said.result === "created"
               ? { id: "known.added", values: { title: source.title } }
               : { id: "known.linkedExisting", values: { title: held ?? said.target } },
-          { undo: true },
         )
         .then(onDone);
     },

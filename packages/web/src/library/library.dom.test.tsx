@@ -971,7 +971,13 @@ describe("[A5.pages.web.add-known] the person adds a source and links a page in 
     fill("title", "Spacing sheet");
     fill("url", "example.com/sheet");
     written = () =>
-      Promise.resolve({ result: "created", target: "M-400", on: "Billing", as_of: AS_OF });
+      Promise.resolve({
+        result: "created",
+        target: "M-400",
+        on: "Billing",
+        as_of: AS_OF,
+        step: opOf(1051),
+      });
     await submit();
     expect(writes()[0]).toMatchObject({
       action: "create",
@@ -1003,7 +1009,8 @@ describe("[A5.pages.web.add-known] the person adds a source and links a page in 
       undefined,
       snapshot,
     );
-    written = () => Promise.resolve({ result: "trashed", target: "M-402", as_of: AS_OF });
+    written = () =>
+      Promise.resolve({ result: "trashed", target: "M-402", as_of: AS_OF, step: opOf(1046) });
     await click(named("Remove Old sheet"));
     confirm(1046, writes()[0]?.["request_id"]);
     await settle();
@@ -1011,7 +1018,13 @@ describe("[A5.pages.web.add-known] the person adds a source and links a page in 
     fill("title", "Spacing sheet");
     fill("url", "example.com/sheet");
     written = () =>
-      Promise.resolve({ result: "created", target: "M-400", on: "Lumen", as_of: AS_OF });
+      Promise.resolve({
+        result: "created",
+        target: "M-400",
+        on: "Lumen",
+        as_of: AS_OF,
+        step: opOf(1047),
+      });
     await submit();
     confirm(1047, writes()[1]?.["request_id"]);
     await settle();
@@ -1061,7 +1074,13 @@ describe("[A5.pages.web.add-known] the person adds a source and links a page in 
           }
         : nodeExample;
     written = () =>
-      Promise.resolve({ result: "linked", target: "M-401", on: "Lumen Health", as_of: AS_OF });
+      Promise.resolve({
+        result: "linked",
+        target: "M-401",
+        on: "Lumen Health",
+        as_of: AS_OF,
+        step: opOf(1046),
+      });
     await submit();
     expect(writes()[1]).toMatchObject({
       action: "create",
@@ -1108,7 +1127,13 @@ describe("[A5.pages.web.add-known] the person adds a source and links a page in 
           }
         : nodeExample;
     written = () =>
-      Promise.resolve({ result: "linked", target: "M-401", on: "Billing", as_of: AS_OF });
+      Promise.resolve({
+        result: "linked",
+        target: "M-401",
+        on: "Billing",
+        as_of: AS_OF,
+        step: opOf(1046),
+      });
     await submit();
     confirm(1046, writes()[0]?.["request_id"]);
     await settle();
@@ -1149,7 +1174,8 @@ describe("[A5.pages.web.add-known] the person adds a source and links a page in 
       "Old sheet was not removed. 1 other place holds this source: take it off there first",
     ]);
 
-    written = () => Promise.resolve({ result: "trashed", target: "M-402", as_of: AS_OF });
+    written = () =>
+      Promise.resolve({ result: "trashed", target: "M-402", as_of: AS_OF, step: opOf(12) });
     await click(named("Remove Old sheet"));
     const sent = writes()[1];
     // Removed from where the person saw it: the service removes it only while it lies there.
@@ -1159,7 +1185,7 @@ describe("[A5.pages.web.add-known] the person adds a source and links a page in 
       batchOf(CURSOR.seq, [
         {
           seq: CURSOR.seq + 1,
-          op_id: `op_${"12".padStart(26, "0")}`,
+          op_id: opOf(12),
           request_id: sent?.["request_id"],
           actor: { kind: "human", label: "user" },
           kind: "ops",
@@ -1177,7 +1203,7 @@ describe("[A5.pages.web.add-known] the person adds a source and links a page in 
     });
     await settle();
     expect(calls.filter(([name]) => name === "history.undo").map(([, input]) => input)).toEqual([
-      expect.objectContaining({ commit: `op_${"12".padStart(26, "0")}` }),
+      expect.objectContaining({ commit: opOf(12) }),
     ]);
   });
 });

@@ -690,6 +690,7 @@ A5.3.12.e2e.redo-passed-over
 A5.3.12.e2e.undo-quick-add
 A5.3.12.toast.reading-time
 A5.3.12.web.undo
+A5.3.12.web.undo-answer
 A5.3.12.web.undo-late
 A5.3.12.web.undo-levels
 A5.3.12.web.undo-steps

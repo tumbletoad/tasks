@@ -191,7 +191,6 @@ function TrashList({
                   values: { count: value.moved.length, already, later },
                 };
           },
-          { undo: true },
         )
         .then(
           (value) => {

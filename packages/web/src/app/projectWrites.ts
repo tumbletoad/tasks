@@ -38,7 +38,7 @@ export function useProjectWrites(): ProjectWrites {
             ...(sent === undefined ? {} : { base: sent }),
           }),
         (result) => (result.result === "no_change" ? undefined : done),
-        { base, undo: true, ...(undone === undefined ? {} : { undone }) },
+        { base, ...(undone === undefined ? {} : { undone }) },
       );
     return {
       rename: (project, name, base) =>
