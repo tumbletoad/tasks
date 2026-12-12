@@ -231,12 +231,13 @@ const SAMPLES: Readonly<Record<string, (r: Rows) => Input>> = {
   "routine.reopen": (r) => ({ routine: r.routine }),
   "routine.to_task": (r) => ({ routine: r.routine }),
   "routine.back": (r) => ({ node: r.routine, kind: "routine" }),
+  "row.back": (r) => ({ rows: [{ entity: "sources", id: r.source, set: { owner: r.home } }] }),
   "routine.entry": (r) => ({ entry: r.occurrence, removed: true }),
   "routine.claim": (r) => ({ routine: r.agentRoutine, run: RUN }),
 };
 
 /** Commands only Undo and Redo send: a request of its own is refused as no such command. */
-const HISTORY_ONLY = new Set(["routine.back"]);
+const HISTORY_ONLY = new Set(["routine.back", "row.back"]);
 
 /** How a sample is sent: a routine's time is claimed by the service, with no base. */
 const more = (fx: TreeFixture, command: string) =>

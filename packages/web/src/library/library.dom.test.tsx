@@ -1082,7 +1082,7 @@ describe("[A5.pages.web.add-known] the person adds a source and links a page in 
     expect(undos()).toEqual([commit(1046)]);
   });
 
-  test("a keyed source whose task is in the Trash comes to this project: its toast offers no Undo, and Ctrl+Z passes over it", async () => {
+  test("a keyed source whose task is in the Trash comes to this project, a step whose Undo is the tab's own", async () => {
     const said: { text: unknown; action?: { run: () => void } | undefined }[] = [];
     const edits = editsOf(live, api);
     edits.onToast((toast) => {
@@ -1116,10 +1116,11 @@ describe("[A5.pages.web.add-known] the person adds a source and links a page in 
       id: "known.linkedExisting",
       values: { title: "Quote from the fitter" },
     });
-    expect(said.at(-1)?.action).toBeUndefined();
-    await act(() => edits.undo());
+    act(() => {
+      said.at(-1)?.action?.run();
+    });
     await settle();
-    expect(undos()).toEqual([]);
+    expect(undos()).toEqual([commit(1046)]);
   });
 
   test("a source's bin removes it as a step of Undo, whose toast's Undo is the tab's own; a refusal says how many hold it", async () => {

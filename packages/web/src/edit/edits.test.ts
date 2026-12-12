@@ -2836,7 +2836,7 @@ describe("[A7.3.12.m5-14.web-write] a write that is no field of a task: in turn,
       name: "history.undo",
       input: { commit: `op_${"11".padStart(26, "0")}` },
     });
-    // A folder is set again by hand: its toast says what happened and offers nothing.
+    // A write that is no step, as Settings is: its toast says what happened and offers nothing.
     await w.edits.write(
       () => Promise.resolve({ result: "cleared", as_of: w.asOf(14) }),
       () => ({ id: "toast.folderCleared" }),

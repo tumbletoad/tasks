@@ -102,7 +102,7 @@ test.describe("[A5.library.e2e.known] a Library's sources and links on a tree sp
     await expect(page).toHaveURL(new RegExp(`/page/${ref}$`, "u"));
   });
 
-  test("Move takes a source to another project, which lists it then", async ({
+  test("Move takes a source to another project, which lists it then; Ctrl+Z brings it back and Ctrl+Shift+Z moves it again", async ({
     page,
     known: world,
   }) => {
@@ -116,6 +116,14 @@ test.describe("[A5.library.e2e.known] a Library's sources and links on a tree sp
     await expect(
       page.getByText(`Moved Fixture adhesive data sheet 1 to ${home.name}`),
     ).toBeVisible();
+    await expect(page.locator('[data-part="toast-action"]')).toHaveText("Undo");
+    await picture(page, "source-moved-undo-1440.png");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await picture(page, "source-moved-undo-390.png");
+    await page.locator("body").press("ControlOrMeta+z");
+    await expect(sources(page).filter({ hasText: source })).toBeVisible({ timeout: SLOW_MS });
+    await page.locator("body").press("ControlOrMeta+Shift+z");
+    await expect(sources(page).filter({ hasText: source })).toHaveCount(0, { timeout: SLOW_MS });
     await page.goto(`${world.origin}/s/${world.mira.id}/project/${home.id}/library`);
     await expect(sources(page).filter({ hasText: source })).toBeVisible({ timeout: SLOW_MS });
   });
