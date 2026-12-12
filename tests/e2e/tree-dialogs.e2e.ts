@@ -243,10 +243,58 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
       await page.keyboard.type("Seed trays");
       await expect(nameField(page)).toHaveValue("Seed trays");
       await picture(page, `dialogs-typed-${String(width)}.png`);
+      // Discarded, so the next window starts empty: Escape alone keeps the name for it.
+      await dialog(page).locator('[data-part="new-project-discard"]').click();
       await page.keyboard.press("Escape");
       await expect(dialog(page)).toHaveCount(0);
     }
     await page.setViewportSize({ width: 1440, height: 900 });
+  });
+
+  test("what is typed is kept through Escape and a reload, Discard lets it go with an Undo, and Add project leaves the next window empty", async ({
+    page,
+    tree: world,
+  }) => {
+    const temp = scratch();
+    try {
+      const folder = join(temp.root, "Cold frame");
+      mkdirSync(folder);
+      await open(page, world, "/today");
+      await newProject(page).click();
+      await nameField(page).fill("Cold frame by the shed");
+      await chooseFolder(page).click();
+      await folderField(dialog(page)).fill(folder);
+      await page.keyboard.press("Escape");
+      await expect(dialog(page)).toHaveCount(0);
+
+      // Closed and opened again, then after a reload: the name and the folder are there.
+      for (const again of [false, true]) {
+        if (again) await page.reload();
+        await newProject(page).click();
+        await expect(nameField(page)).toHaveValue("Cold frame by the shed");
+        await expect(nameField(page)).toBeFocused();
+        await expect(folderField(dialog(page))).toHaveValue(folder);
+        if (!again) await page.keyboard.press("Escape");
+      }
+
+      await dialog(page).locator('[data-part="new-project-discard"]').click();
+      await expect(nameField(page)).toHaveValue("");
+      await expect(folderField(dialog(page))).toHaveValue("");
+      await expect(toast(page)).toHaveText("The new project's name and folder were discarded.");
+      await toastAction(page).click();
+      await expect(nameField(page)).toHaveValue("Cold frame by the shed");
+      await expect(folderField(dialog(page))).toHaveValue(folder);
+
+      await dialog(page).getByRole("button", { name: "Add project" }).click();
+      await expect(crumbs(page).getByRole("listitem")).toHaveText(["Cold frame by the shed"], {
+        timeout: SLOW_MS,
+      });
+      await newProject(page).click();
+      await expect(nameField(page)).toHaveValue("");
+      await expect(dialog(page).locator('[data-part="choose-folder"]')).toBeVisible();
+    } finally {
+      temp.done();
+    }
   });
 
   test("a name already there opens that project and says so", async ({ page, tree: world }) => {

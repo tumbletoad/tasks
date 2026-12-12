@@ -1,6 +1,6 @@
 // A new project's folder, for the person who wants one: a quiet button until it is asked for, then
 // the chooser and what it knows of the folder. A project needs no folder, so its browser does not
-// fill the window before that.
+// fill the window before that. A folder kept from before shows at once, the focus left where it is.
 import { useState } from "react";
 import { Button } from "react-aria-components";
 import type { Api } from "../api.ts";
@@ -28,7 +28,7 @@ export function OptionalFolder({
   readonly isDisabled?: boolean;
 }) {
   const t = useT();
-  const [shown, setShown] = useState(false);
+  const [shown, setShown] = useState(value !== "");
   if (!shown) {
     return (
       <Button
@@ -51,7 +51,7 @@ export function OptionalFolder({
         value={value}
         onChange={onChange}
         onLook={onLook}
-        autoFocus
+        autoFocus={value === ""}
       />
       <FolderFacts look={look} text={value} />
     </>

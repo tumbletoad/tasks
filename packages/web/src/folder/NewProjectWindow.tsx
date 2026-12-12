@@ -2,7 +2,9 @@
 // header's path, which changes it) and, if the person asks for it, its folder, which names it when no name
 // is typed. One write makes it; the page then opens the new project, or the one already there by
 // that name, and says so. A project that lands in an archived one (archived while the window was
-// open) is out of sight: the toast says where and offers its Unarchive.
+// open) is out of sight: the toast says where and offers its Unarchive. Its name and folder are kept
+// for the tab (window/draft.ts), so closing the window, Back and a reload lose neither; Discard lets
+// them go. Its place is where the window was opened this time: the person pointed there.
 import { useNavigate } from "@tanstack/react-router";
 import { useContext, useState, type SyntheticEvent } from "react";
 import { trail } from "@ttasks/client/store";
@@ -19,6 +21,7 @@ import { pathText } from "../task/PlacePath.tsx";
 import { PlacePicker } from "../task/PlacePicker.tsx";
 import taskCss from "../task/Task.module.css";
 import { moverOf } from "../task/WindowPath.tsx";
+import { useWindowDraft } from "../window/draft.ts";
 import { NewFoot } from "../window/NewFoot.tsx";
 import { formClass, WindowFrame, WindowOverlay } from "../window/Window.tsx";
 import { chosenFolder } from "./chooser.ts";
@@ -30,6 +33,24 @@ import { useFolderWrites } from "./writes.ts";
 
 const task = classes(taskCss, ["titleEdit"]);
 const sheet = classes(setup, ["error"]);
+
+interface ProjectDraft {
+  /** As typed; none: the chosen folder's name names it. */
+  readonly name?: string | undefined;
+  /** Its folder, as typed or chosen. */
+  readonly folder: string;
+}
+
+const BLANK: ProjectDraft = { folder: "" };
+
+/** A kept draft read by its shape. */
+function draftOf(o: Record<string, unknown>): ProjectDraft {
+  const text = (key: string) => (typeof o[key] === "string" ? o[key] : "");
+  return {
+    folder: text("folder"),
+    ...(text("name") === "" ? {} : { name: text("name") }),
+  };
+}
 
 /** How long the page waits for the feed to bring a new project before it stays where it is. */
 const ARRIVE_MS = 10_000;
@@ -73,9 +94,18 @@ export function NewProjectWindow({
   const say = useToast();
   const unarchive = useUnarchive();
   const nameField = useFocusOnOpen<HTMLInputElement>();
-  const [name, setName] = useState<string>();
+  const kept = useWindowDraft({
+    name: `new.project.${space}`,
+    read: draftOf,
+    blank: BLANK,
+    start: nameField,
+  });
+  const { draft, setDraft } = kept;
+  const set = (part: Partial<ProjectDraft>) => {
+    setDraft((before) => ({ ...before, ...part }));
+  };
+  const { name, folder: text } = draft;
   const [place, setPlace] = useState(parent);
-  const [text, setText] = useState("");
   const [look, setLook] = useState<FolderLook>();
   const folder = chosenFolder(text);
   const named = name ?? (look?.text === text ? look.exact?.name : undefined) ?? "";
@@ -102,6 +132,8 @@ export function NewProjectWindow({
       setError(t("project.needsName"));
       return;
     }
+    const typed = draft;
+    kept.keep(typed);
     setBusy(true);
     setError(undefined);
     writes
@@ -114,6 +146,7 @@ export function NewProjectWindow({
       })
       .then(
         async (written) => {
+          kept.letGo(typed);
           onClose();
           const made = written.project;
           if (made === undefined) return;
@@ -178,7 +211,7 @@ export function NewProjectWindow({
                 readOnly={busy}
                 dir="auto"
                 onChange={(event) => {
-                  setName(event.target.value);
+                  set({ name: event.target.value });
                   setError(undefined);
                 }}
               />
@@ -192,7 +225,7 @@ export function NewProjectWindow({
                 value={text}
                 look={look}
                 onChange={(value) => {
-                  setText(value);
+                  set({ folder: value });
                   setError(undefined);
                 }}
                 onLook={setLook}
@@ -210,7 +243,14 @@ export function NewProjectWindow({
               part="new-project"
               label={t("project.add")}
               ready={!busy}
-              onDiscard={undefined}
+              onDiscard={
+                busy || kept.blank
+                  ? undefined
+                  : () => {
+                      setError(undefined);
+                      kept.discard(t("project.discarded"));
+                    }
+              }
             />
           }
         />

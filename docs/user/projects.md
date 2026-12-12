@@ -8,7 +8,8 @@ project, or in none.
 
 Point at **Projects** in the side menu and press its **+**. Give the project a name, choose where
 it goes from the path at the top of the window (Top level, or inside another project), and press
-**Add project**. You can choose its folder there too, or later. To put a new project in its place
+**Add project**. You can choose its folder there too, or later. The window keeps your draft if you
+leave it, until you press **Add project** or **Discard**. To put a new project in its place
 among the others, right-click a project in the side menu and choose **Add project above** or **Add
 project below**. On a project's screen, **+** (**New project in** the project) makes one inside it.
 
