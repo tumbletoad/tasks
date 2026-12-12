@@ -64,7 +64,7 @@ export interface CandidateOptions {
   readonly facts?: HostFacts;
   /** The environment the bridge runs in, besides its own TTASKS_HOME. Default: this process's. */
   readonly env?: Readonly<Record<string, string | undefined>>;
-  /** Each check's deadline. */
+  /** The deadline of the endpoint's and the bridge's check. */
   readonly timeoutMs?: number;
 }
 
@@ -90,8 +90,17 @@ function scratch(state: string): string {
   return dir;
 }
 
+/**
+ * Removes a check's folder. One that cannot be removed (Windows refuses a file that a virus
+ * scanner still reads) stays in `<state>/tmp/` until an uninstall with --delete-settings or
+ * --delete-data: it says nothing about the version, so it never fails a check.
+ */
 const remove = (dir: string): void => {
-  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  try {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  } catch {
+    // It stays.
+  }
 };
 
 const codeOf = (error: unknown): string => {
@@ -121,7 +130,12 @@ const OS: Readonly<Partial<Record<NodeJS.Platform, MachineInfo["os"]>>> = {
   darwin: "macos",
 };
 
-/** A temporary space through the storage adapter, in the version's own worker threads. */
+/**
+ * A temporary space through the storage adapter, in the version's own worker threads. It has no
+ * deadline: one could only abandon the workers, which would keep the space's files open (Windows
+ * then cannot remove them) and the process alive. Each step ends by itself, a slow computer only
+ * takes longer, and an update bounds its whole self-test (update.ts).
+ */
 export async function spaceCheck(options: CandidateOptions): Promise<CandidateCheck> {
   const id = "candidate-space";
   let dir: string;
@@ -138,66 +152,63 @@ export async function spaceCheck(options: CandidateOptions): Promise<CandidateCh
   };
   let worker: StorageWorker | undefined;
   try {
-    const run = async (): Promise<CandidateCheck> => {
-      const created = await runAdmin({
-        kind: "create",
-        folder,
-        name: "Candidate check",
-        refPrefix: "C",
-        takenPrefixes: [],
-        machineId: machine.id,
-        ownerLabel: "candidate",
-      });
-      if (created.kind !== "create") return { id, status: "fail", detail: "No space was made." };
-      worker = await StorageWorker.start({ driver: DEFAULT_DRIVER });
-      const writer = await worker.openSpaceWriter(folder, { machine });
-      let seq: number;
-      try {
-        const human = await writer.actor("human", "candidate");
-        // A task made by the tree's own command, as a space of this version makes one.
-        const request = {
-          space_id: created.spaceId,
-          request_id: `candidate-${randomBytes(8).toString("hex")}`,
-          actor: {
-            scope_id: `candidate:${machine.id}`,
-            principal_id: human,
-            actor_kind: "human",
-            machine_id: machine.id,
-            origin: "cli",
-          },
-          command: "tasks.add",
-          input: { tasks: [{ title: "Candidate check" }] },
-        };
-        const result = await writer.submit(request);
-        if (result.status !== "applied") {
-          return {
-            id,
-            status: "fail",
-            detail: `A write to a temporary space was ${result.status}${result.error === undefined ? "" : ` (${result.error.code})`}.`,
-          };
-        }
-        seq = result.seq;
-      } finally {
-        await writer.close();
-      }
-      const backupDir = join(dir, "backups");
-      makeDir(backupDir, 0o700);
-      const backup = await runAdmin({ kind: "backup", folder, backupDir });
-      if (backup.kind !== "backup" || backup.backup.seq !== seq) {
+    const created = await runAdmin({
+      kind: "create",
+      folder,
+      name: "Candidate check",
+      refPrefix: "C",
+      takenPrefixes: [],
+      machineId: machine.id,
+      ownerLabel: "candidate",
+    });
+    if (created.kind !== "create") return { id, status: "fail", detail: "No space was made." };
+    worker = await StorageWorker.start({ driver: DEFAULT_DRIVER });
+    const writer = await worker.openSpaceWriter(folder, { machine });
+    let seq: number;
+    try {
+      const human = await writer.actor("human", "candidate");
+      // A task made by the tree's own command, as a space of this version makes one.
+      const request = {
+        space_id: created.spaceId,
+        request_id: `candidate-${randomBytes(8).toString("hex")}`,
+        actor: {
+          scope_id: `candidate:${machine.id}`,
+          principal_id: human,
+          actor_kind: "human",
+          machine_id: machine.id,
+          origin: "cli",
+        },
+        command: "tasks.add",
+        input: { tasks: [{ title: "Candidate check" }] },
+      };
+      const result = await writer.submit(request);
+      if (result.status !== "applied") {
         return {
           id,
           status: "fail",
-          detail: "The temporary space's backup does not hold its write.",
+          detail: `A write to a temporary space was ${result.status}${result.error === undefined ? "" : ` (${result.error.code})`}.`,
         };
       }
+      seq = result.seq;
+    } finally {
+      await writer.close();
+    }
+    const backupDir = join(dir, "backups");
+    makeDir(backupDir, 0o700);
+    const backup = await runAdmin({ kind: "backup", folder, backupDir });
+    if (backup.kind !== "backup" || backup.backup.seq !== seq) {
       return {
         id,
-        status: "ok",
-        detail:
-          "A temporary space was created, written through a writer and backed up with its integrity check.",
+        status: "fail",
+        detail: "The temporary space's backup does not hold its write.",
       };
+    }
+    return {
+      id,
+      status: "ok",
+      detail:
+        "A temporary space was created, written through a writer and backed up with its integrity check.",
     };
-    return await within(run(), options.timeoutMs ?? CANDIDATE_TIMEOUT_MS);
   } catch (error) {
     return { id, status: "fail", detail: `A temporary space failed: ${codeOf(error)}.` };
   } finally {

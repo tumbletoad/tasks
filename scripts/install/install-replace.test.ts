@@ -5,7 +5,7 @@
 // a refused download ran nothing: each writes a file when it runs, in any way, and the canary
 // folder must stay empty. One file per part (install-*.test.ts), so the parts run side by side.
 import { chmodSync, cpSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { PRODUCT_ID } from "../../packages/brand/src/index.ts";
+import { PRODUCT_ID, PRODUCT_NAME } from "../../packages/brand/src/index.ts";
 import { checkVersionFolder } from "../../packages/service/src/version/folder.ts";
 import { join } from "node:path";
 import { beforeAll, describe as suite, expect, test } from "vitest";
@@ -117,7 +117,7 @@ describe("[A2.3.12.4.install.replace] installing again, a newer version, and a f
   );
 
   test(
-    "a newer version becomes current and keeps the older one; one that fails its self-test changes nothing",
+    "a newer version becomes current and keeps the older one; one that fails its self-test changes nothing, or says nothing is installed",
     () => {
       // Another version of the same files, and one whose manifest pins a Node it does not ship:
       // both signed, both whole, so only the self-test can stop the second.
@@ -162,6 +162,11 @@ describe("[A2.3.12.4.install.replace] installing again, a newer version, and a f
       expect(checkVersionFolder(join(root, "versions", "0.1.0-dev.3"))).toEqual([]);
       rmSync(join(root, "versions", "0.1.0-dev.3"), { recursive: true });
       expect(runProgram(stableCommand(root), ["version"]).status).toBe(0);
+
+      // Where nothing was installed, it says that nothing is.
+      const fresh = install({ root: join(homes, "bad-first") }, bad);
+      expect(fresh.status, output(fresh)).not.toBe(0);
+      expect(fresh.stderr).toContain(`failed its self-test, so ${PRODUCT_NAME} is not installed.`);
     },
     SLOW,
   );

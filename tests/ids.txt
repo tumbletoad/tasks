@@ -221,6 +221,7 @@ A2.3.12.4.install.sample
 A2.3.12.4.install.script
 A2.3.12.4.install.tamper
 A2.3.12.6.candidate.checks
+A2.3.12.6.candidate.cleanup
 A2.3.12.6.install.finish
 A2.3.12.6.update.attempt
 A2.3.12.6.update.hand-over
