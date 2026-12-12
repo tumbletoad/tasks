@@ -294,7 +294,7 @@ export interface ProcessTable {
   readonly self: readonly number[];
 }
 
-const PROCESSES: ProcessTable = {
+export const PROCESSES: ProcessTable = {
   list: () => processList(runProcess),
   kill: (pid) => {
     try {
