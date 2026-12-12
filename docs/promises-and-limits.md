@@ -516,11 +516,12 @@ lists only what is built; each section ends with its limits.
 - A picture attached by an earlier version, or one whose file does not say its size for sure, stands
   fitted in a frame of one size.
 - A note that places a picture another note carries gets its room a moment after the note shows.
-- The side panel holds tasks, routines, projects, pages, Activity, Agents, the Library and the
-  files attached to notes: a task list or a project's screen you open from it opens in the main
-  view. Its tabs, their order and its width are kept in this browser, so another browser starts
-  with none and at half. A tab is dragged within the row in sight: past its end the row does not
-  scroll, and a finger on the row scrolls it rather than dragging.
+- The side panel holds tasks, routines, projects, pages, the side menu's views and the files
+  attached to notes: a link in it to a view or a project's screen opens in the main view. A list in
+  the panel draws all its rows at once, so a very long one is slower there than in the main view.
+  Its tabs, their order and its width are kept in this browser, so another browser starts with none
+  and at half. A tab is dragged within the row in sight: past its end the row does not scroll, and
+  a finger on the row scrolls it rather than dragging.
 - A file's tab in the side panel shows the first 200 KB of Markdown and the first 1 MB of text;
   Save gives the whole file. It reads only files attached in the space: a file on your computer
   that a task names by its path opens in its own program.

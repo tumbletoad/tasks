@@ -1512,8 +1512,76 @@ test.describe("[A7.3.12.panel.views] Activity and Agents kept beside the list", 
   });
 });
 
+test.describe("[A7.3.12.panel.lists] Today and the other task lists kept beside a project", () => {
+  test("Today docks by the side menu's command key and the Inbox by its menu, the page keeping the project's title; a question on the docked Today opens its task beside it with the focus in its note, never a window; Escape and Close there go back to the docked list, onto the task's row", async ({
+    page,
+    tree: world,
+  }) => {
+    await watchViolations(page);
+    const tree = treeOf(world);
+    const asks = await asking(world, tree, ["Fixture plane the door", "Fixture hang the door"]);
+    await worktop(page, world, 1440);
+    const at = page.url();
+    const named = await page.title();
+
+    await sideMenu(page, "today").click({ modifiers: ["ControlOrMeta"] });
+    const today = body(page, "panel-view", "today");
+    const question = today
+      .locator('[data-part="today-questions"]')
+      .getByRole("button", { name: "Fixture plane the door" });
+    await expect(question).toBeVisible({ timeout: SLOW_MS });
+    expect(page.url()).toBe(at);
+    expect(await page.title()).toBe(named);
+    await page.mouse.move(150, 780);
+    await pictures(page, world, "panel-today", [1440]);
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    // Its question: the task beside Today, its note ready, and the main view as it was.
+    await question.click();
+    const asked = shownTask(page, asks[0] ?? "");
+    await expect(asked).toBeVisible({ timeout: SLOW_MS });
+    await expect(asked.locator('[data-part="composer"]')).toBeFocused({ timeout: SLOW_MS });
+    await expect(page.locator("[data-window]")).toHaveCount(0);
+    expect(page.url()).toBe(at);
+
+    // A row of the docked list: Enter opens it beside, and Escape comes back to its row.
+    await tab(page, "today").getByRole("tab").click();
+    const first = today.locator("li[data-task]").first();
+    const ref = (await first.getAttribute("data-task")) ?? "";
+    const row = today.locator(`li[data-task="${ref}"] [data-part="title"]`);
+    await row.focus();
+    await page.keyboard.press("Enter");
+    await expect(heading(shownTask(page, ref))).toBeFocused({ timeout: SLOW_MS });
+    await page.keyboard.press("Escape");
+    await expect(tab(page, "today")).toHaveAttribute("data-shown", "true");
+    await expect(row).toBeFocused();
+    // Its tab closed: Today shows again, with the focus on the row.
+    await page.keyboard.press("Enter");
+    await expect(heading(shownTask(page, ref))).toBeFocused({ timeout: SLOW_MS });
+    await tab(page, ref)
+      .getByRole("button", { name: /^Close/u })
+      .click();
+    await expect(tab(page, "today")).toHaveAttribute("data-shown", "true");
+    await expect(row).toBeFocused();
+
+    // The Inbox by its menu, as a tab beside Today.
+    await sideMenu(page, "inbox").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Open in the side panel" }).press("Enter");
+    await expect(body(page, "panel-view", "inbox")).toBeVisible({ timeout: SLOW_MS });
+    expect(page.url()).toBe(at);
+
+    // On a phone the docked Today takes the whole view.
+    await tab(page, "today").getByRole("tab").click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(question).toBeVisible();
+    await atRest(page);
+    await picture(page, "panel-today-390.png");
+    expect(await violations(page)).toEqual([]);
+  });
+});
+
 test.describe("[A7.3.12.panel.library] the Library and the side menu's projects beside the list", () => {
-  test("the side menu docks the Library and a project by the command key and by their menu, and a task list not at all; the docked Library lays itself out by its own width, and a page opened in it opens beside it", async ({
+  test("the side menu docks the Library and a project by the command key and by their menu; the docked Library lays itself out by its own width, and a page opened in it opens beside it", async ({
     page,
     tree: world,
   }) => {
@@ -1581,10 +1649,6 @@ test.describe("[A7.3.12.panel.library] the Library and the side menu's projects 
     await project(tree.essays.id).press("Shift+F10");
     await menuEntry("Open").press("Enter");
     await expect(page).toHaveURL(new RegExp(`/project/${tree.essays.id}$`, "u"));
-
-    // A task list is the main view's: no menu of ours, and the command key is not ours either.
-    await sideMenu(page, "inbox").click({ button: "right" });
-    await expect(menuEntry("Open in the side panel")).toHaveCount(0);
 
     // In the main view the same Library has room for a page on one line.
     await sideMenu(page, "library").click();
