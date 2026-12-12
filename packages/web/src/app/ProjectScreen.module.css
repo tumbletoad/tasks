@@ -113,6 +113,13 @@
   min-width: 0;
 }
 
+/* Until the space's last agent choice is read the buttons keep their place unseen: drawn before,
+   they would change their agent and their width under the person's pointer. */
+.launch[data-reading],
+.tools[data-reading] {
+  visibility: hidden;
+}
+
 /* A bar under its full width names the agent by its mark alone, as the menu beside it does. */
 .short {
   display: none;
