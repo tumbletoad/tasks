@@ -10,7 +10,9 @@ import { lose, png, written } from "./files.ts";
 import { test } from "./fixture.ts";
 import {
   axeFound,
+  drawnNow,
   eachTheme,
+  holdReads,
   picture,
   showsSpace,
   signIn,
@@ -213,6 +215,26 @@ test.describe("[A1.5.attachments.view.e2e] A note's files show in a task's updat
     await expect(lost.locator('[data-part="files"] button')).toHaveCount(0);
 
     expect(await violations(page)).toEqual([]);
+  });
+
+  test("a picture found lost moves nothing below it, with the thread scrolled to its end", async ({
+    page,
+    world,
+  }) => {
+    const ref = await filed(world, `${test.info().project.name}-end`);
+    const release = await holdReads(page);
+    const window = await opened(page, world, ref);
+    await window.locator('[data-part="window-main"]').evaluate((main) => {
+      main.scrollTop = main.scrollHeight;
+    });
+    const lost = noteWith(window, "And the log from Tuesday.");
+    await expect(lost.getByRole("button", { name: /^Save app\.log/ })).toBeInViewport();
+    const moved = await drawnNow(lost);
+    await release();
+    await expect(noteWith(window, "The photo from").locator("figure[data-lost]")).toHaveCount(1);
+    expect(await moved()).toEqual([]);
+    await lost.getByRole("button", { name: /^Save app\.log/ }).click();
+    await expect(lost.locator("[data-lost]")).toHaveText("app.lognot available");
   });
 
   test("the files at 1,440 px and 390 px in Sumi and Washi, the large view too, axe clean, nothing wider than the screen", async ({
