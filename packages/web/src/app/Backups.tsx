@@ -330,7 +330,11 @@ export function Backups() {
             </>
           )}
         </div>
-        {groups.length === 0 ? (
+        {/* The lists come in together: a list drawn as its folder answers would push down those
+            under it while the person reads or aims at them. */}
+        {!view.folders.every((f) => reads.has(f.key)) ? (
+          <p className={styles.quiet}>{t("backups.looking")}</p>
+        ) : groups.length === 0 ? (
           <p className={settings.description}>{t("backups.empty")}</p>
         ) : (
           <div className={styles.groups} data-choosing={chosen.size > 0 || undefined}>
