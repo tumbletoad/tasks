@@ -98,6 +98,7 @@ import {
   type UpdateJournal,
 } from "./journal.ts";
 import { writeAttempt } from "./attempt.ts";
+import { selfTestLine } from "./candidate.ts";
 import { currentInstalled, isNewer, openInstall, type Install } from "./installed.ts";
 import { downloadRelease, LatestError, RELEASE_ORIGIN, type LatestRelease } from "./latest.ts";
 import { retireLocked } from "./retire.ts";
@@ -1648,7 +1649,7 @@ async function installArchive(
       if (place(staging, target)) placed = target;
       writeJournal(install.state, { ...journal, staging: null });
       await at(options, "placed");
-      say(options, `Running the self-test of ${release.version} …`);
+      say(options, selfTestLine(release.version));
       const tested = await options.selfTest(target);
       if (!tested.ok) {
         throw new InstallError(
@@ -1699,7 +1700,7 @@ export async function rollbackUpdate(options: UpdateOptions): Promise<UpdateResu
         1,
       );
     }
-    say(options, `Running the self-test of ${previous} …`);
+    say(options, selfTestLine(previous));
     const tested = await options.selfTest(target);
     if (!tested.ok) {
       throw new InstallError(
