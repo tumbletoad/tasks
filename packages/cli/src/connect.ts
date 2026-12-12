@@ -117,9 +117,15 @@ const TEXT: Record<Reason, { message: string; hint?: string }> = {
   },
 };
 
+/** A call that ran past its time limit: the service is slow, and the connection was closed. */
+const LATE = {
+  message: `${PRODUCT_NAME}'s service did not answer in time. The call may or may not have applied.`,
+  hint: TEXT.connection_lost.hint,
+};
+
 /** A transport failure as the TTasks error body. */
 export function transportError(reason: Reason, retryable: boolean, detail?: string): AppError {
-  const text = TEXT[reason];
+  const text = reason === "connection_lost" && detail === "timeout" ? LATE : TEXT[reason];
   return new AppError({
     code: "service_unavailable",
     message: text.message,

@@ -1,12 +1,15 @@
 // What a command says when the service is slow rather than gone: a handshake it does not answer is
-// tried again, and then nothing is in doubt.
+// tried again, and then nothing is in doubt; a call that runs past its limit may have applied.
 import { randomBytes } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
+import { LocalError } from "@ttasks/bridge/protocol";
 import { endpointRoot, listen } from "@ttasks/bridge/test/endpoint";
 import { EXIT_CODES } from "@ttasks/contracts";
 import { tempRoot } from "@ttasks/service/test/harness";
+import { bodyOf } from "../src/output.ts";
+import { asAppError } from "../src/verbs.ts";
 import { runMain } from "./cli-harness.ts";
 
 describe("[A2.3.10.cli.no-answer] a slow service is not a lost connection", () => {
@@ -49,4 +52,17 @@ describe("[A2.3.10.cli.no-answer] a slow service is not a lost connection", () =
     }
   }, 60_000);
 
+  test("a call past its limit says the service was slow, and that the call may have applied", () => {
+    const late = bodyOf(asAppError(new LocalError("connection_lost", "timeout")));
+    expect(late).toMatchObject({
+      code: "service_unavailable",
+      message: "TTasks's service did not answer in time. The call may or may not have applied.",
+      hint: "Run the same command again with the same --request-id.",
+      data: { reason: "connection_lost", retryable: true, detail: "timeout" },
+    });
+    const lost = bodyOf(asAppError(new LocalError("connection_lost", "closed")));
+    expect(lost.message).toBe(
+      "The connection to TTasks's service was lost. The call may or may not have applied.",
+    );
+  });
 });
