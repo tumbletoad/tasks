@@ -52,7 +52,7 @@ export interface PanelKind {
   /** Its tab's mark where the live rows do not hold it: a file's. */
   readonly mark?: ReactNode;
   /** Focuses its row in `pane` (the main view, or a list's tab); false when the pane shows none. */
-  readonly toRow?: (ref: string, item: Item | undefined, pane: HTMLElement) => boolean;
+  readonly toRow?: (ref: string, pane: HTMLElement) => boolean;
   /**
    * Its body stays drawn, hidden, while another tab is shown, so the person comes back to the lines
    * and the row they left: a view, or a file, whose place is all its own.
@@ -223,7 +223,7 @@ export const KINDS: { readonly [K in PanelKey]: PanelKind } = {
     },
     Body: PanelTask,
     outside: { window: "task" },
-    toRow: (_ref, item, pane) => focusRowOf(item?.row, pane),
+    toRow: focusRowOf,
   },
   routine: {
     find: (state, ref) => {
@@ -244,7 +244,7 @@ export const KINDS: { readonly [K in PanelKey]: PanelKind } = {
     },
     Body: PanelRoutine,
     outside: { window: "routine" },
-    toRow: (ref, _item, pane) =>
+    toRow: (ref, pane) =>
       focusIn(pane, `[data-part="routine-open"][data-ref="${CSS.escape(ref)}"]`),
   },
   project: {
@@ -283,7 +283,7 @@ export const KINDS: { readonly [K in PanelKey]: PanelKind } = {
     },
     Body: PanelPage,
     outside: { main: (space, ref) => `/s/${space}/page/${ref}` },
-    toRow: (ref, _item, pane) =>
+    toRow: (ref, pane) =>
       focusIn(pane, `a[data-part="page-row"][href$="/page/${CSS.escape(ref)}"]`),
   },
   // A file attached to a task: its tab's title is its name, which says how it is shown. A long one
@@ -292,7 +292,7 @@ export const KINDS: { readonly [K in PanelKey]: PanelKind } = {
     find: () => undefined,
     Body: FileBody,
     kept: true,
-    toRow: (ref, _item, pane) => focusIn(pane, `[data-file="${CSS.escape(ref)}"]`),
+    toRow: (ref, pane) => focusIn(pane, `[data-file="${CSS.escape(ref)}"]`),
     mark: (
       <span className={styles.icon} aria-hidden="true">
         <FileIcon />

@@ -50,14 +50,7 @@ import { useLive } from "../store/hooks.ts";
 import { useShownTask } from "../task/Tasks.tsx";
 import { moveWith } from "../theme/motion.ts";
 import { windowShown } from "../window/address.ts";
-import {
-  InPanel,
-  PanelFocus,
-  type Item,
-  type Panel,
-  type PanelFrom,
-  type PanelMode,
-} from "./context.ts";
+import { InPanel, PanelFocus, type Item, type Panel, type PanelMode } from "./context.ts";
 import css from "./Panel.module.css";
 import { KINDS, liveKind, plainMark } from "./kinds.tsx";
 import {
@@ -138,7 +131,7 @@ export function usePanelHost(
    * Leaves a tab, `from`'s or the shown one: to the tab it was opened from while that is open, else
    * to the main view, as toMain.
    */
-  readonly back: (from?: PanelFrom) => void;
+  readonly back: (from?: PanelTab) => void;
   /** Counts each way back, with the tab it names and the tab it goes to; none: the main view. */
   readonly mainAsked: BackAsked;
 } {
@@ -199,22 +192,22 @@ export function usePanelHost(
   }, [rows, state.tabs, keptMoves, t]);
   const [mainAsked, setMainAsked] = useState<BackAsked>({ n: 0 });
   const toMain = useCallback(
-    (from?: PanelFrom) => {
+    (from?: PanelTab) => {
       leave();
       setMainAsked(({ n }) => ({ n: n + 1, from }));
     },
     [leave],
   );
   const back = useCallback(
-    (from?: PanelFrom) => {
-      const tab = from?.tab ?? state.tabs.find((t) => t.ref === state.shown);
+    (from?: PanelTab) => {
+      const tab = from ?? state.tabs.find((t) => t.ref === state.shown);
       const opener = openerOf(state, tab);
       if (tab === undefined || opener === undefined) {
         toMain(from);
         return;
       }
       keptMoves.show(opener.ref);
-      setMainAsked(({ n }) => ({ n: n + 1, from: from ?? { tab, item: undefined }, into: opener }));
+      setMainAsked(({ n }) => ({ n: n + 1, from: tab, into: opener }));
     },
     [state, keptMoves, toMain],
   );
@@ -318,24 +311,18 @@ const openerOf = (state: PanelState, tab: PanelTab | undefined): PanelTab | unde
 /** A way back from a tab, and the tab it goes to; none: the main view. */
 interface BackAsked {
   readonly n: number;
-  readonly from?: PanelFrom | undefined;
+  readonly from?: PanelTab | undefined;
   readonly into?: PanelTab | undefined;
 }
 
 /**
  * Escape with nothing of the panel's own to close: back to the tab the shown one was opened from, or
- * to the main view, which the panel gives back first when it stands in its place. `item` is the
- * shown tab's thing as its body read it: a finished task is in no live row.
+ * to the main view, which the panel gives back first when it stands in its place.
  */
-function backOnEscape(
-  event: KeyboardEvent<HTMLElement>,
-  host: ReturnType<typeof usePanelHost>,
-  item: Item | undefined,
-) {
+function backOnEscape(event: KeyboardEvent<HTMLElement>, host: ReturnType<typeof usePanelHost>) {
   if (event.key !== "Escape" || event.defaultPrevented) return;
   event.preventDefault();
-  const tab = host.state.tabs.find((t) => t.ref === host.state.shown);
-  host.back(tab === undefined ? undefined : { tab, item });
+  host.back();
 }
 
 /** The panel as the shell lays it out: nothing while it is hidden. */
@@ -376,9 +363,8 @@ export function SidePanel({
     [shownKey],
   );
   const shownItem = read?.key === shownKey ? read?.item : undefined;
-  const { live } = useContext(Session);
-  const now = useRef({ shown, shownItem });
-  now.current = { shown, shownItem };
+  const shownNow = useRef(shown);
+  shownNow.current = shown;
   // Back in the tab or the main view, after the render that shows it: the focus on the thing's row
   // there, else the list, else the tab's start or the view.
   const backed = useRef(0);
@@ -387,17 +373,16 @@ export function SidePanel({
     if (host.mainAsked.n === backed.current) return;
     backed.current = host.mainAsked.n;
     const { from, into } = host.mainAsked;
-    const { tab, item } = from ?? { tab: now.current.shown, item: now.current.shownItem };
-    const thing = item ?? (tab && KINDS[tab.kind].find(live.getState(), tab.ref, t));
+    const tab = from ?? shownNow.current;
     const pane =
       into === undefined
         ? document.getElementById("main")
         : body.current?.querySelector<HTMLElement>(":scope > [data-pane]");
     if (pane == null) return;
-    if (tab !== undefined && KINDS[tab.kind].toRow?.(tab.ref, thing, pane) === true) return;
+    if (tab !== undefined && KINDS[tab.kind].toRow?.(tab.ref, pane) === true) return;
     if (into !== undefined) enter();
     else if (!reachList(pane)) pane.focus({ preventScroll: true });
-  }, [host.mainAsked, live, t, enter]);
+  }, [host.mainAsked, enter]);
   // Where the focus starts in each tab's body, as the body names it.
   const starts = useRef(new Map<string, HTMLElement>());
   const startOf = useMemo(() => {
@@ -432,7 +417,7 @@ export function SidePanel({
     const within = body.current?.querySelector<HTMLElement>(":scope > [data-pane]") ?? body.current;
     const active = document.activeElement;
     if (within === null || (within.contains(active) && active !== within)) return;
-    const tab = now.current.shown;
+    const tab = shownNow.current;
     const start = tab === undefined ? undefined : starts.current.get(`${tab.kind}:${tab.ref}`);
     (start ?? within).focus({ preventScroll: true });
   }, [host.focusAsked, windowOpen]);
@@ -448,7 +433,7 @@ export function SidePanel({
     for (const key of scrolled.current.keys()) if (!keys.has(key)) scrolled.current.delete(key);
   }, [open]);
   useLayoutEffect(() => {
-    const tab = now.current.shown;
+    const tab = shownNow.current;
     if (tab === undefined || hidden || KINDS[tab.kind].kept === true) return;
     const key = `${tab.kind}:${tab.ref}`;
     const top = scrolled.current.get(key);
@@ -475,7 +460,7 @@ export function SidePanel({
       style={hidden ? { width: host.width } : undefined}
       aria-label={t("panel.label")}
       onKeyDown={(event) => {
-        backOnEscape(event, host, shownItem);
+        backOnEscape(event, host);
       }}
     >
       {mode === "beside" ? (
@@ -810,7 +795,7 @@ function Tabs({
       data-part="panel-tabs"
       data-moving={drag === undefined ? undefined : ""}
       onKeyDown={(event) => {
-        backOnEscape(event, host, shownItem);
+        backOnEscape(event, host);
       }}
     >
       {state.tabs.map((tab, index) => (
@@ -892,7 +877,7 @@ function Tab({
     // the focus while a tab is left, and gives the main view back with the last.
     const opened = openerOf(host.state, tab) !== undefined;
     if (!opened && host.mode === "cover" && host.state.tabs.length > 1) host.enter();
-    else host.back({ tab, item });
+    else host.back(tab);
   };
   return (
     <div
