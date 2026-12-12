@@ -310,7 +310,7 @@ test.describe("[A1.5.attachments.text.e2e] A picture stands in a description and
   });
 });
 
-test.describe("[A1.5.attachments.text.e2e.routine] A new routine's description takes pictures", () => {
+test.describe("[A1.5.attachments.text.e2e.routine] A routine's description takes pictures, also a new one's", () => {
   test("a picture pasted into the new routine's description is held through Escape and made with the routine, placed in its description", async ({
     page,
     world,
@@ -347,6 +347,57 @@ test.describe("[A1.5.attachments.text.e2e.routine] A new routine's description t
     await drawn(routine.locator('[data-part="placed"]'));
     const ref = (await routine.getAttribute("data-ref")) ?? "";
     expect(await description(world, ref)).toMatch(REFERENCE);
+  });
+
+  test("a picture pasted into a routine's description is saved with it, and stands there after a reload", async ({
+    page,
+    world,
+  }) => {
+    const made = (await world.op(world.mira.id, "routine.manage", {
+      action: "make",
+      title: `Check the backup log (${test.info().project.name})`,
+      description: "As it should look:",
+      rule: "FREQ=WEEKLY;BYDAY=MO",
+      // Its first time far ahead: nothing of it is due while the test runs.
+      start: "2030-01-07",
+      tz: "UTC",
+    })) as { routine: { ref: string } };
+    const ref = made.routine.ref;
+    await signIn(page, world, `/s/${world.mira.id}/routines`);
+    await showsSpace(page, world.mira.name);
+    await page
+      .getByRole("main")
+      .locator(`[data-part="routine"][data-ref="${ref}"] [data-part="routine-open"]`)
+      .click({ timeout: SLOW_MS });
+    const window = taskWindow(page, ref);
+    const context = window.locator('[data-part="context"]');
+    await context.getByRole("button", { name: "Edit the description" }).click();
+    const box = window.locator('[data-part="text-edit"]');
+    await expect(box).toBeFocused();
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.press("Enter");
+    await carry(box, "paste", [pictureOf("backup log.png", screenshot)]);
+    await expect(box).toHaveValue("As it should look:\n![backup log.png](attachment:1)");
+    await page.keyboard.press("ControlOrMeta+Enter");
+    await expect(box).toHaveCount(0, { timeout: SLOW_MS });
+
+    // Placed by the save, and named by its ID in the routine's description.
+    await expect(context.locator('[data-part="placed"]')).toHaveCount(1, { timeout: SLOW_MS });
+    await drawn(context);
+    const [, label] = REFERENCE.exec(await description(world, ref)) ?? [];
+    expect(label).toBe("backup log.png");
+
+    await page.reload();
+    await showsSpace(page, world.mira.name);
+    const again = taskWindow(page, ref).locator('[data-part="context"]');
+    await expect(again.locator('[data-part="placed"] img')).toHaveAttribute(
+      "alt",
+      "backup log.png",
+      {
+        timeout: SLOW_MS,
+      },
+    );
+    await drawn(again);
   });
 });
 
