@@ -2,7 +2,7 @@
 // A task a link inside it opens comes as a tab beside it; its header offers "Open as a window" where
 // a window offers "Open in the side panel"; the tabs close it, so it has no Close. A task that no
 // longer exists keeps its tab, which says so.
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import type { TaskRow } from "@ttasks/client/store";
 import type { Instance } from "@ttasks/contracts/runs";
 import { classes } from "../app/css.ts";
@@ -14,7 +14,7 @@ import { useAgentApps } from "../task/follow.tsx";
 import { FollowedTaskWindow, useShownTask } from "../task/Tasks.tsx";
 import { useTaskRow } from "../task/useTaskRow.ts";
 import { frameClass } from "../window/Window.tsx";
-import type { BodyProps, Item } from "./context.ts";
+import { usePanel, type BodyProps, type Item } from "./context.ts";
 import css from "./Panel.module.css";
 
 const styles = classes(css, ["frame", "gone", "mark"]);
@@ -41,6 +41,12 @@ export function PanelTask({ tab, onRead, out }: BodyProps) {
   const launches = useServes("launch/busy");
   const { busy, last, cannot } = useAgentApps();
   const { actions } = useShownTask();
+  // Asked with its title's editor open (F2): once, as the tab comes.
+  const moves = usePanel()?.moves;
+  const [renaming] = useState(tab.pen === true);
+  useEffect(() => {
+    if (renaming) moves?.change(tab.ref, { kind: "task" });
+  }, [renaming, moves, tab.ref]);
   // Read as the window reads its own. One that became a routine the panel shows as one.
   const read = useTaskRow(tab.ref);
   const { row } = read;
@@ -67,6 +73,7 @@ export function PanelTask({ tab, onRead, out }: BodyProps) {
         last={last}
         cannot={cannot}
         actions={actions}
+        renaming={renaming}
         move={{ to: "window", go: out }}
       />
     </div>

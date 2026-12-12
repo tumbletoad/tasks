@@ -42,7 +42,7 @@ import {
 } from "../views/unanswered.ts";
 import { WindowOverlay } from "../window/Window.tsx";
 import { behindNow, type WindowStep } from "../window/history.ts";
-import { usePanel, usePanelOpen } from "../panel/context.ts";
+import { usePanel, usePanelOpen, type PanelThing } from "../panel/context.ts";
 import { askFor } from "./composer.ts";
 import { rowOfFacts } from "./detail.ts";
 import { FinishDialog } from "./FinishDialog.tsx";
@@ -109,8 +109,15 @@ export function useShownTask(): Shown {
         ...shown.actions,
         show: (task, how) => {
           const title = "title" in task ? (task.title as string) : undefined;
-          const thing = { kind: "task", ref: task.ref, title } as const;
-          if (how === "rename" || !inPanel(thing, how)) shown.actions.show(task, how);
+          // F2 on a row in the panel: its tab opens beside it with the title's editor.
+          const rename = how === "rename";
+          const thing: PanelThing = {
+            kind: "task",
+            ref: task.ref,
+            title,
+            ...(rename ? { pen: true } : {}),
+          };
+          if (!inPanel(thing, rename ? undefined : how)) shown.actions.show(task, how);
         },
       },
     }),

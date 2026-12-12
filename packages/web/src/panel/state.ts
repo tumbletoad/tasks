@@ -22,9 +22,9 @@ export interface PanelTab {
   readonly kind: PanelKey;
   readonly ref: string;
   readonly title: string;
-  /** The tab whose link opened it: shown again when it goes to the main view. */
+  /** The tab whose link opened it: Escape and Close go back to it, and so does Open in the main view. */
   readonly from?: string | undefined;
-  /** A page the person just made: its body's pen opens, once. */
+  /** Its body's pen opens, once: a page the person just made, a task's title after F2 on its row. */
   readonly pen?: true | undefined;
   /** A file's: the thing it is attached to. */
   readonly owner?: FileOwner | undefined;
@@ -103,7 +103,8 @@ export function readPanel(space: string): PanelState {
 export interface PanelMoves {
   /**
    * Shows `tab`, beside the one shown when it is new, and opens the panel. A tab already there keeps
-   * its place and takes the newer opener, or none when the main view opened it.
+   * its place and takes the newer opener, or none when the main view opened it, unless it opened
+   * that opener itself: the way back never goes round.
    */
   readonly add: (tab: PanelTab) => void;
   readonly show: (ref: string) => void;
@@ -121,6 +122,20 @@ export interface PanelMoves {
   readonly rename: (ref: string, title: string) => void;
   /** A tab's thing became another kind (a task a routine, or back), or its pen was opened. */
   readonly change: (ref: string, to: Pick<PanelTab, "kind" | "pen">) => void;
+}
+
+/** Whether `ref` is `from` or among the tabs that opened it, one after another. */
+function openedBy(tabs: readonly PanelTab[], from: string | undefined, ref: string): boolean {
+  const seen = new Set<string>();
+  for (
+    let at = from;
+    at !== undefined && !seen.has(at);
+    at = tabs.find((t) => t.ref === at)?.from
+  ) {
+    if (at === ref) return true;
+    seen.add(at);
+  }
+  return false;
 }
 
 /** The panel of `space` and what changes it; each change is kept at once. */
@@ -149,7 +164,15 @@ export function usePanelState(space: string): readonly [PanelState, PanelMoves] 
           const known = before.tabs.some((t) => t.ref === tab.ref);
           const at = before.tabs.findIndex((t) => t.ref === before.shown);
           const tabs = known
-            ? before.tabs.map((t) => (t.ref === tab.ref ? { ...t, from: tab.from } : t))
+            ? before.tabs.map((t) =>
+                t.ref === tab.ref
+                  ? {
+                      ...t,
+                      from: openedBy(before.tabs, tab.from, tab.ref) ? t.from : tab.from,
+                      ...(tab.pen === true ? { pen: tab.pen } : {}),
+                    }
+                  : t,
+              )
             : [...before.tabs.slice(0, at + 1), tab, ...before.tabs.slice(at + 1)];
           return { ...before, tabs, shown: tab.ref, open: true };
         });

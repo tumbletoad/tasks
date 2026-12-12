@@ -324,12 +324,18 @@ interface BackAsked {
 
 /**
  * Escape with nothing of the panel's own to close: back to the tab the shown one was opened from, or
- * to the main view, which the panel gives back first when it stands in its place.
+ * to the main view, which the panel gives back first when it stands in its place. `item` is the
+ * shown tab's thing as its body read it: a finished task is in no live row.
  */
-function backOnEscape(event: KeyboardEvent<HTMLElement>, host: ReturnType<typeof usePanelHost>) {
+function backOnEscape(
+  event: KeyboardEvent<HTMLElement>,
+  host: ReturnType<typeof usePanelHost>,
+  item: Item | undefined,
+) {
   if (event.key !== "Escape" || event.defaultPrevented) return;
   event.preventDefault();
-  host.back();
+  const tab = host.state.tabs.find((t) => t.ref === host.state.shown);
+  host.back(tab === undefined ? undefined : { tab, item });
 }
 
 /** The panel as the shell lays it out: nothing while it is hidden. */
@@ -469,7 +475,7 @@ export function SidePanel({
       style={hidden ? { width: host.width } : undefined}
       aria-label={t("panel.label")}
       onKeyDown={(event) => {
-        backOnEscape(event, host);
+        backOnEscape(event, host, shownItem);
       }}
     >
       {mode === "beside" ? (
@@ -804,7 +810,7 @@ function Tabs({
       data-part="panel-tabs"
       data-moving={drag === undefined ? undefined : ""}
       onKeyDown={(event) => {
-        backOnEscape(event, host);
+        backOnEscape(event, host, shownItem);
       }}
     >
       {state.tabs.map((tab, index) => (
