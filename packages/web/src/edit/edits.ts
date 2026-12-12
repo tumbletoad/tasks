@@ -1449,8 +1449,11 @@ export class Edits {
     // Fixed when the person acts: a kept undo sent again by the next load is applied once.
     const request = asked.request ?? this.#deps.newRequest();
     this.#mine.add(request);
-    const moved = this.#deps.moves?.();
-    const back = this.#deps.returns?.();
+    // Counted from when the request goes out, not from the press: a wait behind an earlier write
+    // can outlast how long a change is expected to take (motion.ts), and the row would come back
+    // still, without its focus.
+    let moved: (() => void) | undefined;
+    let back: (() => void) | undefined;
     this.#moving.set(request, () => {
       moved?.();
       back?.();
@@ -1476,6 +1479,8 @@ export class Edits {
             throw new AlreadyDone();
           }
           asked.commit = named;
+          moved = this.#deps.moves?.();
+          back = this.#deps.returns?.();
           const input = { commit: named, request_id: request };
           const call = this.#call<HistoryResult>(
             request,
