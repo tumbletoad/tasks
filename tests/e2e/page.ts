@@ -286,6 +286,26 @@ export async function hold(
 }
 
 /**
+ * Holds every read of a file's bytes, and every question of what a file is, until `release`: a
+ * slow connection, where a text that had to ask would draw nothing for its files first. After it,
+ * both go at once.
+ */
+export async function holdReads(page: Page): Promise<() => Promise<void>> {
+  const held: Route[] = [];
+  let open = false;
+  const gate = (route: Route) => {
+    if (open) void route.continue();
+    else held.push(route);
+  };
+  await page.route("**/api/v1/files/read", gate);
+  await page.route("**/api/v1/op/file.list", gate);
+  return async () => {
+    open = true;
+    for (const route of held.splice(0)) await route.continue();
+  };
+}
+
+/**
  * Notes where each link and button drawn in `scope` stands in the window. The check it returns
  * names each one that has moved since, or was drawn then and is gone: what a click aimed at it
  * would miss.

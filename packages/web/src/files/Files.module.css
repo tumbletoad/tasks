@@ -11,16 +11,27 @@
   gap: 10px 12px;
 }
 
+/*
+ * The frame's row keeps its place while its frame is swapped for the one a lost file shows: WebKit
+ * may lay the thread out between the two, and one scrolled to its end would jump by a frame.
+ */
 .picture {
+  --frame-width: 168px;
+  --frame-height: 104px;
+  display: grid;
+  grid-template: var(--frame-height) auto / var(--frame-width);
   margin: 0;
-  max-width: 168px;
+}
+
+.picture > figcaption {
+  grid-row: 2;
 }
 
 .frame {
   display: grid;
   place-items: center;
-  width: 168px;
-  height: 104px;
+  width: var(--frame-width);
+  height: var(--frame-height);
   padding: 0;
   overflow: hidden;
   border: 1px solid var(--k-line-strong);
