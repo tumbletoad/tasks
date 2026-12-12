@@ -196,6 +196,9 @@ function Asking({
   );
 }
 
+/** An agent instance of this computer, by the name the page gives it. */
+const CODEX: Instance = { key: "codex-cli", app: "Codex", label: "Codex", target: "codex-cli" };
+
 async function mount(
   tasks: readonly TaskRow[] = [working],
   instances: Instance[] = [],
@@ -827,10 +830,10 @@ describe("[A5.agents.web-merge] an agent working on a task of this space is show
   test("a background run the monitor does not see is listed beside the task's other agents", async () => {
     const ran: TaskRow = {
       ...working,
-      run: { id: "ru_1", state: "needs_you", instance: "fake-agent" },
+      run: { id: "ru_1", state: "needs_you", instance: CODEX.key },
     };
     const gone = task(2);
-    await mount([ran, gone]);
+    await mount([ran, gone], [CODEX]);
     show({
       picture: picture([session(1, { task: linkTo(ran), activity: "working" })], [], {
         unseen: [linkTo(gone)],
@@ -842,13 +845,16 @@ describe("[A5.agents.web-merge] an agent working on a task of this space is show
       [...document.querySelectorAll(`li[data-task="${ref}"] [data-part="agent"]`)].map(
         (li) => li.textContent,
       );
-    expect(states("M-1")[0]).toBe("Background runNeeds you");
+    expect(states("M-1")[0]).toBe("CodexNeeds you");
     expect(states("M-2")).toEqual(["Agent in a terminalNot seen by TTAM Core"]);
   });
 
   test("a conversation of an earlier run resumed by hand is an agent of its own beside the current run", async () => {
-    const ran: TaskRow = { ...working, run: { id: "ru_new", state: "working", instance: "x" } };
-    await mount([ran]);
+    const ran: TaskRow = {
+      ...working,
+      run: { id: "ru_new", state: "working", instance: CODEX.key },
+    };
+    await mount([ran], [CODEX]);
     const earlier = session(1, {
       task: linkTo(ran, "run", "ru_old"),
       activity: "waiting",
@@ -863,7 +869,7 @@ describe("[A5.agents.web-merge] an agent working on a task of this space is show
     show({ picture: picture([earlier], []), trouble: null });
     expect(layout()).toEqual(["H2:Needs you", "M-1"]);
     expect(agents()).toEqual([
-      ["Background run", "Working"],
+      ["Codex", "Working"],
       ["Earlier conversation", "Needs you"],
     ]);
     // It sees both: each its own line, the current run in TTasks' state.
