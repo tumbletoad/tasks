@@ -36,8 +36,14 @@
   object-fit: cover;
 }
 
-.frame:hover {
+button.frame:hover {
   border-color: var(--k-control);
+}
+
+/* A picture the space lost: its frame stays, and says so. */
+.picture[data-lost] .frame {
+  font-size: 0.75rem;
+  cursor: default;
 }
 
 .caption {

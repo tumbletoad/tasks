@@ -1,9 +1,9 @@
 // Files where they show: a picture a text places stands in it at a calm size, and opens large over
 // the page; under an entry's words, each picture its text does not place as a small preview; any
 // other file as a chip that saves it, where the text names it or under the words. A picture is
-// read once it comes near the screen. A file the space lost shows by name as not available and
-// opens nothing. In the Preview of a text being written, a picture not yet saved shows from what
-// this tab holds of it.
+// read once it comes near the screen. A file the space lost shows by name as not available, a
+// picture in the box it stood in, and opens nothing. In the Preview of a text being written, a
+// picture not yet saved shows from what this tab holds of it.
 import {
   createContext,
   useContext,
@@ -373,7 +373,17 @@ function Preview({ file }: { readonly file: EntryFile }) {
     },
     useSave(file),
   );
-  if (read.state === "lost") return <Lost file={file} />;
+  // Lost, it keeps its frame, so nothing under it moves: the frame says so, the name stands under it.
+  if (read.state === "lost") {
+    return (
+      <figure ref={frame} className={styles.picture} data-part="file" data-image="" data-lost="">
+        <span className={styles.frame}>{t("attached.lost")}</span>
+        <figcaption className={styles.caption} dir="auto">
+          {file.name}
+        </figcaption>
+      </figure>
+    );
+  }
   return (
     <figure ref={frame} className={styles.picture} data-part="file" data-image="">
       <button

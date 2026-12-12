@@ -52,6 +52,8 @@ const pdf = Buffer.from(
     "3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n",
 );
 const log = Buffer.from("09:14 started\n09:15 the request was refused\n");
+/** A photo from a site visit, which the space then loses: a sky over a field. */
+const site = png(360, 240, (_x, y) => (y < 120 ? [150, 180, 210] : [96, 128, 72]));
 
 interface Added {
   readonly tasks: readonly { readonly ref: string }[];
@@ -70,6 +72,7 @@ async function filed(world: World, tag: string): Promise<string> {
     "bench.png": bench,
     "request-rules.pdf": pdf,
     "app.log": log,
+    "site.png": site,
   });
   const note = (text: string, files: readonly string[], as: "user" | "agent" = "user") =>
     world.op(space, "entry.add", { task: ref, kind: "note", text, files }, as);
@@ -85,10 +88,12 @@ async function filed(world: World, tag: string): Promise<string> {
     "The rules are in [request-rules.pdf](attachment:1). Section 3 is the one that matters.",
     [path["request-rules.pdf"] ?? ""],
   );
+  await note("The photo from the site visit.", [path["site.png"] ?? ""]);
   await note("And the log from Tuesday.", [path["app.log"] ?? ""]);
   // Attached: the space holds its own copies now.
   rmSync(folder, { recursive: true });
   lose(world, log);
+  lose(world, site);
   return ref;
 }
 
@@ -189,6 +194,18 @@ test.describe("[A1.5.attachments.view.e2e] A note's files show in a task's updat
     ]);
     expect(pdfSaved.suggestedFilename()).toBe("request-rules.pdf");
 
+    // A picture the space lost keeps its preview's frame, which says so, its name under it; what
+    // stands below does not move, and nothing is offered.
+    const visit = noteWith(window, "The photo from the site visit.");
+    const gone = visit.locator("figure[data-lost]");
+    await expect(gone).toHaveText("not availablesite.png");
+    await expect(visit.locator('[data-part="files"] button')).toHaveCount(0);
+    const box = async (figure: Locator) => {
+      const frame = await figure.locator(":scope > :first-child").boundingBox();
+      return { width: Math.round(frame?.width ?? 0), height: Math.round(frame?.height ?? 0) };
+    };
+    expect(await box(gone)).toEqual(await box(several.locator("figure").first()));
+
     // A file the space lost: said by its name once pressed, and nothing more is offered.
     const lost = noteWith(window, "And the log from Tuesday.");
     await lost.getByRole("button", { name: /^Save app\.log/ }).click();
@@ -218,9 +235,13 @@ test.describe("[A1.5.attachments.view.e2e] A note's files show in a task's updat
         const lost = noteWith(window, "And the log from Tuesday.");
         await lost.getByRole("button", { name: /^Save app\.log/ }).click();
         await expect(lost.locator("[data-lost]")).toHaveCount(1);
+        await expect(noteWith(window, "The photo from").locator("figure[data-lost]")).toBeVisible();
         await drawn(noteWith(window, "The sketch"));
         await drawn(noteWith(window, "The board as it is today"));
         await picture(shot, `files-${theme}-1440.png`);
+        const visit = noteWith(window, "The photo from");
+        await visit.scrollIntoViewIfNeeded();
+        await picture(shot, `files-lost-${theme}-1440.png`);
         expect(await axeFound(shot), `axe in ${theme}`).toEqual([]);
         await noteWith(window, "The sketch").locator('[data-part="placed"]').click();
         const view = shot.locator('[data-part="picture-view"]');
@@ -237,6 +258,8 @@ test.describe("[A1.5.attachments.view.e2e] A note's files show in a task's updat
         expect(scroll, "horizontal scroll at 390 px").toBeLessThanOrEqual(0);
         await drawn(noteWith(window, "The board as it is today"));
         await picture(shot, `files-${theme}-390.png`);
+        await visit.scrollIntoViewIfNeeded();
+        await picture(shot, `files-lost-${theme}-390.png`);
         // At the thread's end the last note stands above the composer, not under it.
         const ends = await noteWith(window, "And the log from Tuesday.").evaluate((last) => {
           const field = last.closest('[role="dialog"]')?.querySelector('[data-part="composer"]');
