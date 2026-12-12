@@ -4,24 +4,14 @@
 // the main view, so a window of any width keeps the proportion. What is read back is untrusted
 // (another page served at this origin could have written it): each tab is read by its shape.
 import { useCallback, useMemo, useState } from "react";
+import { VIEWS } from "@ttasks/client/today";
 import { browserKept } from "../kept.ts";
 
-/** The kinds of thing a tab holds (kinds.tsx). */
-const PANEL_KEYS = [
-  "task",
-  "routine",
-  "project",
-  "page",
-  "activity",
-  "agents",
-  "library",
-  "file",
-] as const;
+/** The kinds of thing a tab holds (kinds.tsx): every view of the side menu is one. */
+const PANEL_KEYS = ["task", "routine", "project", "page", "file", ...VIEWS] as const;
 export type PanelKey = (typeof PANEL_KEYS)[number];
 
-/** Whether `name` (a view's, from the side menu) is a kind a tab can hold. */
-export const isPanelKey = (name: string): name is PanelKey =>
-  PANEL_KEYS.some((key) => key === name);
+const isPanelKey = (name: string): name is PanelKey => PANEL_KEYS.some((key) => key === name);
 
 /**
  * A thing in the panel, by its kind and reference (a project's: its ID; a view's: its name); its
@@ -32,9 +22,9 @@ export interface PanelTab {
   readonly kind: PanelKey;
   readonly ref: string;
   readonly title: string;
-  /** The tab whose link opened it: shown again when it goes to the main view. */
+  /** The tab whose link opened it: Escape and Close go back to it, and so does Open in the main view. */
   readonly from?: string | undefined;
-  /** A page the person just made: its body's pen opens, once. */
+  /** Its body's pen opens, once: a page the person just made, a task's title after F2 on its row. */
   readonly pen?: true | undefined;
   /** A file's: the thing it is attached to. */
   readonly owner?: FileOwner | undefined;
@@ -113,11 +103,15 @@ export function readPanel(space: string): PanelState {
 export interface PanelMoves {
   /**
    * Shows `tab`, beside the one shown when it is new, and opens the panel. A tab already there keeps
-   * its place and takes the newer opener.
+   * its place and takes the newer opener, or none when the main view opened it, unless it opened
+   * that opener itself: the way back never goes round.
    */
   readonly add: (tab: PanelTab) => void;
   readonly show: (ref: string) => void;
-  /** Closes a tab: the next one shows, else the one before it; the panel closes with its last. */
+  /**
+   * Closes a tab: the tab it was opened from shows, else the next one, else the one before it; the
+   * panel closes with its last.
+   */
   readonly close: (ref: string) => void;
   readonly closeOthers: (ref: string) => void;
   /** Puts a tab at place `to` of the row. */
@@ -128,6 +122,20 @@ export interface PanelMoves {
   readonly rename: (ref: string, title: string) => void;
   /** A tab's thing became another kind (a task a routine, or back), or its pen was opened. */
   readonly change: (ref: string, to: Pick<PanelTab, "kind" | "pen">) => void;
+}
+
+/** Whether `ref` is `from` or among the tabs that opened it, one after another. */
+function openedBy(tabs: readonly PanelTab[], from: string | undefined, ref: string): boolean {
+  const seen = new Set<string>();
+  for (
+    let at = from;
+    at !== undefined && !seen.has(at);
+    at = tabs.find((t) => t.ref === at)?.from
+  ) {
+    if (at === ref) return true;
+    seen.add(at);
+  }
+  return false;
 }
 
 /** The panel of `space` and what changes it; each change is kept at once. */
@@ -157,7 +165,13 @@ export function usePanelState(space: string): readonly [PanelState, PanelMoves] 
           const at = before.tabs.findIndex((t) => t.ref === before.shown);
           const tabs = known
             ? before.tabs.map((t) =>
-                t.ref === tab.ref && tab.from !== undefined ? { ...t, from: tab.from } : t,
+                t.ref === tab.ref
+                  ? {
+                      ...t,
+                      from: openedBy(before.tabs, tab.from, tab.ref) ? t.from : tab.from,
+                      ...(tab.pen === true ? { pen: tab.pen } : {}),
+                    }
+                  : t,
               )
             : [...before.tabs.slice(0, at + 1), tab, ...before.tabs.slice(at + 1)];
           return { ...before, tabs, shown: tab.ref, open: true };
@@ -175,7 +189,9 @@ export function usePanelState(space: string): readonly [PanelState, PanelMoves] 
           const at = before.tabs.findIndex((t) => t.ref === ref);
           if (at < 0) return before;
           const tabs = before.tabs.filter((t) => t.ref !== ref);
-          const shown = before.shown === ref ? (tabs[at] ?? tabs[at - 1])?.ref : before.shown;
+          const opener = tabs.find((t) => t.ref === before.tabs[at]?.from);
+          const shown =
+            before.shown === ref ? (opener ?? tabs[at] ?? tabs[at - 1])?.ref : before.shown;
           const left = tabs.length > 0;
           return { tabs, shown, open: before.open && left, wide: before.wide && left };
         });

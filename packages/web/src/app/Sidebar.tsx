@@ -70,7 +70,6 @@ import { Going } from "../keys/waiting.ts";
 import { offered, useUpdates } from "./updates.ts";
 import { useMovedByOthers } from "../views/Trash.tsx";
 import { linkWay, usePanel } from "../panel/context.ts";
-import { isPanelKey } from "../panel/state.ts";
 import { ContextMenu, useRowMenu, type MenuEntry } from "./ContextMenu.tsx";
 import { useFolds, useMore } from "./folds.ts";
 import { classes } from "./css.ts";
@@ -333,9 +332,8 @@ function useItemMenu(
 }
 
 /**
- * A view in the side menu: a click goes to it. Those read beside the work (Activity, Agents and the
- * Library) can stand in the side panel. The task lists cannot: the main view is where a person works
- * through a list, one at a time, with its keys.
+ * A view in the side menu: a click goes to it. Each can also stand in the side panel, so a list such
+ * as Today stays beside a project.
  */
 function ViewItem({
   space,
@@ -362,7 +360,7 @@ function ViewItem({
     () => {
       void router.navigate({ to: "/s/$space/$view", params: { space, view } });
     },
-    panel === undefined || !isPanelKey(view)
+    panel === undefined
       ? undefined
       : () => {
           panel.open({ kind: view, ref: view, title: label }, false);

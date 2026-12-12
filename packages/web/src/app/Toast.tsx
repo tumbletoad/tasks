@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useT } from "../i18n/intl.tsx";
 import { is } from "../keys/keymap.ts";
+import { paneOf } from "../list/reach.ts";
 import type { Msg } from "../row/model.ts";
 import { namesMachine, sayMsg } from "../row/say.ts";
 import type { ToastAction, ToastKind } from "../edit/edits.ts";
@@ -67,8 +68,16 @@ export function Toast({
 }) {
   const t = useT();
   const box = useRef<HTMLDivElement>(null);
-  /** Where focus was before F6 took it to the toast. */
-  const back = useRef<Element | null>(null);
+  /** Where focus was before F6 or a press took it to the toast, and the pane it stood in. */
+  const back = useRef<{ readonly element: Element | null; readonly pane: HTMLElement | null }>(
+    undefined,
+  );
+  /** Where the focus is now, for it to go back to after the toast's action: F6 or a press there. */
+  const remember = () => {
+    const now = document.activeElement;
+    if (box.current?.contains(now) === true) return;
+    back.current = { element: now, pane: paneOf(now) };
+  };
   const [held, setHeld] = useState(false);
 
   handle.current = {
@@ -77,7 +86,7 @@ export function Toast({
         '[data-part="toast-action"]:enabled',
       );
       if (action === null || action === undefined) return false;
-      back.current = document.activeElement;
+      remember();
       action.focus();
       return true;
     },
@@ -146,10 +155,11 @@ export function Toast({
   }, [shown]);
 
   const returnFocus = useCallback(() => {
-    const element = back.current;
-    back.current = null;
+    const was = back.current;
+    back.current = undefined;
     if (!(box.current?.contains(document.activeElement) ?? false)) return;
-    if (element instanceof HTMLElement && element.isConnected) element.focus();
+    if (was?.element instanceof HTMLElement && was.element.isConnected) was.element.focus();
+    else if (was?.pane?.isConnected === true) was.pane.focus();
     else document.getElementById("main")?.focus();
   }, []);
   // Above a window over the page (window/Window.tsx): its Undo is pressed, and F6 reaches it,
@@ -167,6 +177,7 @@ export function Toast({
       onMouseEnter={() => {
         setHeld(true);
       }}
+      onPointerDownCapture={remember}
       onMouseLeave={() => {
         setHeld(false);
       }}

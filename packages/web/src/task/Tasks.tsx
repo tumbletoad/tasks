@@ -42,7 +42,7 @@ import {
 } from "../views/unanswered.ts";
 import { WindowOverlay } from "../window/Window.tsx";
 import { behindNow, type WindowStep } from "../window/history.ts";
-import { usePanel, usePanelOpen } from "../panel/context.ts";
+import { usePanel, usePanelOpen, type PanelThing } from "../panel/context.ts";
 import { askFor } from "./composer.ts";
 import { rowOfFacts } from "./detail.ts";
 import { FinishDialog } from "./FinishDialog.tsx";
@@ -109,8 +109,15 @@ export function useShownTask(): Shown {
         ...shown.actions,
         show: (task, how) => {
           const title = "title" in task ? (task.title as string) : undefined;
-          const thing = { kind: "task", ref: task.ref, title } as const;
-          if (how === "rename" || !inPanel(thing, how)) shown.actions.show(task, how);
+          // F2 on a row in the panel: its tab opens beside it with the title's editor.
+          const rename = how === "rename";
+          const thing: PanelThing = {
+            kind: "task",
+            ref: task.ref,
+            title,
+            ...(rename ? { pen: true } : {}),
+          };
+          if (!inPanel(thing, rename ? undefined : how)) shown.actions.show(task, how);
         },
       },
     }),
@@ -140,15 +147,17 @@ interface Around {
   readonly outside?: HTMLElement | undefined;
 }
 
+const mainView = (): HTMLElement | null => document.getElementById("main");
+
 /**
  * The row a window opens from and the rows of its list in order, for focus to come back to: the
- * main view's, also when a list in the side panel holds the same task.
+ * list's in `pane`, the main view's unless said, also when the other pane's list holds the same task.
  */
-function rowsAround(key: string | undefined): Around {
+function rowsAround(key: string | undefined, pane = mainView()): Around {
   const own =
     key === undefined
       ? null
-      : document.querySelector(`#main [data-list] li[data-key="${CSS.escape(key)}"]`);
+      : (pane?.querySelector(`[data-list] li[data-key="${CSS.escape(key)}"]`) ?? null);
   const list = (own ?? document.activeElement)?.closest("[data-list]");
   const keys = [...(list?.querySelectorAll<HTMLElement>("li[data-key]") ?? [])].map(
     (row) => row.dataset["key"] ?? "",
@@ -162,16 +171,17 @@ function rowsAround(key: string | undefined): Around {
  * A walk through the list in the window may end on a row out of sight: it comes into view, clear of
  * the top bar.
  */
-function focusNear({ key, keys }: Around): void {
+function focusNear({ key, keys }: Around, pane = mainView()): void {
   const at = key === undefined ? -1 : keys.indexOf(key);
   if (at < 0) return;
   for (let step = 0; step < keys.length; step += 1) {
     for (const i of step === 0 ? [at] : [at + step, at - step]) {
       const near = keys[i];
       if (near === undefined) continue;
-      const title = document.querySelector<HTMLElement>(
-        `#main [data-list] li[data-key="${CSS.escape(near)}"]:not([data-done]) [data-part="title"]`,
-      );
+      const title =
+        pane?.querySelector<HTMLElement>(
+          `[data-list] li[data-key="${CSS.escape(near)}"]:not([data-done]) [data-part="title"]`,
+        ) ?? null;
       if (title !== null) {
         title.focus({ preventScroll: true });
         inSight(title.closest("li") ?? title);
@@ -195,11 +205,11 @@ function inSight(row: HTMLElement): void {
 const AIR = 8;
 
 /**
- * Focus on a task's row in the list on screen, as a window's Close gives it, or the nearest one
+ * Focus on a task's row in the list of `pane`, as a window's Close gives it, or the nearest one
  * left; false when the list holds neither.
  */
-export function focusRowOf(id: string | undefined): boolean {
-  focusNear(rowsAround(id));
+export function focusRowOf(id: string | undefined, pane: HTMLElement): boolean {
+  focusNear(rowsAround(id, pane), pane);
   return document.activeElement?.closest("[data-list]") != null;
 }
 

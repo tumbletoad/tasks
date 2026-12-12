@@ -28,6 +28,8 @@ import { onKept } from "../kept.ts";
 import { whoWords } from "../actor.ts";
 import { letGo, readDraftFiles, useUnsent } from "../unsent.ts";
 import { readable } from "../files/attach.ts";
+import { focusAfter } from "../list/reach.ts";
+import { usePanel, useInSight, viewInSight } from "../panel/context.ts";
 import { TaskList, type GroupsOf } from "./TaskList.tsx";
 import { TrashedPages } from "../library/TrashedPages.tsx";
 import { TrashedRoutines } from "../routine/TrashedRoutines.tsx";
@@ -160,12 +162,14 @@ function TrashList({
   const source = useMemo(() => trashSource((input) => api.client.task.trash(input), q), [api, q]);
   const { state, query } = usePagedQuery(QUERY, source);
   const served = useServes("task.trash");
-  // What the whole Trash shows is seen, also a removal that arrives while it is open.
+  // What the whole Trash shows is seen, also a removal that arrives while it is in sight; a tab in
+  // the side panel kept drawn behind another sees nothing.
   const space = live.spaceId;
+  const inSight = useInSight();
   useEffect(() => {
-    if (space !== undefined && q === "" && state.phase === "ready")
+    if (space !== undefined && q === "" && inSight && state.phase === "ready")
       keepTrashSeen(space, state.rows);
-  }, [space, q, state.phase, state.rows]);
+  }, [space, q, inSight, state.phase, state.rows]);
   useEffect(() => {
     if (state.phase === "ready" || state.phase === "failed") onSettled();
   }, [state.phase, onSettled]);
@@ -248,7 +252,8 @@ function TrashList({
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) void query.more();
       },
-      { rootMargin: AHEAD },
+      // In the side panel the list scrolls in the panel, not the window.
+      { root: button.closest("[data-scroller]"), rootMargin: AHEAD },
     );
     observer.observe(button);
     return () => {
@@ -312,24 +317,6 @@ function TrashList({
   );
 }
 
-/**
- * After a Restore, focus moves to the next row, or else the previous one, or else the view, as after
- * a check-off: a row keeps its place while it holds focus, and the restored task leaves the list.
- */
-function focusAfter(from: HTMLElement): void {
-  const rows = [
-    ...(from.closest("[data-list]")?.querySelectorAll<HTMLElement>("li[data-task]") ?? []),
-  ];
-  const own = from.closest<HTMLElement>("li[data-task]");
-  const at = own === null ? -1 : rows.indexOf(own);
-  const next = rows[at + 1] ?? (at > 0 ? rows[at - 1] : undefined);
-  (
-    next?.querySelector<HTMLElement>('[data-part="title"]') ?? document.getElementById("main")
-  )?.focus({
-    preventScroll: true,
-  });
-}
-
 /** Beneath a row of the Trash: where its task was, and its own Restore. */
 function Where({
   row,
@@ -352,6 +339,7 @@ function Where({
         data-part="restore"
         aria-label={t("trash.restoreLabel", { ref: row.ref })}
         onClick={(event) => {
+          // As after a check-off: the restored task leaves the list.
           focusAfter(event.currentTarget);
           onRestore();
         }}
@@ -514,7 +502,8 @@ function UnsentWords({ hidden }: { readonly hidden: boolean }) {
  * sidebar's mark on the Trash. Read again whenever a task is removed or restored, a snapshot
  * replaces what the page knew, or a tab shows the Trash; none while it is open.
  */
-export function useMovedByOthers(open: boolean): number {
+export function useMovedByOthers(inMain: boolean): number {
+  const open = inMain || viewInSight(usePanel(), "trash");
   const { api, live } = useContext(Session);
   const space = live.spaceId;
   const [count, setCount] = useState(0);

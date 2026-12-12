@@ -51,6 +51,7 @@ import { useRoutineActions } from "../routine/actions.ts";
 import { RoutineItem } from "../routine/Routine.tsx";
 import { routinePlace } from "../routine/model.ts";
 import { ProjectLink } from "../app/project-link.tsx";
+import { InPanel, usePanel } from "../panel/context.ts";
 import { useShownTask } from "../task/Tasks.tsx";
 import { useRoutineWindow } from "../routine/address.ts";
 import { windowShowing } from "../window/Window.tsx";
@@ -157,12 +158,17 @@ const QUESTIONS_SHOWN = 3;
 /**
  * The questions agents asked that wait for the person, under the title of their task, project or
  * space, the newest question first: three at most, then a line that shows all of them here. A
- * task's title opens its window, where a note or a reply answers them, with the focus in its field;
- * a project's opens its window and the space's its page, each with the question and its reply.
+ * task's title opens its window, or in the side panel its tab beside Today, where a note or a reply
+ * answers them, with the focus in its field; a project's opens its window and the space's its page,
+ * each with the question and its reply.
  */
 function TodayQuestions() {
   const t = useT();
-  const { expand, shown } = useShownTask();
+  const { expand, shown: windowTask, actions } = useShownTask();
+  const docked = useContext(InPanel) !== undefined;
+  // The task the person is in: the window's, or in the side panel the shown tab's.
+  const panelTab = usePanel()?.state.shown;
+  const shown = docked ? panelTab : windowTask;
   const { tasks, asking, instances, space, nodes } = useLive();
   const edits = useEdits();
   const spaceAsks = useSpaceQuestion();
@@ -185,7 +191,10 @@ function TodayQuestions() {
       ].sort((a, b) => (b.questions?.[0]?.at ?? 0) - (a.questions?.[0]?.at ?? 0)),
     [tasks, asking, nodes, spaceAsks, space],
   );
-  /** The task whose window opens, and whether its newest question is a run's, answered in its field. */
+  /**
+   * The task whose window or tab opens, by its ID or in the side panel its reference, and whether
+   * its newest question is a run's, answered in its field.
+   */
   const [opening, setOpening] = useState<{ readonly id: string; readonly reply: boolean }>();
   // The rest open here: a project's or the space's question has no other list.
   const [allShown, setAllShown] = useState(false);
@@ -195,7 +204,7 @@ function TodayQuestions() {
     // A run's question: the field its answer is typed in, once its runs are read. Else the
     // composer, where a note answers; a window without one (a finished task's) its first control.
     const field = () => {
-      const card = windowShowing(opening.id);
+      const card = docked ? panelTask(opening.id) : windowShowing(opening.id);
       if (opening.reply) {
         return card?.querySelector<HTMLElement>('[data-part="reply-words"]') ?? null;
       }
@@ -226,7 +235,7 @@ function TodayQuestions() {
     return () => {
       watch.disconnect();
     };
-  }, [opening]);
+  }, [opening, docked]);
   // The window showed the task and then went, or another took its place before the field came:
   // the person went on, and the wait is over.
   const arrived = useRef(false);
@@ -270,9 +279,10 @@ function TodayQuestions() {
                 type="button"
                 className={styles.askingTask}
                 onClick={() => {
-                  expand(row);
+                  if (docked) actions.show(row);
+                  else expand(row);
                   setOpening({
-                    id: row.id,
+                    id: docked ? row.ref : row.id,
                     reply: row.questions?.[0]?.ref.startsWith("ru_") === true,
                   });
                 }}
@@ -310,6 +320,12 @@ function TodayQuestions() {
     </section>
   );
 }
+
+/** The side panel's tab that shows the task `ref`. */
+const panelTask = (ref: string): HTMLElement | null =>
+  document.querySelector<HTMLElement>(
+    `aside[data-panel] [data-part="panel-task"][data-ref="${CSS.escape(ref)}"]`,
+  );
 
 /**
  * The routines Today holds (yours, and an agent's that needs you), above its tasks under a quiet "Routines" line as Focus and

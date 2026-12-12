@@ -45,7 +45,8 @@ export function CompletedPage() {
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) void query.more();
       },
-      { rootMargin: AHEAD },
+      // In the side panel the list scrolls in the panel, not the window.
+      { root: button.closest("[data-scroller]"), rootMargin: AHEAD },
     );
     observer.observe(button);
     return () => {
