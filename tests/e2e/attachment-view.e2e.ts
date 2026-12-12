@@ -56,6 +56,10 @@ const pdf = Buffer.from(
 const log = Buffer.from("09:14 started\n09:15 the request was refused\n");
 /** A photo from a site visit, which the space then loses: a sky over a field. */
 const site = png(360, 240, (_x, y) => (y < 120 ? [150, 180, 210] : [96, 128, 72]));
+/** A floor plan a note's text places, which the space then loses: ink rooms on paper. */
+const plan = png(320, 200, (x, y) =>
+  x % 80 === 0 || y % 50 === 0 ? [60, 52, 44] : [236, 230, 216],
+);
 
 interface Added {
   readonly tasks: readonly { readonly ref: string }[];
@@ -75,6 +79,7 @@ async function filed(world: World, tag: string): Promise<string> {
     "request-rules.pdf": pdf,
     "app.log": log,
     "site.png": site,
+    "plan.png": plan,
   });
   const note = (text: string, files: readonly string[], as: "user" | "agent" = "user") =>
     world.op(space, "entry.add", { task: ref, kind: "note", text, files }, as);
@@ -91,11 +96,15 @@ async function filed(world: World, tag: string): Promise<string> {
     [path["request-rules.pdf"] ?? ""],
   );
   await note("The photo from the site visit.", [path["site.png"] ?? ""]);
+  await note("The floor plan ![plan.png](attachment:1) as it was agreed.", [
+    path["plan.png"] ?? "",
+  ]);
   await note("And the log from Tuesday.", [path["app.log"] ?? ""]);
   // Attached: the space holds its own copies now.
   rmSync(folder, { recursive: true });
   lose(world, log);
   lose(world, site);
+  lose(world, plan);
   return ref;
 }
 
@@ -124,6 +133,13 @@ async function drawn(scope: Locator): Promise<void> {
       { timeout: SLOW_MS },
     )
     .toBe(true);
+}
+
+/** Scrolls the task's thread to its end. */
+async function toEnd(window: Locator): Promise<void> {
+  await window.locator('[data-part="window-main"]').evaluate((main) => {
+    main.scrollTop = main.scrollHeight;
+  });
 }
 
 async function opened(page: Page, world: World, ref: string): Promise<Locator> {
@@ -217,24 +233,38 @@ test.describe("[A1.5.attachments.view.e2e] A note's files show in a task's updat
     expect(await violations(page)).toEqual([]);
   });
 
-  test("a picture found lost moves nothing below it, with the thread scrolled to its end", async ({
+  test("a picture found lost, under a note or where its text places it, moves nothing below it, with the thread scrolled to its end", async ({
     page,
     world,
   }) => {
     const ref = await filed(world, `${test.info().project.name}-end`);
     const release = await holdReads(page);
     const window = await opened(page, world, ref);
-    await window.locator('[data-part="window-main"]').evaluate((main) => {
-      main.scrollTop = main.scrollHeight;
-    });
+    await toEnd(window);
     const lost = noteWith(window, "And the log from Tuesday.");
     await expect(lost.getByRole("button", { name: /^Save app\.log/ })).toBeInViewport();
     const moved = await drawnNow(lost);
     await release();
     await expect(noteWith(window, "The photo from").locator("figure[data-lost]")).toHaveCount(1);
+    await expect(noteWith(window, "The floor plan").locator("[data-lost]")).toHaveCount(1);
     expect(await moved()).toEqual([]);
+  });
+
+  test("a lost file's Save, pressed with the thread scrolled to its end, moves nothing above it", async ({
+    page,
+    world,
+  }) => {
+    const ref = await filed(world, `${test.info().project.name}-save`);
+    const window = await opened(page, world, ref);
+    await toEnd(window);
+    await expect(noteWith(window, "The floor plan").locator("[data-lost]")).toHaveCount(1);
+    await expect(noteWith(window, "The photo from").locator("figure[data-lost]")).toHaveCount(1);
+    await toEnd(window);
+    const moved = await drawnNow(noteWith(window, "The rules are in"));
+    const lost = noteWith(window, "And the log from Tuesday.");
     await lost.getByRole("button", { name: /^Save app\.log/ }).click();
     await expect(lost.locator("[data-lost]")).toHaveText("app.lognot available");
+    expect(await moved()).toEqual([]);
   });
 
   test("the files at 1,440 px and 390 px in Sumi and Washi, the large view too, axe clean, nothing wider than the screen", async ({
