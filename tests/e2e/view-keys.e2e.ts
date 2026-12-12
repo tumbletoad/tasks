@@ -1,6 +1,6 @@
 // Every view of the side menu two keys away: `g`, then the view's letter, which the side menu shows
-// while `g` waits. The focus lands on the view's first task, or on the view when it has none, so j
-// and Tab go on from there; `g p` lands on the side menu's projects. Nothing goes anywhere while a
+// while `g` waits. The focus lands on the view's first task, or on its empty line when it has none,
+// with the ring that says where it is, so j and Tab go on from there; `g p` lands on the side menu's projects. Nothing goes anywhere while a
 // person types. Made-up text.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
@@ -11,17 +11,26 @@ const titles = (page: Page) => page.locator('main [data-row-line] [data-part="ti
 const menu = (page: Page) => page.getByRole("navigation", { name: "Views and projects" });
 const sheet = (page: Page) => page.getByRole("dialog", { name: "Keyboard shortcuts" });
 
-/** Where the focus is: a row's title in the list, the view itself, or something else, named. */
+/**
+ * Where the focus is: a row's title in the list, the empty line with its ring, the view itself, or
+ * something else, named.
+ */
 const focused = (page: Page) =>
   page.evaluate(() => {
     const at = document.activeElement;
     if (at?.id === "main") return "the view";
+    if (at?.hasAttribute("data-empty-line") === true) {
+      return at.matches(":focus-visible") ? "the empty line" : "the empty line, with no ring";
+    }
     return at?.getAttribute("data-part") === "title" && at.closest("main") !== null
       ? `row: ${at.textContent}`
       : `${at?.tagName ?? "none"} ${at?.getAttribute("aria-label") ?? ""}`;
   });
 
-/** Where a view reached by its keys puts the focus: its first task, or the view when it has none. */
+/**
+ * Where a view reached by its keys puts the focus: its first task, or its empty line when it has
+ * none.
+ */
 async function landedIn(page: Page, view: string): Promise<void> {
   await expect(page).toHaveURL(new RegExp(`/${view}$`, "u"));
   await expect(menu(page).locator(`a[data-view="${view}"]`)).toHaveAttribute(
@@ -32,7 +41,7 @@ async function landedIn(page: Page, view: string): Promise<void> {
     .poll(async () => {
       const wanted =
         (await titles(page).count()) === 0
-          ? "the view"
+          ? "the empty line"
           : `row: ${(await titles(page).first().textContent()) ?? ""}`;
       const now = await focused(page);
       return now === wanted ? "landed" : `${now}, not ${wanted}`;
@@ -119,6 +128,42 @@ test.describe("[A7.keys.views.e2e] g and a view's letter go to that view", () =>
     await expect(page.locator('[data-ref="new"] [data-part="new-title"]')).toBeFocused();
     await expect(page).toHaveURL(/\/new$/u);
     await expect(hint("open")).toBeHidden();
+  });
+
+  test("after the last task left a list by the keys, and on an empty view, the focus is on the empty line with its ring", async ({
+    page,
+    world,
+  }) => {
+    const space = world.mira.id;
+    const title = `Sort the old invoices (${test.info().project.name})`;
+    const added = (await world.op(space, "task.add", { tasks: [{ title }] })) as {
+      tasks: { ref: string }[];
+    };
+    const task = added.tasks[0]?.ref ?? "";
+    const { as_of: base } = (await world.op(space, "task.get", { task })) as { as_of: string };
+    await world.op(space, "task.update", { task, base, set: { status: "backlog" } });
+    await signIn(page, world, `/s/${space}/inbox`);
+    await showsSpace(page, world.mira.name);
+    await expect(titles(page).first()).toBeVisible({ timeout: SLOW_MS });
+
+    // Every task of the Backlog to the Trash with Delete: the focus walks on, then rests on the line.
+    await page.keyboard.press("g");
+    await page.keyboard.press("b");
+    await landedIn(page, "backlog");
+    for (let left = await titles(page).count(); left > 0; left -= 1) {
+      await page.keyboard.press("Delete");
+      await expect(titles(page)).toHaveCount(left - 1, { timeout: SLOW_MS });
+    }
+    await expect(page.locator("main [data-empty-line]")).toHaveText("Backlog is empty.");
+    await expect.poll(() => focused(page)).toBe("the empty line");
+
+    // Reached by its keys, the empty view puts the focus there too.
+    await page.keyboard.press("g");
+    await page.keyboard.press("i");
+    await landedIn(page, "inbox");
+    await page.keyboard.press("g");
+    await page.keyboard.press("b");
+    await landedIn(page, "backlog");
   });
 
   test("g p puts the focus on the side menu's projects, the current one or the first; ↑ and ↓ move between them, Enter opens one; in the narrow layout the drawer opens on them", async ({

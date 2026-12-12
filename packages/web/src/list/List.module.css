@@ -183,3 +183,13 @@ a.name:hover {
   background: var(--k-hover);
   color: var(--k-text);
 }
+
+/* An empty list's line, in a row's box: it takes the place of the last row, and what is below stays
+   where it was. Its words hold the focus a row would, ringed as a row's title is. */
+.empty {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  margin: 0;
+  color: var(--k-muted);
+}
