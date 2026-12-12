@@ -16,6 +16,8 @@ export interface SayHow {
   readonly plain?: true;
   /** It belongs to an add that opens what it made: it outlives that one change of view. */
   readonly outlivesView?: true;
+  /** It goes when this aborts: its action could no longer do what it says. */
+  readonly until?: AbortSignal;
 }
 
 /**

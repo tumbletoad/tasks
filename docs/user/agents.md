@@ -22,9 +22,8 @@ reopen.
 
 An agent you start from a task, with Open or Run, works in that task's space. A session you start
 in an app yourself works in your default space: **Make default** in the space menu chooses it, and
-an app that is open already works there once it starts again. Claude Desktop and the Codex app open
-a task only in your default space. A conversation you resume yourself, outside TTasks, works in
-your default space; press Open on the task to go on in its space.
+an app that is open already works there once it starts again. A conversation you resume yourself,
+outside TTasks, works in your default space; press Open on the task to go on in its space.
 
 From a terminal, `ttasks setup agents` shows what it would change, and `ttasks setup instances`
 shows the apps Open can start; each prints the command that applies it. `ttasks setup t3` pairs

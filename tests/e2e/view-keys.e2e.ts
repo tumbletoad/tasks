@@ -193,6 +193,34 @@ test.describe("[A7.keys.views.e2e] g and a view's letter go to that view", () =>
     await expect(projects.last()).toBeFocused();
   });
 
+  test("with every project folded away g p lands on the header's fold, which ↓ does not leave; unfolded, it is the stop above the first project", async ({
+    page,
+    world,
+  }) => {
+    await signIn(page, world, `/s/${world.mira.id}/inbox`);
+    await showsSpace(page, world.mira.name);
+    const projects = menu(page).locator('[data-group="projects"] li[data-node] > div > a');
+    await expect(projects.first()).toBeVisible({ timeout: SLOW_MS });
+    const fold = menu(page).locator('[data-part="projects-fold"]');
+    await fold.click();
+    await expect(projects).toHaveCount(0);
+
+    await page.locator("main").focus();
+    await page.keyboard.press("g");
+    await page.keyboard.press("p");
+    await expect(fold).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(fold).toBeFocused();
+    // g p leaves the person's fold as it is; Enter opens it, and ↓ goes in.
+    await expect(fold).toHaveAttribute("aria-expanded", "false");
+    await page.keyboard.press("Enter");
+    await expect(projects.first()).toBeVisible();
+    await page.keyboard.press("ArrowDown");
+    await expect(projects.first()).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(fold).toBeFocused();
+  });
+
   test("a press of the pointer ends g's wait: the letters go, and a letter typed after is only a letter", async ({
     page,
     world,
