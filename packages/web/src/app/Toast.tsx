@@ -148,6 +148,8 @@ export function Toast({
   // One that replaces another changes in place.
   const shown = toast !== undefined;
   const wasShown = useRef(false);
+  // Read during render, while the toast still stands: this holds only while the page renders
+  // synchronously; a transition, Suspense or a deferred value would move it into the commit.
   if (wasShown.current && !shown) leave(box.current);
   wasShown.current = shown;
   useLayoutEffect(() => {
