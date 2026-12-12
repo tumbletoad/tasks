@@ -97,5 +97,5 @@ The new task's title takes Enter, the arrows, Tab and Esc the same way while it 
 ## Single-letter keys off
 
 If you use a screen reader or voice control, turn **Single-letter keys** off in Settings >
-Keyboard. Then `n`, `/`, `?`, `g`, `j`, `k`, `[` and `]` do nothing. Ctrl+K still searches, and the
+Keyboard. Then `n`, `/`, `?`, `g`, `j`, `k`, `c`, `[` and `]` do nothing. Ctrl+K still searches, and the
 arrows, Enter, Delete, F2, F6 and the keys with Ctrl still work.
