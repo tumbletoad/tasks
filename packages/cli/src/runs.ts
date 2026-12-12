@@ -316,9 +316,10 @@ export async function runCommand(
   connect: ConnectOptions,
 ): Promise<number> {
   let session: Session | undefined;
+  const connected = async (): Promise<Session> => (session ??= await connectService(io, connect));
   const call = async (method: string, params: Record<string, unknown>): Promise<Shown> => {
-    session ??= await connectService(io, connect);
-    return (await session.call(method, params, {
+    const open = await connected();
+    return (await open.call(method, params, {
       timeoutMs: Math.max(globals.timeoutS, 60) * 1000,
     })) as Shown;
   };
@@ -373,6 +374,8 @@ export async function runCommand(
       io.stderr(`request ${requestId}\n`);
     }
     const retry = globals.quiet ? undefined : `Retry with: --request-id ${requestId}\n`;
+    // A failure to connect sent nothing: it is not in doubt, and names no retry.
+    await connected();
     let started: Shown;
     try {
       io.onInterrupt?.(retry);

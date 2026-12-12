@@ -630,9 +630,35 @@ export class RpcSession {
   }
 }
 
+export interface RpcOptions extends Omit<ConnectOptions, "mode"> {
+  /**
+   * How long after the first try a handshake that the service closed or did not answer is tried
+   * again, as a service right after its start or on a busy machine does. No call was sent yet, so
+   * another try is safe. The default is one try.
+   */
+  readonly answerWaitMs?: number;
+}
+
+/** The pause before another try of a handshake the service did not answer. */
+const RETRY_PAUSE_MS = 250;
+
 /** Connects in rpc mode and completes the handshake. */
-export async function openRpc(options: Omit<ConnectOptions, "mode">): Promise<RpcSession> {
-  return new RpcSession(await connect({ ...options, mode: "rpc" }));
+export async function openRpc(options: RpcOptions): Promise<RpcSession> {
+  const { answerWaitMs = 0, ...rest } = options;
+  const until = Date.now() + answerWaitMs;
+  let handshakeTimeoutMs = rest.handshakeTimeoutMs ?? HANDSHAKE_TIMEOUT_MS;
+  for (;;) {
+    try {
+      return new RpcSession(await connect({ ...rest, mode: "rpc", handshakeTimeoutMs }));
+    } catch (error) {
+      const left = until - Date.now() - RETRY_PAUSE_MS;
+      if (!(error instanceof LocalError) || error.reason !== "connection_lost" || left <= 0) {
+        throw error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, RETRY_PAUSE_MS));
+      handshakeTimeoutMs = Math.min(handshakeTimeoutMs, left);
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------------------------

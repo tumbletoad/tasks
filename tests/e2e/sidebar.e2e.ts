@@ -303,6 +303,12 @@ test.describe("[A5.3.3.e2e.sidebar-projects] the Projects header and a project's
     expect(names.indexOf(below)).toBe(names.indexOf("Lumen portal") + 1);
 
     // Undo takes the new project out of the menu, to Archived, where no project is made beside it.
+    // Its row can come with the feed before its answer, while the first add's toast still stands:
+    // the toast that names it is this add's.
+    await expect(page.locator('[data-part="toast-text"]')).toHaveText(
+      new RegExp(`^Project ${below} added`, "u"),
+      { timeout: SLOW_MS },
+    );
     await page.locator('[data-part="toast-action"]').click();
     await expect(made).toHaveCount(0, { timeout: SLOW_MS });
     const shelf = sidebar(page).locator('[data-part="archived"]');
