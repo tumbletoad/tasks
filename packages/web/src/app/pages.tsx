@@ -1,7 +1,7 @@
 // The content of each route: Today's sections (views/Today.tsx), each status view's list grouped
 // by `VIEW_LIST`, Completed (views/Completed.tsx),
 // Agents (views/Agents.tsx) and Activity (views/Activity.tsx). No view has a heading; the
-// sidebar's active item and the tab's title name it.
+// sidebar's active item and the tab's title name it, or in the side panel its tab.
 //
 // A view shows a task in a window over its list, named in the URL (`?task=<ref>`,
 // window/history.ts). A task link (`/s/:space/task/:id`) resolves to its host view (host.ts) and
@@ -43,6 +43,12 @@ import { RoutinesPage } from "../routine/RoutinesPage.tsx";
 export function ViewPage({ view }: { readonly view: View }) {
   const t = useT();
   useTitle(t(VIEW_LABEL[view]));
+  return <ViewBody view={view} />;
+}
+
+/** A view's content, in the main view and in the side panel. */
+export function ViewBody({ view }: { readonly view: View }) {
+  const t = useT();
   const welcomed = useRouterState({ select: (s) => s.location.state.welcomed === true });
   const filter = useMemo(() => viewFilter(view), [view]);
   if (view === "today") {
@@ -75,7 +81,7 @@ const SPACE_NODE = { kind: "space" } as const;
  * The space's own page, headed as a project's screen is: its name, Open, Run and Copy on the line
  * under it, and its runs under those; then its library. In the main view, and in the side panel.
  */
-export function SpaceLibrary() {
+function SpaceLibrary() {
   const t = useT();
   const space = useLive().space;
   const inPanel = useContext(InPanel) !== undefined;

@@ -4,24 +4,14 @@
 // the main view, so a window of any width keeps the proportion. What is read back is untrusted
 // (another page served at this origin could have written it): each tab is read by its shape.
 import { useCallback, useMemo, useState } from "react";
+import { VIEWS } from "@ttasks/client/today";
 import { browserKept } from "../kept.ts";
 
-/** The kinds of thing a tab holds (kinds.tsx). */
-const PANEL_KEYS = [
-  "task",
-  "routine",
-  "project",
-  "page",
-  "activity",
-  "agents",
-  "library",
-  "file",
-] as const;
+/** The kinds of thing a tab holds (kinds.tsx): every view of the side menu is one. */
+const PANEL_KEYS = ["task", "routine", "project", "page", "file", ...VIEWS] as const;
 export type PanelKey = (typeof PANEL_KEYS)[number];
 
-/** Whether `name` (a view's, from the side menu) is a kind a tab can hold. */
-export const isPanelKey = (name: string): name is PanelKey =>
-  PANEL_KEYS.some((key) => key === name);
+const isPanelKey = (name: string): name is PanelKey => PANEL_KEYS.some((key) => key === name);
 
 /**
  * A thing in the panel, by its kind and reference (a project's: its ID; a view's: its name); its
@@ -113,11 +103,14 @@ export function readPanel(space: string): PanelState {
 export interface PanelMoves {
   /**
    * Shows `tab`, beside the one shown when it is new, and opens the panel. A tab already there keeps
-   * its place and takes the newer opener.
+   * its place and takes the newer opener, or none when the main view opened it.
    */
   readonly add: (tab: PanelTab) => void;
   readonly show: (ref: string) => void;
-  /** Closes a tab: the next one shows, else the one before it; the panel closes with its last. */
+  /**
+   * Closes a tab: the tab it was opened from shows, else the next one, else the one before it; the
+   * panel closes with its last.
+   */
   readonly close: (ref: string) => void;
   readonly closeOthers: (ref: string) => void;
   /** Puts a tab at place `to` of the row. */
@@ -156,9 +149,7 @@ export function usePanelState(space: string): readonly [PanelState, PanelMoves] 
           const known = before.tabs.some((t) => t.ref === tab.ref);
           const at = before.tabs.findIndex((t) => t.ref === before.shown);
           const tabs = known
-            ? before.tabs.map((t) =>
-                t.ref === tab.ref && tab.from !== undefined ? { ...t, from: tab.from } : t,
-              )
+            ? before.tabs.map((t) => (t.ref === tab.ref ? { ...t, from: tab.from } : t))
             : [...before.tabs.slice(0, at + 1), tab, ...before.tabs.slice(at + 1)];
           return { ...before, tabs, shown: tab.ref, open: true };
         });
@@ -175,7 +166,9 @@ export function usePanelState(space: string): readonly [PanelState, PanelMoves] 
           const at = before.tabs.findIndex((t) => t.ref === ref);
           if (at < 0) return before;
           const tabs = before.tabs.filter((t) => t.ref !== ref);
-          const shown = before.shown === ref ? (tabs[at] ?? tabs[at - 1])?.ref : before.shown;
+          const opener = tabs.find((t) => t.ref === before.tabs[at]?.from);
+          const shown =
+            before.shown === ref ? (opener ?? tabs[at] ?? tabs[at - 1])?.ref : before.shown;
           const left = tabs.length > 0;
           return { tabs, shown, open: before.open && left, wide: before.wide && left };
         });

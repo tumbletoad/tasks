@@ -4,17 +4,17 @@
 // kind, and what this browser keeps of them.
 //
 // A task, a routine and a project stand in the window's frame, as their windows do; a page and a
-// view (Activity, Agents, the Library) as on their screens, a page under the same frame's header.
+// view (any of the side menu's) as on their screens, a page under the same frame's header.
 // Each body names where the focus starts in it (PanelFocus). What is typed in one is kept for the
 // thing (unsent.ts), so a tab that goes and comes back, or moves between window and panel, finds
 // it. A thing that no longer exists keeps its tab, which says so.
 import { useContext, useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { trail } from "@ttasks/client/store";
-import { areaSlots, VIEW_LABEL } from "@ttasks/client/today";
+import { areaSlots, VIEW_LABEL, VIEWS, type View } from "@ttasks/client/today";
 import { classes } from "../app/css.ts";
 import { FileIcon, MainViewIcon, ViewIcon } from "../app/Icons.tsx";
 import { ProjectCard } from "../app/ProjectWindow.tsx";
-import { SpaceLibrary } from "../app/pages.tsx";
+import { ViewBody } from "../app/pages.tsx";
 import { useT, type Translate } from "../i18n/intl.tsx";
 import { PageView } from "../library/PageScreen.tsx";
 import { useRoutineActions } from "../routine/actions.ts";
@@ -27,8 +27,6 @@ import type { LiveState } from "../store/store.ts";
 import { focusRowOf } from "../task/Tasks.tsx";
 import chipCss from "../task/Chips.module.css";
 import { PathEnd, WindowPath } from "../task/WindowPath.tsx";
-import { ActivityPage } from "../views/Activity.tsx";
-import { AgentsPage } from "../views/Agents.tsx";
 import { FrameHead, frameClass } from "../window/Window.tsx";
 import { PanelFocus, usePanel, type BodyProps, type Item } from "./context.ts";
 import css from "./Panel.module.css";
@@ -53,8 +51,8 @@ export interface PanelKind {
     | { readonly main: (space: string, ref: string) => string };
   /** Its tab's mark where the live rows do not hold it: a file's. */
   readonly mark?: ReactNode;
-  /** Focuses its row in the main view; false when the main view shows none. */
-  readonly toRow?: (ref: string, item: Item | undefined) => boolean;
+  /** Focuses its row in `pane` (the main view, or a list's tab); false when the pane shows none. */
+  readonly toRow?: (ref: string, item: Item | undefined, pane: HTMLElement) => boolean;
   /**
    * Its body stays drawn, hidden, while another tab is shown, so the person comes back to the lines
    * and the row they left: a view, or a file, whose place is all its own.
@@ -62,11 +60,11 @@ export interface PanelKind {
   readonly kept?: true;
 }
 
-/** Focuses the main view's element that `selector` finds; false when there is none. */
-function focusInMain(selector: string): boolean {
-  const found = document.getElementById("main")?.querySelector<HTMLElement>(selector);
+/** Focuses the element of `pane` that `selector` finds; false when there is none. */
+function focusIn(pane: HTMLElement, selector: string): boolean {
+  const found = pane.querySelector<HTMLElement>(selector);
   found?.focus();
-  return found !== null && found !== undefined && found === document.activeElement;
+  return found !== null && found === document.activeElement;
 }
 
 const routineOf = (state: LiveState, ref: string) =>
@@ -162,14 +160,11 @@ function PanelPage({ tab, out }: BodyProps) {
 }
 
 /**
- * The views a tab can hold: the view's own page in its own scroll, with no header, since the tab
- * names it already. The tab's menu has Open in the main view.
+ * A view as a kind: its reference is its name, and it is always there. It shows the view's own page
+ * in its own scroll, with no header, since the tab names it already. The tab's menu has Open in the
+ * main view.
  */
-const VIEWS = { activity: ActivityPage, agents: AgentsPage, library: SpaceLibrary } as const;
-
-/** A view as a kind: its reference is its name, and it is always there. */
-function viewKind(view: keyof typeof VIEWS): PanelKind {
-  const Page = VIEWS[view];
+function viewKind(view: View): PanelKind {
   return {
     find: (_state, ref, t) =>
       ref === view
@@ -193,7 +188,7 @@ function viewKind(view: keyof typeof VIEWS): PanelKind {
             tabIndex={-1}
           >
             <div className={styles.view}>
-              <Page />
+              <ViewBody view={view} />
             </div>
           </div>
         </div>
@@ -228,7 +223,7 @@ export const KINDS: { readonly [K in PanelKey]: PanelKind } = {
     },
     Body: PanelTask,
     outside: { window: "task" },
-    toRow: (_ref, item) => focusRowOf(item?.row),
+    toRow: (_ref, item, pane) => focusRowOf(item?.row, pane),
   },
   routine: {
     find: (state, ref) => {
@@ -249,7 +244,8 @@ export const KINDS: { readonly [K in PanelKey]: PanelKind } = {
     },
     Body: PanelRoutine,
     outside: { window: "routine" },
-    toRow: (ref) => focusInMain(`[data-part="routine-open"][data-ref="${CSS.escape(ref)}"]`),
+    toRow: (ref, _item, pane) =>
+      focusIn(pane, `[data-part="routine-open"][data-ref="${CSS.escape(ref)}"]`),
   },
   project: {
     find: (state, id) => {
@@ -287,24 +283,25 @@ export const KINDS: { readonly [K in PanelKey]: PanelKind } = {
     },
     Body: PanelPage,
     outside: { main: (space, ref) => `/s/${space}/page/${ref}` },
-    toRow: (ref) => focusInMain(`a[data-part="page-row"][href$="/page/${CSS.escape(ref)}"]`),
+    toRow: (ref, _item, pane) =>
+      focusIn(pane, `a[data-part="page-row"][href$="/page/${CSS.escape(ref)}"]`),
   },
-  activity: viewKind("activity"),
-  agents: viewKind("agents"),
-  library: viewKind("library"),
   // A file attached to a task: its tab's title is its name, which says how it is shown. A long one
   // is read for a while, so it stays drawn, as a view does.
   file: {
     find: () => undefined,
     Body: FileBody,
     kept: true,
-    toRow: (ref) => focusInMain(`[data-file="${CSS.escape(ref)}"]`),
+    toRow: (ref, _item, pane) => focusIn(pane, `[data-file="${CSS.escape(ref)}"]`),
     mark: (
       <span className={styles.icon} aria-hidden="true">
         <FileIcon />
       </span>
     ),
   },
+  ...(Object.fromEntries(VIEWS.map((view) => [view, viewKind(view)])) as {
+    readonly [V in View]: PanelKind;
+  }),
 };
 
 const KEYS = Object.keys(KINDS) as readonly PanelKey[];
