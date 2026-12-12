@@ -288,8 +288,8 @@ export function Thread({
   const list = useRef<HTMLOListElement>(null);
   /** The entry that was the oldest shown when the person asked for earlier ones, and where it was. */
   const anchor = useRef<{ key: string; top: number } | undefined>(undefined);
-  /** The entry that holds focus: it stays shown while it does, however many entries arrive. */
-  const [focused, setFocused] = useState<string | undefined>(undefined);
+  /** The entry shown first since the thread was drawn, and how many stood hidden above it. */
+  const top = useRef<{ key: string | undefined; hidden: number } | undefined>(undefined);
   /** A run's Continue, in its instance while this machine has it. */
   const continueIn = (run: Run | undefined): ((run: Run) => void) | undefined => {
     const instance = run === undefined ? undefined : instances.find((i) => i.key === run.instance);
@@ -510,12 +510,19 @@ export function Thread({
     return said === "" ? [] : [{ ...item, said }];
   });
 
-  // Nothing moves under focus: an entry that holds focus is not pushed out of the last
-  // six by an entry that arrives; the window grows to keep it until focus leaves it.
-  const held = focused === undefined ? -1 : lines.findIndex((item) => item.key === focused);
+  // The thread draws its last six; after that the entry shown first stays first, so an entry that
+  // arrives makes the thread longer and nothing the person reads above it moves. One that goes
+  // takes nothing else with it: the count of hidden entries stays.
+  const at =
+    top.current?.key === undefined ? -1 : lines.findIndex((i) => i.key === top.current?.key);
   const hidden = all
     ? 0
-    : Math.max(0, Math.min(lines.length - SHOWN_ENTRIES, held < 0 ? Infinity : held));
+    : top.current === undefined
+      ? Math.max(0, lines.length - SHOWN_ENTRIES)
+      : at >= 0
+        ? at
+        : Math.min(top.current.hidden, lines.length);
+  top.current = { key: lines[hidden]?.key, hidden };
   const shown = lines.slice(hidden);
   const clock = useClock(false);
   const first = shown[0]?.key;
@@ -578,8 +585,9 @@ export function Thread({
           aria-busy={older && loadingOlder}
           onClick={() => {
             keepPlace();
-            if (hidden > 0) setAll(true);
-            else if (!loadingOlder) onOlder?.();
+            // Either way the person asked for what stands before: what the read brings shows too.
+            setAll(true);
+            if (hidden === 0 && !loadingOlder) onOlder?.();
           }}
         >
           {hidden > 0
@@ -596,15 +604,6 @@ export function Thread({
         aria-label={t("thread.label")}
         aria-live="polite"
         aria-relevant="additions"
-        onFocus={(event) => {
-          const key = (event.target as HTMLElement).closest<HTMLElement>("[data-entry-key]")
-            ?.dataset["entryKey"];
-          setFocused(key);
-        }}
-        onBlur={(event) => {
-          const next = event.relatedTarget as Node | null;
-          if (next === null || !event.currentTarget.contains(next)) setFocused(undefined);
-        }}
       >
         {shown.map((item) =>
           item.changes !== undefined ? (

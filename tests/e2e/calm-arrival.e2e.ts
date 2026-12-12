@@ -4,70 +4,10 @@
 // back until the page stands with what it has, then let go. Against the demo space.
 import { expect, type Page, type Route, type WebSocketRoute } from "@playwright/test";
 import { DEMO_TITLES } from "../../packages/sample/src/index.ts";
+import { demoOf, inView, standing } from "./calm.ts";
 import { test } from "./fixture.ts";
-import { atRest, signIn } from "./page.ts";
-import { SLOW_MS, type World } from "./world.ts";
-
-/** The demo's ID in a world that has it. */
-const demoOf = (world: World): string => {
-  if (world.demo === undefined) throw new Error("the world has no demo");
-  return world.demo.id;
-};
-
-/**
- * Stands still as a person sees it: every face loaded and every movement that ends ended. A scroll
- * bar that comes with the content takes no width here: it is a limit of its own, not this test's.
- */
-async function standing(page: Page): Promise<void> {
-  await page.evaluate(async () => {
-    if (
-      !document.adoptedStyleSheets.some((sheet) => sheet.cssRules[0]?.cssText.includes("scrollbar"))
-    ) {
-      const sheet = new CSSStyleSheet();
-      sheet.replaceSync("* { scrollbar-width: none }");
-      document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
-    }
-    await Promise.all([...document.fonts].map((face) => face.load()));
-  });
-  await atRest(page);
-}
-
-/**
- * Notes where each thing in view that shows the person something stands. The check it returns
- * names each one still on the page that moved more than a pixel since.
- */
-async function inView(page: Page): Promise<() => Promise<string[]>> {
-  await page.evaluate(() => {
-    const seen = new Map<Element, { x: number; y: number }>();
-    for (const e of document.querySelectorAll("a, button, input, h1, h2, h3, li, p, [data-part]")) {
-      const r = e.getBoundingClientRect();
-      if (r.width === 0 || r.height === 0) continue;
-      if (r.bottom <= 0 || r.top >= innerHeight || r.right <= 0 || r.left >= innerWidth) continue;
-      if (getComputedStyle(e).visibility === "hidden") continue;
-      if (e.textContent.trim() === "" && e.querySelector("svg, img") === null) continue;
-      seen.set(e, { x: r.x, y: r.y });
-    }
-    (window as unknown as { stood: typeof seen }).stood = seen;
-  });
-  return () =>
-    page.evaluate(() => {
-      const seen = (window as unknown as { stood: Map<Element, { x: number; y: number }> }).stood;
-      const moved: string[] = [];
-      for (const [e, was] of seen) {
-        if (!e.isConnected) continue;
-        const r = e.getBoundingClientRect();
-        const dx = Math.round(r.x - was.x);
-        const dy = Math.round(r.y - was.y);
-        if (Math.abs(r.x - was.x) <= 1 && Math.abs(r.y - was.y) <= 1) continue;
-        const name =
-          e.getAttribute("data-part") ??
-          e.getAttribute("aria-label") ??
-          e.textContent.trim().slice(0, 40);
-        moved.push(`${e.tagName.toLowerCase()} ${name}: ${String(dx)}, ${String(dy)}`);
-      }
-      return moved;
-    });
-}
+import { signIn } from "./page.ts";
+import { SLOW_MS } from "./world.ts";
 
 /** Holds every request to `path` (under /api/v1/) until the returned release; it answers them all. */
 async function holdPath(page: Page, path: string): Promise<() => Promise<void>> {
