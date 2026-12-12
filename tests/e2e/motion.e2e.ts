@@ -4,7 +4,7 @@
 // each acts in the middle of a motion whatever the machine's speed. Made-up text only.
 import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { showsSpace, signIn, taskWindow } from "./page.ts";
+import { answerOf, showsSpace, signIn, taskWindow } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 const rowOf = (page: Page, ref: string) => page.locator(`main li[data-task="${ref}"]`);
@@ -285,6 +285,42 @@ test.describe("[A5.e2e.motion.empty] A row that comes back into an empty list ar
 
     await page.keyboard.press("ControlOrMeta+z");
     await expect(rowOf(page, ref)).toBeVisible();
+    expect(await playing(rowOf(page, ref))).toBe(true);
+    await expect.poll(() => lifecycleOf(world, ref)).toBe("active");
+  });
+
+  test("undone while its check-off is still being saved, the row moves back once the Undo lands", async ({
+    page,
+    world,
+  }) => {
+    const tag = test.info().project.name;
+    const {
+      address,
+      refs: [ref],
+    } = await project(world, `Attic ${tag}`, [`Clear the attic (${tag})`]);
+    if (ref === undefined) throw new Error("the task was not added");
+    await signIn(page, world, address);
+    await expect(rowOf(page, ref)).toBeVisible({ timeout: SLOW_MS });
+    await slow(page);
+    // The check-off is saved, and its answer held: the Undo waits behind it.
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/api/v1/op/task.finish", async (route) => {
+      const answer = await answerOf(route);
+      await held;
+      await route.fulfill({ response: answer });
+    });
+
+    await rowOf(page, ref).locator('[data-part="check"]').click();
+    await expect(rowOf(page, ref)).toHaveCount(0);
+    await endMotion(page);
+    await page.keyboard.press("ControlOrMeta+z");
+    // Longer than the page expects a change to take to reach it (motion.ts, EXPECT_MS).
+    await page.waitForTimeout(3_500);
+    release();
+    await expect(rowOf(page, ref)).toBeVisible({ timeout: SLOW_MS });
     expect(await playing(rowOf(page, ref))).toBe(true);
     await expect.poll(() => lifecycleOf(world, ref)).toBe("active");
   });
