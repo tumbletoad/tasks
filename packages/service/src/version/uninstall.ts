@@ -440,9 +440,11 @@ export async function endRunning(
 /** The table's list, or undefined when it failed or did not answer within `ms`. */
 async function listWithin(table: ProcessTable, ms: number): Promise<Running[] | undefined> {
   if (ms <= 0) return undefined;
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  let timer: NodeJS.Timeout | undefined;
   const late = new Promise<undefined>((resolve) => {
-    timer = setTimeout(resolve, ms);
+    timer = setTimeout(() => {
+      resolve(undefined);
+    }, ms);
   });
   try {
     return await Promise.race([table.list(ms), late]);
