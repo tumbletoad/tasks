@@ -250,6 +250,23 @@ test.describe("[A1.5.attachments.view.e2e] A note's files show in a task's updat
     expect(await moved()).toEqual([]);
   });
 
+  test("a lost file's Save, pressed with the thread scrolled to its end, moves nothing above it", async ({
+    page,
+    world,
+  }) => {
+    const ref = await filed(world, `${test.info().project.name}-save`);
+    const window = await opened(page, world, ref);
+    await toEnd(window);
+    await expect(noteWith(window, "The floor plan").locator("[data-lost]")).toHaveCount(1);
+    await expect(noteWith(window, "The photo from").locator("figure[data-lost]")).toHaveCount(1);
+    await toEnd(window);
+    const moved = await drawnNow(noteWith(window, "The rules are in"));
+    const lost = noteWith(window, "And the log from Tuesday.");
+    await lost.getByRole("button", { name: /^Save app\.log/ }).click();
+    await expect(lost.locator("[data-lost]")).toHaveText("app.lognot available");
+    expect(await moved()).toEqual([]);
+  });
+
   test("the files at 1,440 px and 390 px in Sumi and Washi, the large view too, axe clean, nothing wider than the screen", async ({
     browser,
     world,

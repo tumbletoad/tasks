@@ -51,6 +51,7 @@ const styles = classes(css, [
   "said",
   "placed",
   "place",
+  "slot",
 ]);
 
 /** A file's size in the page's words: "189 KB". */
@@ -287,24 +288,29 @@ function SaveChip({ file }: { readonly file: EntryFile }) {
     setLost(true);
   });
   const ways = useToPanel(file, chip, save, save);
-  if (lost) return <Lost file={file} />;
   return (
     <>
-      <button
-        ref={chip}
-        type="button"
-        className={styles.chip}
-        data-part="file"
-        data-file={file.id}
-        aria-label={t(ways.opens ? "attached.open" : "attached.save", {
-          name: file.name,
-          size: sizeWords(file.size, t),
-        })}
-        {...ways.props}
-      >
-        <ChipFace name={file.name} size={sizeWords(file.size, t)} />
-      </button>
-      {ways.menu}
+      <span className={styles.slot}>
+        {lost ? (
+          <Lost file={file} />
+        ) : (
+          <button
+            ref={chip}
+            type="button"
+            className={styles.chip}
+            data-part="file"
+            data-file={file.id}
+            aria-label={t(ways.opens ? "attached.open" : "attached.save", {
+              name: file.name,
+              size: sizeWords(file.size, t),
+            })}
+            {...ways.props}
+          >
+            <ChipFace name={file.name} size={sizeWords(file.size, t)} />
+          </button>
+        )}
+      </span>
+      {lost ? null : ways.menu}
     </>
   );
 }
@@ -323,30 +329,36 @@ function PictureChip({ file }: { readonly file: EntryFile }) {
     },
     useSave(file),
   );
-  if (read.state === "lost") return <Lost file={file} />;
+  const lost = read.state === "lost";
   return (
     <>
-      <button
-        ref={chip}
-        type="button"
-        className={styles.chip}
-        data-part="file"
-        data-image=""
-        data-file={file.id}
-        aria-label={t("attached.show", { name: file.name, size: sizeWords(file.size, t) })}
-        {...ways.props}
-      >
-        <ChipFace
-          name={file.name}
-          size={sizeWords(file.size, t)}
-          thumb={read.state === "read" && !broken ? read.url : undefined}
-          onBroken={() => {
-            setBroken(true);
-          }}
-        />
-      </button>
-      {ways.menu}
-      {open ? (
+      <span className={styles.slot}>
+        {lost ? (
+          <Lost file={file} />
+        ) : (
+          <button
+            ref={chip}
+            type="button"
+            className={styles.chip}
+            data-part="file"
+            data-image=""
+            data-file={file.id}
+            aria-label={t("attached.show", { name: file.name, size: sizeWords(file.size, t) })}
+            {...ways.props}
+          >
+            <ChipFace
+              name={file.name}
+              size={sizeWords(file.size, t)}
+              thumb={read.state === "read" && !broken ? read.url : undefined}
+              onBroken={() => {
+                setBroken(true);
+              }}
+            />
+          </button>
+        )}
+      </span>
+      {lost ? null : ways.menu}
+      {open && !lost ? (
         <PictureView
           file={file}
           onClose={() => {

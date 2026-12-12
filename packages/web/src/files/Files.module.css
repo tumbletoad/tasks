@@ -136,13 +136,34 @@ button.placed:hover {
   cursor: default;
 }
 
-/* A file as a chip: under an entry, and where its text names it. */
+/*
+ * A file as a chip: under an entry, and where its text names it. It stands in a slot of its size,
+ * which keeps its place while the chip is swapped for the one a lost file shows: WebKit may lay the
+ * thread out between the two, and one scrolled to its end would jump by a chip.
+ */
+.slot,
 .chip {
   display: inline-flex;
-  align-items: center;
-  gap: 6px;
   max-width: 100%;
   height: 22px;
+  vertical-align: -5px;
+}
+
+/*
+ * An empty first item makes the slot's baseline its foot, whatever stands in it, so its line keeps
+ * its height while it is empty. A chip's own baseline is its icon's foot, 4px higher.
+ */
+.slot {
+  vertical-align: -9px;
+}
+
+.slot::before {
+  content: "";
+}
+
+.chip {
+  align-items: center;
+  gap: 6px;
   padding: 0 7px 0 4px;
   border: 0;
   border-radius: 6px;
@@ -151,7 +172,6 @@ button.placed:hover {
   font-size: 0.78125rem;
   line-height: 1;
   color: var(--k-text);
-  vertical-align: -5px;
   cursor: pointer;
 }
 
