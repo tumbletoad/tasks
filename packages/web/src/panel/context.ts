@@ -89,6 +89,17 @@ export const usePanel = (): Panel | undefined => useContext(PanelContext);
 /** The tab a part of the page stands in, inside the panel; none outside it. */
 export const InPanel = createContext<PanelTab | undefined>(undefined);
 
+/** Whether a view's tab is in sight: shown, in a panel that shows. */
+export const viewInSight = (panel: Panel | undefined, ref: string): boolean =>
+  panel !== undefined && panel.mode !== "hidden" && panel.state.shown === ref;
+
+/** Whether the part of the page is in sight: in the main view, or in its tab while that is in sight. */
+export function useInSight(): boolean {
+  const tab = useContext(InPanel);
+  const panel = usePanel();
+  return tab === undefined || viewInSight(panel, tab.ref);
+}
+
 /** What the files drawn inside are attached to, for the tab one of them opens in. */
 export const FilesOf = createContext<FileOwner | undefined>(undefined);
 

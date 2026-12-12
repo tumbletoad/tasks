@@ -29,6 +29,7 @@ import { whoWords } from "../actor.ts";
 import { letGo, readDraftFiles, useUnsent } from "../unsent.ts";
 import { readable } from "../files/attach.ts";
 import { focusAfter } from "../list/reach.ts";
+import { usePanel, useInSight, viewInSight } from "../panel/context.ts";
 import { TaskList, type GroupsOf } from "./TaskList.tsx";
 import { TrashedPages } from "../library/TrashedPages.tsx";
 import { TrashedRoutines } from "../routine/TrashedRoutines.tsx";
@@ -161,12 +162,14 @@ function TrashList({
   const source = useMemo(() => trashSource((input) => api.client.task.trash(input), q), [api, q]);
   const { state, query } = usePagedQuery(QUERY, source);
   const served = useServes("task.trash");
-  // What the whole Trash shows is seen, also a removal that arrives while it is open.
+  // What the whole Trash shows is seen, also a removal that arrives while it is in sight; a tab in
+  // the side panel kept drawn behind another sees nothing.
   const space = live.spaceId;
+  const inSight = useInSight();
   useEffect(() => {
-    if (space !== undefined && q === "" && state.phase === "ready")
+    if (space !== undefined && q === "" && inSight && state.phase === "ready")
       keepTrashSeen(space, state.rows);
-  }, [space, q, state.phase, state.rows]);
+  }, [space, q, inSight, state.phase, state.rows]);
   useEffect(() => {
     if (state.phase === "ready" || state.phase === "failed") onSettled();
   }, [state.phase, onSettled]);
@@ -499,7 +502,8 @@ function UnsentWords({ hidden }: { readonly hidden: boolean }) {
  * sidebar's mark on the Trash. Read again whenever a task is removed or restored, a snapshot
  * replaces what the page knew, or a tab shows the Trash; none while it is open.
  */
-export function useMovedByOthers(open: boolean): number {
+export function useMovedByOthers(inMain: boolean): number {
+  const open = inMain || viewInSight(usePanel(), "trash");
   const { api, live } = useContext(Session);
   const space = live.spaceId;
   const [count, setCount] = useState(0);
