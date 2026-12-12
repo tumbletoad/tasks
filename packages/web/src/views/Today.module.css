@@ -88,6 +88,7 @@
 .sub {
   margin-inline-start: 6px;
   font-size: 0.75rem;
+  line-height: 1rem;
   font-weight: 400;
   color: var(--k-muted);
 }
