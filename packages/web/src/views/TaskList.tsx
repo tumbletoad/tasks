@@ -71,8 +71,11 @@ export interface TaskListProps {
   readonly empty: string | undefined;
   /** Tasks whose place in the view comes from a picture that is not current: their rows are muted. */
   readonly muted?: ReadonlySet<string>;
-  /** What a task's row shows beneath its line, such as the agents that work on it. */
-  readonly beneath?: (task: TaskRow) => ReactNode;
+  /**
+   * What a task's row shows beneath its line, such as the agents that work on it; `depth` is how
+   * many tasks above it in the list it is a step of.
+   */
+  readonly beneath?: (task: TaskRow, depth: number) => ReactNode;
 }
 
 export function TaskList({
@@ -281,7 +284,7 @@ export function TaskList({
       actions={actions}
       leaving={holding.get(item.key)}
       muted={muted?.has(item.key) === true}
-      beneath={beneath?.(item.task)}
+      beneath={beneath?.(item.task, item.depth)}
       {...(place.index === undefined ? {} : { index: place.index })}
       {...(place.start === undefined ? {} : { start: place.start })}
       measure={place.measure}

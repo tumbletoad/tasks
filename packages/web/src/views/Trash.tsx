@@ -129,10 +129,13 @@ function changeTitle(
     : t("trash.changeWhy", { ...values, why: removal.reason });
 }
 
-/** Where a task in the Trash was: its parent task, its projects from the top, else its list. */
-function whereOf(row: TrashedRow, nodes: Nodes, t: Translate): string {
+/**
+ * Where a task in the Trash was: its parent task, its projects from the top, else its list. A
+ * subtask listed under its parent says nothing: the parent stands above it.
+ */
+function whereOf(row: TrashedRow, nodes: Nodes, t: Translate, nested: boolean): string | undefined {
   const parent = parentRef(row.under);
-  if (parent !== undefined) return t("trash.subtaskOf", { ref: parent });
+  if (parent !== undefined) return nested ? undefined : t("trash.subtaskOf", { ref: parent });
   const titles = placeTitles(nodes, row.under);
   if (titles.length > 0) return pathText(titles, 0, t);
   if (row.lifecycle !== "active") return t("nav.completed");
@@ -223,10 +226,11 @@ function TrashList({
   );
   const groups = useCallback<GroupsOf>(() => trashGroups(state.rows, face), [state.rows, face]);
   const beneath = useCallback(
-    (row: TaskRow) =>
+    (row: TaskRow, depth: number) =>
       row.deleted_at === undefined ? undefined : (
         <Where
           row={row as TrashedRow}
+          nested={depth > 0}
           onRestore={() => {
             edits.restore(row);
           }}
@@ -327,12 +331,21 @@ function focusAfter(from: HTMLElement): void {
 }
 
 /** Beneath a row of the Trash: where its task was, and its own Restore. */
-function Where({ row, onRestore }: { readonly row: TrashedRow; readonly onRestore: () => void }) {
+function Where({
+  row,
+  nested,
+  onRestore,
+}: {
+  readonly row: TrashedRow;
+  readonly nested: boolean;
+  readonly onRestore: () => void;
+}) {
   const t = useT();
   const { nodes } = useLive();
+  const where = whereOf(row, nodes, t, nested);
   return (
     <span className={styles.where} data-part="trash-where">
-      <span dir="auto">{whereOf(row, nodes, t)}</span>
+      {where === undefined ? null : <span dir="auto">{where}</span>}
       <button
         type="button"
         className={styles.restore}

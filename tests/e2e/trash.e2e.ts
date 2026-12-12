@@ -540,7 +540,7 @@ test.describe("[A5.trash.e2e.title] A title being typed stays through a removal,
 });
 
 test.describe("[A5.trash.e2e.screens] The Trash in both themes", () => {
-  test("the Trash by change at 1,440 px and 390 px in Sumi and Washi, axe clean, nothing wider than the screen; its find field, empty line and footer stand at the page's edge and what it lists in the tasks' column, and a subtask says whose it is", async ({
+  test("the Trash by change at 1,440 px and 390 px in Sumi and Washi, axe clean, nothing wider than the screen; its find field, empty line and footer stand at the page's edge and what it lists in the tasks' column, and a subtask says whose it is unless its task stands above it", async ({
     browser,
     world,
   }) => {
@@ -557,6 +557,11 @@ test.describe("[A5.trash.e2e.screens] The Trash in both themes", () => {
       title: `Screens: find the adapter (${tag})`,
       under: parent,
     });
+    const packed = await addTask(world, {
+      title: `Screens: pack the tent (${tag})`,
+      under: "home",
+    });
+    const pegs = await addTask(world, { title: `Screens: find the pegs (${tag})`, under: packed });
     const routine = (await world.op(space, "routine.manage", {
       action: "make",
       title: `Screens: water the plants (${tag})`,
@@ -566,6 +571,7 @@ test.describe("[A5.trash.e2e.screens] The Trash in both themes", () => {
     })) as { routine: { ref: string } };
     await removeTasks(world, tasks.slice(0, 2));
     await removeTasks(world, [...tasks.slice(2), subtask, routine.routine.ref]);
+    await removeTasks(world, [packed, pegs]);
     await eachTheme(world, async (theme) => {
       const context = await browser.newContext({
         bypassCSP: true,
@@ -576,12 +582,17 @@ test.describe("[A5.trash.e2e.screens] The Trash in both themes", () => {
         const shot = await context.newPage();
         await signIn(shot, world, `/s/${space}/trash`);
         await showsSpace(shot, world.mira.name);
-        // The file's other tests leave tasks of their own in the Trash: these three are counted.
+        // The file's other tests leave tasks of their own in the Trash: these are counted.
         await expect(
           shot.locator("main li[data-task]").filter({ hasText: "Screens: " }),
-        ).toHaveCount(4, { timeout: SLOW_MS });
+        ).toHaveCount(6, { timeout: SLOW_MS });
         await expect(rowOf(shot, subtask).locator('[data-part="trash-where"]')).toContainText(
           `Subtask of ${parent}`,
+        );
+        // Removed with its task, the subtask stands beneath it: its line is only its Restore.
+        await expect(rowOf(shot, pegs).locator('[data-part="trash-where"]')).toHaveText("Restore");
+        expect(await leftOf(rowOf(shot, pegs).locator('[data-part="restore"]'))).toBe(
+          await leftOf(rowOf(shot, pegs).locator('[data-part="title"]')),
         );
         await picture(shot, `trash-${theme}-1440.png`);
         await twoEdges(shot);

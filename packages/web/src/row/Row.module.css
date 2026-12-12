@@ -29,8 +29,9 @@
   transition: background-color var(--k-quick) var(--k-quick-ease);
 }
 
-/* A subtask under its task in the list: indented one step per level. */
-.row[data-depth] > .line {
+/* A subtask under its task in the list: indented one step per level, with what stands beneath it. */
+.row[data-depth] > .line,
+.row[data-depth] > .beneath {
   margin-inline-start: calc(var(--k-depth) * 24px);
 }
 
