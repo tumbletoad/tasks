@@ -43,18 +43,17 @@ export function useFold(): Fold {
   }, []);
   return {
     box: { ref, className: styles.fold, "data-clamped": long && !open },
-    more:
-      long || open ? (
-        <button
-          type="button"
-          className={styles.more}
-          aria-expanded={open}
-          onClick={() => {
-            setOpen(!open);
-          }}
-        >
-          {t(open ? "task.less" : "task.more")}
-        </button>
-      ) : null,
+    more: long ? (
+      <button
+        type="button"
+        className={styles.more}
+        aria-expanded={open}
+        onClick={() => {
+          setOpen(!open);
+        }}
+      >
+        {t(open ? "task.less" : "task.more")}
+      </button>
+    ) : null,
   };
 }
