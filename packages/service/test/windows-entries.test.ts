@@ -451,6 +451,26 @@ describe("[A2.install.uninstall-ends] what the Windows uninstall ends of the pro
     expect(running).toEqual(["node.exe (process 70)"]);
   }, 20_000);
 
+  test("a process list that hangs is asked again: a program the next list shows is still ended", async () => {
+    let lists = 0;
+    let running = [{ pid: 70, ppid: 2, path: node }];
+    const table: ProcessTable = {
+      list: () => {
+        lists += 1;
+        return lists === 1
+          ? new Promise<never>(() => undefined)
+          : Promise.resolve(running.map((p) => ({ ...p })));
+      },
+      kill: (pid) => {
+        running = running.filter((p) => p.pid !== pid);
+      },
+      self: [41, 40],
+    };
+    const { ended, left } = await endRunning({ root } as Layout, 0, table, 1_000);
+    expect(ended).toEqual(["node.exe (process 70)"]);
+    expect(left).toEqual([]);
+  }, 20_000);
+
   onWindows("the process list holds this process, its parent and its executable", async () => {
     const all = await processList(runProcess);
     const me = all.find((p) => p.pid === process.pid);

@@ -391,7 +391,8 @@ function named(found: readonly Running[], all: readonly Running[]): string[] {
  * Windows, once the window was asked to close and the service stopped: ends what still runs of
  * the program. What nobody asked to end goes at once, also one started meanwhile; the window and
  * the supervisor get `waitMs` to end on their own first. It returns at most a moment after
- * `waitMs` and 5 s more, also when Windows is slow to list the processes. Returns what it ended,
+ * `waitMs` and 5 s more, also when Windows is slow to list the processes; one list gets at most
+ * `listMs`, so that one that hangs is asked again. Returns what it ended,
  * named: only what a list read after its end no longer shows. And what still ran in the last list
  * read, by ID and named: their files are moved aside, and go once they ended.
  */
@@ -399,6 +400,7 @@ export async function endRunning(
   layout: Layout,
   waitMs = 30_000,
   table: ProcessTable = PROCESSES,
+  listMs = TOOL_TIMEOUT_MS,
 ): Promise<{ ended: string[]; left: number[]; running: string[] }> {
   const bin = commandFolder(layout.root);
   const asked = Date.now() + waitMs;
@@ -409,7 +411,7 @@ export async function endRunning(
   let left: Running[] | undefined;
   let unread = 0;
   for (;;) {
-    const listed = await listWithin(table, last - Date.now());
+    const listed = await listWithin(table, Math.min(listMs, last - Date.now()));
     if (listed === undefined) {
       unread += 1;
     } else {
