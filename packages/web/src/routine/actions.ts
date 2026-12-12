@@ -5,9 +5,10 @@
 import { useContext, useMemo } from "react";
 import type { RoutineRow } from "@ttasks/client/store";
 import type { RoutineChoice } from "@ttasks/contracts/runs";
-import { requestId } from "../api.ts";
+import { requestId, type UploadedFile } from "../api.ts";
 import { Session } from "../context.ts";
 import { useEdits } from "../edit/useEdits.ts";
+import { lostUpload } from "../files/attach.ts";
 import { refusalText } from "../folder/FolderDialog.tsx";
 import { useT, type MessageId } from "../i18n/intl.tsx";
 import { useToast } from "../app/frame.ts";
@@ -165,14 +166,22 @@ export interface NewRoutine {
   readonly title: string;
   readonly brief?: string;
   readonly description?: string;
+  /** The pictures its description names as attachment:N, uploaded first. */
+  readonly uploads?: readonly UploadedFile[];
   /** The project it goes in, by ID; none: the top level. */
   readonly under?: string;
 }
 
+/** A new routine as `routine.manage` takes it. */
+const makeInput = ({ uploads, ...own }: NewRoutine) => ({
+  ...own,
+  ...(uploads === undefined ? {} : { uploads: [...uploads] }),
+});
+
 /**
  * Makes a routine: a new one with its title, or the task that becomes one; an agent's with its
  * words, and the space's Refresh with its role. Resolves once saved with its reference when the answer
- * names it, and to undefined when it was not saved.
+ * names it, and to undefined when it was not saved; rejects when the store lost one of its pictures.
  */
 export function useMakeRoutine(): (
   made: NewRoutine | { readonly task: string },
@@ -196,7 +205,7 @@ export function useMakeRoutine(): (
         (request, seen) =>
           api.client.routine.manage({
             action: "make",
-            ...("task" in made ? { from_task: made.task } : made),
+            ...("task" in made ? { from_task: made.task } : makeInput(made)),
             rule,
             tz: timeZone,
             ...(agent === undefined ? {} : { agent: agent.key, words: agent.words }),
@@ -224,6 +233,8 @@ export function useMakeRoutine(): (
       .then(
         (result) => (result.routine === undefined ? {} : { ref: result.routine.ref }),
         (failed: unknown) => {
+          // A picture the store lost is the window's to send again: it rejects with the refusal.
+          if ("uploads" in made && lostUpload(failed) !== undefined) throw failed;
           if (!live.failed(failed)) say(refusalText(failed, t("routine.notSaved")));
           return undefined;
         },

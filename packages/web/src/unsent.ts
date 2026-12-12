@@ -14,7 +14,7 @@ import { changeOf, type Field, type Words } from "./edit/change.ts";
 import { USER_LIMITS } from "@ttasks/contracts/limits";
 import { lastUsed, type LastUsed } from "@ttasks/contracts/runs";
 import type { ActionKeeper, KeptAction, Unsaved, UnsavedKeeper } from "./edit/edits.ts";
-import { browserKept, onKept, onKeptUnder, tabKept } from "./kept.ts";
+import { browserKept, onKept, onKeptUnder, tabKept, type Kept } from "./kept.ts";
 import type { UploadedFile } from "./api.ts";
 import { draftFilesOf, shownFiles, type DraftFile } from "./files/attach.ts";
 
@@ -61,8 +61,8 @@ function tell(): void {
   for (const listener of [...listeners]) listener();
 }
 
-function keep(name: string, value: string | undefined): void {
-  browserKept.keep(name, value);
+function keep(name: string, value: string | undefined, kept: Kept = browserKept): void {
+  kept.keep(name, value);
   tell();
 }
 
@@ -130,19 +130,32 @@ export function onDraft(space: string, task: string, listener: (text: string) =>
   });
 }
 
+/** What a new window's draft keeps its files under: its kind's own name, never a task's ID. */
+export const newHolder = (kind: "task" | "routine"): string => `new.${kind}`;
+
+/**
+ * Where a draft's files are kept: where its words are. A task's draft belongs to the browser; a
+ * new window's to its tab (window/draft.ts), so another tab's window never takes its pictures.
+ */
+const filesKept = (task: string): Kept => (task.startsWith("new.") ? tabKept : browserKept);
+
 /** The files beside the task's draft (files/attach.ts). */
 export function readDraftFiles(space: string, task: string): DraftFile[] {
-  return draftFilesOf(browserKept.json(filesName(space, task)));
+  return draftFilesOf(filesKept(task).json(filesName(space, task)));
 }
 
 /** Keeps the files beside the task's draft; none lets them go. */
 export function keepDraftFiles(space: string, task: string, files: readonly DraftFile[]): void {
-  keep(filesName(space, task), files.length === 0 ? undefined : JSON.stringify(files));
+  keep(
+    filesName(space, task),
+    files.length === 0 ? undefined : JSON.stringify(files),
+    filesKept(task),
+  );
 }
 
-/** The files beside the task's draft, as this tab and the others change them. */
+/** The files beside the task's draft, as this tab and, for a task's, the others change them. */
 export function useDraftFiles(space: string, task: string): DraftFile[] {
-  const kept = useSyncExternalStore(onUnsent, () => browserKept.read(filesName(space, task)));
+  const kept = useSyncExternalStore(onUnsent, () => filesKept(task).read(filesName(space, task)));
   return useMemo(() => readDraftFiles(space, task), [kept, space, task]);
 }
 
@@ -1054,7 +1067,7 @@ export function letGo(space: string, held: Held): void {
         );
       }
       if (!same) return;
-      if (went === undefined) browserKept.keep(filesName(space, held.task), undefined);
+      if (went === undefined) keepDraftFiles(space, held.task, []);
       keep(draftName(space, held.task), undefined);
       return;
     }

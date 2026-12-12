@@ -36,7 +36,7 @@ import { dayTone, levelMsg } from "../row/model.ts";
 import { sayMsg } from "../row/say.ts";
 import { useClock } from "../row/useClock.ts";
 import { useLive } from "../store/hooks.ts";
-import { BRIEF_MAX, TEXT_MAX, TYPED_MAX } from "../unsent.ts";
+import { BRIEF_MAX, newHolder, TEXT_MAX, TYPED_MAX } from "../unsent.ts";
 import { useWindowDraft } from "../window/draft.ts";
 import { adds, NewFoot, useGrow } from "../window/NewFoot.tsx";
 import { useNewWindow } from "../window/history.ts";
@@ -107,7 +107,7 @@ export function NewTaskWindow({
   const [dueOpen, setDueOpen] = useState(false);
   const marks = useRef<HTMLSpanElement>(null);
   const description = useRef<HTMLTextAreaElement>(null);
-  const pictures = usePictureField(space, "new", description, draft.description);
+  const pictures = usePictureField(space, newHolder("task"), description, draft.description);
   /** The add waits for the pictures the description names to be uploaded. */
   const [waiting, setWaiting] = useState(false);
   useGrow(description, draft.description);
