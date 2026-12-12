@@ -25,7 +25,7 @@ import { agentInputJsonSchema, inputJsonSchema, toJsonSchema } from "./json-sche
 import * as registryModule from "./registry.ts";
 import { registry } from "./registry.ts";
 import { normaliseText, safeLine, safeText } from "./safe-text.ts";
-import { Base, RequestId, SessionTask } from "./schemas.ts";
+import { Base, RequestId, SessionTask, Step } from "./schemas.ts";
 
 const ajv = new Ajv2020({ strict: true, allowUnionTypes: true });
 
@@ -48,6 +48,7 @@ const input = z.strictObject({
 const output = z.strictObject({
   result: z.enum(["logged"]).describe("What happened"),
   task: TaskRef,
+  step: Step.optional(),
 });
 const example = {
   title: "A note on M-14",
@@ -1447,6 +1448,13 @@ describe("[A3.5.registry.lint-rules] the registry check rejects each rule on a f
       ]);
     });
 
+    test("a write entry answers step exactly when it may emit an operation Undo takes back", () => {
+      const without = defineEntry({ ...base, output: output.omit({ step: true }) });
+      expect(check(without)).toEqual([
+        "fixture.note: a write entry that may emit an operation Undo takes back returns step: Step.optional()",
+      ]);
+    });
+
     test("an entry whose task defaults to the session's takes the shared schema and lists unbound", () => {
       const session = input.extend({ task: SessionTask });
       const unlisted = defineEntry({ ...base, input: session });
@@ -1721,13 +1729,13 @@ describe("[A3.5.registry.lint-rules] the registry check rejects each rule on a f
     });
 
     test("an agent-allowed entry cannot declare an operation kept for the user", () => {
-      expect(check(defineEntry({ ...entryAdd, ops: ["run.create"] }))).toEqual([
+      expect(check(defineEntry({ ...entryAdd, ops: ["log.add", "run.create"] }))).toEqual([
         'entry.add: operation kind "run.create" needs scope "launch:run", not "space:write"',
         'entry.add: an agent-allowed entry cannot emit "run.create" (launches, runs and routines are the user\'s)',
       ]);
       for (const op of ["launch.create", "run.transition"]) {
         rejects(
-          defineEntry({ ...entryAdd, ops: [op] }),
+          defineEntry({ ...entryAdd, ops: ["log.add", op] }),
           new RegExp(
             `entry\\.add: (operation kind "${op}" needs scope|an agent-allowed entry cannot emit "${op}" \\(launches)`,
           ),
@@ -1741,10 +1749,15 @@ describe("[A3.5.registry.lint-rules] the registry check rejects each rule on a f
         ...base,
         actors: "user",
         ops: ["undo"],
+        output: output.omit({ step: true }),
         faces: { ui: true, cli: { verb: "fixture-note", positional: ["task", "text"] } },
         examples: [{ ...example, actor: "user" }],
       });
       expect(check(userEntry)).toEqual([]);
+      // An Undo is outside Undo: its entry answers no step.
+      expect(check(defineEntry({ ...userEntry, output }))).toEqual([
+        "fixture.note: a write entry whose operations are all outside Undo has no step",
+      ]);
     });
 
     describe("operations a user-only entry emits", () => {
@@ -1757,6 +1770,7 @@ describe("[A3.5.registry.lint-rules] the registry check rejects each rule on a f
           remote: "never",
           ops,
           input: withBase,
+          output: output.omit({ step: true }),
           faces: { ui: true },
           budget: undefined as never,
           examples: [{ ...example, actor: "user", input: { ...example.input, base: AS_OF } }],
