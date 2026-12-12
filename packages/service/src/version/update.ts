@@ -1177,7 +1177,7 @@ async function switchTo(run: Switch): Promise<UpdateResult> {
     } catch (error) {
       if (error instanceof InstallError) throw error;
       throw new InstallError(
-        `The new launchers could not be staged in bin (${codeOf(error)}). current was not changed.`,
+        `The new launchers could not be staged in bin (${codeOf(error)}). Your installed version is unchanged. The service was not restarted.`,
         1,
       );
     }
@@ -1652,7 +1652,7 @@ async function installArchive(
       const tested = await options.selfTest(target);
       if (!tested.ok) {
         throw new InstallError(
-          `${release.version} failed its self-test (${tested.failed.join("; ")}), so current was not changed.`,
+          `${release.version} failed its self-test (${tested.failed.join("; ")}). Your installed version is unchanged. The update did not restart the service.`,
           1,
         );
       }
@@ -1666,7 +1666,7 @@ async function installArchive(
       removeJournal(install.state);
       if (error instanceof InstallError) throw error;
       throw new InstallError(
-        `${release.archive} could not be put in place (${(error as Error).message}). current was not changed.`,
+        `${release.archive} could not be put in place (${(error as Error).message}). Your installed version is unchanged. The update did not restart the service.`,
         1,
       );
     }
@@ -1703,7 +1703,7 @@ export async function rollbackUpdate(options: UpdateOptions): Promise<UpdateResu
     const tested = await options.selfTest(target);
     if (!tested.ok) {
       throw new InstallError(
-        `${previous} failed its self-test (${tested.failed.join("; ")}), so current was not changed.`,
+        `${previous} failed its self-test (${tested.failed.join("; ")}). Your installed version is unchanged. The service was not restarted.`,
         1,
       );
     }

@@ -191,11 +191,14 @@ export async function installCommand(
   if (failed) {
     if (!stateExisted) removeIfMade(target.layout);
     if (globals.json) io.stdout(`${JSON.stringify({ ok: false, checks })}\n`);
+    const outcome = existsSync(join(target.root, "current"))
+      ? "nothing changed: what you had stays as it was"
+      : `${PRODUCT_NAME} is not installed`;
     io.stderr(
       laidOut(
         io,
         "stderr",
-        `${terminalStyle(io.tty.stderr, io.env, io.columns).fail(`${CLI_NAME} install:`)} the new version failed its self-test, so nothing changed: what you had stays as it was.\n`,
+        `${terminalStyle(io.tty.stderr, io.env, io.columns).fail(`${CLI_NAME} install:`)} the new version failed its self-test, so ${outcome}.\n`,
       ),
     );
     return 1;

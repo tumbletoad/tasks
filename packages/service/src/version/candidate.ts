@@ -92,14 +92,14 @@ function scratch(state: string): string {
 
 /**
  * Removes a check's folder. One that cannot be removed (Windows refuses a file that a virus
- * scanner still reads) stays in `<state>/tmp/`, which uninstall removes: it says nothing about the
- * version, so it never fails a check.
+ * scanner still reads) stays in `<state>/tmp/` until an uninstall with --delete-settings or
+ * --delete-data: it says nothing about the version, so it never fails a check.
  */
 const remove = (dir: string): void => {
   try {
     rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   } catch {
-    // Left for uninstall.
+    // It stays.
   }
 };
 

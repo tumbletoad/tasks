@@ -213,7 +213,7 @@ export function checkStable(plan: readonly StableStep[]): void {
         : stat.isFile();
     if (!ours) {
       throw new InstallError(
-        `${step.path} is not what an install writes. It was left as it is, and current was not changed.`,
+        `${step.path} is not what an install writes. It was left as it is, and nothing else was changed.`,
         4,
       );
     }
