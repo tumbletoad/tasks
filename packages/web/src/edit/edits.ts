@@ -652,7 +652,12 @@ export class Edits {
     }
     if (restored.size > 0) this.#state = { ...this.#state, unsaved: restored };
     // Let go in another tab or at the foot of the Trash: the line goes here too, if it still shows.
-    deps.keeper?.onGone((line) => {
+    // The keeper's listeners outlive a session: a stopped one stops listening, and does nothing.
+    const unheard = deps.keeper?.onGone((line) => {
+      if (deps.alive?.() === false) {
+        unheard?.();
+        return;
+      }
       if (this.unsaved(line.task, line.field) === line) this.#forget(line.task, line.field);
       else if ([...this.#state.retrying.values()].includes(line)) this.#letGo.add(line);
     });

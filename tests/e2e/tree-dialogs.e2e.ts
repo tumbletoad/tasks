@@ -571,12 +571,17 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
     await page.keyboard.type("no project");
     await expect(places(page)).toHaveText(["No project"]);
     await both(page, "picker-no-project");
+    const saved = page.waitForResponse(
+      (response) => response.url().endsWith("/api/v1/op/task.update") && response.ok(),
+      { timeout: SLOW_MS },
+    );
     await page.keyboard.press("Enter");
     await expect(pathOf(card(page, ref))).toHaveCount(0);
+    await saved;
     await page.reload();
-    await expect(pathOf(card(page, ref))).toHaveCount(0, {
-      timeout: SLOW_MS,
-    });
+    // The path is read once the window is drawn again: before that it has no links either.
+    await expect(move(page, ref)).toBeVisible({ timeout: SLOW_MS });
+    await expect(pathOf(card(page, ref))).toHaveCount(0);
     await move(page, ref).click();
     await expect(places(page).first()).toHaveAttribute("data-current", "true");
   });

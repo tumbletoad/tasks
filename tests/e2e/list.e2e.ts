@@ -34,15 +34,30 @@ interface Sweep {
   readonly worst: number;
 }
 
-/** Scrolls the window by `step` px a frame until it stops, one way, and checks every frame. */
+/**
+ * Scrolls the window by `step` px a frame until it stops, one way, and checks every frame. It fails
+ * instead of waiting for the test's limit, saying which side stopped it: frames that no longer
+ * come (the machine), or a list that still moves after more frames than its height takes.
+ */
 function sweep(page: Page, step: number): Promise<Sweep> {
   return page.evaluate(async (by) => {
     const list = document.querySelector("[data-list]");
     if (list === null) throw new Error("no list");
     const focused = document.activeElement;
+    const NO_FRAME_MS = 30_000;
     const frame = () =>
-      new Promise<number>((resolve) => {
-        requestAnimationFrame(resolve);
+      new Promise<number>((resolve, reject) => {
+        const late = setTimeout(() => {
+          reject(
+            new Error(
+              `no frame came for ${String(NO_FRAME_MS / 1000)} s, at ${String(frames)} frames`,
+            ),
+          );
+        }, NO_FRAME_MS);
+        requestAnimationFrame((at) => {
+          clearTimeout(late);
+          resolve(at);
+        });
       });
     let frames = 0;
     let blank = 0;
@@ -50,6 +65,9 @@ function sweep(page: Page, step: number): Promise<Sweep> {
     let maxMounted = 0;
     let lostFocus = 0;
     const durations: number[] = [];
+    // Three times the frames the page's height takes at the start: rows measured taller than their
+    // estimate lengthen the page while it is swept, never this much.
+    const most = 3 * Math.ceil(document.documentElement.scrollHeight / Math.abs(by)) + 100;
     let last = await frame();
     for (;;) {
       const before = window.scrollY;
@@ -81,6 +99,11 @@ function sweep(page: Page, step: number): Promise<Sweep> {
       worstGap = Math.max(worstGap, gap);
       if (focused !== null && document.activeElement !== focused) lostFocus += 1;
       if (window.scrollY === before) break;
+      if (frames > most) {
+        throw new Error(
+          `the list still moved after ${String(frames)} frames, at ${String(window.scrollY)} of ${String(document.documentElement.scrollHeight)} px`,
+        );
+      }
     }
     durations.sort((a, b) => a - b);
     return {
