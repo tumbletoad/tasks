@@ -112,6 +112,9 @@ export async function signIn(page: Page, world: SignsIn, to: string): Promise<Re
   cancel();
   stop();
   if (why !== undefined) throw new Error(`The sign-in was refused: ${why} after its code was made`);
+  // The 200 comes before the page has read its body and kept the token; the page draws only
+  // after that (main.tsx), so a goto before its first child would land signed out.
+  await page.locator("#root > *").first().waitFor({ state: "attached", timeout: SLOW_MS });
   return response;
 }
 
