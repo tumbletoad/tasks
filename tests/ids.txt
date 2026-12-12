@@ -1108,6 +1108,7 @@ A7.3.9.m2-13.e2e.open
 A7.3.9.m2-13.e2e.races
 A7.3.9.m2-13.e2e.two-tabs
 A7.3.9.m2-13.web.build
+A7.calm.arrival
 A7.calm.page.e2e
 A7.frame.e2e
 A7.keys.compose.e2e
