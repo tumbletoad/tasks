@@ -1578,6 +1578,103 @@ test.describe("[A7.3.12.panel.lists] Today and the other task lists kept beside 
     await picture(page, "panel-today-390.png");
     expect(await violations(page)).toEqual([]);
   });
+
+  test("a Trash kept behind another tab sees nothing: what an agent removes meanwhile is counted in the side menu until its tab shows; Undo pressed on a toast gives the focus back to the docked list", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = treeOf(world);
+    const removed = await ownTask(world, tree, "Fixture sweep the shavings");
+    await worktop(page, world, 1440);
+    await page.locator('nav [data-part="more"]').click();
+    await sideMenu(page, "trash").click({ modifiers: ["ControlOrMeta"] });
+    await expect(body(page, "panel-view", "trash")).toBeVisible({ timeout: SLOW_MS });
+    await sideMenu(page, "today").click({ modifiers: ["ControlOrMeta"] });
+    const today = body(page, "panel-view", "today");
+    await expect(today.locator("li[data-task]").first()).toBeVisible({ timeout: SLOW_MS });
+
+    // What this browser keeps as the Trash seen: the hidden Trash's rows change, and it stays.
+    const seen = () =>
+      page.evaluate((space): string | null => {
+        const names = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i));
+        const name = names.find((key) => key?.endsWith(`.trashSeen.${space}`) === true);
+        return name == null ? null : localStorage.getItem(name);
+      }, tree.id);
+    const before = await seen();
+    const status = (await world.op(tree.id, "space.status", {}, "agent")) as { as_of: string };
+    await world.op(tree.id, "task.delete", { tasks: [removed], base: status.as_of }, "agent");
+    await expect(
+      body(page, "panel-view", "trash").locator(`li[data-task="${removed}"]`),
+    ).toBeAttached({ timeout: SLOW_MS });
+    // The effects of the render that drew the row have run by the second frame after it.
+    await page.evaluate(
+      () =>
+        new Promise((done) => {
+          requestAnimationFrame(() => requestAnimationFrame(done));
+        }),
+    );
+    expect(await seen()).toBe(before);
+    const mark = page.locator('nav [data-view="trash"] [data-mark]');
+    await expect(mark).toHaveText("1", { timeout: SLOW_MS });
+    await tab(page, "trash").getByRole("tab").click();
+    await expect(mark).toHaveCount(0);
+    await expect.poll(seen).not.toBe(before);
+
+    // A check-off in the docked Today, and its toast's Undo by a press.
+    await tab(page, "today").getByRole("tab").click();
+    const row = today.locator("li[data-task]").first();
+    await row.locator('[data-part="check"]').click();
+    await page.locator('[data-part="toast-action"]').click();
+    expect(await focusInPanel(page)).toBe(true);
+  });
+
+  test("Escape in a finished task opened from a docked Completed goes back onto its row; a link back to the tab that opened a tab keeps the way back to the main view; F2 on a docked row opens its task beside it with its title's editor", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = treeOf(world);
+    const done = await ownTask(world, tree, "Fixture wax the lid");
+    const status = (await world.op(tree.id, "space.status", {}, "agent")) as { as_of: string };
+    await world.op(tree.id, "task.finish", { task: done, base: status.as_of });
+    const filed = await filedTask(world, tree, "Fixture file the receipts", {
+      "receipts.txt": Buffer.from("Fixture: glue, dowels, varnish.\n"),
+    });
+    await worktop(page, world, 1440);
+
+    await page.locator('nav [data-part="more"]').click();
+    await sideMenu(page, "completed").click({ modifiers: ["ControlOrMeta"] });
+    const finished = body(page, "panel-view", "completed").locator(
+      `li[data-task="${done}"] [data-part="title"]`,
+    );
+    await expect(finished).toBeVisible({ timeout: SLOW_MS });
+    await finished.click();
+    await expect(heading(shownTask(page, done))).toBeFocused({ timeout: SLOW_MS });
+    await page.keyboard.press("Escape");
+    await expect(tab(page, "completed")).toHaveAttribute("data-shown", "true");
+    await expect(finished).toBeFocused();
+
+    // A task from the main view, its file beside it, and the file's link back to the task.
+    const opened = await intoPanel(page, filed);
+    await fileChip(opened, "receipts.txt").click();
+    const receipts = fileTab(page, "receipts.txt");
+    await expect(receipts.locator("pre")).toBeVisible({ timeout: SLOW_MS });
+    await receipts.locator('[data-part="file-owner"]').click();
+    await expect(heading(shownTask(page, filed))).toBeVisible({ timeout: SLOW_MS });
+    await heading(shownTask(page, filed)).focus();
+    await page.keyboard.press("Escape");
+    await expect(page.locator('main li[data-task] [data-part="title"]:focus')).toHaveCount(1);
+
+    // F2 on a row of the docked Completed's neighbour, Today.
+    await sideMenu(page, "today").click({ modifiers: ["ControlOrMeta"] });
+    const row = body(page, "panel-view", "today").locator("li[data-task]").first();
+    const ref = (await row.getAttribute("data-task")) ?? "";
+    await row.locator('[data-part="title"]').focus();
+    await page.keyboard.press("F2");
+    await expect(shownTask(page, ref).locator('[data-part="title-edit"]')).toBeFocused({
+      timeout: SLOW_MS,
+    });
+    await expect(page.locator("[data-window]")).toHaveCount(0);
+  });
 });
 
 test.describe("[A7.3.12.panel.library] the Library and the side menu's projects beside the list", () => {
