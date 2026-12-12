@@ -32,7 +32,7 @@ import { runners } from "../task/runs.ts";
 import taskCss from "../task/Task.module.css";
 import editorCss from "../task/TextEditor.module.css";
 import { moverOf } from "../task/WindowPath.tsx";
-import { BRIEF_MAX, TEXT_MAX, TITLE_MAX } from "../unsent.ts";
+import { BRIEF_MAX, newHolder, TEXT_MAX, TITLE_MAX } from "../unsent.ts";
 import { useWindowDraft } from "../window/draft.ts";
 import { useNewWindow } from "../window/history.ts";
 import { adds, NewFoot, useGrow } from "../window/NewFoot.tsx";
@@ -173,7 +173,7 @@ export function NewRoutineFrame({
   };
   // One save at a time: a press while it is on its way does nothing, and the fields wait.
   const [saving, setSaving] = useState(false);
-  const pictures = usePictureField(space, "new.routine", description, draft.description);
+  const pictures = usePictureField(space, newHolder("routine"), description, draft.description);
   /** The make waits for the pictures the description names to be uploaded. */
   const [waiting, setWaiting] = useState(false);
   useGrow(wordsField, draft.words);

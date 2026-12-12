@@ -19,6 +19,7 @@ import {
   keepTitleDraft,
   keptTitles,
   letGo,
+  newHolder,
   onUnsent,
   readDraftFiles,
   readTextDraft,
@@ -58,6 +59,7 @@ const listed = () =>
 
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
 });
 
 describe("[A5.while-away.web.title-tabs] each tab keeps the title it types", () => {
@@ -248,5 +250,50 @@ describe("[A5.trash.web.unsent] every unsent word goes through one module", () =
     for (const word of unsentOf(SPACE).filter((each) => each.kind === "edit")) letGo(SPACE, word);
     expect(gone).toEqual([line]);
     quiet();
+  });
+});
+
+describe("[A1.5.attachments.tab] a new window's pictures belong to its tab, as its words do", () => {
+  const picture = (id: string) => ({
+    id,
+    slot: 1,
+    name: "shot.png",
+    type: "image/png",
+    size: 1000,
+    inline: true,
+  });
+  /** Switches to another tab of this browser: its own tab storage, the browser's shared. */
+  const switchTab = (to: ReadonlyMap<string, string>): Map<string, string> => {
+    const from = new Map<string, string>();
+    for (let i = 0; i < sessionStorage.length; i += 1) {
+      const key = sessionStorage.key(i);
+      if (key !== null) from.set(key, sessionStorage.getItem(key) ?? "");
+    }
+    sessionStorage.clear();
+    for (const [key, value] of to) sessionStorage.setItem(key, value);
+    return from;
+  };
+
+  test("another tab's new window neither sees nor clears them; a task's draft files stay the browser's", () => {
+    const one = "0b6f7f3e-6a1c-4c55-9d3e-2f7f5f1d9a21";
+    const two = "0b6f7f3e-6a1c-4c55-9d3e-2f7f5f1d9a22";
+    for (const kind of ["routine", "task"] as const) {
+      keepDraftFiles(SPACE, newHolder(kind), [picture(one)]);
+    }
+    keepDraftFiles(SPACE, TASK, [picture(two)]);
+
+    const first = switchTab(new Map());
+    for (const kind of ["routine", "task"] as const) {
+      expect(readDraftFiles(SPACE, newHolder(kind))).toEqual([]);
+      keepDraftFiles(SPACE, newHolder(kind), [picture(two)]);
+      keepDraftFiles(SPACE, newHolder(kind), []);
+    }
+    expect(readDraftFiles(SPACE, TASK).map((file) => file.id)).toEqual([two]);
+
+    switchTab(first);
+    for (const kind of ["routine", "task"] as const) {
+      expect(readDraftFiles(SPACE, newHolder(kind)).map((file) => file.id)).toEqual([one]);
+    }
+    expect(Object.keys(localStorage).filter((key) => key.includes(".new."))).toEqual([]);
   });
 });
