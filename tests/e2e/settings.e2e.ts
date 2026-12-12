@@ -230,7 +230,7 @@ test.describe("[A7.3.12.m5-11.e2e.keys] The keys: each where it works, never whe
     // ?: the sheet, with what works in this view; Escape closes it.
     await page.keyboard.press("?");
     await expect(sheet(page)).toBeVisible();
-    for (const heading of ["Anywhere", "On a task", "In the top field"]) {
+    for (const heading of ["Anywhere", "In a list", "In the top field"]) {
       await expect(sheet(page).getByRole("heading", { name: heading })).toBeVisible();
     }
     await expect(sheet(page).locator('[data-action="new"]')).toHaveText("n");

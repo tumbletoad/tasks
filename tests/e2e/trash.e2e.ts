@@ -945,7 +945,7 @@ test.describe("[A5.trash.e2e.key] Delete on a focused row", () => {
     await titleOf(third).focus();
     await page.keyboard.press("?");
     const sheet = page.getByRole("dialog", { name: "Keyboard shortcuts" });
-    await expect(sheet.getByRole("group", { name: "On a task" })).toContainText(
+    await expect(sheet.getByRole("group", { name: "In a list" })).toContainText(
       "Move the task to the Trash",
     );
     await page.keyboard.press("Delete");
