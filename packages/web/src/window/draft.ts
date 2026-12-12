@@ -1,7 +1,8 @@
 // What is written in a window for a thing that does not exist yet (a new task, a new routine): kept
 // per space for the tab (kept.ts) as soon as it differs from what the window opens with, so closing
 // the window, Back and a reload lose nothing typed or chosen. Discard lets it go, and its toast's
-// Undo brings it back; making the thing lets go of what was sent, unless more was typed since. A
+// Undo brings it back until new words are kept, which it would replace; making the thing lets go of
+// what was sent, unless more was typed since. A
 // window that is open follows what is kept for it from outside its own typing: Undo after the window
 // was closed and opened again, the quick add's words handed over.
 import {
@@ -54,8 +55,15 @@ export function keepKept(
   for (const told of open.get(name) ?? []) told();
 }
 
+/** The Discard toasts whose Undo still stands, by their drafts' names. */
+const undos = new Map<string, AbortController>();
+
 function store(name: string, draft: object | undefined, empty: string, kept: Kept): void {
   const value = draft === undefined || written(draft) === empty ? undefined : written(draft);
+  if (value !== undefined) {
+    undos.get(name)?.abort();
+    undos.delete(name);
+  }
   if (kept.read(name) !== value) kept.keep(name, value);
 }
 
@@ -122,7 +130,10 @@ export function useWindowDraft<T extends object>({
       const before = draft;
       setDraft(blank);
       start.current?.focus();
-      // Its Undo is the only way back to the words: kept until closed, in the plain look.
+      // Its Undo is the only way back to the words: kept until closed, in the plain look, or until
+      // new words are kept.
+      const undo = new AbortController();
+      undos.set(name, undo);
       say(
         said,
         {
@@ -132,7 +143,7 @@ export function useWindowDraft<T extends object>({
             keepKept(name, before, blank);
           },
         },
-        { plain: true },
+        { plain: true, until: undo.signal },
       );
     },
     letGo: (sent) => {

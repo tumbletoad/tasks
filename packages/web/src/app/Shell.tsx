@@ -191,13 +191,21 @@ function Frame({ space }: { readonly space: string }) {
   // their own.
   const say = useCallback((text: string, action?: ToastAction, how?: SayHow) => {
     plain.current -= 1;
+    const key = plain.current;
     const outlives = how?.outlivesView === true ? { outlives: true } : {};
     setToast(
       action === undefined
-        ? { key: plain.current, kind: "info", text, ...outlives }
+        ? { key, kind: "info", text, ...outlives }
         : how?.plain === true
-          ? { key: plain.current, kind: "info", text, action, stays: true, ...outlives }
-          : { key: plain.current, kind: "error", text, action, ...outlives },
+          ? { key, kind: "info", text, action, stays: true, ...outlives }
+          : { key, kind: "error", text, action, ...outlives },
+    );
+    how?.until?.addEventListener(
+      "abort",
+      () => {
+        setToast((shown) => (shown?.key === key ? undefined : shown));
+      },
+      { once: true },
     );
   }, []);
   useEffect(

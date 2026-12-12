@@ -39,7 +39,7 @@ import { readOnlyReason, readOnlyWhy } from "../edit/read-only.ts";
 import { useEdits } from "../edit/useEdits.ts";
 import { searchQueryOf } from "../route.ts";
 import { Refresh } from "../routine/Refresh.tsx";
-import { keepDraft, readDraft } from "../task/newDraft.ts";
+import { DAY, keepDraft, readDraft } from "../task/newDraft.ts";
 import { NewTaskWindow } from "../task/NewTaskWindow.tsx";
 import { windowShown } from "../window/address.ts";
 import { useNewWindow } from "../window/history.ts";
@@ -93,6 +93,8 @@ interface Draft {
   readonly request?: string;
   /** What a paste brought beyond the title: the new task's description. */
   readonly rest?: string;
+  /** The day it was typed on, YYYY-MM-DD: its shortcuts are read with it. */
+  readonly day?: string;
 }
 
 const REQUEST_ID = /^[0-9a-f-]{36}$/u;
@@ -106,11 +108,12 @@ function readTop(space: string): Draft | undefined {
 /** A kept draft, read by its shape. */
 function draftOf(value: unknown): Draft | undefined {
   if (typeof value !== "object" || value === null) return undefined;
-  const { text, kept, request, rest } = value as {
+  const { text, kept, request, rest, day } = value as {
     text?: unknown;
     kept?: unknown;
     request?: unknown;
     rest?: unknown;
+    day?: unknown;
   };
   const more = typeof rest === "string" && rest.length <= REST_MAX ? rest : "";
   if (typeof text !== "string" || (text === "" && more === "") || text.length > TYPED_MAX) {
@@ -124,6 +127,7 @@ function draftOf(value: unknown): Draft | undefined {
     kept: new Set(keys),
     ...(typeof request === "string" && REQUEST_ID.test(request) ? { request } : {}),
     ...(more === "" ? {} : { rest: more }),
+    ...(typeof day === "string" && DAY.test(day) ? { day } : {}),
   };
 }
 
@@ -139,16 +143,23 @@ function keepTop(space: string, draft: Draft | undefined): void {
           kept: [...draft.kept],
           ...(request === undefined ? {} : { request }),
           ...((draft.rest ?? "") === "" ? {} : { rest: draft.rest }),
+          ...(draft.day === undefined ? {} : { day: draft.day }),
         });
   if (tabKept.read(draftName(space)) !== value) tabKept.keep(draftName(space), value);
 }
 
 /** The request ID for an add of `text`: its unanswered one's, else a new one, kept with it. */
-function requestFor(space: string, text: string, kept: ReadonlySet<string>, rest: string): string {
+function requestFor(
+  space: string,
+  text: string,
+  kept: ReadonlySet<string>,
+  rest: string,
+  day: string,
+): string {
   const before = readTop(space);
   if (before?.text === text && before.request !== undefined) return before.request;
   const request = requestId();
-  keepTop(space, { text, kept, request, rest });
+  keepTop(space, { text, kept, request, rest, day });
   return request;
 }
 
@@ -162,6 +173,7 @@ function dropRequest(space: string, text: string): void {
       text,
       kept: [...before.kept],
       ...(before.rest === undefined ? {} : { rest: before.rest }),
+      ...(before.day === undefined ? {} : { day: before.day }),
     }),
   );
 }
@@ -282,10 +294,12 @@ export function TopBar({
     };
   }, [space]);
 
+  // The day the words were typed on: the kept draft's, or today for words not kept yet.
+  const day = readTop(space)?.day ?? clock.today;
   useEffect(() => {
-    keepTop(space, text === "" && rest === "" ? undefined : { text, kept, rest });
+    keepTop(space, text === "" && rest === "" ? undefined : { text, kept, rest, day });
     if (text.trim() === "") setKept((known) => (known.size === 0 ? known : new Set()));
-  }, [space, text, kept, rest]);
+  }, [space, text, kept, rest, day]);
 
   // Back, Forward, a reload or a link changed the route's query: the field follows it. Leaving the
   // search route by any way ends the search.
@@ -380,8 +394,8 @@ export function TopBar({
       hereArea === undefined
         ? undefined
         : { area: hereArea, ...(hereProject === undefined ? {} : { project: hereProject }) };
-    return { today: clock.today, areas, projects, archived, here, efforts, kept };
-  }, [clock.today, areas, projects, archived, hereArea, hereProject, efforts, kept]);
+    return { today: day, areas, projects, archived, here, efforts, kept };
+  }, [day, areas, projects, archived, hereArea, hereProject, efforts, kept]);
   const capture = useMemo(() => parseCapture(text, reading), [text, reading]);
   // Where a task from this view goes, as the quick add reads it: none on an archived group's page.
   const view = parseCapture("", { ...reading, kept: new Set() }).chips[0];
@@ -425,6 +439,7 @@ export function TopBar({
         description: more,
         place: keptAs.has(HERE_KEY) ? undefined : viewPlace,
         ...(keptAs.size === 0 ? {} : { kept: [...keptAs] }),
+        day: words === text ? day : clock.today,
       },
       undefined,
     );
@@ -493,7 +508,7 @@ export function TopBar({
     const sent = feed.write(
       (request_id) => api.client.task.add({ tasks: [draft], request_id }),
       undefined,
-      requestFor(space, submitted, kept, description),
+      requestFor(space, submitted, kept, description, day),
     );
     edits.added(sent, "add", madeTask);
     void sent.settled.then((settled) => {

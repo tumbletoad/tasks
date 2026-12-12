@@ -674,8 +674,8 @@ describe("[A5.routines.web.card] an open routine's card whose read failed", () =
 
 const SPACE = "sp_0123456789abcdefghjkmnpqrs";
 const draftName = `new.routine.${SPACE}`;
-/** The toasts said while a test runs, each with its action's run. */
-const toasts: { text: string; run?: () => void }[] = [];
+/** The toasts said while a test runs, each with its action's run and what takes it away. */
+const toasts: { text: string; run?: () => void; until?: AbortSignal }[] = [];
 
 /** The new routine's frame over an empty space, as its window holds it. */
 function frame(
@@ -697,8 +697,12 @@ function frame(
       <I18n>
         <Session.Provider value={{ api, live }}>
           <ToastContext.Provider
-            value={(text, action) => {
-              toasts.push({ text, ...(action === undefined ? {} : { run: action.run }) });
+            value={(text, action, how) => {
+              toasts.push({
+                text,
+                ...(action === undefined ? {} : { run: action.run }),
+                ...(how?.until === undefined ? {} : { until: how.until }),
+              });
             }}
           >
             <NewRoutineFrame
@@ -806,7 +810,7 @@ describe("[A5.routines.web.new] the new routine's window reads its schedule as t
     expect(tabKept.read(draftName)).toBeDefined();
   });
 
-  test("what is typed outlives the window, Discard lets it go, and its Undo brings it back into the window open then", () => {
+  test("what is typed outlives the window, Discard lets it go, and its Undo brings it back into the window open then, until new words would be replaced", () => {
     frame(() => Promise.resolve(true), [], "first");
     set("new-routine-title", "Water the plants");
     set("new-routine-schedule", "every saturday");
@@ -854,6 +858,12 @@ describe("[A5.routines.web.new] the new routine's window reads its schedule as t
     undo();
     frame(() => Promise.resolve(true), [], "fourth");
     expect(newField("title")?.value).toBe("Water the plants");
+    // New words typed after a Discard take its Undo away, which would replace them.
+    discard();
+    expect(toasts.at(-1)?.until?.aborted).toBe(false);
+    set("new-routine-title", "Feed the cat");
+    expect(toasts.at(-1)?.until?.aborted).toBe(true);
+    expect(newField("title")?.value).toBe("Feed the cat");
   });
 });
 

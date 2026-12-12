@@ -50,6 +50,7 @@ import {
   draftName,
   draftOf,
   emptyDraft,
+  titled,
   readTitle,
   type Hand,
   type NewDraft,
@@ -114,6 +115,9 @@ export function NewTaskWindow({
   const set = (part: Partial<NewDraft>) => {
     setDraft((before) => ({ ...before, ...part }));
   };
+  const setTitle = (words: string) => {
+    setDraft((before) => titled(before, words, clock.today));
+  };
   const choose = (kind: Hand, part: Partial<NewDraft>) => {
     setDraft((before) => byHand(before, kind, part));
   };
@@ -135,7 +139,7 @@ export function NewTaskWindow({
     field: title,
     text: draft.title,
     setText: (next) => {
-      set({ title: next });
+      setTitle(next);
     },
     on: !sending && draft.hand?.includes("area") !== true,
     chips: capture.chips,
@@ -280,7 +284,7 @@ export function NewTaskWindow({
               dir="auto"
               onChange={(event) => {
                 suggest.track(event.target);
-                set({ title: event.target.value });
+                setTitle(event.target.value);
               }}
               onScroll={follow}
               onSelect={(event) => {
