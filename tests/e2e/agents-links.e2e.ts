@@ -197,7 +197,7 @@ test.describe("[A5.agents.e2e.links] each agent shows once, with its task and it
 
       // A task whose conversation in a terminal waits while its background run works, as an
       // earlier run's conversation resumed by hand beside the current run: two lines, each in its
-      // own state, the task under Needs you.
+      // own state, the run by its agent's name, the task under Needs you.
       const conversation = await opened(page, world, refs.both);
       world.codex(refs.both, ["hold"]);
       await taskWindow(page, refs.both)
@@ -215,7 +215,7 @@ test.describe("[A5.agents.e2e.links] each agent shows once, with its task and it
       await showsSpace(page, world.mira.name);
       const lines = rowIn(page, "Needs you", refs.both).locator('[data-part="agent"]');
       await expect(lines).toHaveCount(2, { timeout: SLOW_MS });
-      await expect(lines.nth(0)).toContainText(/^Background runWorking/);
+      await expect(lines.nth(0)).toContainText(`${CODEX_INSTANCE.label}Working`);
       await expect(lines.nth(1)).toContainText(/^Fixture conversationNeeds you/);
       await shots(page, world, "run-and-conversation");
       const row = await openTask(page, world, refs.both);

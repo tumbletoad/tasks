@@ -1,8 +1,8 @@
 // Markdown from a task: description, notes, log entries, outcome and learnings are written by
 // agents and arrive from emails, tickets and chats, so they are untrusted text. They are parsed
-// here into React elements from a small subset: paragraphs with their line breaks, `#` lines as
-// strong lines (no heading elements in the task), lists, quotes, fenced code, inline code,
-// emphasis and links. A reference the space holds, such as M-14, links to its task, page or
+// here into React elements from a small subset: paragraphs with their line breaks (a paragraph
+// wrapped at a fixed width flows as one), `#` lines as strong lines (no heading elements in the
+// task), lists, quotes, fenced code, inline code, emphasis and links. A reference the space holds, such as M-14, links to its task, page or
 // routine with its title as the tip; the service says which (ref.list), and any other stays text,
 // so another system's key of the same shape never leads nowhere. Where the text names a file of
 // the space (contracts' file-references.ts), a picture stands as itself and any other file as its
@@ -317,12 +317,40 @@ function inline(text: string, known: Known, key = "i", depth = 0, linked = false
   return out;
 }
 
-/** Lines joined with line breaks, each line's inline content. */
+/** Shorter lines are broken by their writer: an address, a list of things, a poem. */
+const WRAP_WIDTH = 60;
+/** A line that ends a sentence, or leads into the next line. */
+const SENTENCE_END = /[.!?:]["'”’)\]*_]*$/u;
+/** A break the writer asked for, as Markdown has it: two spaces or a backslash at the line's end. */
+const ASKED = /(?: {2,}|\\)$/u;
+
+/**
+ * Whether a block's lines were wrapped at a fixed width, as an agent often writes, rather than
+ * broken by the writer: every break not asked for follows a long line, and one falls mid-sentence.
+ */
+function wrapped(list: readonly string[]): boolean {
+  const broken = list.slice(0, -1).filter((line) => !ASKED.test(line));
+  return (
+    broken.length > 0 &&
+    broken.every((line) => Array.from(line.trimEnd()).length >= WRAP_WIDTH) &&
+    broken.some((line) => !SENTENCE_END.test(line.trimEnd()))
+  );
+}
+
+/**
+ * A block's lines, each line's inline content: a wrapped block flows as one, every other keeps its
+ * line breaks, and a break asked for stays in both.
+ */
 function lines(list: readonly string[], known: Known, key: string): ReactNode[] {
+  const flows = wrapped(list);
   const out: ReactNode[] = [];
   list.forEach((line, i) => {
-    if (i > 0) out.push(<br key={`${key}.br${String(i)}`} />);
-    out.push(...inline(line, known, `${key}.${String(i)}`));
+    const asked = i < list.length - 1 && line.endsWith("\\");
+    if (i > 0) {
+      const before = list[i - 1] ?? "";
+      out.push(flows && !ASKED.test(before) ? " " : <br key={`${key}.br${String(i)}`} />);
+    }
+    out.push(...inline(asked ? line.slice(0, -1) : line, known, `${key}.${String(i)}`));
   });
   return out;
 }
@@ -430,7 +458,7 @@ function markdown(text: string, headings: boolean, known: Known): ReactNode[] {
         const item = marker.exec(current);
         if (item !== null) items.push([item[1] ?? ""]);
         else if (!BLANK.test(current) && /^\s+\S/u.test(current) && items.length > 0)
-          items[items.length - 1]?.push(current.trim());
+          items[items.length - 1]?.push(current.trimStart());
         else break;
         i += 1;
       }

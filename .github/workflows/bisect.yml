@@ -121,7 +121,12 @@ jobs:
         env:
           COMMAND: ${{ inputs.command }}
         run: |
-          if [ "$RUNNER_OS" = Linux ]; then deps=--with-deps; else deps=; fi
+          if [ "$RUNNER_OS" = Linux ]; then
+            bash bisect-tools/.github/apt-image-sources.sh
+            deps=--with-deps
+          else
+            deps=
+          fi
           browsers=$(grep -oE -- '--project[ =][a-z]+' <<<"$COMMAND" | sed -E 's/--project[ =]//' | tr '\n' ' ' || true)
           pnpm exec playwright install $deps ${browsers:-chromium firefox webkit}
 

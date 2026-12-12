@@ -423,7 +423,7 @@
   "agents.working": "Working",
   "agents.other": "With an agent",
   "agents.of": "{count, plural, one {# agent on this task} other {# agents on this task}}",
-  "agents.kind": "{kind, select, run {Background run} t3 {T3 Code thread} other {Agent in a terminal}}",
+  "agents.kind": "{kind, select, t3 {T3 Code thread} other {Agent in a terminal}}",
   "computer.heading": "On this computer",
   "computer.usage": "Plan usage",
   "computer.usageLooking": "Reading the plans' usage.",

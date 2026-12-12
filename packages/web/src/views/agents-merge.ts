@@ -37,6 +37,8 @@ export interface TaskAgent {
   readonly started: "run" | "terminal" | "t3";
   /** The agent of the task's current background run, in TTasks' own state. */
   readonly current: boolean;
+  /** The instance of a run the monitor does not show, which names it. */
+  readonly instance?: string;
 }
 
 /** A task with agents: where it is placed, and its agents. */
@@ -199,6 +201,7 @@ export function mergeAgents(
             session: null,
             started: "run" as const,
             current: true,
+            ...(row.run === undefined ? {} : { instance: row.run.instance }),
           }
         : undefined);
     // An agent inside a conversation that waits for the person asks as much as its parent would.

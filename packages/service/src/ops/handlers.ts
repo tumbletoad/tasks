@@ -2735,6 +2735,7 @@ const ROUTINE_FIELDS: Readonly<Record<string, readonly string[]>> = {
     "title",
     "brief",
     "description",
+    "uploads",
     "under",
     "priority",
     "rule",
@@ -2789,7 +2790,12 @@ async function routineCommand(call: Call): Promise<{ id: string; sent: TreeComma
     const made = { ...schedule, tz: typeof input["tz"] === "string" ? input["tz"] : zoneOf(call) };
     const from = input["from_task"];
     if (typeof from === "string") {
-      const named = Object.keys({ ...words, ...given("under"), ...given("role") });
+      const named = Object.keys({
+        ...words,
+        ...given("uploads"),
+        ...given("under"),
+        ...given("role"),
+      });
       if (named[0] !== undefined) throw invalid(named[0], "A task becomes a routine as it is");
       const id = await readTaskId(readerOf(call.space), from);
       if (id === undefined) throw invalid("from_task", "The space has no such task");
@@ -2805,6 +2811,7 @@ async function routineCommand(call: Call): Promise<{ id: string; sent: TreeComma
         input: {
           id,
           ...words,
+          ...given("uploads"),
           ...who,
           ...(under === undefined ? {} : { under }),
           ...given("role"),

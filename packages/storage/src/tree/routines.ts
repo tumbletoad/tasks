@@ -45,6 +45,14 @@ import {
   type Check,
   type Input,
 } from "./commands.ts";
+import {
+  linkFiles,
+  mintFiles,
+  placedFiles,
+  recordFiles,
+  textUploads,
+  type Upload,
+} from "./attachments.ts";
 import { FIELDS } from "./fields.ts";
 import type { Command, Tx } from "./tx.ts";
 
@@ -346,6 +354,7 @@ function make(tx: Tx, input: Input) {
   };
   if (readSchedule(schedule) === undefined) problem("VALIDATION_FAILED", "Not a schedule", "rule");
   const under = String(parent["id"]);
+  const minted = mintFiles(tx, input["uploads"] as Upload[] | undefined);
   const id = str(input, "id") ?? tx.newId("t");
   const open = openFrom(tx, id, schedule, firstFrom(schedule, instance !== null, tx.at));
   const ref = tx.ref();
@@ -358,12 +367,13 @@ function make(tx: Tx, input: Input) {
       position: endOf(tx, under, "routine"),
       title: str(input, "title") ?? "",
       brief: str(input, "brief") ?? "",
-      description: str(input, "description") ?? "",
+      description: linkFiles(str(input, "description") ?? "", minted),
       created_at: tx.at,
       created_by: tx.author,
     },
     id,
   );
+  recordFiles(tx, placedFiles(str(input, "description") ?? "", minted), id, undefined, id);
   tx.create(
     "tasks",
     { id, ref, priority: typeof input["priority"] === "number" ? input["priority"] : 4 },
@@ -731,6 +741,8 @@ const checkSet: Check = (f) => {
     title: (k) => f.text(k, TITLE),
     brief: (k) => f.text(k, BRIEF),
     description: (k) => f.text(k, DESCRIPTION),
+    // A new routine's description takes its pictures as a new task's does.
+    uploads: () => textUploads(f, making && !fromTask && f.has("description")).uploads,
     priority: (k) => f.int(k, 1, 4),
     rule: (k) => {
       const rule = f.text(k, RULE);
