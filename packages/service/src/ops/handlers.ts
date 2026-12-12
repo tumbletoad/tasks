@@ -2751,6 +2751,7 @@ const ROUTINE_FIELDS: Readonly<Record<string, readonly string[]>> = {
     "title",
     "brief",
     "description",
+    "uploads",
     "priority",
     "rule",
     "start",
@@ -2824,7 +2825,10 @@ async function routineCommand(call: Call): Promise<{ id: string; sent: TreeComma
   const id = String((await routineOf(call, input["routine"]))["id"]);
   const sent =
     action === "change"
-      ? { command: "routine.set", input: { routine: id, ...words, ...who, ...schedule } }
+      ? {
+          command: "routine.set",
+          input: { routine: id, ...words, ...given("uploads"), ...who, ...schedule },
+        }
       : action === "extra"
         ? { command: "routine.done", input: { routine: id, extra: true } }
         : { command: `routine.${action}`, input: { routine: id } };
@@ -3211,10 +3215,12 @@ const routineAnswer: Answer = async (view, stored) => {
     };
   }
   const { reader, row, prefix } = await routineNow(view, stored);
+  const applied = stored.status === "applied";
   return {
     action: stored.answer?.["action"],
-    result: stored.status === "applied" ? "applied" : "no_change",
+    result: applied ? "applied" : "no_change",
     routine: await routineView(reader, row, prefix),
+    ...(applied && stored.answer?.["files"] === true ? await madeFiles(view, stored) : {}),
     as_of: stored.as_of,
     ...replayed(stored),
   };
@@ -5300,7 +5306,8 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
   "routine.manage": async (call) => {
     const { id, sent } = await routineCommand(call);
     const action = String(call.input["action"]);
-    return answerOf(call, await submit(call, sent, { answer: { routine: id, action } }));
+    const files = call.input["uploads"] === undefined ? {} : { files: true };
+    return answerOf(call, await submit(call, sent, { answer: { routine: id, action, ...files } }));
   },
 
   "task.reopen": async (call) => {

@@ -280,9 +280,13 @@ const routineSet: Run = (tx, input) => {
   tx.named.push({ entity: "node", id });
   if (r["instance"] !== null) persons(tx);
   const node: Record<string, SqlValue> = {};
-  for (const k of ["title", "brief", "description"])
-    if (input[k] !== undefined) node[k] = str(input, k) ?? "";
+  for (const k of ["title", "brief"]) if (input[k] !== undefined) node[k] = str(input, k) ?? "";
+  const minted = mintFiles(tx, input["uploads"] as Upload[] | undefined);
+  if (input["description"] !== undefined) {
+    node["description"] = linkFiles(str(input, "description") ?? "", minted);
+  }
   if (Object.keys(node).length > 0) tx.set("nodes", id, id, node);
+  recordFiles(tx, placedFiles(str(input, "description") ?? "", minted), id, undefined, id);
   if (input["priority"] !== undefined)
     tx.set("tasks", id, id, { priority: Number(input["priority"]) });
   const instance = input["instance"] === undefined ? r["instance"] : input["instance"];
@@ -741,8 +745,8 @@ const checkSet: Check = (f) => {
     title: (k) => f.text(k, TITLE),
     brief: (k) => f.text(k, BRIEF),
     description: (k) => f.text(k, DESCRIPTION),
-    // A new routine's description takes its pictures as a new task's does.
-    uploads: () => textUploads(f, making && !fromTask && f.has("description")).uploads,
+    // A routine's description takes its pictures as a task's does.
+    uploads: () => textUploads(f, !fromTask && f.has("description")).uploads,
     priority: (k) => f.int(k, 1, 4),
     rule: (k) => {
       const rule = f.text(k, RULE);

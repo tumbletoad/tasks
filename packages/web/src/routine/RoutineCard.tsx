@@ -422,7 +422,8 @@ export function RoutineCard({
                   onAsk={undefined}
                   write={
                     active
-                      ? (_, words, from) => actions.text(routine, "description", words, from)
+                      ? (_, words, from, uploads) =>
+                          actions.text(routine, "description", words, from, uploads)
                       : undefined
                   }
                   restore={
