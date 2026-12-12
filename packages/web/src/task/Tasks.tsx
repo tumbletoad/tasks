@@ -205,11 +205,13 @@ function inSight(row: HTMLElement): void {
 const AIR = 8;
 
 /**
- * Focus on a task's row in the list of `pane`, as a window's Close gives it, or the nearest one
- * left; false when the list holds neither.
+ * Focus on the row of the task `ref` in the list of `pane`, as a window's Close gives it, or the
+ * nearest one left; false when the list holds neither. Found by its reference, which a finished
+ * task's row holds too, though no live row does.
  */
-export function focusRowOf(id: string | undefined, pane: HTMLElement): boolean {
-  focusNear(rowsAround(id, pane), pane);
+export function focusRowOf(ref: string, pane: HTMLElement): boolean {
+  const row = pane.querySelector<HTMLElement>(`[data-list] li[data-task="${CSS.escape(ref)}"]`);
+  focusNear(rowsAround(row?.dataset["key"], pane), pane);
   return document.activeElement?.closest("[data-list]") != null;
 }
 

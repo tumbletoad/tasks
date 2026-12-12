@@ -22,8 +22,6 @@ export interface Item {
   readonly title: string;
   /** The mark the thing has in a list. */
   readonly mark: ReactNode;
-  /** Its row's key in a list, where the focus goes back when its tab closes. */
-  readonly row?: string | undefined;
 }
 
 /** What the body of a kind of tab is given (kinds.tsx). */
@@ -70,16 +68,10 @@ export interface Panel {
    * and once it shows, the focus goes to the row there of `from`'s thing (the shown tab's when
    * none is named), else to the list, else to the view.
    */
-  readonly toMain: (from?: PanelFrom) => void;
+  readonly toMain: (from?: PanelTab) => void;
   /** Counts each answer and each ask for the focus, so the panel acts on every one. */
   readonly pulse: number;
   readonly focusAsked: number;
-}
-
-/** A tab whose thing's row the focus goes back to, and its thing as the tab last showed it. */
-export interface PanelFrom {
-  readonly tab: PanelTab;
-  readonly item: Item | undefined;
 }
 
 export const PanelContext = createContext<Panel | undefined>(undefined);

@@ -1642,7 +1642,7 @@ test.describe("[A7.3.12.panel.lists] Today and the other task lists kept beside 
     expect(await focusAt(page)).toMatch(/^panel: /u);
   });
 
-  test("Escape in a finished task opened from a docked Completed goes back onto its row; a link back to the tab that opened a tab keeps the way back to the main view; F2 on a docked row opens its task beside it with its title's editor", async ({
+  test("Escape in a finished task opened from a docked Completed goes back onto its row, also pressed as the task shows, and so does closing its tab; a link back to the tab that opened a tab keeps the way back to the main view; F2 on a docked row opens its task beside it with its title's editor", async ({
     page,
     tree: world,
   }) => {
@@ -1665,6 +1665,23 @@ test.describe("[A7.3.12.panel.lists] Today and the other task lists kept beside 
     await expect(heading(shownTask(page, done))).toBeFocused({ timeout: SLOW_MS });
     await page.keyboard.press("Escape");
     await expect(tab(page, "completed")).toHaveAttribute("data-shown", "true");
+    await expect(finished).toBeFocused();
+    // Escape the moment the task's heading takes the focus, before the panel has re-rendered with
+    // what the task's body read: the row is found all the same.
+    await page.evaluate(() => {
+      document.addEventListener("focusin", function early(event) {
+        const at = event.target;
+        if (!(at instanceof HTMLElement) || at.dataset["part"] !== "window-heading") return;
+        document.removeEventListener("focusin", early);
+        at.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      });
+    });
+    await finished.click();
+    await expect(tab(page, "completed")).toHaveAttribute("data-shown", "true");
+    await expect(finished).toBeFocused();
+    // Its tab closed while the Completed is shown: back on its row too.
+    await tab(page, done).locator('[data-part="panel-tab-close"]').click();
+    await expect(tab(page, done)).toHaveCount(0);
     await expect(finished).toBeFocused();
 
     // A task from the main view, its file beside it, and the file's link back to the task.
