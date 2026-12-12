@@ -233,6 +233,7 @@ export const test = base.extend<
     routines: World;
     agentRoutines: World;
     demo: World;
+    demoRuns: World;
   },
   { worlds: FileWorlds }
 >({
@@ -301,6 +302,8 @@ export const test = base.extend<
   agentRoutines: fileWorld("agent-routines", { tree: true, clock: true, runs: true }),
   // The demo space beside Mira's, made today, with the runs and backups a space in use has.
   demo: fileWorld("demo", { demo: true }),
+  // The demo space with the fake Codex, which can run on it.
+  demoRuns: fileWorld("demo-runs", { demo: true, runs: true }),
   // A T3 Code instance whose T3 is a fake server in this worker. Its T3 runs and is not paired.
   t3: [
     async ({ ofFile }, use, info) => {
