@@ -1151,44 +1151,79 @@ describe("[A3.5.search.some-words] an agent's search that finds nothing with eve
   });
 });
 
-describe("[A3.5.search.close] a search that finds nothing names the words the space holds close", () => {
+describe("[A3.5.search.close] a search that finds nothing names the words a search finds close to those written", () => {
+  const host = (): OpsHost => ({
+    machine: { id: TREE_MACHINE.id },
+    spaces: () => [{ ...fx.served(), writer: undefined }],
+    now: () => clock,
+    timeZone: () => "Europe/Lisbon",
+  });
+  const find = async (q: string, scope?: string) =>
+    TaskSearchResult.parse(
+      await opCall(
+        host(),
+        { class: "cli-interactive", env: {} },
+        { op: "task.search", input: { q, ...(scope === undefined ? {} : { scope }) } },
+      ),
+    );
+
   beforeAll(() => {
-    submit(fx, [
-      { kind: "task.create", title: "Grimbolt gateway" },
-      { kind: "task.create", title: "Grimbolt audit" },
-      { kind: "task.create", title: "Grimbolts ledger" },
-    ]);
+    const [gateway = ""] = created(
+      submit(fx, [
+        { kind: "task.create", title: "Grimbolt gateway" },
+        { kind: "task.create", title: "Grimbolt audit" },
+        { kind: "task.create", title: "Grimbolts ledger" },
+        { kind: "task.create", title: "Άνοιξη στον κήπο" },
+        { kind: "task.create", title: "학교생활 기록" },
+      ]),
+    );
+    send("project.create", { title: "Quintaran orchard" });
+    send("page.create", { on: gateway, title: "Sundial readings", body: "Read at noon." });
+    send("note.add", { on: fx.spaceId, body: "Butterfly counts belong to the space alone." });
   });
 
   test("a slip of the keys names the close words, the nearest and most used first", async () => {
-    const found = await search({ q: "grimbolr" });
-    expect(TaskSearchResult.parse(found).close).toEqual([
-      { written: "grimbolr", words: ["grimbolt", "grimbolts"] },
-    ]);
+    const found = await find("grimbolr");
+    expect(found.close).toEqual([{ written: "grimbolr", words: ["grimbolt", "grimbolts"] }]);
     expect(found.rows).toEqual([]);
   });
 
-  test("reads the word as the index does, and keeps it as written", async () => {
-    expect((await search({ q: "Grímbolr" })).close).toEqual([
+  test("reads accents as the index does, in Latin, Greek and Korean", async () => {
+    expect((await find("Grímbolr")).close).toEqual([
       { written: "Grímbolr", words: ["grimbolt", "grimbolts"] },
+    ]);
+    expect((await find("Άνοιξα")).close).toEqual([{ written: "Άνοιξα", words: ["άνοιξη"] }]);
+    expect((await find("학교생할")).close).toEqual([{ written: "학교생할", words: ["학교생활"] }]);
+  });
+
+  test("a Library search names them too", async () => {
+    expect((await find("sundail", "library")).close).toEqual([
+      { written: "sundail", words: ["sundial"] },
     ]);
   });
 
-  test("names close words beside a filter, and none for a word the space holds", async () => {
-    expect((await search({ q: "grimbolr p<=1" })).close?.[0]?.written).toBe("grimbolr");
-    const held = await search({ q: "grimbolt p<=1" });
+  test("names none beside a project that matched, nor a word only the space's own notes hold", async () => {
+    const beside = await find("quintaran OR grimbolr");
+    expect(beside.projects?.map((p) => p.title)).toEqual(["Quintaran orchard"]);
+    expect(beside).not.toHaveProperty("close");
+    expect(await find("butterflz")).not.toHaveProperty("close");
+  });
+
+  test("names none for a word a search finds, beside a filter or as a prefix", async () => {
+    expect((await find("grimbolr p<=1")).close?.[0]?.written).toBe("grimbolr");
+    const held = await find("grimbolt p<=1");
     expect(held.rows).toEqual([]);
     expect(held).not.toHaveProperty("close");
-    expect(await search({ q: "grimbo" })).not.toHaveProperty("close");
+    expect(await find("grimbo")).not.toHaveProperty("close");
   });
 
   test("leaves phrases, excluded words and short words alone", async () => {
     for (const q of ['"grimbolr"', "grimbolt -grimbolts -grimbolt", "grm"]) {
-      expect(await search({ q }), q).not.toHaveProperty("close");
+      expect(await find(q), q).not.toHaveProperty("close");
     }
   });
 
   test("names nothing when no word is close", async () => {
-    expect(await search({ q: "grxqzwvk" })).not.toHaveProperty("close");
+    expect(await find("grxqzwvk")).not.toHaveProperty("close");
   });
 });

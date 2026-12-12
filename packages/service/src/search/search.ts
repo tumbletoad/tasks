@@ -47,7 +47,6 @@ import {
 } from "./plan.ts";
 import { namesLifecycle, parseQuery, printQuery, termsOf, type Query } from "./query.ts";
 import { underOf } from "../ops/tree-task.ts";
-import { closeWords, type CloseWords } from "./close.ts";
 
 /** What a search reads through: a space's reader connection (`WorkerConnection`). */
 export interface SearchReader {
@@ -109,8 +108,6 @@ export interface SearchResult {
   rows: Record<string, unknown>[];
   cursor?: string;
   some_words?: true;
-  /** Found nothing: the words the space holds close to those typed. */
-  close?: CloseWords[];
 }
 
 const SPACE: SqlQuery = { sql: "SELECT * FROM space WHERE one = 1", mode: "get" };
@@ -358,10 +355,7 @@ export async function runSearch(
     items,
     total: found.length > keep ? (`${String(keep)}+` as `${number}+`) : found.length,
   };
-  const first = await page(reader, search, 0, env);
-  if (found.length > 0) return first;
-  const close = await closeWords((queries) => reader.transaction("deferred", queries), query);
-  return close.length === 0 ? first : { ...first, close };
+  return page(reader, search, 0, env);
 }
 
 /** One page of a frozen search, read fresh. */

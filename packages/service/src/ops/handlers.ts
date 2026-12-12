@@ -185,7 +185,8 @@ import { repoName } from "./repo.ts";
 import { SearchCursors } from "../search/cursors.ts";
 import { presented, type Presented, type SearchPlan } from "../search/plan.ts";
 import { damagedIndex, runSearch, type SearchInput, type SearchResult } from "../search/search.ts";
-import { parseQuery, printQuery, termsOf, type Term } from "../search/query.ts";
+import { parseQuery, printQuery, termsOf, type Query, type Term } from "../search/query.ts";
+import { closeWords } from "../search/close.ts";
 import { editDistance, fold } from "./groups.ts";
 import {
   readBind,
@@ -4124,6 +4125,23 @@ async function foundBeside(
   };
 }
 
+/**
+ * A search's first answer, and when it found nothing (no row, source, project or routine) the
+ * words the space holds close to those written.
+ */
+async function withClose(
+  reader: WorkerConnection,
+  query: Query,
+  answer: Readonly<Record<string, unknown>>,
+): Promise<Record<string, unknown>> {
+  const found = ["rows", "sources", "projects", "routines"].some(
+    (key) => ((answer[key] as unknown[] | undefined)?.length ?? 0) > 0,
+  );
+  if (found) return { ...answer };
+  const close = await closeWords((queries) => reader.transaction("deferred", queries), query);
+  return close.length === 0 ? { ...answer } : { ...answer, close };
+}
+
 /** Each project's path from the top, by titles: the space's own title left out. */
 const PROJECT_PATHS =
   "WITH RECURSIVE up(start, id, depth) AS (SELECT value, value, 0 FROM json_each($ids) " +
@@ -5597,7 +5615,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       const grouped = termsOf(query).some((t) => t.type === "filter" && t.key === "project");
       const tree = grouped ? await treeProjectsOf(call) : undefined;
       try {
-        return await searchLibrary(reader, {
+        const found = await searchLibrary(reader, {
           query,
           limit: typeof call.input["limit"] === "number" ? call.input["limit"] : 15,
           agent: call.principal.audience === "agent",
@@ -5607,6 +5625,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
             ? {}
             : { tree: { projects: tree.projects, space: tree.space.id } }),
         });
+        return await withClose(reader, query, found);
       } catch (error) {
         throw storageFailure(await damagedIndex(reader, error));
       }
@@ -5662,7 +5681,9 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
           return typeof form === "string" ? undefined : { stored: form.stored, os: osOf(platform) };
         },
       });
-      return withBeside(found);
+      return input.cursor === undefined
+        ? await withClose(reader, parseQuery(input.q ?? ""), withBeside(found))
+        : withBeside(found);
     } catch (error) {
       throw storageFailure(await damagedIndex(reader, error));
     }

@@ -338,10 +338,9 @@ export function searchGroups(
     }));
 }
 
-/** `q` with each word written as `written` replaced by `word`. */
+/** `q` with `word` for each of its words written as `written`: never a filter's or a phrase's. */
 export function withWord(q: string, written: string, word: string): string {
-  return q
-    .split(/(\s+)/u)
-    .map((part) => (part === written ? word : part))
-    .join("");
+  return termsOf(q)
+    .map((term) => (!term.filter && !term.negated && term.value === written ? word : term.text))
+    .join(" ");
 }

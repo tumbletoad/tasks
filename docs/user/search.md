@@ -19,10 +19,11 @@ not find "zone".
 - `fence OR gate` finds either.
 - `-fence` leaves out what holds the word.
 
-When nothing matches, TTasks names up to three words the space holds that are close to one you
+When nothing matches, TTasks names up to three words a search finds that are close to one you
 typed: `chekout` gets `checkout`. Press one to search with it in place. It looks at words of four
 letters or more and keeps their first letter, and a word it names may be only in what the search
-leaves out, such as finished work.
+leaves out, such as finished work. In a space with more than 5,000 words that start with one
+letter, it may miss a close word among them.
 
 ## Filters
 

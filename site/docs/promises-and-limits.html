@@ -246,6 +246,8 @@ that folder on this disk: choose a folder on the drive, not the folder it is mou
 Its existing backups still list and restore.</li>
 <li>Damage to an index that still reads can pass the check at opening, until a full check or a read
 meets it.</li>
+<li>A search index that lost only its list of words passes the check at opening: a search that finds
+nothing then names no close words, until a restore makes the index again.</li>
 <li>TTasks finds rows missing from a damaged file by its indexes: rows gone from a table and from
 every index of it alike are not seen.</li>
 <li>TTasks does not put a damaged space together from the rows that still read: <code><span>ttasks</span> <span>space</span> <span>rescue</span></code>

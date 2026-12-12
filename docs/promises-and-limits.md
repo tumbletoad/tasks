@@ -196,6 +196,8 @@ lists only what is built; each section ends with its limits.
   Its existing backups still list and restore.
 - Damage to an index that still reads can pass the check at opening, until a full check or a read
   meets it.
+- A search index that lost only its list of words passes the check at opening: a search that finds
+  nothing then names no close words, until a restore makes the index again.
 - TTasks finds rows missing from a damaged file by its indexes: rows gone from a table and from
   every index of it alike are not seen.
 - TTasks does not put a damaged space together from the rows that still read: `ttasks space rescue`

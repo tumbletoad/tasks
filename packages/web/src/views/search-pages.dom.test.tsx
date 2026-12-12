@@ -21,6 +21,7 @@ import { Live } from "../live.ts";
 import type { SnapshotMessage } from "@ttasks/client/store";
 import { FakeFrames } from "../../test/fake-frames.ts";
 import { SearchPage } from "./Search.tsx";
+import { withWord } from "./search.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -289,5 +290,11 @@ describe("[A5.3.13.web.search-close] a search that finds nothing offers the clos
     });
     await settle();
     expect(shownState()).toMatchObject({ q: "finish sampler" });
+  });
+
+  test("the word written changes, never one inside a phrase, a filter or an excluded word", () => {
+    expect(
+      withWord('samples "samples" status:"samples" -samples OR samples', "samples", "sampler"),
+    ).toBe('sampler "samples" status:"samples" -samples OR sampler');
   });
 });

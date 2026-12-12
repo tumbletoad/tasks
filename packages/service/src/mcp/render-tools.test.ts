@@ -74,7 +74,7 @@ describe("[A3.3.4.tools.eleven] the texts of search, add_tasks, reopen_task, org
       "0 of 0 · scope active",
       "Words the space holds close to those written:",
     ]);
-    expect(slip.inside).toEqual(["Query: chekout", "chekout: checkout, checkouts"]);
+    expect(slip.inside).toEqual(["Query: appoinment", "appoinment: appointment"]);
 
     // Each draft by its input path; its title is the caller's own and is not echoed.
     expect(renderResult("task.add", example("task.add", 0))).toBe(
