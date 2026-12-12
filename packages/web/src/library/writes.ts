@@ -67,7 +67,7 @@ export function useLibraryWrites(): LibraryWrites {
       msg: Msg,
       base?: string,
       kept = false,
-    ) => edits.write(send, () => msg, { base, undo: true, kept });
+    ) => edits.write(send, () => msg, { base, kept });
     return {
       create: (on, title) =>
         edits
@@ -77,7 +77,7 @@ export function useLibraryWrites(): LibraryWrites {
               "target" in value
                 ? { id: "toast.pageMade", values: { ref: value.target } }
                 : undefined,
-            { undo: true, undone: { id: "toast.undid", values: { act: "add", thing: title } } },
+            { undone: { id: "toast.undid", values: { act: "add", thing: title } } },
           )
           .then((value) => ("target" in value ? value.target : "")),
       page: (ref, { uploads, ...set }, base) =>

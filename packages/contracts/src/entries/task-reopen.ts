@@ -8,6 +8,7 @@ import {
   Base,
   Lifecycle,
   Replayed,
+  Step,
   RequestId,
   TaskRef,
   SessionTask,
@@ -28,6 +29,7 @@ export const TaskReopenResult = z.strictObject({
   status: z.string().describe("Status key"),
   as_of: WriteAsOf,
   replayed: Replayed.optional(),
+  step: Step.optional(),
 });
 
 export const taskReopen = defineEntry({

@@ -15,6 +15,7 @@ import {
   AlsoProjects,
   InsideFolders,
   Replayed,
+  Step,
   RequestId,
 } from "../schemas.ts";
 import { AS_OF, AS_OF_NEXT, requestId } from "./fixture.ts";
@@ -141,6 +142,7 @@ const GroupManageResult = z.strictObject({
   also: AlsoProjects.optional(),
   ...InsideFolders,
   replayed: Replayed.optional(),
+  step: Step.optional(),
 });
 
 /** What a list returns: the page is always there. */

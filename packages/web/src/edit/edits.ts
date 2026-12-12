@@ -8,9 +8,9 @@
 //   field, with the person's value ready to apply again with one click: after a conflict ("Changed
 //   by Codex just now · Apply mine") and after a failed call ("Not saved · Try again"). Nothing is
 //   overwritten silently: "Apply mine" is the person's explicit choice.
-// - Undo takes back the person's changes to their work one at a time, newest first: every edit of
-//   a task, and each write the service counts as a step (`#stepped`, `write`'s `undo`, `added`;
-//   storage's undo-rule.ts). What is no step (Settings, a folder) is passed over. A change made
+// - Undo takes back the person's changes to their work one at a time, newest first: each write
+//   takes its place when it is sent, and keeps it when its answer names it as a step (`#stepped`).
+//   What is no step (Settings, a write that changed nothing) is passed over. A change made
 //   elsewhere ends nothing here: each Undo names its own commit, and the service keeps a step that
 //   newer work stands in the way of, saying whose it was.
 // - A check-off by mistake is undone with one action. The row shows checked and struck through for
@@ -234,8 +234,12 @@ interface Again {
   readonly base?: string | undefined;
 }
 
-/** An undo's commit: named, or the commit of the tab's own write, resolved in the undo's turn. */
-export type Named = string | Pick<Sent<unknown>, "commit" | "request">;
+/**
+ * An undo's commit: named, or the step of the tab's own write, resolved in the undo's turn from its
+ * answer, else its receipt (a kept Undo from an earlier page has only the request).
+ */
+export type Named =
+  string | (Pick<Sent<unknown>, "request"> & { readonly answer?: Promise<unknown> | undefined });
 
 /**
  * A check-off, a reopen, the Trash and out of it, a new task or note: what Undo and Redo of one say
@@ -273,6 +277,15 @@ type Say = (toast: Omit<Toast, "key"> | undefined) => void;
 
 /** A toast's write whose commit the page cannot learn: its Undo says so and changes nothing. */
 class UnknownCommit extends Error {}
+
+/** The write an Undo names was no step: its answer, or its receipt, says so. */
+class NoStep extends Error {}
+
+/** The step that a write's answer names, when the write is the person's newest Undo step. */
+const stepOf = (answer: unknown): string | undefined => {
+  const step = (answer as { step?: unknown } | undefined)?.step;
+  return typeof step === "string" ? step : undefined;
+};
 
 /** The step was undone, or redone, by an earlier request that got its answer late: nothing to send. */
 class AlreadyDone extends Error {}
@@ -1218,7 +1231,9 @@ export class Edits {
             if (this.#undoable.at(-1) === named) this.#undoable.pop();
           }
         }
-        if (decision.error instanceof UnknownCommit) {
+        if (decision.error instanceof NoStep) {
+          say({ kind: "info", text: { id: "toast.nothingToUndo" } });
+        } else if (decision.error instanceof UnknownCommit) {
           say({ kind: "info", text: { id: "toast.undoUnknown" } });
         } else {
           this.#historyFailed(decision.error, say);
@@ -1301,7 +1316,7 @@ export class Edits {
   /**
    * A person's write that is no field of one task (a new project, a folder): in turn after the
    * writes already on their way, and before any made after it. Once it changed something, its
-   * toast says `said`; with `undo` it is an undoable step, and its Undo names its own commit.
+   * toast says `said`, with an Undo of its own commit while its answer names it as the newest step.
    * The caller reads the answer, a refusal included, and says what a refusal means. Its base is
    * `base`, what a dialog showed when it opened, or else the screen's now, moved past the tab's own
    * commits since. An `overlay` shows its effect at once, until the feed does.
@@ -1315,8 +1330,7 @@ export class Edits {
     options: {
       readonly base?: string | undefined;
       readonly overlay?: Overlay;
-      readonly undo?: boolean;
-      /** With `undo`: what its Undo says, when "Undone" alone would leave out something. */
+      /** What its Undo says, when "Undone" alone would leave out something. */
       readonly undone?: Msg;
       readonly kept?: boolean;
     } = {},
@@ -1351,18 +1365,16 @@ export class Edits {
     this.#release(sent.answer, () => {
       if (this.#gate === turn) this.#gate = undefined;
     });
-    const action = options.undo === true ? this.#stepped(sent) : undefined;
-    if (action !== undefined && options.undone !== undefined) {
-      this.#undoneWords.set(sent, options.undone);
-    }
+    const action = this.#stepped(sent);
+    if (options.undone !== undefined) this.#undoneWords.set(sent, options.undone);
     const era = this.#era;
     return sent.answer.then((value) => {
       // A write that changed nothing has nothing to undo.
       const text = WROTE_NOTHING.has(String(value.result)) ? undefined : said(value);
       if (text !== undefined) {
-        // Its Undo only while it is still the person's newest change.
+        // Its Undo only while it is a step and still the person's newest change.
         this.#toast(
-          action === undefined || era !== this.#era
+          stepOf(value) === undefined || era !== this.#era
             ? { kind: "info", text }
             : { kind: "undo", text, action },
         );
@@ -1376,7 +1388,7 @@ export class Edits {
    * its own. Its Undo takes it back, and names it by the task `on` finds in the answer.
    */
   added<T>(
-    sent: Pick<Sent<T>, "commit" | "request" | "answer">,
+    sent: Pick<Sent<T>, "request" | "answer">,
     act: "add" | "note",
     on: (answer: T) => (Pick<TaskRow, "id" | "ref"> & { readonly title: string }) | undefined,
   ): void {
@@ -1453,6 +1465,7 @@ export class Edits {
           const step = take();
           if (step === undefined) throw new NothingLeft();
           const named = await this.#commitOf(step);
+          if (named === null) throw new NoStep();
           if (named === undefined) throw new UnknownCommit();
           if ((kind === "undo" ? this.#redoable : this.#undoable).includes(named)) {
             throw new AlreadyDone();
@@ -1519,8 +1532,7 @@ export class Edits {
   retryKept(action: KeptAction, row: TaskRow): void {
     const again = { request: action.request };
     if ("of" in action || "commit" in action) {
-      const step: Named =
-        "of" in action ? { commit: Promise.resolve(undefined), request: action.of } : action.commit;
+      const step: Named = "of" in action ? { request: action.of } : action.commit;
       this.#stepTask.set(step, { task: action.task, ref: action.ref });
       if (action.kind === "redo" && typeof step === "string") void this.redo(step, again);
       else void this.undo(step, again);
@@ -1679,16 +1691,26 @@ export class Edits {
   }
 
   /**
-   * The commit an undo names, in its turn: a string as it is; a toast's write's from the feed, else
-   * from the write's receipt (the feed did not name it in time, or a fresh snapshot covered it).
+   * The commit an undo names, in its turn: a string as it is; a write's step from its answer, else
+   * from its receipt (no answer came, or it was lost). Null when either says the write was no step.
    */
-  async #commitOf(named: Named): Promise<string | undefined> {
+  async #commitOf(named: Named): Promise<string | null | undefined> {
     if (typeof named === "string") return named;
-    const fromFeed = await this.#within(named.commit);
-    if (fromFeed !== undefined) return fromFeed;
+    const answered =
+      named.answer === undefined
+        ? undefined
+        : await this.#within(
+            named.answer.then(
+              (value) => ({ step: stepOf(value) }),
+              // Only the service's refusal says so: a reply lost on the way leaves it unknown.
+              (error: unknown) => (this.#decided(error) ? { step: undefined } : undefined),
+            ),
+          );
+    if (answered !== undefined) return answered.step ?? null;
     try {
       const receipt = await this.#within(this.#deps.client.receipt.get({ request: named.request }));
-      return receipt?.found === true ? receipt.commit : undefined;
+      if (receipt?.found !== true) return undefined;
+      return receipt.step ?? null;
     } catch {
       return undefined;
     }
@@ -2135,11 +2157,12 @@ export class Edits {
   }
 
   /**
-   * The one place a change becomes an undoable step: the newest on this tab's Undo, and the end of
-   * its Redo. One that wrote nothing, or was refused, leaves Undo again. Returns its toast's Undo.
+   * The one place a write becomes an undoable step: the newest on this tab's Undo from when it is
+   * sent, and the end of its Redo. Its answer, also a late one, decides: one that names no step
+   * leaves Undo again, with its toast's Undo. Returns its toast's Undo.
    */
   #stepped(
-    sent: Pick<Sent<unknown>, "commit" | "request" | "answer">,
+    sent: Pick<Sent<unknown>, "request" | "answer">,
     task?: Pick<TaskRow, "id" | "ref"> & { readonly title?: string },
     did: Pick<StepOn, "act" | "field"> = {},
   ): ToastAction {
@@ -2150,13 +2173,7 @@ export class Edits {
     this.#redoable = [];
     // A toast's Undo names its own step, which is no longer the newest: its words stay, its
     // buttons go. Ctrl+Z still reaches it.
-    const offer = this.#offer;
-    this.#offer = undefined;
-    if (offer !== undefined && offer.key === this.#toasts) {
-      for (const listener of this.#toastListeners) {
-        listener({ key: offer.key, kind: "info", text: offer.text });
-      }
-    }
+    this.#unoffer();
     if (task !== undefined) {
       this.#stepTask.set(sent, {
         task: task.id,
@@ -2165,8 +2182,17 @@ export class Edits {
         ...did,
       });
     }
+    const action: ToastAction = {
+      label: { id: "toast.undo" },
+      run: () => {
+        void this.undo(sent);
+      },
+    };
     const settled = (wrote: boolean) => {
-      if (!wrote) this.#undoable = this.#undoable.filter((step) => step !== sent);
+      if (!wrote) {
+        this.#undoable = this.#undoable.filter((step) => step !== sent);
+        if (this.#offer?.action === action) this.#unoffer();
+      }
       const aside = this.#redoAside;
       if (aside === undefined || !aside.waiting.delete(sent)) return;
       if (wrote) this.#redoAside = undefined;
@@ -2175,23 +2201,34 @@ export class Edits {
         if (this.#redoable.length === 0) this.#redoable = aside.steps;
       }
     };
-    sent.answer.then(
-      (value) => {
-        const said = value as { result?: unknown; as_of?: unknown } | undefined;
-        const wrote = !WROTE_NOTHING.has(String(said?.result));
-        if (wrote && typeof said?.as_of === "string") this.#inOrder(sent, positionOf(said.as_of));
-        settled(wrote);
-      },
-      (error: unknown) => {
-        if (!(error instanceof Unanswered)) settled(false);
-      },
-    );
-    return {
-      label: { id: "toast.undo" },
-      run: () => {
-        void this.undo(sent);
-      },
+    const answered = (value: unknown) => {
+      const asOf = (value as { as_of?: unknown } | undefined)?.as_of;
+      const step = stepOf(value) !== undefined;
+      if (step && typeof asOf === "string") this.#inOrder(sent, positionOf(asOf));
+      settled(step);
     };
+    sent.answer.then(answered, (error: unknown) => {
+      if (!(error instanceof Unanswered)) {
+        settled(false);
+        return;
+      }
+      // The decision that comes after the page stopped waiting settles it too.
+      void this.#calls.get(sent.request)?.decided.then((decision) => {
+        if (decision.ok) answered(decision.value);
+        else settled(false);
+      });
+    });
+    return action;
+  }
+
+  /** The toast's Undo goes, if it is still shown: its words stay. */
+  #unoffer(): void {
+    const offer = this.#offer;
+    this.#offer = undefined;
+    if (offer === undefined || offer.key !== this.#toasts) return;
+    for (const listener of this.#toastListeners) {
+      listener({ key: offer.key, kind: "info", text: offer.text });
+    }
   }
 
   /**
@@ -2225,7 +2262,11 @@ export class Edits {
   /** Whether an undo or a redo got no decision from the service: its step stays to try again. */
   #retryable(error: unknown): boolean {
     return (
-      !(error instanceof UnknownCommit || error instanceof AlreadyDone) && !this.#decided(error)
+      !(
+        error instanceof UnknownCommit ||
+        error instanceof AlreadyDone ||
+        error instanceof NoStep
+      ) && !this.#decided(error)
     );
   }
 

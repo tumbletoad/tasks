@@ -69,7 +69,7 @@ export function BuildLibrary({
           request_id,
         }),
       () => ({ id: WORDS[job].added }),
-      { undo: true, undone: { id: "toast.undid", values: { act: "add", thing: title } } },
+      { undone: { id: "toast.undid", values: { act: "add", thing: title } } },
     );
     return "tasks" in added ? added.tasks[0]?.ref : undefined;
   };
@@ -88,7 +88,6 @@ export function BuildLibrary({
             request_id,
           }),
         () => undefined,
-        { undo: true },
       );
     } catch (error) {
       if (!live.failed(error)) say(t("library.buildNoteFailed", { ref }));

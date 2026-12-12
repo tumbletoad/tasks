@@ -9,6 +9,7 @@ import {
   WriteAsOf,
   Base,
   Replayed,
+  Step,
   RequestId,
   TaskRef,
   SessionTask,
@@ -41,6 +42,7 @@ const NoteRemoveResult = z.strictObject({
   note: z.string().regex(patterns.entryRef).describe("The note, such as n3"),
   as_of: WriteAsOf,
   replayed: Replayed.optional(),
+  step: Step.optional(),
 });
 
 export const noteRemove = defineEntry({

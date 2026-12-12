@@ -101,7 +101,7 @@ export function folderWrites(
             request_id: request,
           }),
         (result) => said(result, told, list),
-        { base, undo: true },
+        { base },
       )
       .then((result): Written => ({
         result: result.result,
@@ -141,7 +141,6 @@ export function folderWrites(
                   },
                 }
               : undefined,
-          { undo: true },
         )
         .then((result): Written => ({
           result: result.result ?? "",

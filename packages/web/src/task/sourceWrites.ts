@@ -35,7 +35,7 @@ function sourceWrites(client: Client, edits: Pick<Edits, "write">): SourceWrites
           request_id: request,
         }),
       (result: UpdateResult) => (result.result === "no_change" ? undefined : msg),
-      { base, undo: true },
+      { base },
     );
   return {
     detach: (task, source, base) =>

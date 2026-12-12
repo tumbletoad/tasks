@@ -185,7 +185,9 @@ beforeEach(() => {
   said.length = 0;
   localStorage.clear();
   sessionStorage.clear();
-  reply = () => Promise.resolve({ as_of: WROTE, result: "updated" });
+  // A person's write that changed something is a step: its answer names its commit.
+  reply = () =>
+    Promise.resolve({ as_of: WROTE, result: "updated", step: `op_${"11".padStart(26, "0")}` });
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
     this: HTMLElement,
   ) {

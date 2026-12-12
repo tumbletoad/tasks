@@ -129,8 +129,6 @@ export function AreaPicker({
             request_id: request,
           }),
         () => undefined,
-        // The page has no way to take an area away.
-        { undo: true },
       )
       .then(
         (result) => {

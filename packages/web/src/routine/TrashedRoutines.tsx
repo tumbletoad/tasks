@@ -86,7 +86,6 @@ export function TrashedRoutines({
             ...(base === undefined ? {} : { base }),
           }),
         () => ({ id: "routine.saidRestore", values: { thing: row.title } }),
-        { undo: true },
       )
       .catch((failed: unknown) => {
         if (!live.failed(failed)) say(refusalText(failed, t("routine.notSaved")));

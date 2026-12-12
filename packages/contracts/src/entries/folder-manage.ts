@@ -17,6 +17,7 @@ import {
   AlsoProjects,
   InsideFolders,
   Replayed,
+  Step,
   RequestId,
   TaskRef,
   TaskRefInput,
@@ -69,6 +70,7 @@ export const FolderManageResult = z.strictObject({
   ...InsideFolders,
   as_of: WriteAsOf,
   replayed: Replayed.optional(),
+  step: Step.optional(),
 });
 
 export const folderManage = defineEntry({

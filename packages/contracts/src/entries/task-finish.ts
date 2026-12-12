@@ -17,6 +17,7 @@ import {
   LogLeftOut,
   PastInput,
   Replayed,
+  Step,
   RequestId,
   SeveralMatch,
   TaskDraft,
@@ -82,6 +83,7 @@ export const TaskFinishResult = z.strictObject({
   warnings: Warnings.optional(),
   as_of: WriteAsOf,
   replayed: Replayed.optional(),
+  step: Step.optional(),
 });
 
 export const taskFinish = defineEntry({

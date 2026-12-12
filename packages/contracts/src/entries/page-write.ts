@@ -18,6 +18,7 @@ import { EXCERPT_CHARS, LIBRARY_BUDGET, PAGE_LIMITS, ProjectPath, ReadCursor } f
 import {
   Base,
   Replayed,
+  Step,
   RequestId,
   SessionTask,
   SOURCE_AGENT_MAX,
@@ -135,6 +136,7 @@ export const PageWriteResult = z.strictObject({
     .optional(),
   as_of: WriteAsOf,
   replayed: Replayed.optional(),
+  step: Step.optional(),
 });
 
 const ref = M180.ref;

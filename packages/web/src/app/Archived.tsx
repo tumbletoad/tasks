@@ -69,7 +69,6 @@ export function useUnarchive(): (group: Pick<NodeRow, "id" | "title">) => Promis
                 },
               };
         },
-        { undo: true },
       )
       .then(
         () => true,
@@ -105,7 +104,6 @@ export function useArchive(): (group: Pick<NodeRow, "id" | "title">) => Promise<
           }),
         (): Msg => ({ id: "archived.done", values: { thing: group.title, routines } }),
         {
-          undo: true,
           ...(routines === 0
             ? {}
             : { undone: { id: "archived.undone", values: { thing: group.title, routines } } }),

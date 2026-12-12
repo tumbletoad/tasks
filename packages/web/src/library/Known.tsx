@@ -159,7 +159,6 @@ export function Known({
           "on" in said && said.on !== undefined
             ? { id: "known.moved", values: { title: source.title, to: said.on } }
             : undefined,
-        { undo: true },
       )
       .then(onDone, (error: unknown) => {
         if (!live.failed(error)) {

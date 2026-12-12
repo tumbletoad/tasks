@@ -9,6 +9,7 @@ import {
   WriteAsOf,
   Base,
   Replayed,
+  Step,
   RequestId,
   TaskRef,
   SessionTask,
@@ -38,6 +39,7 @@ const EntryEditResult = z.strictObject({
   entry: z.string().regex(patterns.entryRef).describe("The entry, such as n2"),
   as_of: WriteAsOf,
   replayed: Replayed.optional(),
+  step: Step.optional(),
 });
 
 export const entryEdit = defineEntry({

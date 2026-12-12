@@ -98,6 +98,13 @@ describe("[S7.tutorial.make] The tutorial is made once, in the person's name, an
         ]);
       }
 
+      // The tutorial is the space's own making: none of it is the person's to undo.
+      const undo = await op("history.undo", { request_id: crypto.randomUUID() }).then(
+        () => undefined,
+        (e: unknown) => (e as Error).message,
+      );
+      expect(undo).toBe("Nothing of yours is left to undo here");
+
       // What the person does in it stays: a step checked off is still checked off.
       const first = TUTORIAL_CHAPTERS[0]?.steps[0]?.title ?? "";
       const step = rows.find((row) => row.title === first);

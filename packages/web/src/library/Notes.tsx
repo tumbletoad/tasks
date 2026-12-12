@@ -398,7 +398,7 @@ function NoteItem({
           request_id: request,
         }),
       () => undefined,
-      { base: from ?? base, undo: true },
+      { base: from ?? base },
     );
   const remove = () => {
     edits
@@ -414,7 +414,7 @@ function NoteItem({
           "result" in result && result.result === "no_change"
             ? undefined
             : { id: "toast.noteTakenBack" },
-        { base, undo: true },
+        { base },
       )
       .then(onDone, () => undefined);
   };
