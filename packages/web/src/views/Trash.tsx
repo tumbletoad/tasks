@@ -28,6 +28,7 @@ import { onKept } from "../kept.ts";
 import { whoWords } from "../actor.ts";
 import { letGo, readDraftFiles, useUnsent } from "../unsent.ts";
 import { readable } from "../files/attach.ts";
+import { focusAfter } from "../list/reach.ts";
 import { TaskList, type GroupsOf } from "./TaskList.tsx";
 import { TrashedPages } from "../library/TrashedPages.tsx";
 import { TrashedRoutines } from "../routine/TrashedRoutines.tsx";
@@ -248,7 +249,8 @@ function TrashList({
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) void query.more();
       },
-      { rootMargin: AHEAD },
+      // In the side panel the list scrolls in the panel, not the window.
+      { root: button.closest("[data-scroller]"), rootMargin: AHEAD },
     );
     observer.observe(button);
     return () => {
@@ -312,24 +314,6 @@ function TrashList({
   );
 }
 
-/**
- * After a Restore, focus moves to the next row, or else the previous one, or else the view, as after
- * a check-off: a row keeps its place while it holds focus, and the restored task leaves the list.
- */
-function focusAfter(from: HTMLElement): void {
-  const rows = [
-    ...(from.closest("[data-list]")?.querySelectorAll<HTMLElement>("li[data-task]") ?? []),
-  ];
-  const own = from.closest<HTMLElement>("li[data-task]");
-  const at = own === null ? -1 : rows.indexOf(own);
-  const next = rows[at + 1] ?? (at > 0 ? rows[at - 1] : undefined);
-  (
-    next?.querySelector<HTMLElement>('[data-part="title"]') ?? document.getElementById("main")
-  )?.focus({
-    preventScroll: true,
-  });
-}
-
 /** Beneath a row of the Trash: where its task was, and its own Restore. */
 function Where({
   row,
@@ -352,6 +336,7 @@ function Where({
         data-part="restore"
         aria-label={t("trash.restoreLabel", { ref: row.ref })}
         onClick={(event) => {
+          // As after a check-off: the restored task leaves the list.
           focusAfter(event.currentTarget);
           onRestore();
         }}
