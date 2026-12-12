@@ -1291,9 +1291,23 @@ async function asking(world: World, tree: Tree, names: readonly string[]): Promi
 const sideMenu = (page: Page, view: string): Locator => page.locator(`nav a[data-view="${view}"]`);
 const dockedTitle = (page: Page, ref: string): Locator =>
   body(page, "panel-view", "agents").locator(`li[data-task="${ref}"] [data-part="title"]`);
-/** Whether the focus is in the side panel. */
-const focusInPanel = (page: Page): Promise<boolean> =>
-  page.evaluate(() => document.activeElement?.closest("aside[data-panel]") != null);
+/**
+ * Where the focus is: its pane ("panel", "main" or "elsewhere"), then the element, so that a failed
+ * check of the pane says what held the focus instead.
+ */
+const focusAt = (page: Page): Promise<string> =>
+  page.evaluate(() => {
+    const element = document.activeElement;
+    const pane =
+      element?.closest("aside[data-panel]") != null
+        ? "panel"
+        : document.getElementById("main")?.contains(element) === true
+          ? "main"
+          : "elsewhere";
+    const part = element?.getAttribute("data-part");
+    const words = (element?.getAttribute("aria-label") ?? element?.textContent ?? "").trim();
+    return `${pane}: ${element?.tagName.toLowerCase() ?? "nothing"}${part == null ? "" : `[data-part="${part}"]`} "${words.slice(0, 60)}"`;
+  });
 
 test.describe("[A7.3.12.panel.views] Activity and Agents kept beside the list", () => {
   test("the side menu's command key and menu open Activity and Agents as tabs; a row or a link there opens as a tab beside them; the docked list's keys stay in it; Open in the main view shows the view there", async ({
@@ -1448,7 +1462,7 @@ test.describe("[A7.3.12.panel.views] Activity and Agents kept beside the list", 
       .locator('[data-part="dismiss-question"]')
       .focus();
     await page.keyboard.press("j");
-    expect(await focusInPanel(page)).toBe(true);
+    expect(await focusAt(page)).toMatch(/^panel: /u);
     await expect(page.locator("main li[data-task] [data-part='title']:focus")).toHaveCount(0);
 
     // The command key's Enter on a docked row: the focus goes into the tab it opens.
@@ -1467,7 +1481,7 @@ test.describe("[A7.3.12.panel.views] Activity and Agents kept beside the list", 
       await open.first().click();
       await expect(open).toHaveCount(before - 1, { timeout: SLOW_MS });
     }
-    expect(await focusInPanel(page)).toBe(true);
+    expect(await focusAt(page)).toMatch(/^panel: /u);
   });
 
   test("docking a view from the side menu shows the panel, also over the list and from the drawer, and closing a tab there keeps the focus in the panel until the last", async ({
@@ -1489,7 +1503,7 @@ test.describe("[A7.3.12.panel.views] Activity and Agents kept beside the list", 
       .getByRole("button", { name: /^Close/u })
       .click();
     await expect(body(page, "panel-view", "agents")).toBeVisible();
-    await expect.poll(() => focusInPanel(page)).toBe(true);
+    await expect.poll(() => focusAt(page)).toMatch(/^panel: /u);
     await tab(page, "agents")
       .getByRole("button", { name: /^Close/u })
       .click();
@@ -1625,7 +1639,7 @@ test.describe("[A7.3.12.panel.lists] Today and the other task lists kept beside 
     const row = today.locator("li[data-task]").first();
     await row.locator('[data-part="check"]').click();
     await page.locator('[data-part="toast-action"]').click();
-    expect(await focusInPanel(page)).toBe(true);
+    expect(await focusAt(page)).toMatch(/^panel: /u);
   });
 
   test("Escape in a finished task opened from a docked Completed goes back onto its row; a link back to the tab that opened a tab keeps the way back to the main view; F2 on a docked row opens its task beside it with its title's editor", async ({
