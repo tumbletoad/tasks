@@ -68,10 +68,16 @@ export function Toast({
 }) {
   const t = useT();
   const box = useRef<HTMLDivElement>(null);
-  /** Where focus was before F6 took it to the toast, and the pane it stood in. */
+  /** Where focus was before F6 or a press took it to the toast, and the pane it stood in. */
   const back = useRef<{ readonly element: Element | null; readonly pane: HTMLElement | null }>(
     undefined,
   );
+  /** Where the focus is now, for it to go back to after the toast's action: F6 or a press there. */
+  const remember = () => {
+    const now = document.activeElement;
+    if (box.current?.contains(now) === true) return;
+    back.current = { element: now, pane: paneOf(now) };
+  };
   const [held, setHeld] = useState(false);
 
   handle.current = {
@@ -80,10 +86,7 @@ export function Toast({
         '[data-part="toast-action"]:enabled',
       );
       if (action === null || action === undefined) return false;
-      back.current = {
-        element: document.activeElement,
-        pane: paneOf(document.activeElement),
-      };
+      remember();
       action.focus();
       return true;
     },
@@ -174,6 +177,7 @@ export function Toast({
       onMouseEnter={() => {
         setHeld(true);
       }}
+      onPointerDownCapture={remember}
       onMouseLeave={() => {
         setHeld(false);
       }}
