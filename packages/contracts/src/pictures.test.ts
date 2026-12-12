@@ -38,11 +38,11 @@ const segment = (marker: number, data: number[] | Uint8Array): number[] => [
 ];
 const sof = (width: number, height: number): number[] =>
   segment(0xc0, [8, ...be16(height), ...be16(width), 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1]);
-/** An APP1 EXIF block whose first IFD holds the orientation, in either byte order. */
-const exif = (orientation: number, little: boolean): number[] => {
+/** A TIFF block whose first IFD holds the orientation, in either byte order. */
+const tiff = (orientation: number, little: boolean): number[] => {
   const u16 = little ? le16 : be16;
   const u32 = (n: number) => (little ? [...le16(n), 0, 0] : [0, 0, ...be16(n)]);
-  const tiff = [
+  return [
     ...(little ? [0x49, 0x49] : [0x4d, 0x4d]),
     ...u16(42),
     ...u32(8),
@@ -55,8 +55,12 @@ const exif = (orientation: number, little: boolean): number[] => {
     0,
     ...u32(0),
   ];
-  return segment(0xe1, bytes("Exif\0\0", tiff));
 };
+/** A JPEG's APP1 EXIF block of that TIFF block. */
+const exif = (orientation: number, little: boolean): number[] =>
+  segment(0xe1, bytes("Exif\0\0", tiff(orientation, little)));
+/** A TIFF block whose first IFD holds no orientation, as a macOS screenshot's: upright. */
+const UNTURNED = [0x4d, 0x4d, ...be16(42), ...be32(8), ...be16(0), ...be32(0)];
 const jpeg = (...segments: number[][]): Uint8Array =>
   bytes([0xff, 0xd8], ...segments, [0xff, 0xda, 0, 2]);
 const JFIF = segment(0xe0, bytes("JFIF\0", [1, 1, 0, 0, 1, 0, 1, 0, 0]));
@@ -102,6 +106,27 @@ describe("[A1.5.attachments.measure] a picture's size as shown, from its header"
     }
   });
 
+  test("a PNG with EXIF keeps its size while its orientation keeps its sides", () => {
+    // A macOS screenshot's EXIF names no orientation.
+    expect(sized("image/png", png(2880, 1800, chunk("eXIf", UNTURNED)))).toEqual({
+      width: 2880,
+      height: 1800,
+    });
+    for (const little of [true, false]) {
+      for (const orientation of [1, 2, 3, 4]) {
+        expect(
+          sized("image/png", png(1280, 720, chunk("eXIf", tiff(orientation, little)))),
+        ).toEqual({ width: 1280, height: 720 });
+      }
+      // A quarter turn: browsers differ on whether they apply it.
+      for (const orientation of [5, 6, 7, 8]) {
+        expect(
+          sized("image/png", png(1280, 720, chunk("eXIf", tiff(orientation, little)))),
+        ).toBeUndefined();
+      }
+    }
+  });
+
   test("a header it cannot be sure of gives no size", () => {
     // Cut short in the frame's header, and in the EXIF block.
     expect(sized("image/jpeg", jpeg(JFIF, sof(800, 600)).subarray(0, 24))).toBeUndefined();
@@ -117,8 +142,12 @@ describe("[A1.5.attachments.measure] a picture's size as shown, from its header"
     ).toBeUndefined();
     // A side of nothing.
     expect(sized("image/png", png(0, 720))).toBeUndefined();
-    // A PNG or a WebP that carries EXIF: browsers differ on whether they turn it.
+    // A PNG whose EXIF cannot be read, also one that starts as a JPEG's does, and a WebP that
+    // carries EXIF.
     expect(sized("image/png", png(1280, 720, chunk("eXIf", [0x4d, 0x4d])))).toBeUndefined();
+    expect(
+      sized("image/png", png(1280, 720, chunk("eXIf", Array.from(bytes("Exif\0\0", UNTURNED))))),
+    ).toBeUndefined();
     expect(
       sized("image/webp", webp("VP8X", [0x08, 0, 0, 0, ...le24(1919), ...le24(1079)])),
     ).toBeUndefined();
