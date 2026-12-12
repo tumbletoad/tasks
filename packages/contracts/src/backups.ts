@@ -12,6 +12,8 @@ export interface BackupsSpace {
   readonly folder?: string;
   /** When its newest backup known to pass a trial restore was made, while it is open. */
   readonly checked?: string;
+  /** It is open on this computer, so a backup of it can be made now. */
+  readonly open?: true;
 }
 
 /** A backups folder the list looks in. The page names it by `key`, never by its path. */

@@ -3,8 +3,8 @@
 TTasks backs up each space that is open for changes once a day, by itself. This page is for the
 day you want a backup of your own, or want to go back.
 
-You make and restore backups in a terminal, and choose where they go and delete them in
-**Settings > Backups**, in your own session: an agent can do none of these.
+You make backups, choose where they go and delete them in **Settings > Backups**, and restore them
+in a terminal, in your own session: an agent can do none of these.
 
 ## Where backups are
 
@@ -31,12 +31,15 @@ name, its ID.
 
 ## Make a backup now
 
+Press **Back up now** beside a space in **Settings > Backups**, or in a terminal run:
+
 ```sh
 ttasks space backup
 ```
 
-It makes a backup of your space and tries a restore of it. Do this before a change you are
-unsure about, such as letting an agent reorganise a whole project.
+Either makes a backup of the space and tries a restore of it. Do this before a change you are
+unsure about, such as letting an agent reorganise a whole project, or when the space switcher says
+the daily backup failed: its note offers **Back up now** too.
 
 To keep a copy off this computer, run `ttasks space export`. It writes one file into the space's
 `exports/` folder: copy that file to a drive or a place you trust. Backups keep the files attached

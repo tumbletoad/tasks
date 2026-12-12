@@ -1365,6 +1365,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
           restore: (input) => pageSpaces.restore(input, "ui"),
           close: (input) => pageSpaces.close(input, "ui"),
           forget: (input) => pageSpaces.forget(input, "ui"),
+          backup: (input) => pageSpaces.backup(input, "ui"),
           tutorial: (input) => pageSpaces.tutorial(input, "ui"),
         },
         apps: {

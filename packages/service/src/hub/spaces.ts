@@ -1141,10 +1141,12 @@ export class SpaceManager {
     })();
   }
 
-  /** When the newest backup of the open space `entry` known to pass a trial restore was made. */
+  /** When the newest backup of the served space `entry` known to pass a trial restore was made. */
   lastGoodOf(entry: number): number | undefined {
     const space = this.#space(entry);
-    return space.state === "open" ? space.backups.lastGood() : undefined;
+    return space.state === "open" || space.state === "read_only"
+      ? space.backups.lastGood()
+      : undefined;
   }
 
   /** What a backup the person starts now passes to backedUp: see BackupHealth.proven. */

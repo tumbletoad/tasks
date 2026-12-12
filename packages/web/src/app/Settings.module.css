@@ -342,6 +342,12 @@
   outline-offset: 2px;
 }
 
+/* At work, such as Back up now while it runs: it cannot be pressed again. */
+.button[data-disabled] {
+  cursor: default;
+  opacity: 0.6;
+}
+
 /* The radio's mark: a ring, filled with the accent when chosen. */
 .dot {
   flex: none;

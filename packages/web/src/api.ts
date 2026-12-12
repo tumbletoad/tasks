@@ -778,6 +778,17 @@ export class Api {
     await this.#result("/api/v1/space/forget", { space, folder });
   }
 
+  /**
+   * Back up now: the backup `space backup` makes of the space while it is open, with its checks.
+   * Resolves to the files the space has lost, which the backup leaves out.
+   */
+  async backupSpace(space: string): Promise<readonly string[]> {
+    const { missing } = await this.#result<{ missing?: unknown }>("/api/v1/space/backup", {
+      space,
+    });
+    return Array.isArray(missing) ? missing.filter((m): m is string => typeof m === "string") : [];
+  }
+
   /** The spaces in the folder new spaces go to that this machine does not list. */
   async foundSpaces(): Promise<FoundSpaces> {
     const reply = await this.#result<{ spaces?: unknown }>("/api/v1/space/found", {});

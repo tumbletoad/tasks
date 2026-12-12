@@ -59,8 +59,8 @@ const LIMITS: Readonly<Record<string, string>> = {
   "the total expanded size": "it is over 64 GB in all",
 };
 
-/** BUNDLE_LIMIT_EXCEEDED by the limit it passed: the disk's free space, or a bundle's size. */
-const overLimit = (limit: string | undefined): string | undefined => {
+/** BUNDLE_LIMIT_EXCEEDED by the limit it passed: a bundle's size, or undefined for the disk's free space. */
+export const overLimit = (limit: string | undefined): string | undefined => {
   const over = limit === undefined ? undefined : LIMITS[limit];
   return over === undefined ? undefined : `It is over a limit of a bundle: ${over}.`;
 };

@@ -401,3 +401,26 @@ describe("[A1.5.attachments.service] files on notes, through the service", () =>
     });
   });
 });
+
+describe("[A1.5.backup.page-lost] Back up now names the files the space lost, as the command does", () => {
+  test("a backup made from the page leaves out a file whose bytes the space lost, and says which", async () => {
+    const receipt = Buffer.from("Receipt 12, kept for the tax year.\n");
+    writeFileSync(join(w.portal, "receipt.txt"), receipt);
+    await call(
+      "entry.add",
+      { task: ref, kind: "note", text: "The receipt.", files: ["receipt.txt"], request_id: rid() },
+      at(w.portal),
+    );
+    rmSync(storedPath(spaceFolder(), sha(receipt)));
+    const made = await post(
+      port,
+      "/api/v1/space/backup",
+      { space: w.space },
+      { token, headers: page() },
+    );
+    expect(made.status, made.body).toBe(200);
+    const { result } = JSON.parse(made.body) as { result: { id: string; missing?: string[] } };
+    expect(result.id).toBe(w.space);
+    expect(result.missing).toContain("receipt.txt");
+  });
+});

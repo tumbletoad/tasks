@@ -38,6 +38,10 @@ import { useFailure } from "./failure.ts";
 import { useToast } from "./frame.ts";
 import { CheckIcon, ChevronIcon } from "./Icons.tsx";
 import { useAuth, useMachineApi } from "./session.tsx";
+import { useBackUpNow } from "./backup-now.ts";
+import { withFolders } from "./folders.tsx";
+import notOpenCss from "./NotOpen.module.css";
+import wayCss from "./WayOut.module.css";
 import { ForgetDialog } from "./Forget.tsx";
 import { NotOpenNotes, type NotOpenQuestion } from "./NotOpen.tsx";
 import { RestoreDialog } from "./Restore.tsx";
@@ -48,6 +52,7 @@ import setup from "./Setup.module.css";
 import {
   backupTrouble,
   isServed,
+  type BackupTrouble,
   landingViewOf,
   listSpaces,
   makeDefault,
@@ -82,6 +87,8 @@ const styles = classes(css, [
   "where",
 ]);
 const sheet = classes(setup, ["dialog", "modal", "overlay", "lead", "secondary"]);
+const note = classes(notOpenCss, ["text"]);
+const way = classes(wayCss, ["way", "status", "error"]);
 
 const RELIST_MS = 5 * 60_000;
 
@@ -353,15 +360,12 @@ export function SpaceSwitcher({
                     />
                   )}
                   {troubles.map((trouble) => (
-                    <p
+                    <TroubleNote
                       key={trouble.id}
+                      trouble={trouble}
                       className={styles.note}
-                      data-part="backup-trouble"
-                      data-why={trouble.why}
-                      dir="auto"
-                    >
-                      {t("space.backupTrouble", { name: trouble.name, why: trouble.why })}
-                    </p>
+                      onMade={load}
+                    />
                   ))}
                   <div className={styles.adds}>
                     {(["new", "open"] as const).map((mode) => (
@@ -470,6 +474,50 @@ export function SpaceSwitcher({
  * New space and Open folder, in a window over the page: the space it makes or opens is where the tab
  * goes next. Open folder shows once the spaces found are known.
  */
+/** A space whose backups are not working: what to do, and Back up now beside the command it names. */
+function TroubleNote({
+  trouble,
+  className,
+  onMade,
+}: {
+  readonly trouble: BackupTrouble;
+  readonly className: string;
+  readonly onMade: () => void;
+}) {
+  const t = useT();
+  const say = useToast();
+  // The note goes once the backup passed: the files it leaves out are said where they stay seen.
+  const now = useBackUpNow(trouble.id, (lost) => {
+    if (lost !== undefined) say(lost);
+    onMade();
+  });
+  return (
+    <div className={className} data-part="backup-trouble" data-why={trouble.why}>
+      <p className={note.text} dir="auto">
+        {t("space.backupTrouble", { name: trouble.name, why: trouble.why })}
+      </p>
+      <div className={way.way}>
+        <Button
+          className={sheet.secondary}
+          data-part="backup-now"
+          isDisabled={now.working}
+          onPress={now.start}
+        >
+          {t("backups.now")}
+        </Button>
+        <p className={way.status} role="status" dir="auto">
+          {now.working ? t("backups.making") : null}
+        </p>
+        {now.said === undefined ? null : (
+          <p className={way.error} role="alert" dir="auto">
+            {withFolders(now.said)}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function AddSpace({
   mode,
   onMode,

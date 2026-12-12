@@ -44,6 +44,7 @@ A1.5.attachments.view
 A1.5.attachments.view.e2e
 A1.5.backup.bundle-limits
 A1.5.backup.crash-windows
+A1.5.backup.failed-words
 A1.5.backup.failure-shown
 A1.5.backup.folder-away
 A1.5.backup.free-reserve
@@ -58,7 +59,10 @@ A1.5.backup.outside-home
 A1.5.backup.own-folder
 A1.5.backup.page
 A1.5.backup.page-e2e
+A1.5.backup.page-lost
 A1.5.backup.page-model
+A1.5.backup.page-now
+A1.5.backup.page-now-e2e
 A1.5.backup.rebuild
 A1.5.backup.remove
 A1.5.backup.retention

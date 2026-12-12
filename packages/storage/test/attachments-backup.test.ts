@@ -174,6 +174,10 @@ describe("[A1.5.attachments.backup] the attached files in backups and restores",
       (error: unknown) => error,
     );
     expect(refused).toMatchObject({ code: "BACKUP_FAILED" });
+    // The backup was made and stays: the failure names it, so a person is not told none was made.
+    const kept = (refused as StorageError).backup;
+    expect(kept).toMatch(/^pre-migrate-/);
+    expect(existsSync(join(backups, `${String(kept)}.db.gz`))).toBe(true);
   });
 
   test("a file the space itself lost is named in the sidecar, and its backups still prove a change", async () => {

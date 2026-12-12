@@ -6,6 +6,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  renameSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -18,6 +19,8 @@ import type {
   BackupsView,
 } from "@ttasks/contracts/backups";
 import { listBackups, newId } from "@ttasks/storage";
+import { AdminFailed } from "../src/hub/space-admin.ts";
+import { backupFailure } from "../src/hub/space-verbs.ts";
 import { configOf } from "./harness.ts";
 import { post } from "./http-client.ts";
 import { httpWorld, signIn, type HttpWorld } from "./http-world.ts";
@@ -212,4 +215,87 @@ describe("[A1.5.backup.page] Settings > Backups: where backups go, and deleting 
       expect(real.view.spaces[0]?.key).toBe(real.view.key);
     },
   );
+});
+
+describe("[A1.5.backup.page-now] Back up now on Settings > Backups is the backup space backup makes", () => {
+  test(
+    "a backup of the open space lands in its folder, marked by its trial restore; a folder that is away is said as such; only the signed-in page asks",
+    SLOW,
+    async () => {
+      const w = await httpWorld("backups-page-now");
+      worlds.push(w);
+      const { token } = await signIn(w);
+      const port = w.port();
+      const ask = async (path: string, body: unknown): Promise<Answer> => {
+        const reply = await post(port, path, body, { token });
+        return { status: reply.status, ...(JSON.parse(reply.body) as Omit<Answer, "status">) };
+      };
+      const view = async () => (await ask("/api/v1/machine/backups", {})).result as BackupsView;
+      const first = await view();
+      const space = first.spaces[0];
+      if (space === undefined) throw new Error("no space");
+      expect(space.open).toBe(true);
+      const manual = async (key: string) => {
+        const read = (await ask("/api/v1/machine/backups_read", { key })).result as BackupsRead;
+        if (read.state !== "read") throw new Error(`the folder read ${read.state}`);
+        return (read.spaces.find((s) => s.space === space.id)?.backups ?? []).filter(
+          (b) => b.kind === "manual",
+        );
+      };
+      expect((await post(port, "/api/v1/space/backup", { space: space.id })).status).toBe(401);
+      const before = await manual(space.key);
+
+      const made = await ask("/api/v1/space/backup", { space: space.id });
+      expect(made.status, JSON.stringify(made.error)).toBe(200);
+      expect(made.result).toEqual({ id: space.id });
+      const after = await manual(space.key);
+      expect(after).toHaveLength(before.length + 1);
+      const newest = after.find((b) => !before.some((o) => o.id === b.id));
+      expect(newest).toMatchObject({ kind: "manual", state: "ok" });
+      // Its trial restore passed: the list marks it as the one checked.
+      expect((await view()).spaces[0]?.checked).toBe(newest?.created_at);
+
+      // A space this computer does not list is not asked about.
+      const unknown = await ask("/api/v1/space/backup", { space: newId("sp") });
+      expect(unknown.error?.data?.["reason"]).toBe("replaced");
+
+      // Its backups folder on a drive that is not connected: said as such, and nothing is made.
+      const drive = join(w.root, "drive");
+      mkdirSync(drive);
+      const moved = await ask("/api/v1/machine/backups_folder", { folder: drive });
+      expect(moved.status, JSON.stringify(moved.error)).toBe(200);
+      renameSync(drive, `${drive}-away`);
+      const away = await ask("/api/v1/space/backup", { space: space.id });
+      expect(away.status).toBe(404);
+      expect(away.error?.data?.["reason"]).toBe("backups_folder_missing");
+      expect(away.error?.message).toContain("The backups folder for this space is not there");
+      expect(existsSync(drive)).toBe(false);
+    },
+  );
+});
+
+describe("[A1.5.backup.failed-words] a backup made now that failed says whether one was made", () => {
+  const said = (error: AdminFailed) => {
+    const { message, hint } = backupFailure(error);
+    return `${message} ${hint ?? ""}`.trim();
+  };
+  test("one made and kept that failed its trial restore is named; one not made says so", () => {
+    const name = "manual-20261212T101500.000Z-e1-s9";
+    expect(said(new AdminFailed("BACKUP_FAILED", name))).toBe(
+      `The backup ${name} was made, but it does not pass a trial restore. Make a new one.`,
+    );
+    expect(said(new AdminFailed("BUNDLE_LIMIT_EXCEEDED", name, "the free disk space"))).toBe(
+      `The backup ${name} was made, but the disk lacks the free space for its trial restore. Free some space, then make a new one.`,
+    );
+    expect(said(new AdminFailed("BACKUP_FAILED"))).toBe(
+      "No backup was made. Check that the disk has free space and that the backups folder can be written, then try again.",
+    );
+    expect(said(new AdminFailed("BUNDLE_LIMIT_EXCEEDED", undefined, "the free disk space"))).toBe(
+      "No backup was made: the disk is nearly full. Free some space, then back up again.",
+    );
+    // A bundle's size limit keeps the service's own words.
+    expect(said(new AdminFailed("BUNDLE_LIMIT_EXCEEDED", undefined, "space.db"))).toBe(
+      "It is over a limit of a bundle: the space's database is over 16 GB.",
+    );
+  });
 });

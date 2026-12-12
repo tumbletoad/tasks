@@ -97,6 +97,10 @@ export interface BackupsHost {
 
 const ENTRY = new URL("./backups-read-entry.ts", import.meta.url);
 
+/** How fully this computer serves a copy: open for changes, read only, or not. */
+const served = (view: SpaceView): number =>
+  view.state === "open" ? 2 : view.state === "read_only" ? 1 : 0;
+
 function readInWorker(key: string, path: string): Promise<FolderRead> {
   return new Promise((done) => {
     const worker = new Worker(ENTRY, { workerData: { key, path } });
@@ -211,7 +215,7 @@ export class Backups {
     return i === o || i.startsWith(o.endsWith(sep) ? o : `${o}${sep}`);
   }
 
-  /** The spaces on this computer, one per ID: the copy it serves first. */
+  /** The spaces on this computer, one per ID: the copy open for changes first, then one read only. */
   #spaces(): SpaceView[] {
     const byId = new Map<string, SpaceView>();
     for (const view of this.#o.spaces()) {
@@ -219,9 +223,7 @@ export class Backups {
       const id = view.id ?? view.registered;
       if (id === undefined) continue;
       const known = byId.get(id);
-      if (known === undefined || (known.state !== "open" && view.state === "open")) {
-        byId.set(id, view);
-      }
+      if (known === undefined || served(view) > served(known)) byId.set(id, view);
     }
     return [...byId.values()];
   }
@@ -267,6 +269,7 @@ export class Backups {
           ...(view.name === undefined ? {} : { name: view.name }),
           ...(folder === undefined ? {} : { folder: shown(folder) }),
           ...(checked === undefined ? {} : { checked: new Date(checked).toISOString() }),
+          ...(view.state === "open" || view.state === "read_only" ? { open: true as const } : {}),
         };
       }),
       removed: this.#o.spaces().flatMap((view) => {

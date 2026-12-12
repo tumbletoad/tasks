@@ -131,9 +131,9 @@ lists only what is built; each section ends with its limits.
 - Backups sit beside the TTasks home or in a backups folder you choose, never in the home, so
   removing the home leaves them. A new backups folder is used only after a backup into it passed
   its trial restore; a refused change says what it left there.
-- A backup called verified has passed a trial restore, as has every backup made with
-  `ttasks space backup`. When the daily backup fails or the newest does not restore, `ttasks doctor`
-  and the space switcher say so until one succeeds.
+- A backup called verified has passed a trial restore, as has every backup you make, with
+  **Back up now** or `ttasks space backup`. When the daily backup fails or the newest does not
+  restore, `ttasks doctor` and the space switcher say so until one succeeds.
 - Clean-up never removes the newest backup, nor the newest one that restores, and one copy's backups
   never decide which of another copy's are kept: when two computers back up the same space into one
   folder, it keeps the seven daily and four weekly backups of each computer's copy. It runs in

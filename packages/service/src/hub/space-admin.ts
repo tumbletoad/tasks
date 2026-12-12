@@ -162,7 +162,7 @@ export type AdminReply =
 export class AdminFailed extends Error {
   override readonly name = "AdminFailed";
   readonly code: string | undefined;
-  /** The backup's file name, for BACKUP_NOT_BROUGHT_FORWARD. */
+  /** The backup's file name (StorageError.backup). */
   readonly backup: string | undefined;
   /** Which limit, for BUNDLE_LIMIT_EXCEEDED. */
   readonly limit: string | undefined;
