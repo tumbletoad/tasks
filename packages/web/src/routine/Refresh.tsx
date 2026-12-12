@@ -50,16 +50,24 @@ export function Refresh({ live }: { readonly live: boolean }) {
   const actions = useRoutineActions();
   const make = useMakeRoutine();
   const [making, setMaking] = useState(false);
-  if (state.space === undefined) return null;
   const agents = runners(state.instances);
   const refresh = refreshOf(state.routines.values());
   const wait = refresh === undefined ? undefined : routineWait(refresh);
   const here = refresh !== undefined && agents.some((i) => i.key === refresh.by);
-  const shown: Shown = refresh === undefined ? "make" : !here ? "elsewhere" : (wait ?? "ready");
+  // Until the space is read the button stands in its place, not pressable, so New task beside it
+  // never shifts under a press aimed at it.
+  const shown: Shown | undefined =
+    state.space === undefined
+      ? undefined
+      : refresh === undefined
+        ? "make"
+        : !here
+          ? "elsewhere"
+          : (wait ?? "ready");
   // While it works, asks or cannot run here, its card is where the person goes on.
   const opens = shown === "working" || shown === "asks" || shown === "elsewhere";
   const open = routines.open;
-  const label = t(SAYS[shown]);
+  const label = t(shown === undefined ? "refresh.title" : SAYS[shown]);
   return (
     <Button
       className={`${styles.button} ${styles.refresh}`}
@@ -67,7 +75,7 @@ export function Refresh({ live }: { readonly live: boolean }) {
       data-state={shown}
       aria-label={label}
       data-tip={label}
-      isDisabled={!live || making}
+      isDisabled={!live || making || shown === undefined}
       onPress={() => {
         if (refresh !== undefined) {
           if (opens) open(refresh.ref);
