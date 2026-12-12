@@ -1569,6 +1569,33 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
       base: true,
     },
   ],
+  // A change of the effort levels that moves tasks and keeps the list is a setting too: its answer
+  // names no step, and Undo passes over it to the change before.
+  "effort-moves": [
+    {
+      op: "task.add",
+      input: { tasks: [{ title: "Sort the mail", effort: "XL" }] },
+      as: "t0",
+      user: true,
+    },
+    {
+      op: "task.update",
+      input: { task: "{t0}", set: { title: "Sort the post" } },
+      user: true,
+      base: true,
+    },
+    {
+      op: "prefs.manage",
+      input: {
+        action: "set",
+        set: [{ key: "tasks.effort_scale", reset: true, moves: [{ from: "XL", to: "L" }] }],
+      },
+      user: true,
+      base: true,
+    },
+    { op: "history.undo", input: {}, user: true },
+    { op: "task.get", input: { task: "{t0}" }, user: true },
+  ],
   // Each kind of change a feed batch names, the Activity list says and a task's history shows: a
   // task's fields, its context replaced and appended, fields cleared, a log entry and a note
   // removed, a project renamed, moved to the top, archived and back, a task finished and

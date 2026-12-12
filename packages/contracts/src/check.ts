@@ -27,7 +27,7 @@ import {
 } from "./define.ts";
 import { isErrorCode } from "./errors.ts";
 import { opSpec } from "./operations.ts";
-import { Base, GroupBase, RequestId, SessionTask } from "./schemas.ts";
+import { Base, GroupBase, RequestId, SessionTask, Step } from "./schemas.ts";
 
 /**
  * Entries whose optional task never defaults to the session's: they choose what they act on
@@ -169,6 +169,7 @@ function checkMetadata(entry: AnyEntry, say: Say): void {
       say("request_id must be the shared RequestId schema from schemas.ts");
     }
     checkBase(entry, say);
+    checkStep(entry, say);
     if (!entry.errors.includes("request_id_conflict")) {
       say("a write entry lists the error request_id_conflict");
     }
@@ -246,6 +247,21 @@ function checkOps(entry: AnyEntry, say: Say): void {
     } else if (isAgentAllowed(entry) && spec.class === "user") {
       say(`an agent-allowed entry cannot emit the user-only "${op}"`);
     }
+  }
+}
+
+/**
+ * A write that may emit an operation Undo takes back answers `step` when its commit became the
+ * caller's newest step; one whose operations are all outside Undo never does.
+ */
+function checkStep(entry: AnyEntry, say: Say): void {
+  const output = entry.output;
+  const step = output instanceof z.ZodObject ? (output.shape["step"] as z.ZodType) : undefined;
+  if (entry.ops.length === 0) return;
+  if (entry.ops.every((op) => opSpec(op)?.outsideUndo === true)) {
+    if (step !== undefined) say("a write entry whose operations are all outside Undo has no step");
+  } else if (step === undefined || step === Step || !isShared(step, Step, true)) {
+    say("a write entry that may emit an operation Undo takes back returns step: Step.optional()");
   }
 }
 

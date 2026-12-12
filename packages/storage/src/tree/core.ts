@@ -10,6 +10,7 @@
 // text only from fields.ts, so no input can.
 import type { Connection } from "../driver.ts";
 import { newId, osRandom, type Id, type RandomSource } from "../ids.ts";
+import { opSpec } from "@ttasks/contracts";
 import { PREFERENCES } from "@ttasks/contracts/preferences";
 import { RowReader } from "../rows.ts";
 import { agentLabel, notTheAuthority, spaceHuman } from "../write/actors.ts";
@@ -904,6 +905,9 @@ export class TreeWriter {
         // tutorial's fill or the folders bound after a claim: nothing the person did, so no step.
         request.actor.actor_kind === "human" &&
         request.actor.origin !== "system" &&
+        !(commandStands(request.command, request.input) ?? []).some(
+          (op) => opSpec(op)?.outsideUndo === true,
+        ) &&
         this.#conn.prepare(SQL.markStep).run({ seq }).changes > 0
       ) {
         step = true;

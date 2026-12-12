@@ -24,13 +24,24 @@ export interface OpSpec {
   readonly base: boolean;
   /** Launching agents, runs and routines belong to the user. */
   readonly r7?: true;
+  /**
+   * Never a step on Undo, whatever rows it writes: a setting, an Undo or a Redo, a launch or a run.
+   * Storage does not mark its commit, and an entry that emits only such kinds answers no `step`.
+   */
+  readonly outsideUndo?: true;
 }
 
 const WRITE: readonly Scope[] = ["space:write"];
 
 const agent = (base: boolean): OpSpec => ({ class: "agent", scopes: WRITE, base });
 const user = (): OpSpec => ({ class: "user", scopes: WRITE, base: false });
-const r7 = (...scopes: Scope[]): OpSpec => ({ class: "user", scopes, base: false, r7: true });
+const r7 = (...scopes: Scope[]): OpSpec => ({
+  class: "user",
+  scopes,
+  base: false,
+  r7: true,
+  outsideUndo: true,
+});
 
 /**
  * Every operation kind, by exact name. A key ending in `.*` is a family that launching owns: every
@@ -116,9 +127,9 @@ const OPERATIONS: Readonly<Record<string, OpSpec>> = {
   "routine.reopen": user(),
   "routine.to_task": user(),
   // Agents write only keys whose declaration lists them.
-  "pref.set": { class: "agent", scopes: ["space:write"], base: true },
-  undo: user(),
-  redo: user(),
+  "pref.set": { class: "agent", scopes: ["space:write"], base: true, outsideUndo: true },
+  undo: { ...user(), outsideUndo: true },
+  redo: { ...user(), outsideUndo: true },
   // The user's alone.
   "launch.*": r7("launch:open", "launch:run"),
   // The run record, written only through the execution store, as a launch's is.
