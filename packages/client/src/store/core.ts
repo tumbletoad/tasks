@@ -69,15 +69,11 @@ const SCALE_KEYS: ReadonlySet<string> = new Set(["tasks.statuses", "tasks.effort
 export type Outcome =
   /** A snapshot replaced the working set, with the tasks agents changed lately. */
   | { readonly kind: "snapshot"; readonly agentChanges: readonly AgentChange[] }
-  /**
-   * A batch moved the cursor; `changes` and `requests` are those of its new events, and
-   * `commits` each request's commit ID where the event named one.
-   */
+  /** A batch moved the cursor; `changes` and `requests` are those of its new events. */
   | {
       readonly kind: "applied";
       readonly changes: readonly Change[];
       readonly requests: readonly string[];
-      readonly commits: ReadonlyMap<string, string>;
     }
   /** A repeat, another space's message, or a batch while a snapshot is awaited: nothing changed. */
   | { readonly kind: "ignored" }
@@ -271,7 +267,6 @@ export class LiveCore {
 
     const changes: Change[] = [];
     const requests: string[] = [];
-    const commits = new Map<string, string>();
     // A task's `touched` becomes the commit's seq when a row under it changes, and nothing else of
     // the task does. The feed carries that row, not the task's, so the held row takes the mark here.
     const touch = (task: string | undefined, seq: number) => {
@@ -282,10 +277,7 @@ export class LiveCore {
     };
     for (const event of batch.events) {
       if (event.seq <= cursor.seq) continue;
-      if (event.request_id !== "") {
-        requests.push(event.request_id);
-        if (event.op_id !== undefined) commits.set(event.request_id, event.op_id);
-      }
+      if (event.request_id !== "") requests.push(event.request_id);
       for (const entity of event.entities) {
         const base = {
           type: entity.type,
@@ -341,7 +333,7 @@ export class LiveCore {
       }
     }
     this.#cursor = { epoch: cursor.epoch, incarnation: cursor.incarnation, seq: batch.through };
-    return { kind: "applied", changes, requests, commits };
+    return { kind: "applied", changes, requests };
   }
 
   /** The working set as immutable maps: new maps only for the kinds that changed since last time. */

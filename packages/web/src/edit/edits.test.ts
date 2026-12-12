@@ -256,31 +256,14 @@ const unanswered = async () => {
 };
 
 describe("[A5.3.11.web.edits] one path for a person's edit: base, overlay, refusals kept, undo by commit", () => {
-  test("a status chosen on a New task ends New in one step its toast can undo once it is saved; on a sorted task it is a step without a toast, and the first toast keeps its words but loses its Undo", async () => {
+  test("a status chosen on a New task ends New in one step its toast can undo; on a sorted task it is a step without a toast, and the first toast keeps its words but loses its Undo", () => {
     const fresh = task(1, { inbox: true });
     const w = new World([fresh, task(2)]);
-    for (const [ref, seq] of [
-      ["M-1", 11],
-      ["M-2", 12],
-    ] as const) {
-      w.answer("task.update", () => ({
-        result: "updated",
-        task: ref,
-        fields: ["status"],
-        as_of: w.asOf(seq),
-        warnings: [],
-      }));
-    }
     w.edits.edit(fresh, statusChange("open"));
     expect(w.row("t_00001")).toMatchObject({ status: "open", inbox: false });
-    expect(w.lastToast()).toMatchObject({ kind: "undo", text: statusChange("open").said });
-    expect(w.lastToast()?.action).toBeUndefined();
-    await flush();
     const offered = w.lastToast();
     expect(offered).toMatchObject({ kind: "undo", action: { label: { id: "toast.undo" } } });
     w.edits.edit(task(2), statusChange("blocked"));
-    expect(w.lastToast()).toBe(offered);
-    await flush();
     expect(w.lastToast()).toEqual({ key: offered?.key, kind: "info", text: offered?.text });
   });
 
@@ -314,8 +297,8 @@ describe("[A5.3.11.web.edits] one path for a person's edit: base, overlay, refus
     }));
     w.edits.edit(task(1, { priority: 1, version: 2 }), titleChange("Order the lamps"));
     expect(w.row("t_00001")?.title).toBe("Order the lamps");
-    await flush();
     expect(w.lastToast()).toMatchObject({ kind: "undo", action: { label: { id: "toast.undo" } } });
+    await flush();
     w.feed(
       [task(1, { priority: 1, title: "Order the lamps", version: 3 })],
       String(w.calls[1]?.input["request_id"]),
@@ -1664,9 +1647,8 @@ describe("[A5.3.12.web.undo-steps] Undo for the steps worth it, and Redo beside 
       warnings: [],
     }));
     w.edits.edit(task(2), dueChange("2026-11-20", "Fri 20 Nov"));
-    expect(w.lastToast()).toBe(offered);
-    await flush();
     expect(w.lastToast()).toEqual({ key: offered?.key, kind: "info", text: offered?.text });
+    await flush();
     w.feed(
       [task(2, { due_date: "2026-11-20", version: 2 })],
       String(w.calls.at(-1)?.input["request_id"]),
@@ -1708,15 +1690,15 @@ describe("[A5.3.12.web.undo-steps] Undo for the steps worth it, and Redo beside 
     ]);
   });
 
-  test("a write that is no step, such as a setting, is passed over: the check-off's toast keeps its Undo, and Ctrl+Z takes back the check-off", async () => {
+  test("a write that is no step, such as a setting, is passed over once answered: Ctrl+Z takes back the check-off", async () => {
     const w = new World([task(1)]);
     await checkedOff(w, 1, 11);
     const offered = w.lastToast();
     await w.edits.write(
-      () => Promise.resolve({ result: "updated", as_of: w.asOf(12) }),
+      () => Promise.resolve({ result: "updated", as_of: w.asOf(12), step: undefined }),
       () => undefined,
     );
-    expect(w.lastToast()).toBe(offered);
+    expect(w.lastToast()?.text).toEqual(offered?.text);
     w.answer("history.undo", undone(w, commitAt(11), 13));
     await w.edits.undo();
     expect(history(w).map((c) => c.input["commit"])).toEqual([commitAt(11)]);
@@ -1786,7 +1768,7 @@ describe("[A5.3.12.web.undo-steps] Undo for the steps worth it, and Redo beside 
     expect(history(w).map((c) => c.input["commit"])).toEqual([commitAt(12), commitAt(11)]);
   });
 
-  test("Ctrl+Z before an edit sent earlier has answered waits for it, then takes back the newest step as the service has them: the edit, then the new task", async () => {
+  test("Ctrl+Z on a new task before an edit sent earlier has answered: refused, as a newer change comes first, the step stays, and once the edit answers Ctrl+Z takes it back, then the task", async () => {
     const w = new World([task(1)]);
     let hold!: (answer: unknown) => void;
     w.answer("task.update", () => new Promise((resolve) => (hold = resolve)));
@@ -1804,15 +1786,30 @@ describe("[A5.3.12.web.undo-steps] Undo for the steps worth it, and Redo beside 
       madeTask,
     );
     await flush();
+    w.feed([task(9, { title: "Order the lamps" })], "rq-add", ["title"]);
+    w.answer("history.undo", () => {
+      throw appError("conflict", { cause: "INVALID_TRANSITION" });
+    });
+    // Ctrl+Z names the new task at once; its undo goes out after the edit, which the service made
+    // after the task.
+    const first = w.edits.undo();
+    hold({ result: "updated", task: "M-1", fields: ["due"], as_of: w.asOf(12), warnings: [] });
+    await flush();
+    const edit = w.calls.find((c) => c.name === "task.update");
+    w.feed([task(1, { due_date: "2026-11-20", version: 2 })], String(edit?.input["request_id"]), [
+      "due",
+    ]);
+    await first;
+    expect(w.lastToast()?.text).toEqual({ id: "toast.newerFirst" });
     w.answer("history.undo", undone(w, commitAt(12), 13));
     w.answer("history.undo", undone(w, commitAt(11), 14));
-    const first = w.edits.undo();
-    await flush();
-    expect(history(w)).toEqual([]);
-    hold({ result: "updated", task: "M-1", fields: ["due"], as_of: w.asOf(12), warnings: [] });
-    await first;
     await w.edits.undo();
-    expect(history(w).map((c) => c.input["commit"])).toEqual([commitAt(12), commitAt(11)]);
+    await w.edits.undo();
+    expect(history(w).map((c) => c.input["commit"])).toEqual([
+      commitAt(11),
+      commitAt(12),
+      commitAt(11),
+    ]);
   });
 
   test("a step the service never takes, such as one undone from the command line, is refused once and passed over: the next Ctrl+Z reaches the step before it", async () => {
@@ -1882,34 +1879,32 @@ describe("[A5.3.12.web.undo-steps] Undo for the steps worth it, and Redo beside 
 
   test("out of the Inbox, a first area, and a move from one area to another each say so with Undo; a priority is a step without a toast of its own", async () => {
     const w = new World([task(1, { inbox: true }), task(2), task(3, { parent: "a_home" })]);
-    const answered = (ref: string, seq: number) => () => ({
+    const answered = (ref: string) => () => ({
       result: "updated",
       task: ref,
       fields: [],
-      as_of: w.asOf(seq),
+      as_of: w.asOf(11),
       warnings: [],
     });
     const undo = { kind: "undo", action: { label: { id: "toast.undo" } } };
-    w.answer("task.update", answered("M-1", 11));
+    w.answer("task.update", answered("M-1"));
     w.edits.edit(task(1, { inbox: true }), triageChange("open"));
-    await flush();
     expect(w.lastToast()).toMatchObject(undo);
-    w.answer("task.update", answered("M-2", 12));
+    w.answer("task.update", answered("M-2"));
     w.edits.edit(task(2), groupingChange({ id: "a_home", title: "Home" }, undefined));
-    await flush();
     expect(w.lastToast()).toMatchObject(undo);
-    w.answer("task.update", answered("M-3", 13));
+    w.answer("task.update", answered("M-3"));
     w.edits.edit(
       task(3, { parent: "a_home" }),
       groupingChange({ id: "a_yard", title: "Yard" }, undefined),
     );
-    await flush();
     expect(w.lastToast()).toMatchObject(undo);
-    w.answer("task.update", answered("M-2", 14));
-    w.edits.edit(task(2), priorityChange(1));
     await flush();
+    w.answer("task.update", answered("M-2"));
+    w.edits.edit(task(2), priorityChange(1));
     expect(w.lastToast()).toMatchObject({ kind: "info" });
     expect(w.lastToast()?.action).toBeUndefined();
+    await flush();
   });
 
   test("Ctrl+Z takes back a run of steps newest first, by their commits", async () => {
@@ -2172,52 +2167,6 @@ describe("[A5.3.12.web.undo-late] Undo and Redo when answers come late, or not a
     expect(w.lastToast()?.text).toMatchObject({ id: "toast.undid", values: { act: "finish" } });
   });
 
-  test("a new task whose answer was lost: Ctrl+Z asks its receipt; unknown, it says so and keeps the task's place; found without a step, it passes over it to the step before", async () => {
-    const w = new World([task(1)]);
-    await checkedOff(w, 1, 11);
-    const lost = (request: string) => {
-      w.edits.added({ request, answer: Promise.reject(new Error("network")) }, "add", madeTask);
-    };
-    lost("rq-made");
-    lost("rq-refused");
-    await flush();
-    const receipt = (request: string, step?: string) => () => ({
-      found: true,
-      request,
-      status: step === undefined ? "refused" : "applied",
-      as_of: w.asOf(12),
-      ...(step === undefined ? {} : { commit: step, step }),
-    });
-    w.answer("receipt.get", () => ({ found: false }));
-    await w.edits.undo();
-    expect(w.lastToast()?.text).toEqual({ id: "toast.undoUnknown" });
-    expect(history(w)).toEqual([]);
-    w.answer("receipt.get", receipt("rq-refused"));
-    w.answer("receipt.get", receipt("rq-made", commitAt(12)));
-    w.answer("history.undo", () => ({
-      result: "undone",
-      commit: commitAt(12),
-      tasks: [],
-      task_count: 0,
-      as_of: w.asOf(13),
-    }));
-    await w.edits.undo();
-    w.answer("history.undo", () => ({
-      result: "undone",
-      commit: commitAt(11),
-      tasks: [],
-      task_count: 0,
-      as_of: w.asOf(14),
-    }));
-    await w.edits.undo();
-    expect(history(w).map((c) => c.input["commit"])).toEqual([commitAt(12), commitAt(11)]);
-    expect(w.calls.filter((c) => c.name === "receipt.get").map((c) => c.input["request"])).toEqual([
-      "rq-refused",
-      "rq-refused",
-      "rq-made",
-    ]);
-  });
-
   test("a late answer offers nothing the person has moved past: no Undo after a priority, no Redo after a check-off", async () => {
     const w = new World([task(1), task(2), task(3)]);
     // A note removed, a priority chosen before the removal's answer: its toast comes with no Undo.
@@ -2271,6 +2220,167 @@ describe("[A5.3.12.web.undo-late] Undo and Redo when answers come late, or not a
     await w.edits.redo();
     expect(history(w)).toHaveLength(sent);
     expect(w.lastToast()?.text).toEqual({ id: "toast.nothingToRedo" });
+  });
+});
+
+describe("[A5.3.12.web.undo-answer] Undo goes by what each write's answer says of its step", () => {
+  const history = (w: World) =>
+    w.calls.filter((c) => c.name.startsWith("history")).map((c) => [c.name, c.input["commit"]]);
+  const network = () => {
+    throw new Error("network");
+  };
+  /** An undo or a redo of `commit`, answered at `seq`. */
+  const back = (w: World, result: "undone" | "redone", commit: string, seq: number) => () => ({
+    result,
+    commit,
+    tasks: [],
+    task_count: 0,
+    as_of: w.asOf(seq),
+  });
+  const finished = (w: World, n: number, seq: number) => () => ({
+    result: "completed",
+    task: `M-${String(n)}`,
+    lifecycle: "completed",
+    follow_ups: [],
+    as_of: w.asOf(seq),
+  });
+  async function checkedOff(w: World, n: number, seq: number): Promise<void> {
+    w.answer("task.finish", finished(w, n, seq));
+    w.edits.checkOff(task(n));
+    await flush();
+    w.feed(
+      [task(n, { lifecycle: "completed", version: 2 })],
+      String(w.calls.at(-1)?.input["request_id"]),
+      ["lifecycle"],
+    );
+  }
+
+  test("a write whose answer names a step is on Undo with no word from its caller: a source taken off a task", async () => {
+    const w = new World([task(1)]);
+    await w.edits.write(
+      () => Promise.resolve({ result: "updated", as_of: w.asOf(11), step: commitAt(11) }),
+      () => ({ id: "toast.sourceRemoved", values: { thing: "Task 1" } }),
+    );
+    expect(w.lastToast()).toMatchObject({ kind: "undo", action: { label: { id: "toast.undo" } } });
+    w.answer("history.undo", back(w, "undone", commitAt(11), 12));
+    await w.edits.undo();
+    expect(history(w)).toEqual([["history.undo", commitAt(11)]]);
+  });
+
+  test("a write whose answer names no step leaves Undo, and its toast loses its Undo: Ctrl+Z takes the step before it", async () => {
+    const w = new World([task(1), task(2)]);
+    await checkedOff(w, 1, 11);
+    let answer!: (value: unknown) => void;
+    w.answer("task.update", () => new Promise((resolve) => (answer = resolve)));
+    w.edits.edit(task(2), titleChange("Oil the gate"));
+    const shown = w.lastToast();
+    expect(shown).toMatchObject({ kind: "undo", action: { label: { id: "toast.undo" } } });
+    answer({
+      result: "updated",
+      task: "M-2",
+      fields: ["title"],
+      as_of: w.asOf(12),
+      warnings: [],
+      step: undefined,
+    });
+    await flush();
+    expect(w.lastToast()).toEqual({ key: shown?.key, kind: "info", text: shown?.text });
+    w.answer("history.undo", back(w, "undone", commitAt(11), 13));
+    await w.edits.undo();
+    expect(history(w)).toEqual([["history.undo", commitAt(11)]]);
+  });
+
+  test("a decision that comes after the page stopped waiting settles the write: no step, and Ctrl+Z takes the step before it", async () => {
+    const w = new World([task(1), task(2)]);
+    await checkedOff(w, 1, 11);
+    let late!: (value: unknown) => void;
+    w.answer("task.update", () => new Promise((resolve) => (late = resolve)));
+    for (let i = 0; i < 60; i += 1) w.answer("task.update", network);
+    w.edits.edit(task(2), priorityChange(1));
+    await unanswered();
+    expect(w.edits.unsaved("t_00002", "priority")).toBeDefined();
+    late({
+      result: "updated",
+      task: "M-2",
+      fields: ["priority"],
+      as_of: w.asOf(12),
+      warnings: [],
+      step: undefined,
+    });
+    await flush();
+    w.answer("history.undo", back(w, "undone", commitAt(11), 13));
+    await w.edits.undo();
+    expect(history(w)).toEqual([["history.undo", commitAt(11)]]);
+  });
+
+  test("Ctrl+Z pressed right after Redo takes the step that Redo puts back", async () => {
+    const w = new World([task(1), task(2)]);
+    await checkedOff(w, 1, 11);
+    await checkedOff(w, 2, 12);
+    w.answer("history.undo", back(w, "undone", commitAt(12), 13));
+    await w.edits.undo();
+    w.answer("history.redo", back(w, "redone", commitAt(14), 14));
+    w.answer("history.undo", back(w, "undone", commitAt(14), 15));
+    await Promise.all([w.edits.redo(), w.edits.undo()]);
+    expect(history(w)).toEqual([
+      ["history.undo", commitAt(12)],
+      ["history.redo", commitAt(12)],
+      ["history.undo", commitAt(14)],
+    ]);
+  });
+
+  test("a new task whose answer hangs holds a later Undo and check-off no longer than the page asks: its receipt names the step", async () => {
+    const w = new World([task(1), task(2)]);
+    await checkedOff(w, 1, 11);
+    w.edits.added(
+      { request: "rq-add", answer: new Promise<never>(() => undefined) },
+      "add",
+      madeTask,
+    );
+    w.answer("receipt.get", (input) => ({
+      found: true,
+      request: input["request"],
+      status: "applied",
+      decided_at: "2026-11-12T10:00:00.000Z",
+      as_of: w.asOf(12),
+      incarnation: INCARNATION,
+      commit: commitAt(12),
+      step: commitAt(12),
+      results: [{ i: 0, status: "created", id: "t_00009" }],
+      warnings: [],
+    }));
+    w.answer("history.undo", back(w, "undone", commitAt(12), 13));
+    w.answer("task.finish", finished(w, 2, 14));
+    const undo = w.edits.undo();
+    w.edits.checkOff(task(2));
+    await vi.advanceTimersByTimeAsync(ASK_MS);
+    await undo;
+    await flush();
+    expect(w.calls.map((c) => c.name).slice(1)).toEqual([
+      "receipt.get",
+      "history.undo",
+      "task.finish",
+    ]);
+    expect(history(w)).toEqual([["history.undo", commitAt(12)]]);
+  });
+
+  test("a check-off with Ctrl+Z pressed at once: the task comes back, and its toast offers Redo", async () => {
+    const w = new World([task(1)]);
+    w.answer("task.finish", finished(w, 1, 11));
+    w.answer("history.undo", () => ({
+      result: "undone",
+      commit: commitAt(11),
+      tasks: ["M-1"],
+      task_count: 1,
+      as_of: w.asOf(12),
+    }));
+    w.edits.checkOff(task(1));
+    await w.edits.undo();
+    await flush();
+    expect(history(w)).toEqual([["history.undo", commitAt(11)]]);
+    const shown = w.lastToast();
+    expect(shown).toMatchObject({ kind: "undo", second: { label: { id: "toast.redo" } } });
+    expect(shown?.second?.disabled).toBeUndefined();
   });
 });
 
@@ -2346,7 +2456,6 @@ describe("[A5.3.11.web.edit-queue] no request holds the edit queue for ever", ()
     as_of: w.asOf(seq),
     warnings: [],
   });
-  /** A receipt for an applied request: where it landed, and the commit its operation moved. */
   const names = (w: World) => w.calls.map((c) => c.name);
   const requestOf = (w: World, name: string, nth = 0) =>
     String(w.calls.filter((c) => c.name === name)[nth]?.input["request_id"]);
@@ -2396,8 +2505,7 @@ describe("[A5.3.11.web.edit-queue] no request holds the edit queue for ever", ()
     answerFirst(undone(w, 11));
     await flush();
     expect(names(w)).toEqual(["history.undo", "history.undo", "task.update"]);
-    const keys = w.toasts.filter((t) => t?.text.id === "toast.undone").map((t) => t?.key);
-    expect(new Set(keys).size).toBe(1);
+    expect(w.toasts.filter((t) => t?.text.id === "toast.undone")).toHaveLength(1);
   });
 
   test("when the outcome cannot be learned, the waiting edits are kept as not saved and never sent; Try again asks again first", async () => {
@@ -2582,19 +2690,20 @@ describe("[A5.3.11.web.edit-queue] no request holds the edit queue for ever", ()
     expect(w.edits.unsaved("t_00001", "priority")).toBeUndefined();
   });
 
-  test("a toast's Undo takes the commit its write's answer names, without waiting for the feed: an edit made after it goes out after it", async () => {
+  test("a toast's Undo names the step its write's answer gave, without the feed: an edit made after it goes out after it", async () => {
     const w = new World([task(1), task(2)]);
     w.answer("task.update", () => updated(w, 11));
     w.answer("history.undo", () => undone(w, 12));
     w.answer("task.update", () => updated(w, 13));
     w.edits.edit(task(1), titleChange("Renamed"));
     await flush();
+    // The answer came; the feed has not brought the commit. Undo, then another task's edit.
     w.lastToast()?.action?.run();
     w.edits.edit(task(2), effortChange("M", w.levels));
     await flush();
     expect(w.calls.map((c) => [c.name, c.input["task"] ?? c.input["commit"]])).toEqual([
       ["task.update", "t_00001"],
-      ["history.undo", commitAt(11)],
+      ["history.undo", `op_${"11".padStart(26, "0")}`],
       ["task.update", "t_00002"],
     ]);
   });
@@ -3203,151 +3312,5 @@ describe("[A5.3.11.web.write-late] A dialog's write waits for a late answer, and
     expect(write.outcome()).toBe("pending");
     w.goOffline();
     await expect(write.settled).rejects.toBeInstanceOf(Unanswered);
-  });
-});
-
-describe("[A5.3.12.web.undo-answer] Undo goes by what each write's answer says of its step", () => {
-  const history = (w: World) => w.calls.filter((c) => c.name.startsWith("history"));
-  const undone = (w: World, seq: number, commit: string) => () => ({
-    result: "undone",
-    commit,
-    tasks: [],
-    task_count: 0,
-    as_of: w.asOf(seq),
-  });
-  const noChange = (ref: string) => () => ({ result: "no_change", task: ref, fields: [] });
-  /** A check-off of `n` that its answer makes the step at `seq`, the feed confirming it. */
-  async function checkedOff(w: World, n: number, seq: number): Promise<void> {
-    w.answer("task.finish", () => ({
-      result: "completed",
-      task: `M-${String(n)}`,
-      lifecycle: "completed",
-      follow_ups: [],
-      as_of: w.asOf(seq),
-    }));
-    w.edits.checkOff(task(n));
-    await flush();
-    w.feed(
-      [task(n, { lifecycle: "completed", version: 2 })],
-      String(w.calls.at(-1)?.input["request_id"]),
-      ["lifecycle"],
-    );
-  }
-
-  test("Ctrl+Z while an edit is on its way waits for it: one that made no step is passed over to the step before, and with none left it says Nothing to undo; a checked box clicked again takes back its own check-off or nothing", async () => {
-    const w = new World([task(1), task(2), task(3)]);
-    await checkedOff(w, 1, 11);
-    let hold!: (answer: unknown) => void;
-    w.answer("task.update", () => new Promise((resolve) => (hold = resolve)));
-    w.edits.edit(task(2), priorityChange(2));
-    w.answer("history.undo", undone(w, 12, commitAt(11)));
-    const undo = w.edits.undo();
-    await flush();
-    expect(history(w)).toEqual([]);
-    hold(noChange("M-2")());
-    await undo;
-    expect(history(w).map((c) => c.input["commit"])).toEqual([commitAt(11)]);
-
-    w.answer("task.update", noChange("M-2"));
-    w.edits.edit(task(2), priorityChange(3));
-    await w.edits.undo();
-    expect(history(w)).toHaveLength(1);
-    expect(w.lastToast()?.text).toEqual({ id: "toast.nothingToUndo" });
-
-    // A check-off the service counted as no step: its box clicked again undoes no other step.
-    w.answer("task.finish", () => ({
-      result: "completed",
-      task: "M-3",
-      lifecycle: "completed",
-      follow_ups: [],
-      as_of: w.asOf(13),
-      step: undefined,
-    }));
-    w.edits.checkOff(task(3));
-    await flush();
-    w.edits.uncheck("t_00003");
-    await flush();
-    expect(history(w)).toHaveLength(1);
-    expect(w.lastToast()?.text).toEqual({ id: "toast.nothingToUndo" });
-  });
-
-  test("an edit made while an Undo is on its way that turns out no step leaves Redo as the Undo left it", async () => {
-    const w = new World([task(1), task(2)]);
-    await checkedOff(w, 1, 11);
-    let hold!: (answer: unknown) => void;
-    w.answer("history.undo", () => new Promise((resolve) => (hold = resolve)));
-    const undo = w.edits.undo();
-    w.answer("task.update", noChange("M-2"));
-    w.edits.edit(task(2), priorityChange(2));
-    await flush();
-    hold(undone(w, 12, commitAt(11))());
-    await undo;
-    await flush();
-    w.answer("history.redo", () => ({
-      result: "redone",
-      commit: commitAt(11),
-      tasks: [],
-      task_count: 0,
-      as_of: w.asOf(13),
-    }));
-    await w.edits.redo();
-    expect(history(w).map((c) => [c.name, c.input["commit"]])).toEqual([
-      ["history.undo", commitAt(11)],
-      ["history.redo", commitAt(11)],
-    ]);
-  });
-
-  test("an edit whose answer was lost and then comes back refused leaves Undo: Ctrl+Z takes back the step before it", async () => {
-    const w = new World([task(1), task(2)]);
-    await checkedOff(w, 1, 11);
-    const first: { reject?: (error: Error) => void } = {};
-    w.answer(
-      "task.update",
-      () =>
-        new Promise((_resolve, reject: (error: Error) => void) => {
-          first.reject = reject;
-        }),
-    );
-    w.edits.edit(task(2), priorityChange(2));
-    await vi.advanceTimersByTimeAsync(ASK_MS);
-    await vi.advanceTimersByTimeAsync(ASK_MS);
-    await flush();
-    expect(w.edits.unsaved("t_00002", "priority")).toMatchObject({ reason: "failed" });
-    first.reject?.(appError("conflict", { cause: "VERSION_CONFLICT", conflicts: [] }));
-    await flush();
-    w.answer("history.undo", undone(w, 12, commitAt(11)));
-    await w.edits.undo();
-    expect(history(w).map((c) => c.input["commit"])).toEqual([commitAt(11)]);
-  });
-
-  test("a check-off says so at once and offers its Undo once its answer names the step; a silent edit that made no step leaves that Undo in place", async () => {
-    const w = new World([task(1), task(2)]);
-    let hold!: (answer: unknown) => void;
-    w.answer("task.finish", () => new Promise((resolve) => (hold = resolve)));
-    w.edits.checkOff(task(1));
-    const shown = w.lastToast();
-    expect(shown).toMatchObject({ kind: "undo", text: { id: "toast.done" } });
-    expect(shown?.action).toBeUndefined();
-    hold({
-      result: "completed",
-      task: "M-1",
-      lifecycle: "completed",
-      follow_ups: [],
-      as_of: w.asOf(11),
-    });
-    await flush();
-    expect(w.lastToast()).toMatchObject({
-      key: shown?.key,
-      text: { id: "toast.done" },
-      action: { label: { id: "toast.undo" } },
-    });
-    w.answer("task.update", noChange("M-2"));
-    w.edits.edit(task(2), priorityChange(2));
-    await flush();
-    expect(w.lastToast()?.action).toBeDefined();
-    w.answer("history.undo", undone(w, 12, commitAt(11)));
-    w.lastToast()?.action?.run();
-    await flush();
-    expect(history(w).map((c) => c.input["commit"])).toEqual([commitAt(11)]);
   });
 });
