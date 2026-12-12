@@ -254,7 +254,9 @@ export function AgentsPage() {
               />
             </div>
           ) : null}
-          {listed.length === 0 ? null : <TaskAgents agents={listed} current={agents.current} />}
+          {listed.length === 0 ? null : (
+            <TaskAgents agents={listed} current={agents.current} instances={instances} />
+          )}
           {going === undefined ? null : (
             <p className={ranCss.ran} data-part="ran" data-tone="working">
               {t("agents.ran", { how: "working", label: going })}
