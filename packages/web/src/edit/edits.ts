@@ -511,7 +511,7 @@ function listText({ shown, more }: ShortList, name: (item: string) => string | M
 /**
  * The toast of an undo or redo that someone's newer work kept: who changed which tasks
  * since, the tasks by their numbers and the authors by their names, as the command line says it
- * (newerSaid), or that it cannot be put back now. The step stays as it is and is gone from Undo.
+ * (newerSaid), or why it cannot be put back now. The step stays as it is and is gone from Undo.
  */
 function keptToast(
   kind: "undo" | "redo",
@@ -526,8 +526,11 @@ function keptToast(
     ...(task === undefined ? {} : { task }),
   }));
   if (work.length === 0) {
-    const id = why === undefined ? "toast.notDoneOwn" : "toast.notApplied";
-    return { kind: "error", text: { id, values: { kind } } };
+    if (why === undefined)
+      return { kind: "error", text: { id: "toast.notDoneOwn", values: { kind } } };
+    // The reason is a sentence of its own; here it follows a colon.
+    const reason = why.replace(/^\p{Lu}(?=\p{Ll})/u, (c) => c.toLowerCase());
+    return { kind: "error", text: { id: "toast.notApplied", values: { kind, why: reason } } };
   }
   const { who, tasks } = newerSaid(work);
   const it: Msg = { id: "toast.it" };

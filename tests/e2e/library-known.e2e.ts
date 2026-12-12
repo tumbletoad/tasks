@@ -198,7 +198,7 @@ test.describe("[A5.library.e2e.known] a Library's sources and links on a tree sp
     await expect(page.locator('[data-part="texts-newer"]')).toBeVisible();
   });
 
-  test("Undo of a removed link whose page went to the Trash says it cannot be put back", async ({
+  test("Undo of a removed link whose page went to the Trash says why it cannot be put back", async ({
     page,
     known: world,
   }) => {
@@ -209,9 +209,9 @@ test.describe("[A5.library.e2e.known] a Library's sources and links on a tree sp
     await expect(links(page)).toHaveCount(0, { timeout: SLOW_MS });
     await agent(world, { action: "trash", target: ref });
     await page.getByRole("button", { name: "Undo" }).click();
-    await expect(page.getByText("Not undone: it cannot be put back as things are now")).toBeVisible(
-      { timeout: SLOW_MS },
-    );
+    await expect(page.getByText("Not undone: it is in the Trash")).toBeVisible({
+      timeout: SLOW_MS,
+    });
     await expect(links(page)).toHaveCount(0);
   });
 

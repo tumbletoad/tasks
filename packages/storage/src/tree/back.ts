@@ -6,11 +6,11 @@ import type { SqlValue } from "../driver.ts";
 import { problem, type Check } from "./commands.ts";
 import type { Command, Tx } from "./tx.ts";
 
-/** The fields Undo writes back, by table. */
+/** The fields Undo writes back, by table, and the one that takes a new row back. */
 const BACK = {
-  folders: ["path", "deleted"],
-  sources: ["owner"],
-  links: ["removed"],
+  folders: { fields: ["path", "deleted"], tombstone: "deleted" },
+  sources: { fields: ["owner"], tombstone: undefined },
+  links: { fields: ["removed"], tombstone: "removed" },
 } as const;
 
 type Table = keyof typeof BACK;
@@ -33,17 +33,11 @@ const SQL = {
     "AND deleted_at IS NULL AND id <> $id",
 } as const;
 
-/** The field a new row's Undo tombstones. */
-const TOMBSTONE: Readonly<Record<Table, string>> = {
-  folders: "deleted",
-  sources: "deleted",
-  links: "removed",
-};
-
 function writeBack(tx: Tx, { entity, id, set, gone }: Back): void {
   const row = tx.get(SQL[entity], { id }) ?? problem("NOT_FOUND", "The row is gone", "rows");
   const values: Record<string, SqlValue> =
-    gone === true ? { [TOMBSTONE[entity]]: tx.at } : { ...set };
+    // The check lets `gone` through only for a table with a tombstone.
+    gone === true ? { [BACK[entity].tombstone as string]: tx.at } : { ...set };
   if (entity === "folders" && values["deleted"] === null) {
     const other = tx.get(SQL.otherFolder, {
       owner: String(row["owner_id"]),
@@ -70,9 +64,12 @@ const checkBack: Check = (f) => ({
     const entity = row.raw("entity");
     if (typeof entity !== "string" || !(entity in BACK))
       return row.fail("VALIDATION_FAILED", "Not a table Undo writes back", "entity");
-    const fields: readonly string[] = BACK[entity as Table];
+    const { fields, tombstone }: { fields: readonly string[]; tombstone: string | undefined } =
+      BACK[entity as Table];
     const set = row.raw("set");
     const gone = row.raw("gone") === true;
+    if (gone && tombstone === undefined)
+      row.fail("VALIDATION_FAILED", "Undo takes no row of this table back whole", "gone");
     if (!gone) {
       const whole =
         typeof set === "object" &&

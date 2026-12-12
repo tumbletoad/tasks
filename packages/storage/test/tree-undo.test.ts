@@ -497,18 +497,25 @@ describe("[S2.tree.undo] Undo and Redo of the steps a person takes back, on the 
     expect(all()).toEqual(["C:\\Work\\House", "C:\\Work\\House\\gate", "C:\\Work\\House\\shed"]);
   });
 
-  test("a folder an agent changed since keeps the step, the path or the clear of a folder that moved along alike", () => {
+  test("a folder an agent changed since keeps the step, the path or the clear of a folder that moved along alike; a folder the person moved since keeps an older step", () => {
     const home = project("Home");
     send(["project.folder_set", { node: home, path: "C:\\Work\\Home" }]);
     byAgent("project.folder_set", { node: home, path: "C:\\Work\\Agent" });
     expect(undo().status).toBe("unchanged");
     expect(folder(home)).toBe("C:\\Work\\Agent");
-    const [gate = ""] = tasksIn(home, "Fix the gate");
+    const [gate = "", shed = ""] = tasksIn(home, "Fix the gate", "Paint the shed");
     send(["task.folder_set", { node: gate, path: "C:\\Work\\Agent\\gate" }]);
-    send(["project.folder_set", { node: home, path: "C:\\Work\\House", carry: [gate] }]);
+    send(["task.folder_set", { node: shed, path: "C:\\Work\\Agent\\shed" }]);
+    send(["project.folder_set", { node: home, path: "C:\\Work\\House", carry: [gate, shed] }]);
     byAgent("task.folder_clear", { node: gate });
     expect(undo().status).toBe("unchanged");
-    expect([folder(home), folder(gate)]).toEqual(["C:\\Work\\House", "none"]);
+    // The shed's folder was made by the next step, and moved since by the step just kept.
+    expect(undo().status).toBe("unchanged");
+    expect([folder(home), folder(gate), folder(shed)]).toEqual([
+      "C:\\Work\\House",
+      "none",
+      "C:\\Work\\House\\shed",
+    ]);
   });
 
   test("a folder cleared that another took the place of since: Undo is kept and says it cannot be put back", () => {
@@ -549,6 +556,15 @@ describe("[S2.tree.undo] Undo and Redo of the steps a person takes back, on the 
     expect(source(added)).toEqual({ on: garden, links: [garden] });
     applied(redo());
     expect(source(added)).toEqual({ on: id, links: [id] });
+  });
+
+  test("Undo's own command takes back whole only a folder or a link, never a source", () => {
+    const added = (
+      send(["source.add", { on: project("Garden"), source: { kind: "web", title: "Seed shop" } }])
+        .result as { source: { id: string } }
+    ).source.id;
+    const refused = fx.send("row.back", { rows: [{ entity: "sources", id: added, gone: true }] });
+    expect(refused.error?.message).toBe("Undo takes no row of this table back whole");
   });
 
   test("a source moved off a task an agent moved to the Trash since: Undo is kept and names the agent", () => {

@@ -113,11 +113,16 @@ const SQL = {
     "WHERE n.kind = 'task' AND n.deleted_at IS NULL) SELECT id FROM down",
   ref: "SELECT ref FROM tasks WHERE id = $id",
   enabledBy: "SELECT enabled_by FROM routines WHERE id = $id",
-  /** Who changed, after `$since`, field `$field` of row `$entity` `$id` (every field when null), or anything of node `$task`. */
   comments: "SELECT id FROM notes WHERE owner_id = $id",
   sourceHome: "SELECT owner_id FROM sources WHERE id = $id",
   linkTarget: "SELECT target_id FROM links WHERE id = $id",
   trashed: "SELECT 1 FROM nodes WHERE id = $id AND deleted_at IS NOT NULL",
+  folder: "SELECT * FROM folders WHERE id = $id",
+  /** A folder's `$field` as the first change after `$since` found it. */
+  folderSince:
+    "SELECT before FROM changes WHERE entity = 'folders' AND entity_id = $id AND field = $field " +
+    "AND seq > $since ORDER BY seq, n LIMIT 1",
+  /** Who changed, after `$since`, field `$field` of row `$entity` `$id` (every field when null), or anything of node `$task`. */
   // Today's rule (undo-rule.ts): a background run on the task is work on it.
   newer: newerSql("c.node_id", RUNS_OF_TASK),
 } as const;
@@ -580,8 +585,10 @@ function written(changes: readonly Stored[]): Stored[] {
   return changes.filter((c) => {
     if (!isEntity(c.entity) || c.entity === "attachments") return false;
     if (cameAlong(c, nodes)) return false;
-    // A routine's row made by "Repeat…" is weighed whole in newerOn; a new task by its node.
+    // A routine's row made by "Repeat…" and a folder are weighed whole in newerOn; a new task by
+    // its node.
     if (c.action === "create" && (c.entity === "routines" || c.entity === "tasks")) return false;
+    if (c.entity === "folders") return false;
     if (c.entity === "nodes" && deleted.has(c.id)) return c.field === "deleted";
     if (c.entity === "tasks" && finished.has(c.id))
       return c.field === "lifecycle" || c.field === "wrap";
@@ -707,6 +714,39 @@ class Work {
   }
 }
 
+/** A folder's two fields a step's Undo or Redo may write. */
+const FOLDER_FIELDS = ["path", "deleted"] as const;
+
+/**
+ * The fields of folder `id` that stand otherwise now than step `group` left them: its path and its
+ * removal both, whichever of the two the step wrote, so that neither goes back over a newer choice.
+ */
+function folderMoved(conn: Connection, id: string, group: readonly Stored[], since: number) {
+  const now = conn.prepare(SQL.folder).get({ id });
+  const made = group.find((c) => c.action === "create");
+  return FOLDER_FIELDS.filter((field) => {
+    const left =
+      made !== undefined
+        ? fieldJson(columnsValue(columns(made.after), columnsOf("folders", field)))
+        : (group.find((c) => c.field === field)?.after ??
+          conn.prepare(SQL.folderSince).get({ id, field, since })?.["before"]);
+    // A field the step did not write and nothing wrote since stands as the step left it.
+    if (typeof left !== "string") return false;
+    const value =
+      now === undefined ? undefined : fieldJson(columnsValue(now, columnsOf("folders", field)));
+    const c: Stored = {
+      entity: "folders",
+      id,
+      node: null,
+      action: "set",
+      field,
+      before: null,
+      after: left,
+    };
+    return stateOf(c, value) !== stateOf(c, left);
+  });
+}
+
 /** Whose change since stands in the way of undoing `changes`; undefined when none does. */
 function newerOn(
   conn: Connection,
@@ -730,15 +770,20 @@ function newerOn(
       task: null,
     });
   }
-  // A folder someone else changed since, its path or its removal, keeps the step whichever of the
-  // two the step wrote; so does the Trash since of the node a folder or a moved source goes back to.
+  // A folder's path or removal changed since, by anyone, the person's own retired steps included,
+  // keeps the step; so does the Trash since of the node a folder or a moved source goes back to.
   const along = madeOrTrashed(changes);
+  const folders = new Map<string, Stored[]>();
+  for (const c of changes)
+    if (c.entity === "folders" && !cameAlong(c, along))
+      folders.set(c.id, [...(folders.get(c.id) ?? []), c]);
+  for (const [id, group] of folders)
+    for (const field of folderMoved(conn, id, group, since)) {
+      moved = true;
+      work.add({ since, principal, anyone: true, entity: "folders", id, field, task: null });
+    }
   for (const c of changes) {
     const folder = c.entity === "folders" && !cameAlong(c, along);
-    if (folder) {
-      const row = { entity: "folders", id: c.id, field: null, task: null };
-      if (work.add({ since, principal, anyone: false, ...row })) moved = true;
-    }
     const home = folder
       ? c.node
       : c.entity === "sources" && c.field === "owner"
