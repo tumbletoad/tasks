@@ -8,7 +8,7 @@
 // you do with `repeat` on add_tasks and update_task.
 import { z } from "zod";
 import { defineEntry } from "../define.ts";
-import { Uploads } from "../files.ts";
+import { FileId, Uploads } from "../files.ts";
 import {
   Base,
   DescriptionInput,
@@ -104,7 +104,7 @@ const RoutineManageInput = z.strictObject({
   brief: BriefInput.describe("make, change: one line").optional(),
   description: DescriptionInput.describe("make, change: Markdown").optional(),
   uploads: Uploads.describe(
-    "make: pictures uploaded first, named in the description as attachment:N",
+    "make, change: pictures uploaded first, named in the description as attachment:N",
   ).optional(),
   under: z
     .string()
@@ -141,6 +141,10 @@ const RoutineManageResult = z.strictObject({
   result: z.enum(["applied", "no_change"]).describe("Applied, or nothing changed"),
   routine: Routine.optional(),
   task: TaskRef.describe("to_task: the task it is again").optional(),
+  files: z
+    .array(FileId)
+    .describe("The IDs of the files the description placed, in the order given")
+    .optional(),
   as_of: WriteAsOf,
   replayed: Replayed.optional(),
 });
