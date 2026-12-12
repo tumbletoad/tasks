@@ -617,6 +617,21 @@ describe("[S2.tree.undo] Undo and Redo of the steps a person takes back, on the 
     expect(settings(id)).toMatchObject({ priority: 4 });
   });
 
+  test("a change of the effort levels that moves tasks and keeps the list is no step either", () => {
+    const id = task();
+    const levels = [{ key: "L" }, { key: "XL" }];
+    send(["pref.set", { key: "tasks.effort_scale", value: levels }]);
+    send(["task.patch", { task: id, set: { effort: "XL" } }]);
+    send(["task.patch", { task: id, set: { priority: 2 } }]);
+    const moved = send([
+      "pref.set",
+      { key: "tasks.effort_scale", value: levels, moves: [{ from: "XL", to: "L" }] },
+    ]);
+    expect(moved.step).toBeUndefined();
+    applied(undo());
+    expect(settings(id)).toMatchObject({ priority: 4, effort: "L" });
+  });
+
   test("a step's result says so; the space's own act in the person's name, with system origin, is none and leaves Redo", () => {
     const id = task();
     expect(send(["task.patch", { task: id, set: { priority: 2 } }]).step).toBe(true);
