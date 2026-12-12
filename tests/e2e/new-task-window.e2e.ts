@@ -18,6 +18,13 @@ import {
 } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
+const DAY_MS = 86_400_000;
+/** A day's due pill as the page writes it. */
+const pill = (ms: number): string =>
+  new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short" })
+    .format(ms)
+    .replace(",", "");
+
 const newWindow = (page: Page): Locator =>
   page.locator('[data-part="window-dialog"][data-ref="new"]');
 /** The top field once it has given its words away: empty, and searching again. */
@@ -332,6 +339,38 @@ test.describe("[A7.3.12.new-task.e2e.draft] What a person typed or set in the ne
     await expect(win.locator('[data-part="new-title"]')).toHaveValue("Hold the key down");
     await expect(win.locator('[data-part="new-title"]')).toBeFocused();
     expect(adds).toEqual([]);
+  });
+});
+
+test.describe("[A7.3.12.new-task.e2e.day] A draft kept overnight is read on the day it was typed", () => {
+  test("“tomorrow” typed in the quick add or the window is still the day after that one when the draft is opened the next day", async ({
+    page,
+    world,
+  }) => {
+    const tag = test.info().project.name;
+    const now = Date.now();
+    await page.clock.install({ time: now });
+    await signIn(page, world, `/s/${world.mira.id}/inbox`);
+    await showsSpace(page, world.mira.name);
+    const field = await quickAdd(page);
+    await field.fill(`Pay the rent (${tag}) tomorrow`);
+
+    await page.clock.setSystemTime(now + DAY_MS);
+    await page.reload();
+    await (await quickAdd(page)).press("ControlOrMeta+Enter");
+    const win = newWindow(page);
+    const title = win.locator('[data-part="new-title"]');
+    await expect(title).toHaveValue(`Pay the rent (${tag}) tomorrow`, { timeout: SLOW_MS });
+    await expect(chip(win, "due")).toHaveText(pill(now + DAY_MS));
+
+    // Words typed after the title was emptied are read on the day they are typed.
+    await title.fill("");
+    await title.fill(`Call the bank (${tag}) tomorrow`);
+    await expect(chip(win, "due")).toHaveText(pill(now + 2 * DAY_MS));
+    await page.clock.setSystemTime(now + 2 * DAY_MS);
+    await page.reload();
+    await expect(title).toHaveValue(`Call the bank (${tag}) tomorrow`, { timeout: SLOW_MS });
+    await expect(chip(win, "due")).toHaveText(pill(now + 2 * DAY_MS));
   });
 });
 
