@@ -557,3 +557,38 @@ describe("[A2.3.6.local.rpc] client sessions keep what came with the bind result
     }
   });
 });
+
+describe("[A2.3.6.local.answer-wait] rpc: a handshake the service did not answer is tried again", () => {
+  test("a connection closed before the challenge is tried again within the wait, and once without one", async () => {
+    const key = testKey();
+    const path = root.path("fake");
+    let connections = 0;
+    const answer = authenticatedFake(key, "", () => undefined);
+    const fake = await listen(path, (socket) => {
+      connections += 1;
+      // The first connection of each open is closed before its challenge; the next is answered.
+      if (connections % 2 === 1) socket.destroy();
+      else answer(socket);
+    });
+    try {
+      const session = await openRpc({
+        path,
+        key,
+        client: clientInfo(),
+        context: {},
+        answerWaitMs: 60_000,
+      });
+      expect(connections).toBe(2);
+      expect(session.bound.service.version).toBe("0.0.0-fake");
+      session.close();
+
+      const once = await openRpc({ path, key, client: clientInfo(), context: {} }).catch(
+        (e: unknown) => e,
+      );
+      expectLost(once, "closed");
+      expect(connections).toBe(3);
+    } finally {
+      await fake.close();
+    }
+  });
+});
