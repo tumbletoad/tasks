@@ -289,9 +289,14 @@ export async function runVerb(
     io.stderr(`request ${requestId}\n`);
   }
 
-  let session: Session | undefined;
+  let session: Session;
   try {
     session = await connectService(io, options);
+  } catch (error) {
+    // No call was sent, so nothing is in doubt: no retry line.
+    return printError(io, globals.json, bodyOf(asAppError(error)));
+  }
+  try {
     if (write && verb.auto.includes("base") && input["base"] === undefined) {
       // A retry finds its receipt first and reads no fresh base: any request ID the
       // caller gave, through --request-id or --input, may be a retry.
@@ -379,7 +384,7 @@ export async function runVerb(
     return failure(error, requestId, []);
   } finally {
     io.onInterrupt?.(undefined);
-    session?.close();
+    session.close();
   }
 
   /**

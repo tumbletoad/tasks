@@ -42,6 +42,8 @@ export function classSession(
         tty: { stdin: tty, stdout: tty },
       },
       context: { env },
+      // A service right after its start, or on a busy machine, may let the first handshake run out.
+      answerWaitMs: 15_000,
     }),
     20_000,
     "the handshake",

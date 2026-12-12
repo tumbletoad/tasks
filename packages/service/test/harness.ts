@@ -357,6 +357,8 @@ export function openSession(home: string, path: string, ms = 10_000): Promise<Rp
         tty: { stdin: false, stdout: false },
       },
       context: { env: {} },
+      // A service right after its start, or on a busy machine, may let the first handshake run out.
+      answerWaitMs: ms - 1_000,
     }),
     ms,
     "the handshake",

@@ -1,8 +1,8 @@
 // Finding the service: `<state>/service.json` names the endpoint, the
-// key is `<state>/ipc.key`, read for every connection. One attempt with a 2 s connect timeout,
-// except while service.json says `starting` for a live PID: then the CLI waits up to 10 s. The CLI
-// never starts the service here: only `ttasks service start` and `ttasks open` do. Every
-// failure is `service_unavailable` with its reason.
+// key is `<state>/ipc.key`, read for every connection. A 2 s connect timeout. The CLI waits up to
+// 10 s for a service that is starting (service.json says `starting` for a live PID) or does not
+// answer the handshake yet. The CLI never starts the service here: only `ttasks service start`
+// and `ttasks open` do. Every failure is `service_unavailable` with its reason.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
@@ -28,7 +28,7 @@ import { RESTART_HINT } from "./output.ts";
 /** This CLI's version and build. The release build stamps its own. */
 export const CLI_BUILD = { version: "0.0.0", build: "source" } as const;
 
-/** Connect timeout 2 s, and up to 10 s for a service that is starting. */
+/** Connect timeout 2 s, and up to 10 s for a service that is starting or slow to answer. */
 const CONNECT_MS = 2_000;
 const STARTING_WAIT_MS = 10_000;
 
@@ -79,13 +79,20 @@ export function alive(pid: unknown): boolean {
   }
 }
 
-const TEXT: Record<TransportReason | "starting", { message: string; hint?: string }> = {
+/** The CLI's own reasons: nothing was sent to a service that is starting or did not answer. */
+type Reason = TransportReason | "starting" | "no_answer";
+
+const TEXT: Record<Reason, { message: string; hint?: string }> = {
   not_running: {
     message: `${PRODUCT_NAME}'s service is not running.`,
     hint: `${CLI_NAME} service start`,
   },
   starting: {
     message: `${PRODUCT_NAME}'s service is still starting.`,
+    hint: "Try again in a moment.",
+  },
+  no_answer: {
+    message: `${PRODUCT_NAME}'s service did not answer. Nothing was sent.`,
     hint: "Try again in a moment.",
   },
   unreachable: {
@@ -111,11 +118,7 @@ const TEXT: Record<TransportReason | "starting", { message: string; hint?: strin
 };
 
 /** A transport failure as the TTasks error body. */
-export function transportError(
-  reason: TransportReason | "starting",
-  retryable: boolean,
-  detail?: string,
-): AppError {
+export function transportError(reason: Reason, retryable: boolean, detail?: string): AppError {
   const text = TEXT[reason];
   return new AppError({
     code: "service_unavailable",
@@ -127,11 +130,10 @@ export function transportError(
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** The service record once it is past `starting`, waiting up to 10 s for a live one. */
-async function settledRecord(state: string): Promise<ServiceRecord> {
+/** The service record once it is past `starting`, waiting until `deadline` for a live one. */
+async function settledRecord(state: string, deadline: number): Promise<ServiceRecord> {
   let record = readServiceRecord(state);
   if (record === undefined) throw transportError("not_running", false, "no_service_json");
-  const deadline = Date.now() + STARTING_WAIT_MS;
   while (record.state === "starting" && alive(record.pid)) {
     if (Date.now() > deadline) throw transportError("starting", true);
     await sleep(100);
@@ -153,8 +155,9 @@ export interface ConnectOptions {
 
 /** Connects to this install's service in rpc mode, or throws its `service_unavailable` body. */
 export async function connectService(io: Io, options: ConnectOptions = {}): Promise<Session> {
+  const deadline = Date.now() + STARTING_WAIT_MS;
   const state = stateDir(io);
-  const record = await settledRecord(state);
+  const record = await settledRecord(state, deadline);
   const path = record.endpoint?.path;
   if (typeof path !== "string" || path === "") {
     throw transportError("not_running", false, "no_endpoint");
@@ -186,11 +189,15 @@ export async function connectService(io: Io, options: ConnectOptions = {}): Prom
       },
       context: { env: rpcContextEnv(io.env) },
       connectTimeoutMs: CONNECT_MS,
+      answerWaitMs: deadline - Date.now(),
       ...(options.protocol === undefined ? {} : { protocol: options.protocol }),
     });
   } catch (error) {
-    if (error instanceof LocalError)
-      throw transportError(error.reason, error.retryable, error.detail);
+    // Only the handshake was sent: a service that closed it or let it run out sent no answer.
+    if (error instanceof LocalError) {
+      const reason = error.reason === "connection_lost" ? "no_answer" : error.reason;
+      throw transportError(reason, error.retryable, error.detail);
+    }
     throw transportError("unreachable", false, "connect_failed");
   }
   return options.wrap === undefined ? session : options.wrap(session);
