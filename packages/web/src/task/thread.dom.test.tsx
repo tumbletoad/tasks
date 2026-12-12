@@ -80,6 +80,7 @@ function render(
     changes?: readonly TaskChange[];
     partial?: boolean;
     readSince?: number;
+    onOlder?: () => void;
   } = {},
 ): void {
   act(() => {
@@ -864,9 +865,13 @@ describe("[A5.task.changes.web.thread] small lines say who made the task and who
     const read = [note("n7", "Fixture note", [], AT + 5 * 60_000)];
     // Notes and log entries are whole from the note on: the title before it waits for the read
     // that reaches back to it, and the two changes after it are one line, before and after.
-    render(read, [], undefined, { changes, partial: true, readSince: AT + 5 * 60_000 });
+    const onOlder = () => undefined;
+    render(read, [], undefined, { changes, partial: true, readSince: AT + 5 * 60_000, onOlder });
     expect(entries().map((e) => e.dataset["entry"])).toEqual(["note", "change"]);
     expect(lines()).toEqual([["You", "changed the title and the brief", "12 Nov"]]);
+    act(() => {
+      host.querySelector<HTMLButtonElement>("[data-part='earlier']")?.click();
+    });
     render(read, [], undefined, { changes, partial: false });
     expect(entries().map((e) => e.dataset["entry"])).toEqual([
       "change",

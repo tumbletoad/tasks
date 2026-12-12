@@ -1396,7 +1396,7 @@ describe("[A5.3.15.web.expanded-state] a thread entry keeps focus while entries 
     />
   );
 
-  test("the focused entry is not pushed out of the last six; it goes once focus leaves", () => {
+  test("the entry shown first stays first as entries arrive, and keeps focus; it stays when focus leaves", () => {
     mount(thread(6));
     const firstCopy = () =>
       document.querySelector<HTMLElement>('[data-entry-key="l:l1"] button') ?? undefined;
@@ -1412,7 +1412,7 @@ describe("[A5.3.15.web.expanded-state] a thread entry keeps focus while entries 
     act(() => {
       button?.blur();
     });
-    expect(firstCopy()).toBeUndefined();
-    expect(document.querySelectorAll("[data-entry]")).toHaveLength(6);
+    expect(firstCopy()).toBe(button);
+    expect(document.querySelectorAll("[data-entry]")).toHaveLength(7);
   });
 });
