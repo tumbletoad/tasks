@@ -245,6 +245,7 @@ export function PageLink({
   from,
   className,
   part,
+  row = false,
   tip,
   description,
   dir,
@@ -255,6 +256,8 @@ export function PageLink({
   readonly from?: string | undefined;
   readonly className?: string | undefined;
   readonly part?: string | undefined;
+  /** Whether the link is a row's title: a view without a task list is entered there (reach.ts). */
+  readonly row?: boolean;
   readonly tip?: string | undefined;
   /** What a screen reader says after the link's name, when its tip says more. */
   readonly description?: string | undefined;
@@ -270,6 +273,7 @@ export function PageLink({
       {...(from === undefined ? {} : { state: () => ({ from: fromHere(from) }) })}
       className={className}
       data-part={part}
+      data-row-title={row ? "" : undefined}
       data-ref={page.ref}
       data-tip={tip}
       aria-description={description}
@@ -297,7 +301,7 @@ function PageLine({
 }) {
   return (
     <li>
-      <PageLink page={page} from={from} className={styles.row} part="page-row">
+      <PageLink page={page} from={from} className={styles.row} part="page-row" row>
         <span className={styles.ref}>{page.ref}</span>
         <span className={styles.title} dir="auto">
           {page.title}

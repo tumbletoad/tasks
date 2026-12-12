@@ -527,7 +527,7 @@ export function NodeLibrary({
     return (
       <div className={styles.place}>
         {head}
-        <div ref={root} className={styles.library} data-part="library" />
+        <div ref={root} className={styles.library} data-part="library" aria-busy="true" />
       </div>
     );
   }

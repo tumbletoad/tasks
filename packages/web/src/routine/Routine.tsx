@@ -252,6 +252,7 @@ export function RoutineItem({
             type="button"
             className={`${styles.title} ${styles.open}`}
             data-part="routine-open"
+            data-row-title=""
             data-ref={routine.ref}
             onClick={(event) => {
               // With the command key held, beside the list in the side panel.
