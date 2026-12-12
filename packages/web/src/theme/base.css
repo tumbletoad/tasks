@@ -135,6 +135,11 @@ body {
  * the -webkit- parts, which Chromium ignores wherever the standard properties are set, so those
  * are given only to an engine without the parts (Firefox), which has no rounding or hover step.
  */
+/* The bar's room while something holds the page's scroll, where the engine drops it (bar.ts). */
+:root[data-bar-lost][style*="scrollbar-gutter: stable"] {
+  padding-right: var(--k-bar);
+}
+
 ::-webkit-scrollbar {
   width: var(--k-bar);
   height: var(--k-bar);
