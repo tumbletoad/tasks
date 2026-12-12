@@ -25,6 +25,8 @@ import type {
   AgentsView,
   MonitorWindow,
 } from "../store/agents.ts";
+import type { Instance } from "@ttasks/contracts/runs";
+import { runLabel } from "../task/runs.ts";
 import type { TaskAgent } from "./agents-merge.ts";
 import css from "./Computer.module.css";
 
@@ -316,9 +318,12 @@ function SessionItem({
 export function TaskAgents({
   agents,
   current,
+  instances,
 }: {
   readonly agents: readonly TaskAgent[];
   readonly current: boolean;
+  /** The space's agent instances, which name a background run. */
+  readonly instances: readonly Instance[];
 }) {
   const t = useT();
   const { live } = useContext(Session);
@@ -340,7 +345,11 @@ export function TaskAgents({
         agent.session === null ? (
           <li key={agent.key} className={styles.agent} data-part="agent" data-state={agent.state}>
             <div className={styles.top}>
-              <span className={styles.title}>{t("agents.kind", { kind: agent.started })}</span>
+              <span className={styles.title}>
+                {agent.instance === undefined
+                  ? t("agents.kind", { kind: agent.started })
+                  : runLabel({ instance: agent.instance }, instances)}
+              </span>
               <span className={styles.state} data-state={agent.state}>
                 {t("computer.state", { state: agent.state })}
               </span>
