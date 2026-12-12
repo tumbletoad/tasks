@@ -17,6 +17,7 @@ import {
   PageId,
   PageRef,
   PageRow,
+  ProjectShown,
   ReadCursor,
   Slice,
   TaskPageRow,
@@ -39,7 +40,7 @@ const PageReadInput = z.strictObject({
 const Owner = z.strictObject({
   kind: z.enum(PAGE_OWNER_KINDS).describe("What holds it"),
   id: z.string().max(40).describe("Its ID"),
-  title: z.string().describe("Its name, or the task's title"),
+  title: z.string().describe("A project's path, a task's title or the space's name"),
   read: z.string().max(40).describe("Pass it to read for it; a task: get_task"),
 });
 
@@ -52,6 +53,7 @@ export const NodeReadView = z.strictObject({
   kind: z.enum(NODE_KINDS).describe("What it is"),
   id: z.string().max(40).describe("Its ID"),
   title: z.string().describe("Its name"),
+  path: ProjectShown.optional(),
   brief: z.string().describe("One line: what it is"),
   for_agents: ForAgents.describe("The user's instruction for every task below it").optional(),
   instructions: z
@@ -244,7 +246,12 @@ export const pageRead = defineEntry({
         ...M180,
         title: "Time zone rules",
         brief: "Store UTC plus the clinic's zone ID; convert once",
-        owner: { kind: "project", id: LUMEN.project, title: "Lumen Health", read: LUMEN.project },
+        owner: {
+          kind: "project",
+          id: LUMEN.project,
+          title: "Client work/Lumen Health",
+          read: LUMEN.project,
+        },
         last: {
           by: "agent:codex-work",
           at: "2026-11-10T15:02:00Z",
@@ -264,6 +271,7 @@ export const pageRead = defineEntry({
         kind: "project",
         id: LUMEN.project,
         title: "Lumen Health",
+        path: "Client work/Lumen Health",
         brief: "Patient portal for the clinic group; appointments and reports",
         for_agents: {
           text: "Never mail the clinic directly: drafts come to me.",
@@ -277,6 +285,7 @@ export const pageRead = defineEntry({
             kind: "project",
             id: LUMEN.top,
             title: "Client work",
+            path: "Client work",
             brief: "Paid work for clients; reports go out every Friday",
             read: LUMEN.top,
             has_description: false,

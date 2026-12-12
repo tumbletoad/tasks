@@ -37,7 +37,15 @@ import {
 } from "./node-notes.ts";
 import { knownFrom, knownQueries, SOURCE_HOLDER, sourceFacts, sourceOwner } from "./node-links.ts";
 import { lookupProject, type TreeProject } from "./tree-groups.ts";
-import { AREA_ID, PROJECT_ID, TASK_LEVELS, TASKS, UNDER, underOf } from "./tree-task.ts";
+import {
+  AREA_ID,
+  PROJECT_ID,
+  PROJECT_SHOWN,
+  TASK_LEVELS,
+  TASKS,
+  UNDER,
+  underOf,
+} from "./tree-task.ts";
 import { spaceFacts, type SpaceFacts } from "./read.ts";
 import { anyWordsMatch, negativeMatch, wordsMatch } from "../search/plan.ts";
 import { queryProblem, type FilterTerm, type Query, type TextTerm } from "../search/query.ts";
@@ -119,7 +127,8 @@ const SQL = {
   textsWho: `SELECT ${WHO} FROM ${NODE_TEXTS} ${BY_SEQ("x.version")} WHERE x.owner_id = $id`,
   project:
     "SELECT g.id, g.title, g.brief, CASE WHEN s.kind = 'project' THEN g.parent_id END AS area_id, " +
-    `g.deleted_at FROM ${PROJECT} WHERE g.kind = 'project' AND g.id = $id`,
+    `g.deleted_at, ${PROJECT_SHOWN("g.id", "g.title")} AS shown FROM ${PROJECT} ` +
+    "WHERE g.kind = 'project' AND g.id = $id",
   task:
     `SELECT t.id, t.ref, n.title, ${AREA_ID} AS area_id, ${PROJECT_ID} AS project_id, ` +
     "n.deleted_at FROM main.tasks t JOIN main.nodes n ON n.id = t.id AND n.kind IN ('task', 'routine') " +
@@ -316,7 +325,19 @@ export async function ownerOf(
     const ref = formatTaskRef(space.refPrefix, Number(owner["ref"]));
     return { kind, id, title: text(owner["title"]), read: ref };
   }
-  return { kind, id, title: text(owner["title"]), read: id };
+  return { kind, id, title: text(owner["shown"]), read: id };
+}
+
+/** Project `id` as an answer names it (PROJECT_SHOWN), or undefined when it is no project. */
+export async function projectShown(
+  reader: WorkerConnection,
+  id: string,
+): Promise<string | undefined> {
+  const [found] = await reader.transaction("deferred", [
+    { sql: SQL.project, mode: "get", params: { id } },
+  ]);
+  const shown = (found as Row | null)?.["shown"];
+  return typeof shown === "string" ? shown : undefined;
 }
 
 /** One page in a list. */
@@ -336,7 +357,7 @@ const PLACED = {
     "FROM main.nodes n JOIN up ON n.id = up.id WHERE n.parent_id IS NOT NULL) SELECT n.id, " +
     "up.depth FROM up JOIN main.nodes n ON n.id = up.id WHERE n.archived_at IS NOT NULL " +
     "ORDER BY up.depth LIMIT 1",
-  /** The open tasks at any depth below `$id`, as search's `in:` finds them. */
+  /** The open tasks at any depth below `$id`, as search's `project:` finds them. */
   open:
     "WITH RECURSIVE down(id) AS (SELECT id FROM main.nodes WHERE parent_id = $id UNION ALL " +
     "SELECT n.id FROM main.nodes n JOIN down ON n.parent_id = down.id) SELECT count(*) AS n " +
@@ -436,6 +457,7 @@ export async function nodeView(
     kind: node.kind,
     id,
     title: node.kind === "space" ? space.name : text(r["title"]),
+    ...(node.kind === "space" ? {} : { path: text(r["shown"]) }),
     brief: node.kind === "space" ? text(t?.["brief"]) : text(r["brief"]),
     ...(forAgents === "" || !first
       ? {}
@@ -1090,7 +1112,8 @@ const TREE_LEVELS = {
     "WITH RECURSIVE up(id, depth) AS (SELECT parent_id, 1 FROM nodes WHERE id = $id " +
     "UNION ALL SELECT n.parent_id, depth + 1 FROM nodes n JOIN up ON n.id = up.id " +
     "WHERE n.parent_id IS NOT NULL) SELECT n.id, n.kind, n.title, n.brief, n.description, " +
-    "n.for_agents, n.fp, n.created_seq FROM up JOIN nodes n ON n.id = up.id ORDER BY up.depth",
+    `n.for_agents, n.fp, n.created_seq, ${PROJECT_SHOWN("n.id", "n.title")} AS shown ` +
+    "FROM up JOIN nodes n ON n.id = up.id ORDER BY up.depth",
   pages:
     "SELECT p.ref, p.title, p.brief, k.at AS at, k.reason AS why, a.kind AS actor_kind, " +
     "a.label AS label, k.origin AS origin FROM main.pages p JOIN main.commits k ON k.seq = p.version " +
@@ -1149,6 +1172,7 @@ async function treeLevelsAbove(
         kind,
         id: atSpace ? space.id : levelId,
         title: atSpace ? space.name : text(level["title"]),
+        ...(atSpace ? {} : { path: text(level["shown"]) }),
         brief: text(level["brief"]),
         read: atSpace ? "space" : levelId,
         has_description: text(level["description"]) !== "",

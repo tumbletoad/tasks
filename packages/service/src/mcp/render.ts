@@ -108,6 +108,9 @@ function rowLine(row: RowLike): string {
   );
 }
 
+/** What an acknowledgement is on, by name: data, beside the ID TTasks's own words give it. */
+const onPart = (on: string): Part => ({ data: true, fixed: true, units: [[`On: ${on}`]] });
+
 const replayed = (result: { readonly replayed?: boolean | undefined }): string =>
   result.replayed === true ? " (replayed)" : "";
 
@@ -889,7 +892,8 @@ function levelPart(level: Level, calls: Calls): Part {
   return {
     data: true,
     total: level.count,
-    title: () => `${LEVEL_WORD[level.kind]} ${level.title}: ${brief}${described} · ${count}`,
+    title: () =>
+      `${LEVEL_WORD[level.kind]} ${level.path ?? level.title}: ${brief}${described} · ${count}`,
     units: level.pages.map((page) => [pageLine(page)]),
     overflow: (kept, total) => [`+${String(total - kept)} more: ${calls.read(level.read)}`],
   };
@@ -2421,7 +2425,7 @@ function levelLine(level: Level): string {
   const brief = level.brief === "" ? "no brief" : clip(level.brief, NODE_CHARS.brief);
   const described = level.has_description ? " · description: read it" : "";
   const count = `${String(level.count)} page${level.count === 1 ? "" : "s"}`;
-  return `${LEVEL_WORD[level.kind]} ${clip(level.title, NODE_CHARS.title)}: ${brief}${described} · ${count}`;
+  return `${LEVEL_WORD[level.kind]} ${clip(level.path ?? level.title, NODE_CHARS.title)}: ${brief}${described} · ${count}`;
 }
 
 /**
@@ -2531,7 +2535,7 @@ function nodeRendered(result: NodeView, calls: Calls): Rendered {
               data: true,
               fixed: true,
               units: [
-                [`Title: ${result.title}`],
+                [result.path === undefined ? `Title: ${result.title}` : `Project: ${result.path}`],
                 [`Brief: ${result.brief === "" ? "none" : result.brief}`],
               ],
             } satisfies Part,
@@ -2714,6 +2718,10 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
             ? `What holds ${result.target} has over ${String(LIBRARY_BUDGET.nodePages)} pages: merge pages that cover one subject, or move a page up a level when a second project needs it.`
             : undefined,
         ),
+        // A project, or the project whose own text this set, by its path: a task's reference says it.
+        ...(result.on === undefined || (kind !== undefined && kind !== "project")
+          ? []
+          : [onPart(result.on)]),
       ],
       more: "",
     };
@@ -2732,7 +2740,11 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
           data: true,
           fixed: true,
           units: [
-            [`Title: ${clip(root.title, 200)}`],
+            [
+              root.path === undefined
+                ? `Title: ${clip(root.title, 200)}`
+                : `Project: ${clip(root.path, 200)}`,
+            ],
             // The rows of a page before that this page's first rows stand under.
             ...(result.continues ?? []).map((above) => [
               `${"  ".repeat(above.depth - 1)}- ${above.key} · ${clip(above.title, 200)} (continued)`,
@@ -2826,6 +2838,7 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
         // No as_of: the answer shows none of the task's fields, so it is no base for changing one.
         `${result.kind === "note" ? `noted ${result.entry}` : `logged ${result.entry}`} on ${result.task ?? result.on ?? ""}${inSpace(surface)}${result.kind === "note" ? "" : ` (${result.kind})`}${replayed(result)}`,
       ),
+      ...(result.project === undefined ? [] : [onPart(result.project)]),
     ],
     more: "",
   }),

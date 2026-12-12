@@ -109,6 +109,11 @@ export const EntryOn = z
   .describe('A project by path or ID, "space", or a page (M-180), in place of task');
 
 /** What an answer names that `on` wrote on: a project's ID, "space", or a page's reference. */
+/** A project as an answer names it: its path, or its name in quotes where a path would not name it. */
+export const ProjectShown = z
+  .string()
+  .describe("Its path, as a call takes it; its name in quotes where no path names it alone");
+
 export const EntryOnAnswer = z
   .string()
   .max(40)
@@ -189,7 +194,9 @@ export const KnownSource = z.strictObject({
 export const NodeLink = z.strictObject({
   ref: PageRef.describe("The page's or the source's reference"),
   title: z.string().describe("Its title"),
-  on: z.string().describe("Where it lives, by name"),
+  on: z
+    .string()
+    .describe("Where it lives: the space's name, a project's title or a task's reference"),
   kind: z.enum(SOURCE_KINDS).describe("A source's kind; none: a page").optional(),
   brief: z.string().describe("A page's brief").optional(),
   url: z.string().describe("A source's address").optional(),
@@ -207,6 +214,7 @@ export const TrailLevel = z.strictObject({
   kind: z.enum(NODE_KINDS).describe("What the level is"),
   id: NodeId,
   title: z.string().describe("Its name"),
+  path: ProjectShown.optional(),
   brief: z.string().describe("One line: what it is; empty: none given"),
   read: z.string().max(40).describe("Pass it to read for its description and all its pages"),
   has_description: z.boolean().describe("It has a description: read it"),
@@ -283,7 +291,7 @@ export const SearchPageRow = z.strictObject({
   ref: PageRef,
   title: z.string().describe("Title"),
   brief: z.string().describe("One line: what a reader finds in it; empty: none given"),
-  on: z.string().describe("What holds it, by name"),
+  on: z.string().describe("What holds it: a project's path, a task's title or the space's name"),
   by: By.describe("Who changed it last"),
   at: At.describe("When it was changed last"),
   snippet: z.string().describe("Where it matched").optional(),
@@ -297,7 +305,7 @@ export const SearchSourceRow = z.strictObject({
   title: z.string().describe("Title"),
   key: z.string().describe("Its key").optional(),
   url: z.string().describe("Where it is").optional(),
-  on: z.string().describe("What holds it, by name"),
+  on: z.string().describe("What holds it: a project's path, a task's title or the space's name"),
   owner_id: z.string().max(40).describe("The space's, a project's or a task's ID"),
 });
 

@@ -2,8 +2,15 @@
 // (storage's TASK_NODE), and the projects above it (`TASK_LEVELS`). A task's summary and context
 // are its node's brief and description; its area is the top-level project it is in, its project
 // the project inside one that holds it.
-import { formatTaskRef, TASK_NODE } from "@ttasks/storage";
+import { formatTaskRef, TASK_NODE, UNDER_PATH } from "@ttasks/storage";
 export { UNDER_PATH, UNDER } from "@ttasks/storage";
+
+/**
+ * Project `id` (an SQL expression) as an answer names it: its path, which a call takes back, or
+ * its name `title` in quotes where the path would not name it alone (UNDER_PATH gives its ID then).
+ */
+export const PROJECT_SHOWN = (id: string, title: string): string =>
+  `coalesce(nullif(${UNDER_PATH(id)}, ${id}), json_quote(${title}))`;
 
 /** A task's field versions or provenance: its task row's, with its node's under the task's names. */
 const fieldsOf = (map: "fp" | "fv"): string =>

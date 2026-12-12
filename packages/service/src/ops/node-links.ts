@@ -13,6 +13,7 @@ import {
   type Row,
   type WorkerConnection,
 } from "@ttasks/storage";
+import { PROJECT_SHOWN } from "./tree-task.ts";
 
 /** Where a row with home `h` lives, by name: the space's name, a project's title, a task's ref. */
 const HOME =
@@ -91,7 +92,8 @@ export async function knownTarget(
  * reference. A routine is a task that comes back: its sources are read as a task's.
  */
 export const SOURCE_HOLDER =
-  "CASE h.kind WHEN 'routine' THEN 'task' ELSE h.kind END AS owner_kind, h.title AS owner_title, " +
+  "CASE h.kind WHEN 'routine' THEN 'task' ELSE h.kind END AS owner_kind, " +
+  `CASE h.kind WHEN 'project' THEN ${PROJECT_SHOWN("h.id", "h.title")} ELSE h.title END AS owner_title, ` +
   "(SELECT t.ref FROM main.tasks t WHERE t.id = h.id) AS owner_ref";
 
 /** A live source by its reference, shown only while what holds it is out of the Trash. */

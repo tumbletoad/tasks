@@ -286,6 +286,7 @@ import {
   ownerOf,
   pageOrSpace,
   pageView,
+  projectShown,
   readHistory,
   readPageRow,
   readPageTrash,
@@ -3480,12 +3481,19 @@ async function madeFiles(view: View, stored: WriteResult): Promise<{ files?: str
     : { files: rows.map((row) => String(row["id"])) };
 }
 
+/** The project `id` as the answer names it beside its ID. */
+async function onProject(view: View, id: string): Promise<{ project?: string }> {
+  const shown = await now(view, (reader) => projectShown(reader, id));
+  return shown === undefined ? {} : { project: shown };
+}
+
 const entryAnswer: Answer = async (view, stored) => {
   const on = heldOn(stored);
   const done = on === undefined ? opAt(stored, 0) : undefined;
   return {
     result: "logged",
     ...(done === undefined ? { on } : { task: refOf(done) }),
+    ...(on !== undefined && isId(on, "p") ? await onProject(view, on) : {}),
     entry: done === undefined ? await madeEntry(view, stored) : done.entry,
     ...(stored.answer?.["files"] === true ? await madeFiles(view, stored) : {}),
     kind: stored.answer?.["kind"],
@@ -3998,6 +4006,9 @@ const pageAnswer: Answer = async (view, stored) => {
     done.owner === undefined
       ? undefined
       : await now(view, (reader) => holderNow(reader, done.owner as { kind: string; id: string }));
+  const target = done.ref ?? done.id;
+  // A project's own text names the project it set.
+  const own = holder === undefined && isId(target, "p") ? await onProject(view, target) : {};
   const excerpt = done.excerpt ?? "";
   const over =
     unapplied || view.principal.audience !== "agent"
@@ -4005,9 +4016,11 @@ const pageAnswer: Answer = async (view, stored) => {
       : await now(view, (reader) => overBudget(reader, done.id));
   return {
     result,
-    target: done.ref ?? done.id,
+    target,
     ...(holder === undefined
-      ? {}
+      ? own.project === undefined
+        ? {}
+        : { on: own.project }
       : {
           on: holder.title,
           holder: { kind: holder.kind, ref: holder.read },
@@ -4442,12 +4455,17 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         ? input["depth"]
         : TREE_DEPTH;
     const page = treePage(tree, depth, cursor ? Number(cursor[1]) : 0);
+    const path =
+      root.kind === "project" && root.id !== undefined
+        ? await projectShown(reader, root.id)
+        : undefined;
     return {
       as_of: tree.space.asOf,
       root: {
         key: root.key,
         kind: root.kind,
         title: root.kind === "space" ? tree.space.name : root.title,
+        ...(path === undefined ? {} : { path }),
       },
       counts: tree.counts,
       ...(tree.hidden === undefined ? {} : { hidden: tree.hidden }),
