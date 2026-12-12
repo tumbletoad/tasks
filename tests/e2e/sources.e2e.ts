@@ -1,5 +1,5 @@
 // A wrong source removed from a task in the page, and put back, against the real service
-// process with fixture data: Remove on the source's line, with no Undo, the Removed line after a
+// process with fixture data: Remove on the source's line, a step of Undo, the Removed line after a
 // reload, Put back refused while another task holds the key, naming it, and Put back once that
 // task lets the key go; with more holders than it names, how many more. Screenshots at 1,440 and
 // 390 px for review.
@@ -29,7 +29,7 @@ const thing = (page: Page) => page.locator('[data-part="toast-thing"]');
 const toastAction = (page: Page) => page.locator('[data-part="toast-action"]');
 
 test.describe("[A5.source.detach] A wrong source is removed from a task and put back", () => {
-  test("Remove with no Undo, the Removed line after a reload, and Put back refused while another task holds the key", async ({
+  test("Remove and Put back, each a step of Undo and Redo, the Removed line after a reload, and Put back refused while another task holds the key", async ({
     page,
     world,
   }) => {
@@ -53,14 +53,19 @@ test.describe("[A5.source.detach] A wrong source is removed from a task and put 
     const wrong = live.and(body.locator('[data-kind="ticket"]'));
     await expect(live).toHaveCount(2, { timeout: SLOW_MS });
 
-    // Remove takes the ticket off this task, with no Undo: Put back is the way back. Removed, the
-    // ticket no longer catches its captures: an agent's capture is new work.
+    // Remove takes the ticket off this task, a step of Undo: Ctrl+Z holds it again, and
+    // Ctrl+Shift+Z takes it off again. Removed, the ticket no longer catches its captures: an
+    // agent's capture is new work.
     await wrong.hover();
     await wrong.getByRole("button", { name: "Remove" }).click();
     await expect(toast(page)).toHaveText("Source removed");
     await expect(thing(page)).toHaveText(`Answer the clinic about opening hours (${tag})`);
-    await expect(toastAction(page)).toHaveCount(0);
+    await expect(toastAction(page)).toHaveText("Undo");
     await expect(live).toHaveCount(1);
+    await page.locator("body").press("ControlOrMeta+z");
+    await expect(live).toHaveCount(2, { timeout: SLOW_MS });
+    await page.locator("body").press("ControlOrMeta+Shift+z");
+    await expect(live).toHaveCount(1, { timeout: SLOW_MS });
     await expect(body.locator('[data-part="removed"]')).toContainText("1 source removed");
     const other = await addTask(
       world,
@@ -109,6 +114,11 @@ test.describe("[A5.source.detach] A wrong source is removed from a task and put 
     await expect(thing(page)).toHaveText(`Answer the clinic about opening hours (${tag})`);
     await expect(live).toHaveCount(2, { timeout: SLOW_MS });
     await expect(removedLine).toHaveCount(0);
+    // Put back is a step too: Ctrl+Z takes the ticket off again, Ctrl+Shift+Z puts it back.
+    await page.locator("body").press("ControlOrMeta+z");
+    await expect(live).toHaveCount(1, { timeout: SLOW_MS });
+    await page.locator("body").press("ControlOrMeta+Shift+z");
+    await expect(live).toHaveCount(2, { timeout: SLOW_MS });
     expect(await violations(page)).toEqual([]);
   });
 
