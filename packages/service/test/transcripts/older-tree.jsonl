@@ -1,6 +1,6 @@
 {"schema":"1.5"}
 {"write":"task.add","input":{"tasks":[{"title":"Sweep the yard","under":"Yard","log":"Leaves"}]},"answer":{"as_of":"1.40.<inc>","tasks":[{"result":"created","id":"t#1","ref":"M-12","lifecycle":"active","title":"Sweep the yard","under":"Yard","log_added":true}],"warnings":[]}}
-{"write":"entry.add","input":{"on":"Garden/Fence","kind":"note","text":"New posts ordered"},"answer":{"result":"logged","on":"p#1","project":"Garden/Fence","entry":"n2","kind":"note","as_of":"1.41.<inc>"}}
+{"write":"entry.add","input":{"on":"Garden/Fence","kind":"note","text":"New posts ordered"},"answer":{"result":"logged","on":"p#1","path":"Garden/Fence","entry":"n2","kind":"note","as_of":"1.41.<inc>"}}
 {"write":"history.undo","input":{},"answer":{"result":"undone","commit":"op#1","change":"task.delete","tasks":["M-6"],"task_count":1,"as_of":"1.42.<inc>","script_change":{"task":"M-12","change":"task.create","at":"2026-12-02T10:02:00.000Z"}}}
 {"write":"history.redo","input":{},"answer":{"result":"redone","commit":"op#1","change":"task.delete","tasks":["M-6"],"task_count":1,"as_of":"1.43.<inc>"}}
 {"write":"task.delete","input":{"tasks":["M-6"],"restore":true},"answer":{"result":"restored","moved":["M-6"],"restored":[{"id":"t#2","ref":"M-6","lifecycle":"active","status":"open","inbox":false}],"commit":"op#2","as_of":"1.44.<inc>"}}
@@ -11,14 +11,14 @@
 {"again":"older-request-0005","op":"task.update","answer":{"result":"updated","task":"M-1","fields":["area","sources"],"as_of":"1.9.<inc>","warnings":[],"replayed":true}}
 {"again":"older-request-0006","op":"entry.add","answer":{"result":"logged","task":"M-1","entry":"n3","kind":"note","as_of":"1.10.<inc>","replayed":true}}
 {"again":"older-request-0007","op":"entry.add","answer":{"result":"logged","task":"M-1","entry":"l4","kind":"progress","as_of":"1.11.<inc>","replayed":true}}
-{"again":"older-request-0008","op":"entry.add","answer":{"result":"logged","on":"p#1","project":"Garden/Fence","entry":"n1","kind":"note","as_of":"1.12.<inc>","replayed":true}}
+{"again":"older-request-0008","op":"entry.add","answer":{"result":"logged","on":"p#1","path":"Garden/Fence","entry":"n1","kind":"note","as_of":"1.12.<inc>","replayed":true}}
 {"again":"older-request-0009","op":"entry.add","answer":{"result":"logged","on":"space","entry":"l1","kind":"decision","as_of":"1.13.<inc>","replayed":true}}
 {"again":"older-request-0010","op":"entry.edit","answer":{"result":"edited","task":"M-1","entry":"n3","as_of":"1.14.<inc>","replayed":true}}
 {"again":"older-request-0011","op":"entry.edit","answer":{"error":{"code":"forbidden","message":"Only the user corrects the words of a note or a log entry.","hint":"Log a new entry, or tell the user what you would correct and why.","data":{"rule":"user_only"}}}}
 {"again":"older-request-0012","op":"entry.edit","answer":{"error":{"code":"not_found","message":"The space has no such note","data":{"cause":"NOT_FOUND","field":"note","replayed":true}}}}
 {"again":"older-request-0013","op":"note.remove","answer":{"result":"removed","on":"p#1","note":"n1","as_of":"1.15.<inc>","replayed":true}}
 {"again":"older-request-0006","op":"entry.add","answer":{"error":{"code":"request_id_conflict","message":"This request ID was used for another change: review it, then use a new ID","data":{"cause":"REQUEST_ID_REUSED","field":"request_id","original_at":"2026-11-30T16:21:15.122Z"}}}}
-{"again":"older-request-0014","op":"page.write","answer":{"result":"created","target":"M-8","on":"Yard","holder":{"kind":"area","ref":"p#2"},"as_of":"1.16.<inc>","replayed":true}}
+{"again":"older-request-0014","op":"page.write","answer":{"result":"created","target":"M-8","on":"Yard","path":"Yard","holder":{"kind":"area","ref":"p#2"},"as_of":"1.16.<inc>","replayed":true}}
 {"again":"older-request-0015","op":"node.instruct","answer":{"result":"set","target":"sp#1","as_of":"1.17.<inc>","replayed":true}}
 {"again":"older-request-0016","op":"group.manage","answer":{"action":"create","as_of":"1.18.<inc>","projects":[{"id":"p#3","path":"Garden","depth":1,"active":0},{"id":"p#1","path":"Garden/Fence","depth":2,"active":0,"folder":"/tmp/kh-older-tree-W7JO6O/work/fence"},{"id":"p#2","path":"Yard","depth":1,"active":3},{"id":"p#4","path":"Home","depth":1,"active":0},{"id":"p#5","path":"Home/Papers","depth":2,"active":0},{"id":"p#6","path":"Shed","depth":1,"active":1},{"id":"p#7","path":"Shed/Wood","depth":2,"active":1}],"total_projects":7,"result":"created","project":{"id":"p#5","path":"Home/Papers","name":"Papers"},"replayed":true}}
 {"again":"older-request-0017","op":"folder.manage","answer":{"action":"set","result":"set","owner":{"kind":"project","id":"p#1","path":"Garden/Fence","name":"Fence"},"folder":"/tmp/kh-older-tree-W7JO6O/work/fence","as_of":"1.19.<inc>","replayed":true}}

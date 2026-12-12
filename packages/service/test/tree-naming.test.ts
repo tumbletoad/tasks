@@ -174,7 +174,7 @@ describe("[S2.tree.naming] a tree project is named one way in every tool", () =>
       },
       AGENT,
     );
-    expect(made).toMatchObject({ result: "created", on: PROOFS });
+    expect(made).toMatchObject({ result: "created", on: "Proofs", path: PROOFS });
     const read = await w.call("page.read", { target: String(made["target"]) }, AGENT);
     expect(read).toMatchObject({ view: "page", title: "Proof guide" });
   });

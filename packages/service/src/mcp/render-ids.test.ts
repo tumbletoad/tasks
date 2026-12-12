@@ -114,7 +114,9 @@ describe("[A3.tools.project-named] a project's ID in an answer comes with its pa
 
   test("add_entry's answer holds the whole ID and the longest path a place takes", () => {
     const entry = findEntry("entry.add");
-    const example = entry?.examples.find((one) => "path" in one.output)?.output;
+    const example = entry?.examples
+      .map((one) => one.output as Record<string, unknown>)
+      .find((output) => "path" in output);
     // Four bytes a character, and a level every ten: the most bytes a path of a place's length has.
     const path = Array.from({ length: PLACE_MAX }, (_, i) => (i % 10 === 9 ? "/" : "𝔸")).join("");
     const text = renderResult("entry.add", {

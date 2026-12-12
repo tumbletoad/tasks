@@ -78,7 +78,7 @@ describe("[A3.pages.service] the library through the request path", () => {
       why: "what the renewal needs",
       request_id: rid(),
     });
-    expect(made).toMatchObject({ result: "created", on: "Home/Papers" });
+    expect(made).toMatchObject({ result: "created", on: "Papers", path: "Home/Papers" });
     page = String(made["target"]);
   });
 
@@ -90,7 +90,7 @@ describe("[A3.pages.service] the library through the request path", () => {
       section: "Fees",
       body: "## Fees\n\nPay at the desk.",
     });
-    expect(fees["owner"]).toMatchObject({ kind: "project", title: "Home/Papers" });
+    expect(fees["owner"]).toMatchObject({ kind: "project", title: "Papers", path: "Home/Papers" });
     const node = await call("page.read", { target: "Home/Papers" });
     expect(node).toMatchObject({
       view: "node",

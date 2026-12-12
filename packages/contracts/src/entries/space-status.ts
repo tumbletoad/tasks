@@ -277,20 +277,14 @@ export const spaceStatus = defineEntry({
       },
     },
     {
-      title: "Read the skill for sizing in a session started on a project, before adding tasks",
+      title: "Read the skill for sizing before adding tasks",
       input: { skills: ["sizing-effort"] },
       output: {
         as_of: AS_OF,
         date: "2026-11-12",
         time_zone: "Europe/Lisbon",
         space: { id: SPACE_ID, name: "Mira", ref_prefix: "M" },
-        session: {
-          state: "bound",
-          on: LUMEN.project,
-          path: "Client work/Lumen Health",
-          instance: "claude-code",
-          app: "claude-code",
-        },
+        session: { state: "unbound", instance: "claude-code", app: "claude-code" },
         counts: {
           statuses: STATUS_COUNTS,
           new: 0,
@@ -305,6 +299,24 @@ export const spaceStatus = defineEntry({
               "Compare the task with what each size says belongs on it ...",
           },
         ],
+      },
+    },
+    {
+      title: "A session started on a project, before it names a task",
+      input: {},
+      output: {
+        as_of: AS_OF,
+        date: "2026-11-12",
+        time_zone: "Europe/Lisbon",
+        space: { id: SPACE_ID, name: "Mira", ref_prefix: "M" },
+        session: {
+          state: "bound",
+          on: LUMEN.project,
+          path: "Client work/Lumen Health",
+          instance: "claude-code",
+          app: "claude-code",
+        },
+        counts: { statuses: STATUS_COUNTS, new: 0 },
       },
     },
   ],
