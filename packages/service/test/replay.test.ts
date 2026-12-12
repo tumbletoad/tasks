@@ -1279,9 +1279,10 @@ describe("[S2.replay.pages] a page's earlier version", () => {
 
 describe("[S2.replay.sources] a person's detach", () => {
   test(
-    "it is no step to undo; the key then finds no task, and a capture by it is new work",
+    "it is a step: Undo holds the source again, and after Redo the key finds no task and a capture by it is new work",
     async () => {
       const ticket = { key: "fixture:gate-1", kind: "ticket", title: "Fixture ticket" };
+      const search: Step = { op: "task.search", input: { q: "source:fixture:gate-1" }, user: true };
       const got = await answers("detach", [
         {
           op: "task.add",
@@ -1289,24 +1290,25 @@ describe("[S2.replay.sources] a person's detach", () => {
           as: "gate",
           user: true,
         },
-        { op: "task.search", input: { q: "source:fixture:gate-1" }, user: true },
         {
           op: "task.update",
           input: { task: "{gate}", remove_sources: ["fixture:gate-1"] },
           ...PERSON,
         },
-        { ...undo, want: "not_found" },
-        { op: "task.search", input: { q: "source:fixture:gate-1" }, user: true },
+        undo,
+        search,
+        redo,
+        search,
         {
           op: "task.add",
           input: { tasks: [{ title: "Fix the gate, anew", sources: [ticket] }] },
           names: "Fix the gate, anew",
         },
       ]);
-      expect(titles(got[1])).toEqual(["Fix the gate"]);
-      expect(said(got[2])).toMatchObject({ result: "updated", fields: ["sources"] });
-      expect(titles(got[4])).toEqual([]);
-      expect((said(got[5])["tasks"] as Said[])[0]?.["result"]).toBe("created");
+      expect(said(got[1])).toMatchObject({ result: "updated", fields: ["sources"] });
+      expect(titles(got[3])).toEqual(["Fix the gate"]);
+      expect(titles(got[5])).toEqual([]);
+      expect((said(got[6])["tasks"] as Said[])[0]?.["result"]).toBe("created");
     },
     LONG,
   );

@@ -46,9 +46,10 @@ lists only what is built; each section ends with its limits.
 ## Undo, history and the Trash
 
 - Undo takes back your last change to your work, one at a time, and Redo makes it again: a new task,
-  routine or note, anything you set on a task, checking off, the Trash, words, moves, a project's
-  name, and a routine's settings. Settings, a folder set or cleared, a new page, a source or link added or
-  moved, and emptying the Trash are not on Undo: it passes over them to the change before.
+  routine, note or page, anything you set on a task, checking off, the Trash, words, moves, a
+  project's name, a routine's settings, a source added and a link added or removed. Settings, a
+  folder set or cleared, a source moved, and emptying the Trash are not on Undo: it passes over them
+  to the change before.
 - Undo and Redo never write over a change made since, by anyone, you included: the newer change
   stays, you are told who made it, and that step leaves your history, so the next Undo reaches the
   one before.

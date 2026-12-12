@@ -1,9 +1,8 @@
 // The undo stack as the service reads it before an undo: the step an undo takes and
 // when its commit was last applied, by Undo's one rule (undo-rule.ts) over the tree's change rows,
 // with the service's own kinds. They differ from the writer's (tree/steps.ts): a routine's time
-// done or skipped and a source removed are no step here, and a link removed with a task's deletion
-// is one by this check's own predicate. Making them one rule would change which commit a warning
-// names; the two stay as they are. Its statements run on a reader whose `tasks`, `notes` and
+// done or skipped and a source removed are no step here. Making them one rule would change which
+// commit a warning names; the two stay as they are. Its statements run on a reader whose `tasks`, `notes` and
 // others may be views, so the tree's own tables are named `main.`.
 import { ROUTINE_ROWS, SETTINGS, undoRule, type KindRows } from "../undo-rule.ts";
 
@@ -71,8 +70,7 @@ const KINDS: KindRows = {
   finish: `${taskField("c", "lifecycle")} OR (${taskField("c", "wrap")} AND ${sameTask("lifecycle")})`,
   trash:
     `${taskField("c", "deleted")} OR (c.entity = 'pages' AND c.field = 'deleted') ` +
-    `OR ((${taskField("c", "under")} OR ${taskField("c", "inbox")} OR ${taskField("c", "removed")} ` +
-    "OR (c.entity = 'links' AND c.field = 'removed')) " +
+    `OR ((${taskField("c", "under")} OR ${taskField("c", "inbox")} OR ${taskField("c", "removed")}) ` +
     `AND ${sameTask("deleted")})`,
   note: `${note("note")} AND c.field = 'deleted'`,
   words:
@@ -86,6 +84,7 @@ const KINDS: KindRows = {
     `(c.entity IN ('nodes', 'tasks', 'routines') AND c.action = 'create' ` +
     `AND ${kindOf("c")} IN ('task', 'routine')) ` +
     "OR (c.entity = 'notes' AND c.action = 'create' AND json_extract(c.after, '$.kind') = 'note') " +
+    "OR (c.entity IN ('pages', 'sources') AND c.action = 'create') " +
     "OR (c.entity = 'attachments' AND c.action = 'create' AND EXISTS (SELECT 1 FROM main.changes d " +
     "WHERE d.seq = c.seq AND d.action = 'create' AND d.entity IN ('nodes', 'notes')))",
   // A routine's move too, as the writer takes it.
@@ -106,6 +105,7 @@ const KINDS: KindRows = {
     "AND (c.entity IN ('routines', 'runs') OR (c.entity = 'tasks' " +
     "AND c.field IN ('due', 'planned_for', 'inbox'))))",
   routine: ROUTINE_ROWS,
+  link: "c.entity = 'links'",
 };
 
 const RULE = undoRule(KINDS);

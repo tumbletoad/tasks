@@ -1,7 +1,8 @@
 // The person's writes to the library: a page's title, brief or body, a version written back, the
 // Trash and back, and a node's brief, description (a version of it too) and text for agents. Each
-// goes in turn with the page's other edits, from the base the screen read. A page's words, its Trash and a node's texts
-// are Undo's kinds, as a task's words are: their toasts offer Undo. A new page offers none.
+// goes in turn with the page's other edits, from the base the screen read. A new page, a page's
+// words, its Trash and a node's texts are Undo's kinds, as a task's words are: their toasts offer
+// Undo, and a new page's Undo moves it to the Trash.
 import { useContext, useMemo } from "react";
 import type { UploadedFile } from "../api.ts";
 import { Session } from "../context.ts";
@@ -76,6 +77,7 @@ export function useLibraryWrites(): LibraryWrites {
               "target" in value
                 ? { id: "toast.pageMade", values: { ref: value.target } }
                 : undefined,
+            { undo: true, undone: { id: "toast.undid", values: { act: "add", thing: title } } },
           )
           .then((value) => ("target" in value ? value.target : "")),
       page: (ref, { uploads, ...set }, base) =>

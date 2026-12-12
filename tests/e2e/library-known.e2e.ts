@@ -3,7 +3,7 @@
 // project's Library without a reload; the source opens its address in a new tab, the linked page
 // opens the page itself and says where it lives; the bin removes the link and the toast's Undo
 // links it again; Move takes the source to another project with the project picker; the person
-// adds a source and links a page by hand, each taken back by its toast's Undo; a task's From above
+// adds a source and links a page by hand, each a step of Undo; a task's From above
 // holds what its project links to and the sources filed there; and the screens at 1,440 and 390 px
 // in both themes. Agents write through their own requests. Fixture text only.
 import { expect, type Page } from "@playwright/test";
@@ -190,7 +190,7 @@ test.describe("[A5.library.e2e.known] a Library's sources and links on a tree sp
     await expect(page.locator('[data-part="texts-newer"]')).toBeVisible();
   });
 
-  test("Undo of a removed link whose page went to the Trash says the link was not made again", async ({
+  test("Undo of a removed link whose page went to the Trash says it cannot be put back", async ({
     page,
     known: world,
   }) => {
@@ -201,9 +201,9 @@ test.describe("[A5.library.e2e.known] a Library's sources and links on a tree sp
     await expect(links(page)).toHaveCount(0, { timeout: SLOW_MS });
     await agent(world, { action: "trash", target: ref });
     await page.getByRole("button", { name: "Undo" }).click();
-    await expect(
-      page.getByText("The link to Fixture tile rules 5 was not made again."),
-    ).toBeVisible({ timeout: SLOW_MS });
+    await expect(page.getByText("Not undone: it cannot be put back as things are now")).toBeVisible(
+      { timeout: SLOW_MS },
+    );
     await expect(links(page)).toHaveCount(0);
   });
 
@@ -319,7 +319,7 @@ async function taskIn(world: World, name: string, title: string): Promise<string
 }
 
 test.describe("[A5.library.e2e.add-known] the person files a source and links a page by hand, and a task sees both", () => {
-  test("Add source and Link a page, from the keyboard: each shows at once, and each toast's Undo takes it back", async ({
+  test("Add source and Link a page, from the keyboard: each shows at once, and its toast's Undo or Ctrl+Z takes it back", async ({
     page,
     known: world,
   }) => {
@@ -356,7 +356,7 @@ test.describe("[A5.library.e2e.add-known] the person files a source and links a 
     await page.keyboard.press("Enter");
     const linked = links(page).filter({ hasText: checklist.target });
     await expect(linked).toContainText(`on Fixture known ${homeName}`, { timeout: SLOW_MS });
-    await page.getByRole("button", { name: "Undo" }).click();
+    await page.keyboard.press("ControlOrMeta+z");
     await expect(links(page)).toHaveCount(0, { timeout: SLOW_MS });
   });
 

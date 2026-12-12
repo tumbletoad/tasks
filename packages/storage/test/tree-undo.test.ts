@@ -223,7 +223,7 @@ describe("[S2.tree.undo] Undo and Redo of the steps a person takes back, on the 
     expect(children(work, "task")).toEqual([moved]);
   });
 
-  test("the reader that names the next step for the command line names the writer's, after a move, a setting, a new task, a new note, a project's name and a new routine", () => {
+  test("the reader that names the next step for the command line names the writer's, after a move, a setting, a new task, a new note, a project's name, a new page, source and link and a new routine", () => {
     const garden = project("Garden");
     const next = (): unknown =>
       fx.conn.prepare(UNDO_TARGET_SQL).get({ principal: fx.human.principal_id })?.["id"];
@@ -235,6 +235,11 @@ describe("[S2.tree.undo] Undo and Redo of the steps a person takes back, on the 
     ).routine.id;
     const id = task();
     send(["task.patch", { task: id, set: { title: "Renew the passport first" } }]);
+    const plan = (
+      send(["page.create", { on: garden, title: "Watering plan" }]).result as {
+        page: { ref: string };
+      }
+    ).page.ref;
     for (const move of [
       ["task.move", { task: routine, under: garden }],
       ["task.move", { task: id, under: garden }],
@@ -243,6 +248,9 @@ describe("[S2.tree.undo] Undo and Redo of the steps a person takes back, on the 
       ["tasks.add", { tasks: [{ title: "Book a photo" }] }],
       ["note.add", { task: id, body: "The old one expires in March" }],
       ["project.set", { project: garden, title: "Back garden" }],
+      ["page.create", { on: garden, title: "Planting plan" }],
+      ["source.add", { on: garden, source: { kind: "web", title: "Seed shop" } }],
+      ["link.add", { on: project("Lawn"), target: plan }],
       [
         "routine.set",
         { title: "Sweep the porch", rule: "FREQ=WEEKLY;BYDAY=SU", tz: "Europe/Amsterdam" },
@@ -354,6 +362,88 @@ describe("[S2.tree.undo] Undo and Redo of the steps a person takes back, on the 
     expect(seen(id)).toMatchObject({ note: { gone: true } });
     applied(redo());
     expect(seen(id)).toMatchObject({ note: { body: "The old one expires in March", gone: false } });
+  });
+
+  const gone = (table: "pages" | "sources", id: string): boolean =>
+    fx.conn.prepare(`SELECT deleted_at FROM ${table} WHERE id = $id`).get({ id })?.[
+      "deleted_at"
+    ] !== null;
+
+  test("a new page: Undo moves it to the Trash, Redo brings it back, and a comment someone else wrote since keeps the step", () => {
+    const garden = project("Garden");
+    const made = (title: string): { id: string; ref: string } =>
+      (send(["page.create", { on: garden, title }]).result as { page: { id: string; ref: string } })
+        .page;
+    const page = made("Planting plan");
+    applied(undo());
+    expect(gone("pages", page.id)).toBe(true);
+    applied(redo());
+    expect(gone("pages", page.id)).toBe(false);
+    const commented = made("Seed list");
+    byAgent("note.add", { on: commented.ref, body: "Order the seeds by March" });
+    expect(undo().status).toBe("unchanged");
+    expect(gone("pages", commented.id)).toBe(false);
+  });
+
+  test("a source added: to a project Undo removes it, to a task Undo takes it off the task, with a new task Undo takes both to the Trash", () => {
+    const garden = project("Garden");
+    const add = (on: string, title: string): string =>
+      (
+        send(["source.add", { on, source: { kind: "web", title } }]).result as {
+          source: { id: string };
+        }
+      ).source.id;
+    const shop = add(garden, "Seed shop");
+    applied(undo());
+    expect(gone("sources", shop)).toBe(true);
+    applied(redo());
+    expect(gone("sources", shop)).toBe(false);
+    const id = task();
+    const form = add(id, "Passport form");
+    const held = () =>
+      fx.conn
+        .prepare("SELECT removed_at FROM links WHERE owner_id = $id AND target_id = $form")
+        .get({ id, form })?.["removed_at"] === null;
+    applied(undo());
+    expect(held()).toBe(false);
+    applied(redo());
+    expect(held()).toBe(true);
+    const made = send([
+      "tasks.add",
+      { tasks: [{ title: "Book a photo", sources: [{ kind: "web", title: "Photo shop" }] }] },
+    ]).result as { tasks: { id: string }[] };
+    applied(undo());
+    expect(seen(made.tasks[0]?.id ?? "")).toMatchObject({ trash: true });
+  });
+
+  test("a link added and one taken off: Undo and Redo each, and an agent's change to the link since keeps the step", () => {
+    const [garden, shed] = [project("Garden"), project("Shed")];
+    const page = (
+      send(["page.create", { on: garden, title: "Planting plan" }]).result as {
+        page: { ref: string };
+      }
+    ).page.ref;
+    /** Whether Shed's link to the page stands. */
+    const link = (): boolean =>
+      fx.conn.prepare("SELECT removed_at FROM links WHERE owner_id = $shed").get({ shed })?.[
+        "removed_at"
+      ] === null;
+    send(["link.add", { on: shed, target: page }]);
+    applied(undo());
+    expect(link()).toBe(false);
+    applied(redo());
+    expect(link()).toBe(true);
+    send(["link.remove", { on: shed, target: page }]);
+    applied(undo());
+    expect(link()).toBe(true);
+    applied(redo());
+    expect(link()).toBe(false);
+    send(["link.add", { on: shed, target: page }]);
+    byAgent("link.remove", { on: shed, target: page });
+    const kept = undo();
+    expect(kept.status).toBe("unchanged");
+    const work = (kept.result as { kept: { work: { by: { label: string } }[] } }).kept.work;
+    expect(work.map((w) => w.by.label)).toEqual(["agent:codex"]);
   });
 
   test("a project's new name: Undo puts back the old one, Redo the new", () => {

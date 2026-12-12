@@ -1531,7 +1531,6 @@
   "known.unlinkTip": "Remove the link: the page or source stays where it lives",
   "known.unlinked": "Link to {title} removed",
   "known.unlinkFailed": "The link to {title} was not removed. {why}",
-  "known.relinkFailed": "The link to {title} was not made again. {why}",
   "known.add": "Add source",
   "known.sourceLabel": "Source",
   "known.addTitle": "Title",

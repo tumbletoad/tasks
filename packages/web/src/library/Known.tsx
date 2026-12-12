@@ -2,8 +2,8 @@
 // each opening where it is, and the pages and sources elsewhere that it links to, each opening the
 // thing itself. Each stands in the pages' columns, its title in the room of a page's brief, and
 // its acts take the place of who and when while the row is pointed at or holds the focus. A source
-// moves to where it belongs with the project picker. The bin removes a source or a link, and the
-// toast's Undo brings it back: neither has a step in the history. A list longer than one read says
+// moves to where it belongs with the project picker. The bin removes a source or a link, a step of
+// Undo like any other. A list longer than one read says
 // how many more it holds, and reads on. A search's sources are drawn as these.
 import { Link } from "@tanstack/react-router";
 import { useContext, useState, type MouseEvent, type ReactNode } from "react";
