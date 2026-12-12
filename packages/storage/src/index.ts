@@ -53,7 +53,12 @@ export {
   type FrozenEntry,
   type FrozenKind,
 } from "./search/rows.ts";
-export { HAS_SEARCH_TABLES_SQL, hasSearchTables, isSearchObject } from "./search/tables.ts";
+export {
+  HAS_SEARCH_TABLES_SQL,
+  hasSearchTables,
+  isSearchObject,
+  SEARCH_WORDS,
+} from "./search/tables.ts";
 export { SCHEMA_STEPS } from "../migrations/index.ts";
 export { CheckedDriver } from "./startup-check.ts";
 export { StorageWorker, WorkerConnection } from "./worker/client.ts";

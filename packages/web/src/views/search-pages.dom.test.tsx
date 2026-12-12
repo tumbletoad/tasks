@@ -21,6 +21,7 @@ import { Live } from "../live.ts";
 import type { SnapshotMessage } from "@ttasks/client/store";
 import { FakeFrames } from "../../test/fake-frames.ts";
 import { SearchPage } from "./Search.tsx";
+import { withWord } from "./search.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -95,10 +96,15 @@ let app: ReactElement;
 let pagesFail: boolean;
 /** What a tree space adds to the answers: the routines and the sources a search names. */
 let tree: boolean;
+/** Nothing is found, and the space holds words close to one of the search's. */
+let slip: boolean;
+/** The state of the router's current location: the search's query. */
+let shownState: () => unknown;
 
 beforeEach(() => {
   pagesFail = true;
   tree = false;
+  slip = false;
   const api = {
     client: {
       task: {
@@ -113,7 +119,10 @@ beforeEach(() => {
             // The library holds four entries with the words; the page asked for fewer.
             total: input.scope === "library" && tree ? 4 : 0,
             first: 0,
-            rows: input.scope === "library" ? [PAGE] : [],
+            rows: input.scope === "library" && !slip ? [PAGE] : [],
+            ...(slip && input.scope === "active"
+              ? { close: [{ written: "samples", words: ["sampler", "simples"] }] }
+              : {}),
             // A routine gone from the live store since is not drawn.
             ...(tree && input.scope === "active"
               ? {
@@ -157,6 +166,7 @@ beforeEach(() => {
     }),
     history: createMemoryHistory({ initialEntries: [`/s/${SPACE.id}/search`] }),
   });
+  shownState = () => router.state.location.state;
   app = <RouterProvider router={router} />;
 });
 
@@ -260,5 +270,31 @@ describe("[A5.3.13.web.search] the pages a search of words finds", () => {
     expect(notes?.querySelector('[data-part="source-holder"]')?.getAttribute("href")).toBe(
       `/s/${SPACE.id}/routines?routine=M-30`,
     );
+  });
+});
+
+describe("[A5.3.13.web.search-close] a search that finds nothing offers the close words", () => {
+  test("each close word is a press that searches with it in place of the word written", async () => {
+    pagesFail = false;
+    slip = true;
+    show();
+    await settle();
+    const line = container.querySelector('[data-part="close-words"]');
+    expect(container.textContent).toContain("Nothing matches.");
+    expect(line?.textContent).toBe("Close to “samples”:samplersimples");
+    const press = [...(line?.querySelectorAll("button") ?? [])].find(
+      (button) => button.textContent === "sampler",
+    );
+    act(() => {
+      press?.click();
+    });
+    await settle();
+    expect(shownState()).toMatchObject({ q: "finish sampler" });
+  });
+
+  test("the word written changes, never one inside a phrase, a filter or an excluded word", () => {
+    expect(
+      withWord('samples "samples" status:"samples" -samples OR samples', "samples", "sampler"),
+    ).toBe('sampler "samples" status:"samples" -samples OR sampler');
   });
 });

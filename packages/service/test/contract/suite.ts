@@ -576,6 +576,7 @@ const VERIFIED = new Set([
   "page.read 1",
   "page.write 0",
   "page.write 1",
+  "task.search 2",
 ]);
 
 type Value = Record<string, unknown>;
@@ -805,6 +806,8 @@ function meaning(entry: string, value: Value): unknown {
         ]),
         cause: (value["error"] as Value | undefined)?.["cause"],
       };
+    case "task.search":
+      return { total: value["total"], rows: refs(value["rows"]), close: value["close"] };
     default:
       return value;
   }

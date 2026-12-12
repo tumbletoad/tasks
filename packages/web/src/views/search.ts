@@ -337,3 +337,10 @@ export function searchGroups(
       sections: [{ key: group.key, tasks: group.tasks }],
     }));
 }
+
+/** `q` with `word` for each of its words written as `written`: never a filter's or a phrase's. */
+export function withWord(q: string, written: string, word: string): string {
+  return termsOf(q)
+    .map((term) => (!term.filter && !term.negated && term.value === written ? word : term.text))
+    .join(" ");
+}

@@ -69,6 +69,12 @@ describe("[A3.3.4.tools.eleven] the texts of search, add_tasks, reopen_task, org
     const gone = split(renderResult("task.search", example("task.search", 1)));
     expect(gone.outside).toEqual(["16 of 17 · scope active"]);
     expect(gone.inside).toEqual(["Query: status:open p<=2", "M-14 · deleted since this search"]);
+    const slip = split(renderResult("task.search", example("task.search", 2)));
+    expect(slip.outside).toEqual([
+      "0 of 0 · scope active",
+      "Words the space holds close to those written:",
+    ]);
+    expect(slip.inside).toEqual(["Query: appoinment", "appoinment: appointment"]);
 
     // Each draft by its input path; its title is the caller's own and is not echoed.
     expect(renderResult("task.add", example("task.add", 0))).toBe(

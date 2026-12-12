@@ -97,6 +97,17 @@ export const TaskSearchResult = z.strictObject({
     .literal(true)
     .describe("No row holds every word: these hold some of them, more of them first")
     .optional(),
+  close: z
+    .array(
+      z.strictObject({
+        written: z.string().describe("A word of the query that starts no word a search finds"),
+        words: z.array(z.string()).min(1).max(3).describe("The space's words close to it"),
+      }),
+    )
+    .min(1)
+    .max(5)
+    .describe("Nothing found: words a search finds close to those written, the nearest first")
+    .optional(),
   routines: z
     .array(
       z.strictObject({
@@ -220,6 +231,19 @@ export const taskSearch = defineEntry({
         total: 17,
         first: 16,
         rows: [{ kind: "deleted", id: M14.id, ref: M14.ref }],
+      },
+    },
+    {
+      title: "A slip of the keys finds nothing, and names the word meant",
+      input: { q: "appoinment" },
+      output: {
+        as_of: AS_OF,
+        scope: "active",
+        parsed: "appoinment",
+        total: 0,
+        first: 0,
+        rows: [],
+        close: [{ written: "appoinment", words: ["appointment"] }],
       },
     },
   ],
