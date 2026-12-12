@@ -105,6 +105,8 @@ export interface MonitorOptions {
   readonly log?: MonitorLog;
   /** Called when status() changes. */
   readonly onChange?: () => void;
+  /** The service found no monitor where it would start one: it is missing until recheck(). */
+  readonly missing?: true;
 }
 
 type Proc = ChildProcessByStdio<Writable, Readable, Readable>;
@@ -212,6 +214,7 @@ export class Monitor {
     this.#times = { ...MONITOR_TIMES, ...options.times };
     this.#log = options.log ?? (() => undefined);
     this.#onChange = options.onChange ?? (() => undefined);
+    if (options.missing === true) this.#verdict = { kind: "missing" };
   }
 
   status(): MonitorStatus {

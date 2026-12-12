@@ -84,6 +84,7 @@ function setup(
     command?: MonitorCommand;
     onChange?: (monitor: Monitor) => void;
     homes?: () => Promise<readonly KnownHome[]>;
+    missing?: true;
   } = {},
 ): Setup {
   const dir = mkdtempSync(join(tmpdir(), "ttasks-monitor-"));
@@ -112,6 +113,7 @@ function setup(
     log: (event, fields) => events.push([event, fields]),
     onChange: () => options.onChange?.(monitor),
     ...(options.homes === undefined ? {} : { homes: options.homes }),
+    ...(options.missing === undefined ? {} : { missing: options.missing }),
   });
   monitors.push(monitor);
   const lines = () =>
@@ -221,6 +223,15 @@ describe("[A5.agents.monitor] the monitor module speaks TTAM's line protocol", (
     old.monitor.recheck();
     expect(await old.monitor.ask()).toEqual(answer);
     expect(old.pids()).toHaveLength(2);
+  });
+
+  test("one the service found missing at its start is missing at once, and found when a page looks again", async () => {
+    const late = setup({ missing: true });
+    expect(late.monitor.status().problem).toEqual({ kind: "missing" });
+    expect(await late.monitor.ask()).toEqual({ ok: false, problem: { kind: "missing" } });
+    expect(late.pids()).toHaveLength(0);
+    late.monitor.recheck();
+    expect((await late.monitor.ask()).ok).toBe(true);
   });
 
   test("a hello with other versions does not fit, and names the build it found", async () => {
