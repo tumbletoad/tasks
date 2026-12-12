@@ -153,7 +153,7 @@ const SETTLE_POLL_MS = 500;
 const SETTLE_TELL_MS = 5_000;
 /** How long the update waits for running background runs before it asks what to do. */
 const RUNS_WAIT_MS = 15 * 60_000;
-/** The self-test's bound: a space, an endpoint and the bridge, each in a folder of its own. */
+/** The self-test's bound, the only one of its temporary space (candidate.ts spaceCheck). */
 const SELF_TEST_MS = 180_000;
 
 /** The doctor rows a candidate must pass. */
@@ -366,7 +366,9 @@ export function launcherSelfTest(env: Env, platform: NodeJS.Platform): SelfTest 
       child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
         if (out.length < 1_000_000) out += chunk;
       });
+      let late = false;
       const timer = setTimeout(() => {
+        late = true;
         child.kill("SIGKILL");
       }, SELF_TEST_MS);
       const done = (result: SelfTestResult) => {
@@ -377,6 +379,13 @@ export function launcherSelfTest(env: Env, platform: NodeJS.Platform): SelfTest 
         done({ ok: false, failed: ["the version's launcher did not start"] });
       });
       child.once("close", () => {
+        if (late) {
+          done({
+            ok: false,
+            failed: [`it did not finish within ${String(SELF_TEST_MS / 60_000)} minutes`],
+          });
+          return;
+        }
         let checks: { id?: unknown; status?: unknown; detail?: unknown }[] = [];
         try {
           const line = out.trim().split("\n").at(-1) ?? "";

@@ -4,7 +4,16 @@
 // install root, PATH, a profile, a start-up entry or the registry. The canary stand-ins prove that
 // a refused download ran nothing: each writes a file when it runs, in any way, and the canary
 // folder must stay empty. One file per part (install-*.test.ts), so the parts run side by side.
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { PRODUCT_ID, PRODUCT_NAME } from "../../packages/brand/src/index.ts";
 import { checkVersionFolder } from "../../packages/service/src/version/folder.ts";
 import { fork, spawnSync } from "node:child_process";
@@ -240,6 +249,52 @@ describe("[A2.3.12.4.install.replace] installing again, a newer version, and a f
     SLOW,
   );
 });
+
+describe("[A2.3.12.6.candidate.cleanup] the self-test's temporary folder never stops an install", () => {
+  // Windows refuses to remove a file that a scanner or a worker still holds open. As a stand-in
+  // that works on Linux and macOS, the version's space worker leaves a folder in the self-test's
+  // temporary space that its owner may not empty.
+  test.runIf(!windows)(
+    "a temporary folder that cannot be removed is left, and the install ends installed",
+    () => {
+      const src = join(work, "held-src");
+      variantFolder(base, src, {});
+      const lib = join(src, "lib", "chunks");
+      renameSync(join(lib, "space-admin-worker.mjs"), join(lib, "space-admin-real.mjs"));
+      writeFileSync(join(lib, "space-admin-worker.mjs"), LEAVES_HELD_FOLDER);
+      const held = releaseOf(
+        variantFolder(src, join(work, "held", release.version), {}),
+        join(work, "held-dist"),
+        release.key ?? throwawayKey(),
+        work,
+      );
+      const root = join(homes, "held-temp");
+      const ran = install({ root }, held);
+      const left = join(root, "state", "tmp");
+      for (const name of listing(left)) {
+        if (name.endsWith("/held/")) chmodSync(join(left, name), 0o700);
+      }
+      expectInstalled(root, ran);
+    },
+    SLOW,
+  );
+});
+
+/**
+ * A space worker that first leaves `held/file` beside the space it makes, in a folder its owner
+ * may not change, then does the real work.
+ */
+const LEAVES_HELD_FOLDER = `import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { workerData } from "node:worker_threads";
+if (workerData.kind === "create") {
+  const held = join(dirname(workerData.folder), "held");
+  mkdirSync(held);
+  writeFileSync(join(held, "file"), "");
+  chmodSync(held, 0o500);
+}
+await import("./space-admin-real.mjs");
+`;
 
 /** A version entry that, on `install --finish`, switches current to `version` and dies. */
 const switchThenDie = (version: string): string =>
