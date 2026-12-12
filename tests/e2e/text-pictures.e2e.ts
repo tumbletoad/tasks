@@ -398,6 +398,11 @@ test.describe("[A1.5.attachments.text.e2e.routine] A routine's description takes
       },
     );
     await drawn(again);
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await drawn(again);
+      await picture(page, `routine-picture-${String(width)}.png`);
+    }
   });
 });
 
