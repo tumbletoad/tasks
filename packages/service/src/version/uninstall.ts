@@ -30,7 +30,7 @@ import { basename, dirname, join, win32 } from "node:path";
 import { CLI_NAME, PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand";
 import { desktopEntryPath, isOwnDesktopEntry } from "../install/desktop.ts";
 import { system32 } from "../hub/identity.ts";
-import { runProcess } from "../install/process.ts";
+import { runProcess, TOOL_TIMEOUT_MS } from "../install/process.ts";
 import { RegExe } from "../install/registry.ts";
 import {
   processList,
@@ -288,14 +288,15 @@ export async function removeOwnWindowsEntries(
 
 /** Where the uninstall reads the running processes and ends one; the tests give a stand-in. */
 export interface ProcessTable {
-  readonly list: () => Promise<Running[]>;
+  /** Every running process, given at most `timeoutMs` to answer. */
+  readonly list: (timeoutMs: number) => Promise<Running[]>;
   readonly kill: (pid: number) => void;
   /** The uninstall's own process and its launcher. */
   readonly self: readonly number[];
 }
 
 export const PROCESSES: ProcessTable = {
-  list: () => processList(runProcess),
+  list: (timeoutMs) => processList(runProcess, timeoutMs),
   kill: (pid) => {
     try {
       process.kill(pid);
@@ -365,7 +366,7 @@ export async function runningElsewhere(
 ): Promise<string[]> {
   let all: Running[];
   try {
-    all = await table.list();
+    all = await table.list(TOOL_TIMEOUT_MS);
   } catch {
     return [];
   }
@@ -389,9 +390,10 @@ function named(found: readonly Running[], all: readonly Running[]): string[] {
 /**
  * Windows, once the window was asked to close and the service stopped: ends what still runs of
  * the program. What nobody asked to end goes at once, also one started meanwhile; the window and
- * the supervisor get `waitMs` to end on their own first. Returns what it ended, named: only what a
- * list read after its end no longer shows. And what still runs then, by ID and named: their files
- * are moved aside, and go once they ended.
+ * the supervisor get `waitMs` to end on their own first. It returns at most a moment after
+ * `waitMs` and 5 s more, also when Windows is slow to list the processes. Returns what it ended,
+ * named: only what a list read after its end no longer shows. And what still ran in the last list
+ * read, by ID and named: their files are moved aside, and go once they ended.
  */
 export async function endRunning(
   layout: Layout,
@@ -407,14 +409,11 @@ export async function endRunning(
   let left: Running[] | undefined;
   let unread = 0;
   for (;;) {
-    let listed: Running[] | undefined;
-    try {
-      listed = await table.list();
-      unread = 0;
-    } catch {
+    const listed = await listWithin(table, last - Date.now());
+    if (listed === undefined) {
       unread += 1;
-    }
-    if (listed !== undefined) {
+    } else {
+      unread = 0;
       for (const p of listed) seen.set(p.pid, p);
       left = programProcesses(listed, layout.root, bin, table.self);
     }
@@ -435,6 +434,22 @@ export async function endRunning(
       }
     }
     await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+}
+
+/** The table's list, or undefined when it failed or did not answer within `ms`. */
+async function listWithin(table: ProcessTable, ms: number): Promise<Running[] | undefined> {
+  if (ms <= 0) return undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<undefined>((resolve) => {
+    timer = setTimeout(resolve, ms);
+  });
+  try {
+    return await Promise.race([table.list(ms), late]);
+  } catch {
+    return undefined;
+  } finally {
+    clearTimeout(timer);
   }
 }
 

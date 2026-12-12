@@ -411,10 +411,10 @@ describe("[A2.install.windows-uninstall] the per-user Windows install's uninstal
       note(`started ours (${String(ours.child.pid)}) and theirs (${String(theirs.child.pid)})`);
       const traced: ProcessTable = {
         ...PROCESSES,
-        list: async () => {
-          note("list asked");
+        list: async (timeoutMs) => {
+          note(`list asked, within ${String(timeoutMs)} ms`);
           try {
-            const all = await PROCESSES.list();
+            const all = await PROCESSES.list(timeoutMs);
             const path = all.find((p) => p.pid === ours.child.pid)?.path;
             note(`list read: ours ${path === undefined ? "not in it" : `as "${path}"`}`);
             return all;

@@ -428,6 +428,29 @@ describe("[A2.install.uninstall-ends] what the Windows uninstall ends of the pro
     20_000,
   );
 
+  test("a process list that never answers holds the uninstall no longer than its own deadline: it ends with what the last list read", async () => {
+    // The first list shows a program that cannot be ended; every later one hangs.
+    let lists = 0;
+    const killed: number[] = [];
+    const table: ProcessTable = {
+      list: () => {
+        lists += 1;
+        return lists === 1
+          ? Promise.resolve([{ pid: 70, ppid: 2, path: node }])
+          : new Promise<never>(() => undefined);
+      },
+      kill: (pid) => {
+        killed.push(pid);
+      },
+      self: [41, 40],
+    };
+    const { ended, left, running } = await endRunning({ root } as Layout, 0, table);
+    expect(killed).toEqual([70]);
+    expect(ended).toEqual([]);
+    expect(left).toEqual([70]);
+    expect(running).toEqual(["node.exe (process 70)"]);
+  }, 20_000);
+
   onWindows("the process list holds this process, its parent and its executable", async () => {
     const all = await processList(runProcess);
     const me = all.find((p) => p.pid === process.pid);

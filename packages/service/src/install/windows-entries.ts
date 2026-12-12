@@ -26,7 +26,7 @@ import {
   type RegType,
   type RegValue,
 } from "./registry.ts";
-import type { Runner } from "./process.ts";
+import { TOOL_TIMEOUT_MS, type Runner } from "./process.ts";
 
 /** Where the entries go: this user's Start menu folder and registry keys. Tests pass their own. */
 export interface WindowsPlaces {
@@ -375,13 +375,17 @@ export interface Running {
 }
 
 /** Every running process: what to end is chosen from it in code (version/uninstall.ts). */
-export async function processList(run: Runner): Promise<Running[]> {
-  const asked = await run("powershell.exe", [
-    "-NoProfile",
-    "-NonInteractive",
-    "-Command",
-    "[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-CimInstance Win32_Process | ForEach-Object { '{0}|{1}|{2}' -f $_.ProcessId, $_.ParentProcessId, $_.ExecutablePath }",
-  ]);
+export async function processList(run: Runner, timeoutMs = TOOL_TIMEOUT_MS): Promise<Running[]> {
+  const asked = await run(
+    "powershell.exe",
+    [
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      "[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-CimInstance Win32_Process | ForEach-Object { '{0}|{1}|{2}' -f $_.ProcessId, $_.ParentProcessId, $_.ExecutablePath }",
+    ],
+    { timeoutMs },
+  );
   if (asked.code !== 0) throw new Error("Windows did not list the running programs");
   return asked.stdout
     .split(/\r?\n/)
