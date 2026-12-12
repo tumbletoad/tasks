@@ -50,6 +50,7 @@ const styles = classes(css, [
   "act",
   "said",
   "placed",
+  "place",
 ]);
 
 /** A file's size in the page's words: "189 KB". */
@@ -425,14 +426,24 @@ function Preview({ file }: { readonly file: EntryFile }) {
   );
 }
 
-/** A placed picture's box, from its size when it is known: a fixed frame otherwise. */
-const boxOf = (size: {
-  readonly width?: number | undefined;
-  readonly height?: number | undefined;
-}): CSSProperties | undefined =>
-  size.width === undefined || size.height === undefined
-    ? undefined
-    : ({ "--w": size.width, "--h": size.height } as CSSProperties);
+/** Where a picture a text places stands, in the size of its box: from its size when it is known. */
+function Place({
+  size,
+  children,
+}: {
+  readonly size: { readonly width?: number | undefined; readonly height?: number | undefined };
+  readonly children: ReactNode;
+}) {
+  const box =
+    size.width === undefined || size.height === undefined
+      ? undefined
+      : ({ "--w": size.width, "--h": size.height } as CSSProperties);
+  return (
+    <span className={styles.place} style={box}>
+      {children}
+    </span>
+  );
+}
 
 /**
  * A picture a text places, where it stands: as large as the column takes up to a calm height, with
@@ -458,49 +469,49 @@ export function PlacedPicture({
     },
     useSave(file),
   );
-  const box = boxOf(file);
-  if (read.state === "lost") {
-    return (
-      <span className={styles.placed} style={box} data-part="placed" data-lost="">
-        <span className={styles.caption} dir="auto">
-          {t("attached.named", { name: file.name, size: t("attached.lost") })}
-        </span>
-      </span>
-    );
-  }
+  const lost = read.state === "lost";
   const drawn = read.state === "read" && !broken;
   return (
     <>
-      <button
-        ref={button}
-        type="button"
-        className={styles.placed}
-        style={box}
-        data-part="placed"
-        data-file={file.id}
-        data-drawn={drawn ? "" : undefined}
-        aria-label={t("attached.show", { name: file.name, size: sizeWords(file.size, t) })}
-        {...ways.props}
-      >
-        {drawn ? (
-          <img
-            src={read.url}
-            alt={label === "" ? file.name : label}
-            draggable={false}
-            onError={() => {
-              setBroken(true);
-            }}
-          />
-        ) : (
-          <span className={styles.caption} dir="auto">
-            {broken
-              ? t("attached.namedBroken", { name: file.name })
-              : t("attached.named", { name: file.name, size: sizeWords(file.size, t) })}
+      <Place size={file}>
+        {lost ? (
+          <span className={styles.placed} data-part="placed" data-lost="">
+            <span className={styles.caption} dir="auto">
+              {t("attached.named", { name: file.name, size: t("attached.lost") })}
+            </span>
           </span>
+        ) : (
+          <button
+            ref={button}
+            type="button"
+            className={styles.placed}
+            data-part="placed"
+            data-file={file.id}
+            data-drawn={drawn ? "" : undefined}
+            aria-label={t("attached.show", { name: file.name, size: sizeWords(file.size, t) })}
+            {...ways.props}
+          >
+            {drawn ? (
+              <img
+                src={read.url}
+                alt={label === "" ? file.name : label}
+                draggable={false}
+                onError={() => {
+                  setBroken(true);
+                }}
+              />
+            ) : (
+              <span className={styles.caption} dir="auto">
+                {broken
+                  ? t("attached.namedBroken", { name: file.name })
+                  : t("attached.named", { name: file.name, size: sizeWords(file.size, t) })}
+              </span>
+            )}
+          </button>
         )}
-      </button>
-      {ways.menu}
-      {open ? (
+      </Place>
+      {lost ? null : ways.menu}
+      {open && !lost ? (
         <PictureView
           file={file}
           onClose={() => {
@@ -527,15 +538,17 @@ export const DraftPictures = createContext<ReadonlyMap<number, DraftPicture>>(ne
 /** A picture not yet saved, in the Preview: in the box it will have, and opening nothing. */
 export function DraftPlaced({ picture }: { readonly picture: DraftPicture }) {
   return (
-    <span className={styles.placed} style={boxOf(picture)} data-part="placed" data-draft="">
-      {picture.url === undefined ? (
-        <span className={styles.caption} dir="auto">
-          {picture.name}
-        </span>
-      ) : (
-        <img src={picture.url} alt={picture.name} draggable={false} />
-      )}
-    </span>
+    <Place size={picture}>
+      <span className={styles.placed} data-part="placed" data-draft="">
+        {picture.url === undefined ? (
+          <span className={styles.caption} dir="auto">
+            {picture.name}
+          </span>
+        ) : (
+          <img src={picture.url} alt={picture.name} draggable={false} />
+        )}
+      </span>
+    </Place>
   );
 }
 

@@ -73,20 +73,31 @@ button.frame:hover {
 }
 
 /*
- * A picture a text places, where it stands: the column's width at most, at a calm height. Its box
+ * A picture a text places, where it stands: the column's width at most, at a calm height. Its place
  * has this size from the first frame to the last, from the size the space read at attach (--w and
- * --h), or a fixed frame without one, and the picture, or what is said instead, fits inside it.
+ * --h), or a fixed frame without one. Its box fills the place, and the picture, or what is said
+ * instead, fits inside it. The place keeps its size while the box is swapped for the one a lost
+ * file shows, for WebKit, as a chip's slot does.
  */
-.placed {
+.place {
   --w: 240;
   --h: 135;
   position: relative;
-  display: grid;
-  place-items: center;
+  display: block;
   box-sizing: content-box;
   width: min(100% - 2px, var(--w) * 1px, 240px * var(--w) / var(--h));
   aspect-ratio: var(--w) / var(--h);
+  /* The box's border. */
+  padding: 1px;
   margin: 6px 0;
+}
+
+.placed {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
   padding: 0;
   overflow: hidden;
   border: 1px solid var(--k-line-strong);
