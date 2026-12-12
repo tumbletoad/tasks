@@ -31,14 +31,36 @@ export function reachList(pane = document.getElementById("main")): boolean {
 }
 
 /**
- * Into a view just reached by its keys: its list's row, or the view itself while its rows are on
- * their way, and the row once they come unless the person moved on. A view without rows keeps the
- * focus itself, so Tab goes on to its first control.
+ * Whether the focus is on `pane` itself, where a key or a check-off leaves it with no row to take:
+ * the main view, or the side panel's view.
+ */
+function onPane(active: Element | null, pane: HTMLElement | null): boolean {
+  return (
+    active !== null &&
+    (active === pane ||
+      (active.hasAttribute("data-panel-focus") && pane?.contains(active) === true))
+  );
+}
+
+/** The empty line of a list takes the focus while its pane itself holds it. */
+export function takeFromPane(line: HTMLElement): void {
+  if (onPane(document.activeElement, paneOf(line))) line.focus({ preventScroll: true });
+}
+
+/**
+ * Into a view just reached by its keys: its list's row, or its empty line, or the view itself while
+ * its rows are on their way, and the row or the empty line once it comes unless the person moved
+ * on. A view with neither keeps the focus itself, so Tab goes on to its first control.
  */
 export function arrive(): void {
   if (reachList()) return;
   const main = document.getElementById("main");
   if (main === null) return;
+  const line = main.querySelector<HTMLElement>("[data-empty-line]");
+  if (line !== null) {
+    line.focus({ preventScroll: true });
+    return;
+  }
   main.focus({ preventScroll: true });
   const rows = new MutationObserver(() => {
     if (document.activeElement !== main || reachList()) rows.disconnect();
@@ -55,9 +77,10 @@ export function arrive(): void {
 
 /**
  * After a check-off or a dismissed question, focus moves to the next row, or else the previous
- * one, or else the view: never to a row that is itself leaving, nor to one of `leaving`, the
- * tasks the same action may take along (a task's open subtasks). A row that holds focus stays
- * where it is, so the row the person acted on is free to move.
+ * one, or else the view, whose empty line then takes it (List.tsx): never to a row that is itself
+ * leaving, nor to one of `leaving`, the tasks the same action may take along (a task's open
+ * subtasks). A row that holds focus stays where it is, so the row the person acted on is free to
+ * move.
  */
 export function focusAfter(from: HTMLElement, leaving: ReadonlySet<string> = new Set()): void {
   const list = from.closest("[data-list]");

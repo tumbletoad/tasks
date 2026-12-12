@@ -52,7 +52,7 @@ import {
 } from "../theme/motion.ts";
 import { InPanel } from "../panel/context.ts";
 import css from "./List.module.css";
-import { paneOf, returnExpected } from "./reach.ts";
+import { paneOf, returnExpected, takeFromPane } from "./reach.ts";
 import { scrollerOf, type Scroller } from "./scroller.ts";
 import {
   moveFrom,
@@ -76,6 +76,7 @@ const styles = classes(css, [
   "act",
   "fold",
   "line",
+  "empty",
 ]);
 
 /** The list's moves, by the keymap's action. */
@@ -111,8 +112,8 @@ export interface ListProps {
   readonly onCurrent: (key: string) => void;
   readonly row: (item: RowItem, place: Place) => ReactNode;
   /**
-   * What an empty list shows instead. A row that holds focus keeps the list, so the view's last row
-   * does not vanish under focus; the empty line follows when focus leaves.
+   * The words of the line an empty list shows instead. A row that holds focus keeps the list, so the
+   * view's last row does not vanish under focus; the empty line follows when focus leaves.
    */
   readonly empty?: ReactNode;
   /**
@@ -352,6 +353,8 @@ export function List({
   const returned = useRef<Items | undefined>(undefined);
   const landings = useRef<Landing[]>([]);
   const seen = useRef(elsewhere);
+  // Read during render, while the old rows still stand: this holds only while the page renders
+  // synchronously; a transition, Suspense or a deferred value would move it into the commit.
   if (anchored.current !== shown) {
     const was = anchored.current;
     // A change from elsewhere: where the task rows stood just before it, the screen's own.
@@ -403,9 +406,13 @@ export function List({
     for (const landing of landings.current) landing.scroll ??= at;
   }, [shown]);
   // The empty line that takes the place of the last row the person took away fades in as the row
-  // folds away: one change, not a line under a row.
-  const emptied = useCallback((line: HTMLDivElement | null) => {
-    if (line !== null && moved.current !== undefined) arrive(line, "dim");
+  // folds away: one change, not a line under a row. It takes the focus its pane holds, so the ring
+  // shows where the person is.
+  const emptied = useCallback((line: HTMLParagraphElement | null) => {
+    if (line === null) return;
+    if (moved.current !== undefined) arrive(line, "dim");
+    const words = line.firstElementChild;
+    if (words instanceof HTMLElement) takeFromPane(words);
   }, []);
   // Then, where the page stands still: each item moves from where it stood.
   useLayoutEffect(() => {
@@ -658,7 +665,15 @@ export function List({
   };
   const total = virtual ? virtualizer.getTotalSize() : undefined;
 
-  if (shown.rows === 0 && empty !== undefined) return <div ref={emptied}>{empty}</div>;
+  if (shown.rows === 0 && empty !== undefined) {
+    return (
+      <p ref={emptied} className={styles.empty}>
+        <span data-empty-line="" tabIndex={-1}>
+          {empty}
+        </span>
+      </p>
+    );
+  }
   return (
     <div
       ref={root}
