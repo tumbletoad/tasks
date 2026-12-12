@@ -132,6 +132,14 @@ const gets: GetInput[] = [];
 
 const notFound = () => Object.assign(new Error("not found"), { code: "not_found" });
 
+/** The saves still on their way: each test's end answers them (afterEach). */
+const unanswered: ((answer: unknown) => void)[] = [];
+/** A save's answer that comes when the test gives it, or at the test's end. */
+const answerLater = () =>
+  new Promise((resolve) => {
+    unanswered.push(resolve);
+  });
+
 beforeEach(() => {
   updates.length = 0;
   gets.length = 0;
@@ -160,7 +168,7 @@ beforeEach(() => {
       task: {
         update: (input: Record<string, unknown>) => {
           updates.push(input);
-          return new Promise(() => undefined);
+          return answerLater();
         },
         get: (input: GetInput) => {
           gets.push(input);
@@ -188,7 +196,13 @@ beforeEach(() => {
   root = createRoot(container);
 });
 
-afterEach(() => {
+afterEach(async () => {
+  // Unanswered, a save's own deadline would end it seconds later, inside another test, and keep
+  // its words in the browser there.
+  for (const answer of unanswered.splice(0)) {
+    answer({ result: "updated", as_of: "1.10.01234567", warnings: [] });
+  }
+  await settle();
   act(() => {
     root.unmount();
   });
@@ -796,7 +810,7 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
   test("a title typed while the task is moved to the Trash elsewhere is sent nowhere: the words stay kept, unsent", async () => {
     (api.client.task as { update: unknown }).update = (input: Record<string, unknown>) => {
       updates.push(input);
-      return new Promise(() => undefined);
+      return answerLater();
     };
     localStorage.clear();
     const tasks = [task(1), task(2)];
@@ -1014,7 +1028,10 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
       held.length = 0;
       (api.client.task as { update: unknown }).update = (input: Record<string, unknown>) => {
         updates.push(input);
-        return new Promise((_, reject) => held.push(reject));
+        return new Promise((resolve, reject) => {
+          held.push(reject);
+          unanswered.push(resolve);
+        });
       };
     });
     afterEach(() => {
@@ -1039,6 +1056,7 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
     };
 
     test("another tab's kept edits show their words, where they came from, Copy and Discard, and nothing that sends them; Try again on this tab's own leaves them as they were, while on its way and refused again", async () => {
+      await new Promise((r) => setTimeout(r, 6_000));
       await refusedHere("Ana Reyes");
       // Two other tabs' refusals of the same field.
       act(() => {
@@ -1099,7 +1117,7 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
         lines()[2]?.querySelector<HTMLElement>('[data-part="keep-theirs"]')?.click();
       });
       expect(values()).toEqual(["Ana Reyes", "Ben Ito", "Cleo"].filter((v) => v !== gone));
-    });
+    }, 30_000);
 
     test("a lone kept edit of this tab, under a field that shows the saved value, shows its words with Copy; its Try again is named by the field", async () => {
       const field = await refusedHere(
