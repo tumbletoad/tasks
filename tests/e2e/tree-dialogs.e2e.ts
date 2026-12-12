@@ -297,6 +297,48 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
     }
   });
 
+  test("a press on Add project that the folder's facts arrive during still adds the project", async ({
+    page,
+    tree: world,
+  }) => {
+    const temp = scratch();
+    try {
+      const folder = join(temp.root, "Seed shed");
+      mkdirSync(folder);
+      await open(page, world, "/today");
+      await newProject(page).click();
+      await chooseFolder(page).click();
+      const url = "**/api/v1/machine/folders";
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const held: Promise<void>[] = [];
+      await page.route(url, (route) => {
+        held.push(gate.then(() => route.continue()));
+      });
+      await folderField(dialog(page)).fill(folder);
+      await expect.poll(() => held.length).toBeGreaterThan(0);
+      // The button goes down before the folder is read and comes up after its facts are shown.
+      const add = await dialog(page).getByRole("button", { name: "Add project" }).boundingBox();
+      if (add === null) throw new Error("Add project is not shown");
+      await page.mouse.move(add.x + add.width / 2, add.y + add.height / 2);
+      await page.mouse.down();
+      release();
+      await Promise.all(held);
+      await page.unroute(url);
+      await expect(dialog(page).locator('[data-part="folder-facts"]')).toHaveText(
+        "The folder Seed shed.",
+      );
+      await page.mouse.up();
+      await expect(crumbs(page).getByRole("listitem")).toHaveText(["Seed shed"], {
+        timeout: SLOW_MS,
+      });
+    } finally {
+      temp.done();
+    }
+  });
+
   test("a name already there opens that project and says so", async ({ page, tree: world }) => {
     await open(page, world, "/today");
     await newProject(page).click();

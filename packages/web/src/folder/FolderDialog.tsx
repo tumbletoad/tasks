@@ -10,6 +10,7 @@ import { Session } from "../context.ts";
 import { CATALOGUE, useList, useT } from "../i18n/intl.tsx";
 import { chosenFolder } from "./chooser.ts";
 import { FolderField, type FolderLook } from "./FolderField.tsx";
+import css from "./Folder.module.css";
 import { dimMotion } from "../theme/motion.ts";
 
 const sheet = classes(setup, [
@@ -25,6 +26,7 @@ const sheet = classes(setup, [
   "quiet",
   "title",
 ]);
+const styles = classes(css, ["facts"]);
 
 /**
  * The service's sentence for a refusal (an error with its code), or the page's own words. A call
@@ -72,14 +74,15 @@ export function FolderFacts({
   const t = useT();
   const list = useList();
   const exact = look?.text === text ? look.exact : undefined;
-  if (exact === undefined) return null;
-  const others = (exact.projects ?? []).filter((p) => p.id !== owner).map((p) => p.name);
+  const others = (exact?.projects ?? []).filter((p) => p.id !== owner).map((p) => p.name);
   return (
     <>
-      <p className={sheet.note} data-part="folder-facts" data-machine="">
-        {exact.repo === undefined
-          ? t("folder.is", { name: exact.name ?? exact.folder })
-          : t("folder.isRepo", { name: exact.name ?? exact.folder, repo: exact.repo })}
+      <p className={`${sheet.note} ${styles.facts}`} data-part="folder-facts" data-machine="">
+        {exact === undefined
+          ? null
+          : exact.repo === undefined
+            ? t("folder.is", { name: exact.name ?? exact.folder })
+            : t("folder.isRepo", { name: exact.name ?? exact.folder, repo: exact.repo })}
       </p>
       {others.length === 0 ? null : (
         <p className={sheet.note} data-part="folder-also">

@@ -178,3 +178,8 @@
   line-height: 1.25rem;
   overflow-wrap: anywhere;
 }
+
+/* What the folder is: one line kept while it is read, so the buttons below never move under a press. */
+.facts {
+  min-height: 1lh;
+}
