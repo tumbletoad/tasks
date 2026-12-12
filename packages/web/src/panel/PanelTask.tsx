@@ -24,7 +24,6 @@ const NO_INSTANCES: readonly Instance[] = [];
 /** A task as its tab shows it: the check circle, its priority's ring and filled once done. */
 export const taskItem = (row: TaskRow): Item => ({
   title: row.title,
-  row: row.id,
   mark: (
     <span
       className={`${styles.mark} ${cue}`}
