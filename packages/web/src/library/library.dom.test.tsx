@@ -926,7 +926,32 @@ describe("[A5.pages.web.add-known] the person adds a source and links a page in 
     toasts = [];
   });
 
-  test("Add source files a title and an address on the project, and its Undo removes it against what the screen shows", async () => {
+  const opOf = (seq: number) => `op_${String(seq).padStart(26, "0")}`;
+  /** The feed brings the person's write `request` as commit `seq`, after the commit before it. */
+  const confirm = (seq: number, request: unknown) => {
+    feed(
+      batchOf(seq - 1, [
+        {
+          seq,
+          op_id: opOf(seq),
+          request_id: request,
+          actor: { kind: "human", label: "user" },
+          kind: "ops",
+          entities: [
+            { type: "source", id: `s_${String(seq)}`, row: null, changed: [], created: true },
+          ],
+        },
+      ]),
+    );
+  };
+  const undos = () => calls.filter(([name]) => name === "history.undo").map(([, input]) => input);
+  const commit = (seq: number): unknown => expect.objectContaining({ commit: opOf(seq) });
+
+  test("Add source files a title and an address on the project, a step of Undo whose toast's Undo is the tab's own", async () => {
+    const said: { text: unknown; action?: { run: () => void } | undefined }[] = [];
+    editsOf(live, api).onToast((toast) => {
+      if (toast !== undefined) said.push(toast);
+    });
     await mount(
       withToasts(<NodeLibrary node={{ kind: "project", id: BILLING }} />),
       "/",
@@ -955,18 +980,18 @@ describe("[A5.pages.web.add-known] the person adds a source and links a page in 
     });
     expect(writes()[0]).not.toHaveProperty("base");
     expect(part("add-source-form")).toBeNull();
-    expect(toasts.map((toast) => toast.text)).toEqual(["Added Spacing sheet"]);
-
-    written = () => Promise.resolve({ result: "trashed", target: "M-400", as_of: AS_OF });
+    confirm(1051, writes()[0]?.["request_id"]);
+    await settle();
+    const added = said.at(-1);
+    expect(added?.text).toEqual({ id: "known.added", values: { title: "Spacing sheet" } });
     act(() => {
-      toasts[0]?.action?.run();
+      added?.action?.run();
     });
     await settle();
-    expect(writes()[1]).toMatchObject({ action: "trash", target: "M-400", on: BILLING });
-    expect(typeof writes()[1]?.["base"]).toBe("string");
+    expect(undos()).toEqual([commit(1051)]);
   });
 
-  test("after Add source's Undo, Ctrl+Z puts the source back, and the next one reaches the removal before it", async () => {
+  test("Add source is the newest step: Ctrl+Z takes it back, and the next one the removal before it", async () => {
     nodeRead = () => ({
       ...nodeExample,
       sources: [{ ref: "M-402", kind: "doc", title: "Old sheet" }],
@@ -978,31 +1003,9 @@ describe("[A5.pages.web.add-known] the person adds a source and links a page in 
       undefined,
       snapshot,
     );
-    const confirm = (seq: number, request: unknown) => {
-      feed(
-        batchOf(CURSOR.seq + seq - 11, [
-          {
-            seq: CURSOR.seq + seq - 10,
-            op_id: `op_${String(seq).padStart(26, "0")}`,
-            request_id: request,
-            actor: { kind: "human", label: "user" },
-            kind: "ops",
-            entities: [
-              {
-                type: "source",
-                id: `s_${String(seq)}`,
-                row: null,
-                changed: ["deleted"],
-                created: false,
-              },
-            ],
-          },
-        ]),
-      );
-    };
     written = () => Promise.resolve({ result: "trashed", target: "M-402", as_of: AS_OF });
     await click(named("Remove Old sheet"));
-    confirm(11, writes()[0]?.["request_id"]);
+    confirm(1046, writes()[0]?.["request_id"]);
     await settle();
     await click(part("add-source"));
     fill("title", "Spacing sheet");
@@ -1010,27 +1013,21 @@ describe("[A5.pages.web.add-known] the person adds a source and links a page in 
     written = () =>
       Promise.resolve({ result: "created", target: "M-400", on: "Lumen", as_of: AS_OF });
     await submit();
-    written = () => Promise.resolve({ result: "trashed", target: "M-400", as_of: AS_OF });
-    act(() => {
-      toasts.at(-1)?.action?.run();
-    });
+    confirm(1047, writes()[1]?.["request_id"]);
     await settle();
-    expect(writes()[2]).toMatchObject({ action: "trash", target: "M-400" });
-    confirm(12, writes()[2]?.["request_id"]);
-    await settle();
-    const undos = () => calls.filter(([name]) => name === "history.undo").map(([, input]) => input);
     await act(() => edits.undo());
-    confirm(13, undos()[0]?.["request_id"]);
+    confirm(1048, undos()[0]?.["request_id"]);
     await settle();
     await act(() => edits.undo());
     await settle();
-    expect(undos()).toEqual([
-      expect.objectContaining({ commit: `op_${"12".padStart(26, "0")}` }),
-      expect.objectContaining({ commit: `op_${"11".padStart(26, "0")}` }),
-    ]);
+    expect(undos()).toEqual([commit(1047), commit(1046)]);
   });
 
-  test("a source whose key the space holds is linked here, and its Undo removes that link; a refused key keeps what was typed", async () => {
+  test("a source whose key the space holds is linked here, named by its own title, and its Undo is the tab's own; a refused key keeps what was typed", async () => {
+    const said: { text: unknown; action?: { run: () => void } | undefined }[] = [];
+    editsOf(live, api).onToast((toast) => {
+      if (toast !== undefined) said.push(toast);
+    });
     await mount(
       withToasts(<NodeLibrary node={{ kind: "project", id: BILLING }} />),
       "/",
@@ -1055,7 +1052,13 @@ describe("[A5.pages.web.add-known] the person adds a source and links a page in 
     fill("key", "mail:quote-1");
     nodeRead = (input) =>
       input["target"] === "M-401"
-        ? { view: "source", ref: "M-401", kind: "email", title: "Quote from the fitter" }
+        ? {
+            view: "source",
+            ref: "M-401",
+            kind: "email",
+            title: "Quote from the fitter",
+            owner: { kind: "project", id: PROJECT, title: "Lumen Health", read: PROJECT },
+          }
         : nodeExample;
     written = () =>
       Promise.resolve({ result: "linked", target: "M-401", on: "Lumen Health", as_of: AS_OF });
@@ -1064,14 +1067,59 @@ describe("[A5.pages.web.add-known] the person adds a source and links a page in 
       action: "create",
       source: { kind: "doc", title: "Quote", key: "mail:quote-1" },
     });
+    confirm(1046, writes()[1]?.["request_id"]);
+    await settle();
     // The space's source by the title it has, not the one just typed.
-    expect(toasts.at(-1)?.text).toBe("Linked the existing source Quote from the fitter");
-    written = () => Promise.resolve({ result: "unlinked", target: "M-401", as_of: AS_OF });
+    const linked = said.at(-1);
+    expect(linked?.text).toEqual({
+      id: "known.linkedExisting",
+      values: { title: "Quote from the fitter" },
+    });
     act(() => {
-      toasts[1]?.action?.run();
+      linked?.action?.run();
     });
     await settle();
-    expect(writes()[2]).toMatchObject({ action: "unlink", on: BILLING, target: "M-401" });
+    expect(undos()).toEqual([commit(1046)]);
+  });
+
+  test("a keyed source whose task is in the Trash comes to this project: its toast offers no Undo, and Ctrl+Z passes over it", async () => {
+    const said: { text: unknown; action?: { run: () => void } | undefined }[] = [];
+    const edits = editsOf(live, api);
+    edits.onToast((toast) => {
+      if (toast !== undefined) said.push(toast);
+    });
+    await mount(
+      withToasts(<NodeLibrary node={{ kind: "project", id: BILLING }} />),
+      "/",
+      undefined,
+      snapshot,
+    );
+    await click(part("add-source"));
+    fill("title", "Quote");
+    fill("key", "mail:quote-1");
+    nodeRead = (input) =>
+      input["target"] === "M-401"
+        ? {
+            view: "source",
+            ref: "M-401",
+            kind: "email",
+            title: "Quote from the fitter",
+            owner: { kind: "project", id: BILLING, title: "Billing", read: BILLING },
+          }
+        : nodeExample;
+    written = () =>
+      Promise.resolve({ result: "linked", target: "M-401", on: "Billing", as_of: AS_OF });
+    await submit();
+    confirm(1046, writes()[0]?.["request_id"]);
+    await settle();
+    expect(said.at(-1)?.text).toEqual({
+      id: "known.linkedExisting",
+      values: { title: "Quote from the fitter" },
+    });
+    expect(said.at(-1)?.action).toBeUndefined();
+    await act(() => edits.undo());
+    await settle();
+    expect(undos()).toEqual([]);
   });
 
   test("a source's bin removes it as a step of Undo, whose toast's Undo is the tab's own; a refusal says how many hold it", async () => {

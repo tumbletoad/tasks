@@ -15,7 +15,7 @@ const UNDO_KINDS = [
   "words",
   /** A task's own setting: its status, New, priority, effort, due date, star and what blocks it. */
   "setting",
-  /** A new task, routine or note, with the pictures it placed. */
+  /** A new task, routine, note, page or source, with the pictures it placed. */
   "add",
   /** A task's or a project's move to another parent, with the free name a project took there. */
   "move",
@@ -27,6 +27,8 @@ const UNDO_KINDS = [
   "repeat",
   /** A routine paused or resumed, its schedule, who does it and an agent's words, with its open time. */
   "routine",
+  /** A link from a node to a page or a source, added or taken off. */
+  "link",
 ] as const;
 
 type UndoKind = (typeof UNDO_KINDS)[number];

@@ -1,9 +1,8 @@
 // Add source and Link a page, beside New page in a Library on a space on the new storage: what a
 // person files by hand where agents file most of it. Each goes through write_page as an agent's
-// does, shows in the Library once the feed brings it, and its toast's Undo takes it back: an added
-// source is removed, a link is removed. A source whose key the space holds already is linked here
-// instead of made twice, the toast naming it by the title it has, and its Undo removes that link.
-// A source's removal is a step of Undo and Redo, as a page's Trash is.
+// does, shows in the Library once the feed brings it, and is a step of Undo and Redo: an added
+// source is removed, a link is taken off. A source whose key the space holds already is linked here
+// instead of made twice, the toast naming it by the title it has, and its Undo takes that link off.
 import { useContext, useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
 import type { Client } from "@ttasks/contracts/generated/client.ts";
 import {
@@ -26,6 +25,7 @@ import { Session } from "../context.ts";
 import { useEdits } from "../edit/useEdits.ts";
 import { refusalText } from "../folder/FolderDialog.tsx";
 import { useT, type MessageId } from "../i18n/intl.tsx";
+import type { Msg } from "../row/model.ts";
 import { useLive } from "../store/hooks.ts";
 import { enterTakes, pickerStyles } from "../task/PlaceList.tsx";
 import css from "./Library.module.css";
@@ -44,115 +44,94 @@ const styles = classes(css, [
 const SCHEME = /^[a-z][a-z0-9+.-]*:/iu;
 
 type WriteInput = Omit<Parameters<Client["page"]["write"]>[0], "request_id" | "base">;
+type WriteResult = Awaited<ReturnType<Client["page"]["write"]>>;
 
-/** The writes of a Library's sources and links, each with its toast and its Undo. */
+/** The writes of a Library's sources and links: each a step of Undo, with its toast. */
 export function useKnownWrites(on: string, onDone: () => void) {
   const t = useT();
   const { api, live } = useContext(Session);
   const edits = useEdits();
   const say = useToast();
-  const failed = (id: MessageId, title: string) => (error: unknown) => {
-    if (live.failed(error)) return;
-    say(t(id, { title, why: refusalText(error, "") }).trim());
-  };
-  const write = (input: WriteInput) =>
+  const write = (
+    input: WriteInput,
+    said: (value: WriteResult) => Msg | undefined,
+    base = false,
+  ): Promise<WriteResult> =>
     edits.write(
-      (request) => api.client.page.write({ ...input, request_id: request }),
-      () => undefined,
+      (request, sent) =>
+        api.client.page.write({
+          ...input,
+          ...(base && sent !== undefined ? { base: sent } : {}),
+          request_id: request,
+        }),
+      said,
+      { undo: true },
     );
-  /** A source of this Library removed: a step of Undo, whose toast offers it. */
-  const remove = (target: string, title: string) =>
-    edits
-      .write(
-        (request, base) =>
-          api.client.page.write({
-            action: "trash",
-            target,
-            on,
-            ...(base === undefined ? {} : { base }),
-            request_id: request,
-          }),
-        () => ({ id: "known.removed", values: { title } }),
-        { undo: true },
-      )
-      .then(onDone, (error: unknown) => {
+  /** What the Library shows now, and a refusal said in `id`'s words. */
+  const settled = (id: MessageId, title: string) =>
+    [
+      onDone,
+      (error: unknown) => {
         // A source that moved meanwhile: the Library shows where it lies now.
         onDone();
-        failed("known.removeFailed", title)(error);
-      });
-  const link = (target: string, remove: boolean) =>
-    write({ action: remove ? "unlink" : "link", on, target });
-  /**
-   * Its toast, with an Undo that runs `back` and says `refused` when that is refused, unless the
-   * write changed nothing.
-   */
-  const offer = (
-    said: { readonly result?: unknown },
-    text: string,
-    back: () => Promise<unknown>,
-    refused: MessageId,
-    title: string,
-  ) => {
-    onDone();
-    if (said.result === "no_change") return;
-    say(text, {
-      label: { id: "toast.undo" },
-      run: () => {
-        back().then(onDone, failed(refused, title));
+        if (!live.failed(error)) say(t(id, { title, why: refusalText(error, "") }).trim());
       },
-    });
-  };
+    ] as const;
   return {
+    /** A source of this Library removed. */
+    remove: (target: string, title: string) =>
+      write(
+        { action: "trash", target, on },
+        () => ({ id: "known.removed", values: { title } }),
+        true,
+      ).then(...settled("known.removeFailed", title)),
     /** A page or a source that lives elsewhere, linked here. */
     link: (target: string, title: string) =>
-      link(target, false).then(
-        (said) => {
-          const back = () => link(target, true);
-          offer(said, t("known.linked", { title }), back, "known.unlinkFailed", title);
-        },
-        failed("known.linkFailed", title),
+      write({ action: "link", on, target }, () => ({ id: "known.linked", values: { title } })).then(
+        ...settled("known.linkFailed", title),
       ),
-    /** A link removed; its Undo links it again. */
+    /** A link removed. */
     unlink: (target: string, title: string) =>
-      link(target, true).then(
-        (said) => {
-          const back = () => link(target, false);
-          offer(said, t("known.unlinked", { title }), back, "known.relinkFailed", title);
-        },
-        failed("known.unlinkFailed", title),
-      ),
-    /** A source filed here, or the source that holds its key linked here. */
-    add: (source: { title: string; url?: string; key?: string }) =>
-      write({
-        action: "create",
-        on,
-        source: { kind: source.url === undefined ? "doc" : "web", ...source },
-      }).then(async (said) => {
-        const ref = "target" in said ? said.target : "";
-        if (said.result === "created") {
-          // Its Undo is the removal, a step of Undo like any other.
-          const back = () => remove(ref, source.title);
-          offer(
-            said,
-            t("known.added", { title: source.title }),
-            back,
-            "known.removeFailed",
-            source.title,
-          );
-          return;
-        }
-        // The space's source with that key, by the title it has, not the one just typed.
-        const read = await api.client.page.read({ target: ref }).catch(() => undefined);
-        const title = read?.view === "source" ? read.title : ref;
-        offer(
-          said,
-          t("known.linkedExisting", { title }),
-          () => link(ref, true),
-          "known.unlinkFailed",
-          title,
-        );
-      }),
-    remove,
+      write({ action: "unlink", on, target }, () => ({
+        id: "known.unlinked",
+        values: { title },
+      })).then(...settled("known.unlinkFailed", title)),
+    /**
+     * A source filed here, or the source that holds its key linked here, named by the title it
+     * has, not the one just typed. A refusal is the caller's: its form keeps what was typed.
+     */
+    add: (source: { title: string; url?: string; key?: string }) => {
+      let held: string | undefined;
+      // Filed here while the task that held its key is in the Trash, it moved here: no step yet.
+      let moved = false;
+      return edits
+        .write(
+          async (request) => {
+            const said = await api.client.page.write({
+              action: "create",
+              on,
+              source: { kind: source.url === undefined ? "doc" : "web", ...source },
+              request_id: request,
+            });
+            if (said.result !== "created") {
+              const read = await api.client.page
+                .read({ target: said.target })
+                .catch(() => undefined);
+              held = read?.view === "source" ? read.title : said.target;
+              moved =
+                read?.view === "source" &&
+                (read.owner.kind === "space" ? on === "space" : read.owner.id === on);
+            }
+            return said;
+          },
+          (said) =>
+            said.result === "created"
+              ? { id: "known.added", values: { title: source.title } }
+              : { id: "known.linkedExisting", values: { title: held ?? said.target } },
+          { undo: () => !moved },
+        )
+        .then(onDone);
+    },
   };
 }
 

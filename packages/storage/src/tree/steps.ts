@@ -44,15 +44,12 @@ const KINDS: KindRows = {
     `OR (c.entity IN ('routines', 'runs') AND c.field IN ('open', 'state') ` +
     `AND EXISTS (SELECT 1 FROM changes d WHERE d.seq = c.seq AND d.entity = 'occurrences' ` +
     "AND d.node_id = c.node_id))",
-  // A restore leaves a key another open task took with that task: the link it removed is part
-  // of the restore, and stays removed when the task goes back to the Trash.
   trash:
     `(c.entity = 'nodes' AND c.field = 'deleted' AND ${IS_TASK}) ` +
     "OR (c.entity = 'pages' AND c.field = 'deleted') " +
     // A source the person removed from a project or the space, and put back.
     "OR (c.entity = 'sources' AND c.field = 'deleted') " +
-    `OR (c.entity = 'routines' AND c.field = 'paused' AND ${sameNode("deleted")}) ` +
-    `OR (c.entity = 'links' AND c.field = 'removed' AND ${sameNode("deleted")})`,
+    `OR (c.entity = 'routines' AND c.field = 'paused' AND ${sameNode("deleted")})`,
   note: "c.entity = 'notes' AND c.field = 'deleted'",
   words:
     `(c.entity = 'nodes' AND c.field IN ('title', 'brief', 'description') AND ${IS_TASK}) ` +
@@ -67,10 +64,11 @@ const KINDS: KindRows = {
     "FROM changes d WHERE d.seq = c.seq AND ((d.entity = 'nodes' AND d.field = 'description') " +
     "OR (d.entity = 'pages' AND d.field = 'body'))))",
   setting: `c.entity = 'tasks' AND c.field IN (${SETTINGS}) AND ${TASK_NODE}`,
-  // A new task or routine with its pictures, and a new note with its files.
+  // A new task or routine with its pictures, a new note with its files, a new page or source.
   add:
     `(c.entity IN ('nodes', 'tasks', 'routines') AND c.action = 'create' AND ${TASK_OR_ROUTINE}) ` +
     "OR (c.entity = 'notes' AND c.action = 'create' AND json_extract(c.after, '$.kind') = 'note') " +
+    "OR (c.entity IN ('pages', 'sources') AND c.action = 'create') " +
     "OR (c.entity = 'attachments' AND c.action = 'create' AND EXISTS (SELECT 1 FROM changes d " +
     "WHERE d.seq = c.seq AND d.action = 'create' AND d.entity IN ('nodes', 'notes')))",
   move:
@@ -92,6 +90,7 @@ const KINDS: KindRows = {
     `AND ${sameNode("kind")}) ` +
     `OR (c.entity = 'runs' AND c.field = 'state' AND ${sameNode("kind")})`,
   routine: ROUTINE_ROWS,
+  link: "c.entity = 'links'",
 };
 
 const RULE = undoRule(KINDS);
@@ -118,6 +117,7 @@ const SQL = {
   /** Who changed, after `$since`, field `$field` of row `$entity` `$id` (every field when null), or anything of node `$task`. */
   comments: "SELECT id FROM notes WHERE owner_id = $id",
   sourceHome: "SELECT owner_id FROM sources WHERE id = $id",
+  linkTarget: "SELECT target_id FROM links WHERE id = $id",
   // Today's rule (undo-rule.ts): a background run on the task is work on it.
   newer: newerSql("c.node_id", RUNS_OF_TASK),
 } as const;
@@ -242,6 +242,22 @@ function kindBack(conn: Connection, changes: readonly Stored[], id: string): Cal
   };
 }
 
+/**
+ * The nodes `changes` made or moved in or out of the Trash: their links come along with them. A
+ * restore leaves a key another open task took with that task, so the link it removed stays removed
+ * when the task goes back to the Trash.
+ */
+const madeOrTrashed = (changes: readonly Stored[]): ReadonlySet<string> =>
+  new Set(
+    changes
+      .filter((c) => c.entity === "nodes" && (c.action === "create" || c.field === "deleted"))
+      .map((c) => c.id),
+  );
+
+/** Whether link row `c` came along with its node, made or trashed by the same commit. */
+const linkAlong = (c: Stored, nodes: ReadonlySet<string>): boolean =>
+  c.entity === "links" && c.node !== null && nodes.has(c.node);
+
 /** A change that a routine's pause or open time came along with: an entry, the Trash, an archive. */
 const along = (c: Stored): boolean =>
   c.entity === "occurrences" ||
@@ -258,6 +274,7 @@ function oppositeOf(conn: Connection, changes: readonly Stored[]): Call[] {
       .filter((c) => c.entity === "nodes" && (c.field === "deleted" || newTaskOrRoutine(c)))
       .map((c) => c.id),
   );
+  const nodes = madeOrTrashed(changes);
   const calls: Call[] = [];
   // A kind changed: one command turns it back, with what came along with the change.
   const kinds = new Set(
@@ -449,6 +466,11 @@ function oppositeOf(conn: Connection, changes: readonly Stored[]): Call[] {
     // file, which an earlier version and a Redo still show.
     if (first.entity === "folders" || first.entity === "attachments") continue;
     if (first.entity === "pages") {
+      // A new page goes to the Trash, as a new task does.
+      if (first.action === "create") {
+        calls.push({ command: "page.trash", input: { page: id } });
+        continue;
+      }
       const deleted = of("deleted");
       if (deleted !== undefined) {
         const command = tombstoned(deleted.before) ? "page.trash" : "page.restore";
@@ -465,6 +487,15 @@ function oppositeOf(conn: Connection, changes: readonly Stored[]): Call[] {
       continue;
     }
     if (first.entity === "sources") {
+      // A new source is removed from the project or the space it was added to. On a task the
+      // task's link is what Undo takes off; a task made with it takes it to the Trash.
+      if (first.action === "create") {
+        const on = String(columns(first.after)["owner_id"]);
+        const kind = conn.prepare(SQL.node).get({ id: on })?.["kind"];
+        if (!nodes.has(on) && kind !== "task" && kind !== "routine")
+          calls.push({ command: "source.remove", input: { source: id, on } });
+        continue;
+      }
       const deleted = of("deleted");
       if (deleted !== undefined) {
         // A removal again takes it from where it lies now, and only from there.
@@ -475,6 +506,18 @@ function oppositeOf(conn: Connection, changes: readonly Stored[]): Call[] {
             : { command: "source.put_back", input: { source: id } },
         );
       }
+      continue;
+    }
+    // A link added is taken off, and one taken off is added again.
+    if (first.entity === "links") {
+      if (linkAlong(first, nodes)) continue;
+      const removed = of("removed");
+      const was = first.action === "set" && removed !== undefined && !tombstoned(removed.before);
+      const target = conn.prepare(SQL.linkTarget).get({ id })?.["target_id"];
+      calls.push({
+        command: was ? "link.add" : "link.remove",
+        input: { on: first.node, target },
+      });
       continue;
     }
     if (first.entity === "notes") {
@@ -506,9 +549,11 @@ function written(changes: readonly Stored[]): Stored[] {
   const deleted = new Set(
     changes.filter((c) => c.field === "deleted" && c.entity === "nodes").map((c) => c.id),
   );
+  const nodes = madeOrTrashed(changes);
   const finished = new Set(changes.filter((c) => c.field === "lifecycle").map((c) => c.id));
   return changes.filter((c) => {
-    if (!isEntity(c.entity) || ["folders", "links", "attachments"].includes(c.entity)) return false;
+    if (!isEntity(c.entity) || ["folders", "attachments"].includes(c.entity)) return false;
+    if (linkAlong(c, nodes)) return false;
     // A routine's row made by "Repeat…" is weighed whole in newerOn; a new task by its node.
     if (c.action === "create" && (c.entity === "routines" || c.entity === "tasks")) return false;
     if (c.entity === "nodes" && deleted.has(c.id)) return c.field === "deleted";
@@ -518,9 +563,16 @@ function written(changes: readonly Stored[]): Stored[] {
   });
 }
 
-/** The field a create's Undo writes: a new project's archive; a time's entry, a task or a note taken back. */
-const createdField = (c: Stored): "archived" | "deleted" =>
-  c.entity === "nodes" && columns(c.after)["kind"] === "project" ? "archived" : "deleted";
+/**
+ * The field a create's Undo writes: a new project's archive, a new link's removal; a time's entry,
+ * a task, a note, a page or a source taken back.
+ */
+const createdField = (c: Stored): "archived" | "deleted" | "removed" =>
+  c.entity === "links"
+    ? "removed"
+    : c.entity === "nodes" && columns(c.after)["kind"] === "project"
+      ? "archived"
+      : "deleted";
 
 /** What `c`'s field holds now, as a change row writes it; undefined for a row that is gone. */
 function valueNow(conn: Connection, c: Stored): string | undefined {
@@ -542,6 +594,7 @@ function stateOf(c: Stored, json: string | undefined): string | undefined {
   const value = columns(json);
   switch (c.field) {
     case "deleted":
+    case "removed":
       return String(tombstoned(json));
     case "lifecycle":
       return String(value["lifecycle"]);
@@ -562,12 +615,12 @@ function stateOf(c: Stored, json: string | undefined): string | undefined {
 
 /**
  * Whether a change row's opposite takes its row out of sight: a task done again, a removal, a new
- * task, routine or note taken back.
+ * task, routine, note or page taken back.
  */
 const hides = (c: Stored): boolean =>
   (c.field === "deleted" && !tombstoned(c.after)) ||
   newTaskOrRoutine(c) ||
-  (c.action === "create" && c.entity === "notes") ||
+  (c.action === "create" && (c.entity === "notes" || c.entity === "pages")) ||
   (c.entity === "tasks" && c.field === "lifecycle" && columns(c.after)["lifecycle"] === "active");
 
 interface WorkItem {

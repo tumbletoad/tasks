@@ -235,6 +235,29 @@ test.describe("[A5.pages.e2e.library] the library in the page", () => {
     await expect(fresh.locator('[class*="brief"]')).toHaveCount(0);
   });
 
+  test("a new page is a step of Undo: its toast offers Undo, and Ctrl+Z moves it to the Trash", async ({
+    page,
+    library: world,
+  }) => {
+    const { project } = await place(world);
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await open(page, world, libraryOf(world, project.id));
+      const title = `Fixture plan ${String(width)}`;
+      await page.locator('[data-part="own-pages"] [data-part="new-page"]').click();
+      await page.locator('[data-part="new-page-title"]').fill(title);
+      await page.locator('[data-part="new-page-title"]').press("Enter");
+      await expect(page.locator('[data-part="text-edit"]')).toBeFocused({ timeout: SLOW_MS });
+      await expect(page.locator('[data-part="toast-action"]')).toHaveText("Undo");
+      await picture(page, `new-page-undo-${String(width)}.png`);
+      await page.goBack();
+      const made = page.locator('[data-part="page-row"]', { hasText: title });
+      await expect(made).toBeVisible({ timeout: SLOW_MS });
+      await page.locator("body").press("ControlOrMeta+z");
+      await expect(made).toHaveCount(0, { timeout: SLOW_MS });
+    }
+  });
+
   test("a task's page leaves the project's Library as the task is filed into another project", async ({
     page,
     library: world,
