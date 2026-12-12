@@ -643,6 +643,53 @@ async function dragEdge(page: Page, dx: number): Promise<void> {
   await page.mouse.up();
 }
 
+test.describe("[A7.3.12.panel.e2e.scroll] a tab comes back where it was scrolled to", () => {
+  test("a task's tab scrolled down is found there again after another tab was shown and after the panel was hidden; a tab closed and opened again starts at its top", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = treeOf(world);
+    const long = await ownTask(world, tree, "Write down every worktop cut-out");
+    for (let i = 1; i <= 5; i += 1) {
+      await world.op(tree.id, "entry.add", {
+        task: long,
+        kind: "note",
+        text: `Cut-out ${String(i)}: measured again, 600 by 400, the corner rounded.`,
+      });
+    }
+    await worktop(page, world, 1920);
+    // A low window: the tab's window scrolls.
+    await page.setViewportSize({ width: 1920, height: 520 });
+    await intoPanel(page, tree.measure.ref);
+    const shown = await intoPanel(page, long);
+    const main = shown.locator('[data-part="window-main"]');
+    await expect(main).toContainText("Cut-out 5");
+    // The panel's own locators find the tab's window again each time it is drawn.
+    const back = () => main.evaluate((element) => element.scrollTop);
+    const top = await main.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+      return element.scrollTop;
+    });
+    expect(top).toBeGreaterThan(100);
+
+    await tab(page, tree.measure.ref).getByRole("tab").click();
+    await expect(shownTask(page, tree.measure.ref)).toBeVisible();
+    await tab(page, long).getByRole("tab").click();
+    await expect.poll(back).toBe(top);
+
+    await toggle(page).click();
+    await expect(panel(page)).toHaveCount(0);
+    await toggle(page).click();
+    await expect.poll(back).toBe(top);
+
+    await tab(page, long).click({ button: "middle" });
+    await expect(tabs(page)).toHaveCount(1);
+    await intoPanel(page, long);
+    await expect(main).toContainText("Cut-out 5");
+    expect(await back()).toBe(0);
+  });
+});
+
 test.describe("[A7.3.12.panel.e2e.width] the side panel takes half the room unless the person chose otherwise", () => {
   test("with nothing kept the panel and the main view each take half, with the side menu shown and hidden and at any width; a dragged share holds through a resize and a reload; a drag near half lands on it, the keys pass it, and a double click goes back to it", async ({
     page,
