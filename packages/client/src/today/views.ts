@@ -199,6 +199,7 @@ export const inboxGroups: GroupTasks = (tasks, nodes) => {
       key: kind,
       kind: "label",
       label: VIEW_LABEL[kind],
+      ...(kind === "review" ? { implies: ["status"] } : {}),
       sections: group.sections.map((section) => ({ ...section, key: kind })),
     })),
   );

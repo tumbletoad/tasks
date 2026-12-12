@@ -760,6 +760,7 @@ A5.3.5.service.finished
 A5.3.5.web.completed
 A5.3.5.web.counts-add-up
 A5.3.5.web.groups
+A5.3.5.web.inbox-review-chip
 A5.3.5.web.view-groups
 A5.3.6.e2e.draft-mark
 A5.3.6.e2e.row-due-effort
