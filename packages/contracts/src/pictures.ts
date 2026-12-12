@@ -3,8 +3,9 @@
 // the page reads it from the bytes it holds of a picture being written, so a picture has its box
 // before its bytes arrive. A size it cannot be sure of is none: the picture then gets a fixed frame.
 //
-// A browser turns a JPEG by its EXIF orientation, so a JPEG's size is read after it. A PNG or a
-// WebP that carries EXIF has no size here: browsers differ on whether they turn it.
+// A browser turns a JPEG by its EXIF orientation, so a JPEG's size is read after it. Browsers
+// differ on whether they turn a PNG by its EXIF, so a PNG keeps its size only for an orientation
+// that keeps its sides (1 to 4, as every macOS screenshot has). A WebP that carries EXIF has none.
 
 /** The size a picture is shown at, in pixels. */
 export interface Pixels {
@@ -21,7 +22,7 @@ const MAX_SIDE = 2 ** 31 - 1;
 /** The most segments or chunks read before the picture's size: past them it has none. */
 const MAX_STEPS = 256;
 
-/** The most bytes of a JPEG's EXIF read for its orientation. */
+/** The most bytes of a picture's EXIF read for its orientation. */
 const EXIF_BYTES = 64 * 1024;
 
 const u16be = (b: Uint8Array, at: number): number => ((b[at] ?? 0) << 8) | (b[at + 1] ?? 0);
@@ -80,7 +81,7 @@ export function measure(type: string, read: ReadAt): Pixels | undefined {
   }
 }
 
-/** IHDR's size, unless an eXIf chunk comes before the image data. */
+/** IHDR's size, unless an eXIf chunk before the image data may swap its sides. */
 function png(read: ReadAt): Pixels | undefined {
   const head = read(8, 16);
   if (head.length < 16 || !ascii(head, 4, "IHDR")) return undefined;
@@ -88,9 +89,14 @@ function png(read: ReadAt): Pixels | undefined {
   let at = 8 + 12 + u32be(head, 0);
   for (let step = 0; step < MAX_STEPS; step += 1) {
     const chunk = read(at, 8);
-    if (chunk.length < 8 || ascii(chunk, 4, "eXIf")) return undefined;
+    if (chunk.length < 8) return undefined;
     if (ascii(chunk, 4, "IDAT")) return size;
-    at += 12 + u32be(chunk, 0);
+    const length = u32be(chunk, 0);
+    if (ascii(chunk, 4, "eXIf")) {
+      const orientation = exifOrientation(read(at + 8, Math.min(length, EXIF_BYTES)));
+      if (orientation === undefined || orientation >= 5) return undefined;
+    }
+    at += 12 + length;
   }
   return undefined;
 }
