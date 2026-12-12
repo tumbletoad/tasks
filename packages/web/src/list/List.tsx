@@ -829,15 +829,14 @@ function elementOf(root: HTMLElement | null, key: string): HTMLElement | undefin
 /**
  * The row to keep in place across an update, and where it stands on screen: the focused row, or
  * else the first item in sight. Read at rest, as the place after the update is: a row
- * still moving into its place is kept where it is going. None while the list stands at its top:
- * what arrives there makes room and is seen, and the view's head stays.
+ * still moving into its place is kept where it is going.
  */
 function readAnchor(
   root: HTMLElement | null,
   scroller: Scroller,
   focused: string | undefined,
 ): { key: string; top: number } | undefined {
-  if (root === null || scroller.at() <= 0) return undefined;
+  if (root === null) return undefined;
   if (focused !== undefined) {
     const element = elementOf(root, focused);
     if (element !== undefined) return { key: focused, top: restingTop(element) };
