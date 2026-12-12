@@ -330,24 +330,27 @@ export async function runVerb(
         if (typeof read.as_of === "string") input["base"] = read.as_of;
       }
     }
-    const open = session;
     const send = async (sent: Record<string, unknown>): Promise<number> => {
       // A quiet write prints nothing, so it asks for no text.
       const text =
         !globals.json &&
         !(globals.quiet && write) &&
         printsServiceText(verb.entry, sent, personAtTerminal(io));
-      const result = (await opCall(open, globals, verb.entry, sent, io.platform, text)) as Record<
-        string,
-        unknown
-      >;
+      const result = (await opCall(
+        session,
+        globals,
+        verb.entry,
+        sent,
+        io.platform,
+        text,
+      )) as Record<string, unknown>;
       // A paired entry's only way out is the service's text: no formatter here can print it.
       const printed = text
         ? `${String(result["text"])}\n`
         : globals.json
           ? `${JSON.stringify(result)}\n`
           : !globals.quiet || !write
-            ? render(verb.entry, result, spaceName(open, globals, result), {
+            ? render(verb.entry, result, spaceName(session, globals, result), {
                 space: globals.space,
                 restore: sent["restore"] === true,
                 person: personAtTerminal(io),

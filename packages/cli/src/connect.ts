@@ -157,6 +157,11 @@ export interface ConnectOptions {
   readonly protocol?: number;
   /** Tests only: wraps the session, to record the calls or to lose a reply after it applied. */
   readonly wrap?: (session: Session) => Session;
+  /**
+   * One handshake, not tried again when the service does not answer: for doctor, which a person
+   * runs when the service is silent, and which connects more than once.
+   */
+  readonly once?: boolean;
 }
 
 /** Connects to this install's service in rpc mode, or throws its `service_unavailable` body. */
@@ -195,7 +200,7 @@ export async function connectService(io: Io, options: ConnectOptions = {}): Prom
       },
       context: { env: rpcContextEnv(io.env) },
       connectTimeoutMs: CONNECT_MS,
-      answerWaitMs: deadline - Date.now(),
+      answerWaitMs: options.once === true ? 0 : deadline - Date.now(),
       ...(options.protocol === undefined ? {} : { protocol: options.protocol }),
     });
   } catch (error) {

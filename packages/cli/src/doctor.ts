@@ -912,6 +912,7 @@ export async function doctor(
   // stateDir names a layout that cannot be resolved; past it, the layout is this install's.
   const state = stateDir(io);
   const layout = resolveLayout(hostFacts(io.env, io.platform));
+  const once = { ...connect, once: true };
   // The OS's account list can take seconds on a slow machine: it is read while the other rows run.
   const accounts =
     connect.accounts === undefined
@@ -924,12 +925,12 @@ export async function doctor(
   ];
   const after = [
     ...(io.platform === "win32" ? [supervisorCheck(state, layout.crash)] : []),
-    ...(await serviceChecks(io, state, layout, connect, args.includes("--live"))),
+    ...(await serviceChecks(io, state, layout, once, args.includes("--live"))),
     ...(await candidateRows(io, connect.versionFolder, args.includes("--self-test"), state)),
     // The agent side, loaded only here: it loads setup's engine.
     ...(await (
       await import("./doctor-agents.ts")
-    ).agentChecks(io, state, args.includes("--live"), connect)),
+    ).agentChecks(io, state, args.includes("--live"), once)),
     await autostartCheck(io, connect),
   ];
   const checks = [...before, accountsCheck(await accounts), ...after];
