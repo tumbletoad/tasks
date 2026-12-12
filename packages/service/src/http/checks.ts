@@ -76,6 +76,7 @@ const SPACE_ACTIONS: readonly string[] = [
   "restore",
   "close",
   "forget",
+  "backup",
   "tutorial",
 ];
 /**

@@ -6,6 +6,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  renameSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -210,6 +211,63 @@ describe("[A1.5.backup.page] Settings > Backups: where backups go, and deleting 
       expect(real.view.chosen?.endsWith(`${sep}drive`)).toBe(true);
       expect(toml()).not.toContain("to-drive");
       expect(real.view.spaces[0]?.key).toBe(real.view.key);
+    },
+  );
+});
+
+describe("[A1.5.backup.page-now] Back up now on Settings > Backups is the backup space backup makes", () => {
+  test(
+    "a backup of the open space lands in its folder, marked by its trial restore; a folder that is away is said as such; only the signed-in page asks",
+    SLOW,
+    async () => {
+      const w = await httpWorld("backups-page-now");
+      worlds.push(w);
+      const { token } = await signIn(w);
+      const port = w.port();
+      const ask = async (path: string, body: unknown): Promise<Answer> => {
+        const reply = await post(port, path, body, { token });
+        return { status: reply.status, ...(JSON.parse(reply.body) as Omit<Answer, "status">) };
+      };
+      const view = async () => (await ask("/api/v1/machine/backups", {})).result as BackupsView;
+      const first = await view();
+      const space = first.spaces[0];
+      if (space === undefined) throw new Error("no space");
+      expect(space.open).toBe(true);
+      const manual = async (key: string) => {
+        const read = (await ask("/api/v1/machine/backups_read", { key })).result as BackupsRead;
+        if (read.state !== "read") throw new Error(`the folder read ${read.state}`);
+        return (read.spaces.find((s) => s.space === space.id)?.backups ?? []).filter(
+          (b) => b.kind === "manual",
+        );
+      };
+      expect((await post(port, "/api/v1/space/backup", { space: space.id })).status).toBe(401);
+      const before = await manual(space.key);
+
+      const made = await ask("/api/v1/space/backup", { space: space.id });
+      expect(made.status, JSON.stringify(made.error)).toBe(200);
+      expect(made.result).toEqual({ id: space.id });
+      const after = await manual(space.key);
+      expect(after).toHaveLength(before.length + 1);
+      const newest = after.find((b) => !before.some((o) => o.id === b.id));
+      expect(newest).toMatchObject({ kind: "manual", state: "ok" });
+      // Its trial restore passed: the list marks it as the one checked.
+      expect((await view()).spaces[0]?.checked).toBe(newest?.created_at);
+
+      // A space this computer does not list is not asked about.
+      const unknown = await ask("/api/v1/space/backup", { space: newId("sp") });
+      expect(unknown.error?.data?.["reason"]).toBe("replaced");
+
+      // Its backups folder on a drive that is not connected: said as such, and nothing is made.
+      const drive = join(w.root, "drive");
+      mkdirSync(drive);
+      const moved = await ask("/api/v1/machine/backups_folder", { folder: drive });
+      expect(moved.status, JSON.stringify(moved.error)).toBe(200);
+      renameSync(drive, `${drive}-away`);
+      const away = await ask("/api/v1/space/backup", { space: space.id });
+      expect(away.status).toBe(404);
+      expect(away.error?.data?.["reason"]).toBe("backups_folder_missing");
+      expect(away.error?.message).toContain("The backups folder for this space is not there");
+      expect(existsSync(drive)).toBe(false);
     },
   );
 });

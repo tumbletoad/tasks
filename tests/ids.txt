@@ -59,6 +59,8 @@ A1.5.backup.own-folder
 A1.5.backup.page
 A1.5.backup.page-e2e
 A1.5.backup.page-model
+A1.5.backup.page-now
+A1.5.backup.page-now-e2e
 A1.5.backup.rebuild
 A1.5.backup.remove
 A1.5.backup.retention

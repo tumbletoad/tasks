@@ -267,6 +267,7 @@ export class Backups {
           ...(view.name === undefined ? {} : { name: view.name }),
           ...(folder === undefined ? {} : { folder: shown(folder) }),
           ...(checked === undefined ? {} : { checked: new Date(checked).toISOString() }),
+          ...(view.state === "open" || view.state === "read_only" ? { open: true as const } : {}),
         };
       }),
       removed: this.#o.spaces().flatMap((view) => {

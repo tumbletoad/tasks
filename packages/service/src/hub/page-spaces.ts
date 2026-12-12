@@ -9,7 +9,8 @@
 // `space/close` of the copy the page shows, which first answers with the space's background runs
 // it would cut short, as Update does, and closes only with `stop`; a closed space in the spaces
 // folder is then offered again by name. Forget: `space/forget` of an entry the page shows not
-// open, which takes it off this computer's list and touches no file. And Settings' readable files:
+// open, which takes it off this computer's list and touches no file. Back up now: `space/backup` of
+// the copy of the space that is open, the backup the command makes. And Settings' readable files:
 // where they are, and their refresh, the same `view/rebuild` as the command line. The tutorial:
 // its folder in the spaces folder opened, or made and filled when it is not there.
 import { existsSync } from "node:fs";
@@ -165,6 +166,7 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
   readonly restore: Verb;
   readonly close: Verb;
   readonly forget: Verb;
+  readonly backup: Verb;
   readonly tutorial: Verb;
 } {
   const { platform } = host.layout;
@@ -433,6 +435,18 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
       if (shown === undefined) throw changed();
       await run("space/forget", { space: entryFolder(shown.entry) }, cls);
       return { id: space, folder };
+    },
+    backup: async (params, cls) => {
+      const space = spaceOf(params);
+      const views = host.spaces.manager
+        .list()
+        .filter((view) => (view.id ?? view.registered) === space && view.forgotten !== true);
+      // The copy that is open; else any, whose refusal says why it is not.
+      const shown =
+        views.find((view) => view.state === "open" || view.state === "read_only") ?? views[0];
+      if (shown === undefined) throw changed();
+      await run("space/backup", { space: entryFolder(shown.entry) }, cls);
+      return { id: space };
     },
     tutorial: async (_params, cls) => {
       const path = p.join(host.layout.spaces, TUTORIAL_FOLDER);

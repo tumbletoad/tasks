@@ -25,6 +25,7 @@
 //   POST /api/v1/space/restore_offer, /restore  A damaged space: the backup Restore takes, then it
 //   POST /api/v1/space/close    Close a space (`ttasks space close`): its folder stays as it is
 //   POST /api/v1/space/forget   Forget a space that is not open (`ttasks space forget`): no file is touched
+//   POST /api/v1/space/backup   Back up a space that is open now (`ttasks space backup`)
 //   POST /api/v1/machine/pref    Settings: set or reset a machine preference of the page's
 //   POST /api/v1/machine/terminal  Settings: Open's terminal, and with `app` the choice of one
 //   POST /api/v1/machine/folders   the folder chooser: the folders in a folder here, by name
@@ -231,6 +232,8 @@ export interface UiSpaces {
   readonly close: UiVerb;
   /** Forget: `space/forget` of an entry the page shows not open. */
   readonly forget: UiVerb;
+  /** Back up now: `space/backup` of the copy of a space that is open. */
+  readonly backup: UiVerb;
   /** The tutorial: its space opened, or made and filled. */
   readonly tutorial: UiVerb;
 }
@@ -1146,6 +1149,7 @@ export class HttpApp {
         action === "restore" ||
         action === "close" ||
         action === "forget" ||
+        action === "backup" ||
         action === "tutorial"
       ) {
         const verbs = this.options.spaces;
@@ -1157,7 +1161,8 @@ export class HttpApp {
           });
         }
         const result = await verbs[action === "restore_offer" ? "restoreOffer" : action](input);
-        // A space opened, claimed, recovered, restored, closed or forgotten: tabs of it look again.
+        // A space opened, claimed, recovered, restored, closed or forgotten, or a backup that ends
+        // a trouble with backups: tabs of it look again.
         const changes = [
           "create",
           "open",
@@ -1167,6 +1172,7 @@ export class HttpApp {
           "restore",
           "close",
           "forget",
+          "backup",
         ];
         if (changes.includes(action) || action === "tutorial") {
           this.feed.poke();
