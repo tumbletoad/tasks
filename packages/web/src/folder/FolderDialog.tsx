@@ -75,21 +75,19 @@ export function FolderFacts({
   const list = useList();
   const exact = look?.text === text ? look.exact : undefined;
   const others = (exact?.projects ?? []).filter((p) => p.id !== owner).map((p) => p.name);
-  return (
-    <>
-      <p className={`${sheet.note} ${styles.facts}`} data-part="folder-facts" data-machine="">
-        {exact === undefined
-          ? null
-          : exact.repo === undefined
+  const facts =
+    exact === undefined
+      ? []
+      : [
+          exact.repo === undefined
             ? t("folder.is", { name: exact.name ?? exact.folder })
-            : t("folder.isRepo", { name: exact.name ?? exact.folder, repo: exact.repo })}
-      </p>
-      {others.length === 0 ? null : (
-        <p className={sheet.note} data-part="folder-also">
-          {t("folder.also", { projects: list(others) })}
-        </p>
-      )}
-    </>
+            : t("folder.isRepo", { name: exact.name ?? exact.folder, repo: exact.repo }),
+          ...(others.length === 0 ? [] : [t("folder.also", { projects: list(others) })]),
+        ];
+  return (
+    <p className={`${sheet.note} ${styles.facts}`} data-part="folder-facts" data-machine="">
+      {facts.join(" ")}
+    </p>
   );
 }
 
