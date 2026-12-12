@@ -816,9 +816,11 @@ test.describe("[A7.3.12.panel.e2e.order] the side panel's tabs are put in order 
     page,
     tree: world,
   }) => {
-    const tree = await worktop(page, world, 1920);
+    // In the list before the page loads: a task that lands while the page shows moves the rows, and
+    // the list refuses a press on a moved row so soon after (list/press.ts).
+    const tree = treeOf(world);
     const third = await ownTask(world, tree, "Order the worktop's edge");
-    await expect(title(page, third)).toBeVisible({ timeout: SLOW_MS });
+    await worktop(page, world, 1920);
     await intoPanel(page, tree.measure.ref);
     await intoPanel(page, tree.quote.ref);
     await intoPanel(page, third);
