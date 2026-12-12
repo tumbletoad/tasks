@@ -849,7 +849,7 @@
   "files.same": "Everything was already up to date.",
   "files.failed": "The refresh could not be confirmed as finished. Refresh again to see.",
   "backups.title": "Backups",
-  "backups.lead": "{product} backs up each space every day and before every upgrade, and keeps seven daily and four weekly backups. Back up now makes one more, as {cli} space backup does in the terminal. Try Activity, a text's Versions or the Trash first. To look inside a backup, restore a read-only copy in the terminal: {cli} space restore latest --to '<folder>'.",
+  "backups.lead": "{product} backs up each space every day and before every upgrade, and keeps seven daily and four weekly backups. Back up now makes one more, as {cli} space backup does in the terminal. To get something back, try Activity, a text's Versions or the Trash first. To look inside a backup, restore a read-only copy in the terminal: {cli} space restore latest --to '<folder>'.",
   "backups.now": "Back up now",
   "backups.nowOf": "Back up {name} now",
   "backups.making": "Backing up…",
