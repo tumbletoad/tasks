@@ -9,6 +9,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import {
   quickAdd,
+  atRest,
   axeFound,
   drawnNow,
   eachTheme,
@@ -531,6 +532,8 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     await expect(
       main(page).locator("li[data-task]").filter({ hasText: "Find three sources" }),
     ).toHaveCount(0, { timeout: SLOW_MS });
+    // The rows under it slide into its place: the press waits until they stand.
+    await atRest(page);
     const outline = main(page).locator("li[data-task]").filter({ hasText: "Write the outline" });
     // The row leaves the list before its write is answered, and the reload below must find the
     // step finished.
