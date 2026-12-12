@@ -50,7 +50,7 @@ back with the last.
 A file's tab shows Markdown as a page shows its words, text as it is, and a picture at the panel's
 width. Its header names what the file is attached to, which a click opens beside it, and has
 **Save**. Nothing in a file runs. A long file shows its start and says how much over it; save it
-to read all of it. Like a view, a file comes back where you left it.
+to read all of it.
 
 Something that no longer exists keeps its tab, which says so. A task that becomes a routine, or a
 routine that stops repeating, stays in its tab.

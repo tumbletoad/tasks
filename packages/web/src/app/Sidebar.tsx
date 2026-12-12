@@ -160,18 +160,21 @@ export function projectTarget(menu: Element | null | undefined): HTMLElement | u
 }
 
 /**
- * ↑ and ↓ on a project: to the project above or below, as the side menu shows them. The views
- * keep theirs: from a view, ↓ goes into its list (Shell.tsx).
+ * ↑ and ↓ among the projects: to the one above or below, as the side menu shows them, the header's
+ * fold the stop above the first. With every project folded away the fold stays where it is. The
+ * views keep theirs: from a view, ↓ goes into its list (Shell.tsx).
  */
 function toProject(event: KeyboardEvent<HTMLElement>): void {
   const down = event.key === "ArrowDown";
   if (!down && event.key !== "ArrowUp") return;
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   const at = event.target;
+  const fold = event.currentTarget.querySelector<HTMLElement>('[data-part="projects-fold"]');
   const links = projectLinks(event.currentTarget);
-  if (!(at instanceof HTMLElement) || !links.includes(at)) return;
+  const stops = fold === null ? links : [fold, ...links];
+  if (!(at instanceof HTMLElement) || !stops.includes(at)) return;
   event.preventDefault();
-  links[links.indexOf(at) + (down ? 1 : -1)]?.focus();
+  stops[stops.indexOf(at) + (down ? 1 : -1)]?.focus();
 }
 
 /** A count beside a project: none while the rows are unknown or it holds nothing. */

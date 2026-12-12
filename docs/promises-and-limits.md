@@ -46,16 +46,15 @@ lists only what is built; each section ends with its limits.
 ## Undo, history and the Trash
 
 - Undo takes back your last change to your work, one at a time, and Redo makes it again: a new task,
-  routine or note, anything you set on a task, checking off, the Trash, words, moves, a project's
-  name, and a routine's settings. Settings, a folder set or cleared, a new page, a source or link added or
-  moved, and emptying the Trash are not on Undo: it passes over them to the change before.
+  routine, note or project, a note removed, anything you set on a task, checking off, the Trash,
+  words, moves, archiving a project and bringing it back, a question dismissed, Repeat and Stop
+  repeating, and a routine's settings. Settings, a folder set or cleared, a new page, and a source or
+  link added or moved are not on Undo: it passes over them to the change before.
 - Undo and Redo never write over a change made since, by anyone, you included: the newer change
   stays, you are told who made it, and that step leaves your history, so the next Undo reaches the
   one before.
 - A task's history (`ttasks show <task> --section history`) names each Undo and Redo, and the change
   it took back or made again.
-- A task's updates in its window start with who made it and when, and say who changed its title,
-  brief or description, added a source or a page, or moved it to another project.
 - Your undo history survives a restart and an upgrade of the data format, and is shared by your
   windows and the command line. In the page, Undo reaches only what that tab did since it opened,
   so it never takes back something you did not expect; `ttasks undo` reaches the rest.
@@ -79,7 +78,7 @@ lists only what is built; each section ends with its limits.
 - Undo steps back through your own changes only.
 - An outcome given to a task already finished has no Undo.
 - A new project whose creation you undid is archived, not gone.
-- A task's updates show its newest 200 such changes; its history has every one.
+- A task's updates show its newest 200 changes; its history has every one.
 - A brief's earlier lines are kept, and nothing lists them. A description brought back is listed
   as your change, without naming the version it came from.
 
@@ -516,6 +515,9 @@ lists only what is built; each section ends with its limits.
 - A picture attached by an earlier version, or one whose file does not say its size for sure, stands
   fitted in a frame of one size.
 - A note that places a picture another note carries gets its room a moment after the note shows.
+- A paragraph, list item or quote whose lines before the last are 60 characters or longer, with
+  one break mid-sentence, shows as one flowing paragraph, as agents often wrap their text; the text
+  keeps its breaks. Two spaces or a `\` at the end of a line keep its break on screen.
 - The side panel holds tasks, routines, projects, pages, the side menu's views and the files
   attached to notes: a link in it to a view or a project's screen opens in the main view. A list in
   the panel draws all its rows at once, so a very long one is slower there than in the main view.
