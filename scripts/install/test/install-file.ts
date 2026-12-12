@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, expect } from "vitest";
 import { PRODUCT_ID, PRODUCT_NAME } from "../../../packages/brand/src/index.ts";
 import { canonicalStatePath, installId } from "../../../packages/service/src/hub/paths.ts";
+import { selfTestLine } from "../../../packages/service/src/version/candidate.ts";
 import {
   fired,
   installsFolder,
@@ -68,6 +69,7 @@ export function expectInstalled(root: string, ran: Ran, version = release.versio
   expect(ran.status, output(ran)).toBe(0);
   expect(ran.stdout).toContain(`${PRODUCT_NAME} ${version} is installed in `);
   expect(ran.stdout).toContain("every file and a self-test");
+  expect(ran.stderr).toContain(selfTestLine(version));
   const current = join(root, "current");
   if (windows) expect(readFileSync(current, "utf8")).toBe(version);
   else expect(linkTarget(current)).toBe(`versions/${version}`);

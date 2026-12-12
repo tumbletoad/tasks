@@ -46,6 +46,7 @@ import {
 } from "../../packages/service/src/version/trial.ts";
 import { LatestError } from "../../packages/service/src/version/latest.ts";
 import { readAttempt } from "../../packages/service/src/version/attempt.ts";
+import { selfTestLine } from "../../packages/service/src/version/candidate.ts";
 import {
   checkLatest,
   repairUpdate,
@@ -1731,7 +1732,7 @@ describe("[A2.3.12.6.update.latest] ttasks update without an archive installs th
     });
     expect(w.said).toContain("Downloading TTasks 0.2.0 …");
     // Each wait is said with a word, and no line ends in a colon with nothing after it.
-    expect(w.said).toContain("Running the self-test of 0.2.0 …");
+    expect(w.said).toContain(selfTestLine("0.2.0"));
     expect(w.said.filter((line) => line.endsWith(":"))).toEqual([]);
     // The attempt is recorded for the page, done and updated, with no space to look at.
     expect(readAttempt(w.state)).toMatchObject({

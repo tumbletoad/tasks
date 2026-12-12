@@ -21,7 +21,7 @@
 import { randomBytes } from "node:crypto";
 import { readFileSync, realpathSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { ENV_PREFIX } from "@ttasks/brand";
+import { ENV_PREFIX, PRODUCT_NAME } from "@ttasks/brand";
 import { startHelper, type Helper } from "@ttasks/launch/helpers";
 import { openRpc } from "@ttasks/bridge/protocol";
 import { DEFAULT_DRIVER, newId, StorageWorker, type MachineInfo } from "@ttasks/storage";
@@ -38,6 +38,11 @@ import {
 } from "../hub/paths.ts";
 import { runAdmin } from "../hub/space-admin.ts";
 import { serve } from "../local/index.ts";
+
+/** What an install and an update say as a version's self-test starts. */
+export function selfTestLine(version: string): string {
+  return `Running the self-test of ${PRODUCT_NAME} ${version} (a minute or more on a slow computer) …`;
+}
 
 type CandidateId = "candidate-space" | "candidate-endpoint" | "candidate-bridge";
 

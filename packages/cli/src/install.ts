@@ -5,9 +5,9 @@
 // functional half:
 //   1. the install it belongs to is checked: a separate install whose root the launcher named, a
 //      umask that leaves the person's own bits, and a state folder no other user can change,
-//   2. the self-test: doctor's integrity and runtime rows and the candidate's checks, printed as
-//      doctor prints them when one fails, else said in one line. Any failure stops here, and
-//      current stays as it was. It
+//   2. the self-test: doctor's integrity and runtime rows and the candidate's checks, named as it
+//      starts and again after a minute, since it has no limit; printed as doctor prints them when
+//      one fails, else said in one line. Any failure stops here, and current stays as it was. It
 //      checks the version, not whether bin holds both stable launchers yet: an install cut off
 //      between them is finished by the next step, never refused by this one,
 //   3. only then the switch (service's finishInstall): update.lock, current, the stable command,
@@ -38,6 +38,9 @@ import { openCommand, type OpenOptions } from "./open.ts";
 import { laidOut, printError, printUsage } from "./output.ts";
 import { loadSample } from "./sample.ts";
 import { windowApp } from "./window.ts";
+
+/** When a person who waits for the self-test hears that it still runs, and how to stop it. */
+const STILL_TESTING_MS = 60_000;
 
 const INSTALL_USAGE = `${CLI_NAME} install --finish [--created <path>]... [--sample]: the install scripts run it, through the new version's own launcher.`;
 
@@ -173,10 +176,25 @@ export async function installCommand(
   const state = target.layout.state;
   const stateExisted = existsSync(state);
 
-  const checks: Check[] = [
-    ...(await versionChecks(io, versionFolder, undefined, { launchers: false })),
-    ...(await candidateRows(io, versionFolder, true, state)),
-  ];
+  const { selfTestLine } = await import("@ttasks/service/candidate");
+  const tell = (line: string): void => {
+    if (!globals.json) io.stderr(laidOut(io, "stderr", `${line}\n`));
+  };
+  tell(selfTestLine(target.version));
+  const still = setTimeout(() => {
+    tell(
+      "The self-test is still running, as it can on a slow or busy computer. Ctrl+C stops the install and changes nothing.",
+    );
+  }, STILL_TESTING_MS);
+  let checks: Check[];
+  try {
+    checks = [
+      ...(await versionChecks(io, versionFolder, undefined, { launchers: false })),
+      ...(await candidateRows(io, versionFolder, true, state)),
+    ];
+  } finally {
+    clearTimeout(still);
+  }
   const failed = checks.some((check) => check.status === "fail");
   const style = terminalStyle(io.tty.stdout, io.env, io.columns);
   if (failed && !globals.json) {
