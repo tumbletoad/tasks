@@ -75,11 +75,6 @@
   font-weight: 600;
 }
 
-/* The parts of a routine's line, one quiet dot between each. */
-.part + .part::before {
-  content: " · ";
-}
-
 /* Where a routine is filed, on a view that mixes projects: the area's dot and the project, as a
    task's row starts its line (row/Row.module.css). */
 .place {

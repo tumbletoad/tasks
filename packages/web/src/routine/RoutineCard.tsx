@@ -81,7 +81,6 @@ const styles = classes(css, [
   "lines",
   "preview",
   "late",
-  "part",
   "entries",
   "entry",
   "head",
@@ -445,19 +444,17 @@ export function RoutineCard({
                       return (
                         <li
                           key={`${entry.at}-${due ?? ""}`}
-                          className={styles.entry}
+                          className={`${styles.entry} facts`}
                           data-part="routine-entry"
                         >
-                          <span className={styles.part}>{routineDay(done, clock)}</span>
+                          <span>{routineDay(done, clock)}</span>
                           {due === undefined ? (
-                            <span className={styles.part}>{t("routine.entryExtra")}</span>
+                            <span>{t("routine.entryExtra")}</span>
                           ) : due === done ? null : (
-                            <span className={styles.part}>
-                              {t("routine.entryFor", { date: routineDay(due, clock) })}
-                            </span>
+                            <span>{t("routine.entryFor", { date: routineDay(due, clock) })}</span>
                           )}
                           {entry.state === "skipped" ? (
-                            <span className={styles.part}>
+                            <span>
                               {t(
                                 entry.why === "run_failed"
                                   ? "routine.entryRunFailed"
@@ -465,9 +462,7 @@ export function RoutineCard({
                               )}
                             </span>
                           ) : null}
-                          {entry.note === undefined ? null : (
-                            <span className={styles.part}>{entry.note}</span>
-                          )}
+                          {entry.note === undefined ? null : <span>{entry.note}</span>}
                         </li>
                       );
                     })}

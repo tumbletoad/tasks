@@ -146,10 +146,10 @@ describe("[A5.routines.web.lists] a routine's row and the Routines page's lists"
       });
       return [...container.querySelectorAll('[data-part="routine-part"]')].map(read);
     };
-    expect(line(refresh({}))).toEqual(["Runs when you press Refresh · you"]);
+    expect(line(refresh({}))).toEqual(["Runs when you press Refresh", "you"]);
     expect(
       line(refresh({ lifecycle: "completed", completed_at: Date.UTC(2026, 11, 7, 9) })),
-    ).toEqual(["Every Saturday · you", "finished Mon 7 Dec"]);
+    ).toEqual(["Every Saturday", "you", "finished Mon 7 Dec"]);
   });
 
   test("the round box checks off this time and Skip skips it; neither is offered as a finish", () => {

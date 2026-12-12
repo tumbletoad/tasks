@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { expect, type Page } from "@playwright/test";
 import { ttamAgent, ttamHomeId } from "../../packages/testkit/src/index.ts";
 import { test } from "./fixture.ts";
-import { axeFound, eachTheme, picture, showsSpace, signIn } from "./page.ts";
+import { axeFound, eachTheme, picture, showsSpace, signIn, splitFacts } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 /** Text of the recorded conversations that must stay on the page and in the service. */
@@ -55,6 +55,7 @@ async function widths(page: Page, name: string, theme: string): Promise<void> {
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
   expect(scroll, "horizontal scroll at 390 px").toBeLessThanOrEqual(0);
+  expect(await splitFacts(page), "a fact split at 390 px").toEqual([]);
   await picture(page, `agents-${name}-${theme}-390.png`, { fullPage: true });
   await page.setViewportSize({ width: 1440, height: 1000 });
 }

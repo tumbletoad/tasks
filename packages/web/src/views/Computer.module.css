@@ -106,11 +106,8 @@
   color: var(--k-muted);
 }
 
-/* Facts in a row, each after a middle dot. */
+/* Facts in a row (`facts` in base.css). */
 .meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 6px;
   min-width: 0;
   overflow-wrap: anywhere;
   font-size: 0.8125rem;
@@ -118,21 +115,17 @@
   color: var(--k-muted);
 }
 
-/* The app's name after its mark, which stands on the text's middle. */
+/* The app's name after its mark, which stands on the text's middle. The space is the mark's own,
+   so the dot after the name stands as close as after any fact. */
 .app {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
 }
 
 .app > svg {
   width: 12px;
   height: 12px;
-}
-
-.meta > span + span::before {
-  content: "·";
-  margin-inline-end: 6px;
+  margin-inline-end: 5px;
 }
 
 .nested {
@@ -153,19 +146,6 @@
 .inner > .title {
   font-size: 0.8125rem;
   font-weight: 400;
-}
-
-.account {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 6px;
-}
-
-.account > span + span::before {
-  content: "·";
-  margin-inline-end: 6px;
-  font-weight: 400;
-  color: var(--k-muted);
 }
 
 .item[data-limited] .top > .state {
@@ -214,19 +194,10 @@
 }
 
 .figure {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 6px;
   font-size: 0.8125rem;
   line-height: 1.125rem;
   font-variant-numeric: tabular-nums;
   color: var(--k-text-2);
-}
-
-.figure > span + span::before {
-  content: "·";
-  margin-inline-end: 6px;
-  color: var(--k-muted);
 }
 
 .window[data-limited] .figure {

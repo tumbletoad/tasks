@@ -129,6 +129,11 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* The bar's room while something holds the page's scroll, where the engine drops it (bar.ts). */
+:root[data-bar-lost][style*="scrollbar-gutter: stable"] {
+  padding-right: var(--k-bar);
+}
+
 /*
  * One scroll bar for the page and everything in it: a thin rounded thumb in a hairline's colour, a
  * step clearer under the pointer, with no track and no arrows. Chromium and Safari draw it from
@@ -202,6 +207,28 @@ a {
 )[data-focus-visible] {
   outline: 2px solid var(--k-focus);
   outline-offset: -2px;
+}
+
+/* Facts on a line, a quiet middle dot after each but the last. A fact that does not fit on the
+   rest of the line moves to the next one whole, its dot staying with the fact before it; only a
+   fact wider than the line breaks inside itself. The gap after the dot matches the space before
+   it, and shows at neither end of a line. */
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.5em;
+}
+
+.facts > * {
+  min-width: 0;
+}
+
+.facts > :not(:last-child)::after {
+  content: "·";
+  margin-inline-start: 0.5em;
+  font-weight: 400;
+  color: var(--k-muted);
 }
 
 .visually-hidden {

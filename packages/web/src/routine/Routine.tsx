@@ -22,7 +22,15 @@ import priorityCss from "../row/priority.module.css";
 import { sayMsg } from "../row/say.ts";
 
 const { cue } = classes(priorityCss, ["cue"]);
-import { lastOf, lineOf, routineGroups, runOf, whenOf, type RoutinePlace } from "./model.ts";
+import {
+  lastOf,
+  routineGroups,
+  runOf,
+  scheduleOf,
+  whenOf,
+  whoOf,
+  type RoutinePlace,
+} from "./model.ts";
 
 const styles = classes(css, [
   "item",
@@ -32,7 +40,6 @@ const styles = classes(css, [
   "title",
   "open",
   "line",
-  "part",
   "late",
   "skip",
   "group",
@@ -117,7 +124,7 @@ export function RoutineItem({
   const t = useT();
   const list = useList();
   const { locale } = useIntl();
-  const line = lineOf(routine, instances, t, { t, list, locale });
+  const schedule = scheduleOf(routine, t, { t, list, locale });
   const when = whenOf(routine, clock);
   const last = lastOf(routine, clock);
   // A paused routine runs only when pressed: what its last run did shows as for any other.
@@ -259,38 +266,35 @@ export function RoutineItem({
             {routine.title}
           </button>
         )}
-        <div className={styles.line}>
+        <div className={`${styles.line} facts`}>
           {place === undefined ? null : (
-            <span className={`${styles.part} ${styles.place}`} data-part="routine-place">
+            <span className={styles.place} data-part="routine-place">
               {place.slot === undefined ? null : (
                 <span className={`${styles.dot} slot-${String(place.slot)}`} aria-hidden="true" />
               )}
               <span dir="auto">{place.text}</span>
             </span>
           )}
-          <span className={styles.part} data-part="routine-part">
-            {line}
-          </span>
+          <span data-part="routine-part">{schedule}</span>
+          <span data-part="routine-part">{whoOf(routine, instances, t)}</span>
           {routine.paused && !finished ? null : (
             <span
               data-part="routine-part"
-              className={when.id === "routine.late" ? `${styles.part} ${styles.late}` : styles.part}
+              className={when.id === "routine.late" ? styles.late : undefined}
             >
               {t(when.id, when.values)}
             </span>
           )}
           {last === undefined ? null : (
-            <span className={styles.part} data-part="routine-part">
-              {t(last.id, last.values)}
-            </span>
+            <span data-part="routine-part">{t(last.id, last.values)}</span>
           )}
           {run === undefined ? null : (
             <span
               data-part="routine-run"
               className={
                 run.id === "routine.running" || run.id === "routine.couldNotStart"
-                  ? styles.part
-                  : `${styles.part} ${styles.late}`
+                  ? undefined
+                  : styles.late
               }
             >
               {t(run.id, run.values)}

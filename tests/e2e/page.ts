@@ -423,6 +423,45 @@ export async function stopClock(page: Page): Promise<void> {
 }
 
 /**
+ * The facts on the page split over two lines though they fit on one (`facts` in base.css), by
+ * their text: a fact that does not fit on the rest of its line moves to the next one whole. Its
+ * width on one line, its dot included, is measured with wrapping held off for a moment.
+ */
+export async function splitFacts(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const split: string[] = [];
+    for (const line of document.querySelectorAll<HTMLElement>(".facts")) {
+      const style = getComputedStyle(line);
+      const room =
+        line.clientWidth -
+        parseFloat(style.paddingInlineStart) -
+        parseFloat(style.paddingInlineEnd);
+      for (const fact of line.children) {
+        if (!(fact instanceof HTMLElement)) continue;
+        // Its text's lines: a mark beside the text is not a line of its own.
+        const rects: DOMRect[] = [];
+        const walker = document.createTreeWalker(fact, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          rects.push(...range.getClientRects());
+        }
+        rects.sort((a, b) => a.top - b.top);
+        const first = rects[0];
+        if (first === undefined || rects.every((rect) => rect.top < first.bottom - 2)) continue;
+        const kept = fact.style.cssText;
+        fact.style.whiteSpace = "nowrap";
+        fact.style.flexShrink = "0";
+        const whole = fact.getBoundingClientRect().width;
+        fact.style.cssText = kept;
+        if (whole <= room) split.push(fact.textContent);
+      }
+    }
+    return split;
+  });
+}
+
+/**
  * Saves `name` in the test's results for review, in the browser that takes pictures. The pictures
  * go to a public pull request, so they hide this machine: what the page marks `data-machine` (its
  * folders, drives and files, and machine names), and any text naming the home folder.

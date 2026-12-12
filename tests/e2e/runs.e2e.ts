@@ -28,6 +28,7 @@ import {
   violations,
   watchViolations,
   expectWords,
+  splitFacts,
 } from "./page.ts";
 import { CODEX_INSTANCE, CODEX_OTHER, SLOW_MS, type World } from "./world.ts";
 
@@ -70,17 +71,12 @@ const headOf = (entry: Locator) =>
   entry.evaluate((item) => {
     const head = item.querySelector(":scope > div > div:first-child");
     if (head === null) throw new Error("the entry has no head");
-    const left = head.getBoundingClientRect().left;
-    const facts = [...head.children];
     const tops = new Set(
-      facts.flatMap((fact) => [...fact.getClientRects()].map((rect) => Math.round(rect.top))),
+      [...head.children].flatMap((fact) =>
+        [...fact.getClientRects()].map((rect) => Math.round(rect.top)),
+      ),
     );
-    const dotFirst = facts.filter(
-      (fact) =>
-        getComputedStyle(fact, "::before").content.includes("·") &&
-        Math.abs((fact.getClientRects()[0]?.left ?? -1) - left) < 1,
-    );
-    return { lines: tops.size, dotFirst: dotFirst.map((fact) => fact.textContent) };
+    return { lines: tops.size };
   });
 
 /**
@@ -771,7 +767,7 @@ test.describe("[M6.page.e2e.screens] A run's states in both themes: screenshots 
     }
   });
 
-  test("working, queued, done, needs you and failed, at 1,440 px and 390 px in Sumi and Washi, axe clean; a wrapped head starts each line with a fact", async ({
+  test("working, queued, done, needs you and failed, at 1,440 px and 390 px in Sumi and Washi, axe clean; a wrapped head keeps each fact whole", async ({
     browser,
     runs: world,
   }) => {
@@ -832,10 +828,10 @@ test.describe("[M6.page.e2e.screens] A run's states in both themes: screenshots 
           );
           expect(scroll, "horizontal scroll at 390 px").toBeLessThanOrEqual(0);
           if (ref === working) {
-            // Its head is long enough to wrap at 390 px: each line starts with a fact.
+            // Its head is long enough to wrap at 390 px: each fact stays whole.
             const head = await headOf(runsOf(shot, ref).first());
             expect(head.lines, "the run's head wraps").toBeGreaterThan(1);
-            expect(head.dotFirst, "a line that starts with a dot").toEqual([]);
+            expect(await splitFacts(shot), "a fact split over two lines").toEqual([]);
           }
           await picture(shot, `run-${name}-${theme}-390.png`);
           await shot.setViewportSize({ width: 1440, height: 1000 });

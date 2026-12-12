@@ -275,7 +275,7 @@ function SessionItem({
           {t("computer.state", { state })}
         </span>
       </div>
-      <div className={styles.meta}>
+      <div className={`${styles.meta} facts`}>
         <Account of={session} />
         {session.folder === null ? null : (
           <span title={session.folder} data-machine="">
@@ -295,7 +295,7 @@ function SessionItem({
           {session.nested.map((inner) => (
             <li key={inner.key} className={styles.inner} data-part="nested">
               <span className={styles.title}>{inner.title}</span>
-              <span className={styles.meta}>
+              <span className={`${styles.meta} facts`}>
                 <span>{t("computer.kind", { kind: inner.kind })}</span>
                 <span className={styles.state} data-state={inner.activity}>
                   {t("computer.state", { state: inner.activity })}
@@ -378,7 +378,7 @@ function WindowLine({
   const resets = w.resetsInMs === null ? undefined : w.resetsInMs - since;
   return (
     <li className={styles.window} data-part="window" data-limited={w.limited || undefined}>
-      <span className={styles.meta}>
+      <span className={`${styles.meta} facts`}>
         <span>{t("computer.window", { kind: w.kind })}</span>
         {w.scope === null ? null : <span>{w.scope}</span>}
         {w.label === null ? null : <span>{w.label}</span>}
@@ -386,7 +386,7 @@ function WindowLine({
       <span className={styles.bar} aria-hidden="true">
         <span className={styles.fill} style={{ width: `${String(percent)}%` }} />
       </span>
-      <span className={styles.figure}>
+      <span className={`${styles.figure} facts`}>
         <span>{t("computer.used", { percent })}</span>
         {w.limited ? <span>{t("computer.limited")}</span> : null}
         {resets === undefined ? null : (
@@ -431,13 +431,13 @@ function AccountItem({
   return (
     <li className={styles.item} data-part="account" data-limited={account.limited || undefined}>
       <div className={styles.top}>
-        <span className={`${styles.title} ${styles.account}`}>
+        <span className={`${styles.title} ${styles.account} facts`}>
           <Account of={account} />
           {account.plan === null ? null : <span>{account.plan}</span>}
         </span>
         {account.limited ? <span className={styles.state}>{t("computer.limited")}</span> : null}
       </div>
-      <div className={styles.meta}>
+      <div className={`${styles.meta} facts`}>
         {notes.map((note) => (
           <span key={note}>{note}</span>
         ))}

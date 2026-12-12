@@ -793,7 +793,7 @@ function EntryLine({
         <Mark mark={item.mark} />
       </span>
       <div>
-        <div className={styles.meta}>
+        <div className={`${styles.meta} facts`}>
           <span className={styles.who} dir="auto">
             {item.who}
           </span>
