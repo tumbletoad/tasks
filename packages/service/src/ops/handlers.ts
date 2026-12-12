@@ -85,7 +85,7 @@ import {
   type WriteRequest,
   type WriteResult,
 } from "@ttasks/storage";
-import { UNDER, underOf } from "./tree-task.ts";
+import { pathOf, UNDER, underOf } from "./tree-task.ts";
 import {
   checkExposure,
   checkHiddenFields,
@@ -287,6 +287,7 @@ import {
   ownerOf,
   pageOrSpace,
   pageView,
+  projectNamed,
   readHistory,
   readPageRow,
   readPageTrash,
@@ -3488,12 +3489,18 @@ async function madeFiles(view: View, stored: WriteResult): Promise<{ files?: str
     : { files: rows.map((row) => String(row["id"])) };
 }
 
+/** Project `id`'s name and path, which an answer gives beside its ID. */
+async function onProject(view: View, id: string): Promise<{ title?: string; path?: string }> {
+  return (await now(view, (reader) => projectNamed(reader, id))) ?? {};
+}
+
 const entryAnswer: Answer = async (view, stored) => {
   const on = heldOn(stored);
   const done = on === undefined ? opAt(stored, 0) : undefined;
   return {
     result: "logged",
     ...(done === undefined ? { on } : { task: refOf(done) }),
+    ...(on !== undefined && isId(on, "p") ? pathOf(await onProject(view, on)) : {}),
     entry: done === undefined ? await madeEntry(view, stored) : done.entry,
     ...(stored.answer?.["files"] === true ? await madeFiles(view, stored) : {}),
     kind: stored.answer?.["kind"],
@@ -3956,7 +3963,7 @@ async function knownAnswer(
   return {
     result,
     target: facts?.ref ?? done.id,
-    ...(facts === undefined ? {} : { on: facts.on }),
+    ...(facts === undefined ? {} : { on: facts.on, ...pathOf(facts) }),
     as_of: stored.as_of,
     ...replayed(stored),
   };
@@ -4006,6 +4013,9 @@ const pageAnswer: Answer = async (view, stored) => {
     done.owner === undefined
       ? undefined
       : await now(view, (reader) => holderNow(reader, done.owner as { kind: string; id: string }));
+  const target = done.ref ?? done.id;
+  // A project's own text names the project it set.
+  const own = holder === undefined && isId(target, "p") ? await onProject(view, target) : {};
   const excerpt = done.excerpt ?? "";
   const over =
     unapplied || view.principal.audience !== "agent"
@@ -4013,11 +4023,14 @@ const pageAnswer: Answer = async (view, stored) => {
       : await now(view, (reader) => overBudget(reader, done.id));
   return {
     result,
-    target: done.ref ?? done.id,
+    target,
     ...(holder === undefined
-      ? {}
+      ? own.title === undefined
+        ? {}
+        : { on: own.title, ...pathOf(own) }
       : {
           on: holder.title,
+          ...pathOf(holder),
           holder: { kind: holder.kind, ref: holder.read },
         }),
     ...(unapplied ? { found: done.found, excerpt } : {}),
@@ -4467,12 +4480,17 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         ? input["depth"]
         : TREE_DEPTH;
     const page = treePage(tree, depth, cursor ? Number(cursor[1]) : 0);
+    const path =
+      root.kind === "project" && root.id !== undefined
+        ? (await projectNamed(reader, root.id))?.path
+        : undefined;
     return {
       as_of: tree.space.asOf,
       root: {
         key: root.key,
         kind: root.kind,
         title: root.kind === "space" ? tree.space.name : root.title,
+        ...(path === undefined ? {} : { path }),
       },
       counts: tree.counts,
       ...(tree.hidden === undefined ? {} : { hidden: tree.hidden }),
@@ -4575,7 +4593,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       date: call.today,
       time_zone: (call.host.timeZone ?? localTimeZone)(),
       space: { id: status.space.id, name: status.space.name, ref_prefix: status.space.refPrefix },
-      session: sessionOf(call, status.bound),
+      session: sessionOf(call, status.bound, await sessionPath(call, reader)),
       ...(here === undefined
         ? {}
         : {
@@ -7001,6 +7019,12 @@ function sinceOf(value: unknown, now: number): number {
   return now - 86_400_000;
 }
 
+/** The path of the project this connection's session was started on, if it has one. */
+async function sessionPath(call: Call, reader: WorkerConnection): Promise<string | undefined> {
+  const anchor = sessionIn(call)?.anchor;
+  return anchor?.kind === "project" ? (await projectNamed(reader, anchor.id))?.path : undefined;
+}
+
 /** An instance or app word a connection may show: a key, never a sentence. */
 const CLIENT_WORD = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 
@@ -7011,6 +7035,7 @@ const CLIENT_WORD = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 function sessionOf(
   call: Call,
   bound: { readonly ref: string; readonly instructions: number } | undefined,
+  path: string | undefined,
 ): Record<string, unknown> {
   const { instance, app } = call.caller.client ?? {};
   const session = sessionIn(call);
@@ -7021,7 +7046,7 @@ function sessionOf(
       : { task: bound.ref, notes_for_agents: bound.instructions }),
     ...(session === undefined || session.anchor.kind === "task"
       ? {}
-      : { on: session.anchor.kind === "space" ? "space" : session.anchor.id }),
+      : { on: session.anchor.kind === "space" ? "space" : session.anchor.id, ...pathOf({ path }) }),
     ...(instance !== undefined && CLIENT_WORD.test(instance) ? { instance } : {}),
     ...(app !== undefined && CLIENT_WORD.test(app) ? { app } : {}),
   };

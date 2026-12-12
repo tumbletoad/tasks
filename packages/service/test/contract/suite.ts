@@ -479,6 +479,11 @@ const LATER: Readonly<Record<string, Later>> = {
     why: "every task of the world was made after the example's since, so all of them changed",
     now: { result: "schema" },
   },
+  "space.status 3": {
+    owner: "a connection whose session was started on a project",
+    why: "the suite's connections start no session, so a status says unbound",
+    now: { result: "schema" },
+  },
   "tree.list 0": {
     owner: "a world whose M-14 has the steps M-30 and M-31",
     why: "the world's M-14 has no steps, so nothing is under it",
@@ -514,6 +519,11 @@ const LATER: Readonly<Record<string, Later>> = {
       "the step that gives task.delete a face (the Trash), with a cursor of the world's own search",
     why: "the next page after a task was deleted, under the example's cursor",
     now: { error: "cursor_expired" },
+  },
+  "page.read 2": {
+    owner: "a world that holds Lumen Health, with a description longer than one read",
+    why: "the world has no project with the example's ID",
+    now: { error: "not_found" },
   },
   "page.write 8": {
     owner: "a world that holds Mira's projects, Reports among them",

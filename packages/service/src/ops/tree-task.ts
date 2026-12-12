@@ -2,8 +2,20 @@
 // (storage's TASK_NODE), and the projects above it (`TASK_LEVELS`). A task's summary and context
 // are its node's brief and description; its area is the top-level project it is in, its project
 // the project inside one that holds it.
-import { formatTaskRef, TASK_NODE } from "@ttasks/storage";
+import { formatTaskRef, TASK_NODE, UNDER_PATH } from "@ttasks/storage";
 export { UNDER_PATH, UNDER } from "@ttasks/storage";
+
+/**
+ * Project `id`'s (an SQL expression) path, which a call takes back; NULL where no path names it
+ * alone (UNDER_PATH gives its ID then).
+ */
+export const PROJECT_PATH = (id: string): string => `nullif(${UNDER_PATH(id)}, ${id})`;
+
+/** A project's `path` (PROJECT_PATH) as an answer's field: none where no path names it. */
+export const pathOf = (
+  row: Readonly<Record<string, unknown>> | undefined,
+  column = "path",
+): { path?: string } => (typeof row?.[column] === "string" ? { path: row[column] } : {});
 
 /** A task's field versions or provenance: its task row's, with its node's under the task's names. */
 const fieldsOf = (map: "fp" | "fv"): string =>

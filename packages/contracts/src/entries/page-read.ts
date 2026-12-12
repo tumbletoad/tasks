@@ -17,6 +17,7 @@ import {
   PageId,
   PageRef,
   PageRow,
+  ProjectPath,
   ReadCursor,
   Slice,
   TaskPageRow,
@@ -40,6 +41,7 @@ const Owner = z.strictObject({
   kind: z.enum(PAGE_OWNER_KINDS).describe("What holds it"),
   id: z.string().max(40).describe("Its ID"),
   title: z.string().describe("Its name, or the task's title"),
+  path: ProjectPath.optional(),
   read: z.string().max(40).describe("Pass it to read for it; a task: get_task"),
 });
 
@@ -52,6 +54,7 @@ export const NodeReadView = z.strictObject({
   kind: z.enum(NODE_KINDS).describe("What it is"),
   id: z.string().max(40).describe("Its ID"),
   title: z.string().describe("Its name"),
+  path: ProjectPath.optional(),
   brief: z.string().describe("One line: what it is"),
   for_agents: ForAgents.describe("The user's instruction for every task below it").optional(),
   instructions: z
@@ -161,6 +164,7 @@ export const PageReadResult = z.union([
     as_of: AsOf,
     kind: z.enum(NODE_KINDS).describe("What it is on"),
     id: z.string().max(40).describe("The ID of what it is on"),
+    path: ProjectPath.optional(),
     note: NodeNote.omit({ text: true })
       .describe("The note or log entry the text is of; without it, the description")
       .optional(),
@@ -244,7 +248,13 @@ export const pageRead = defineEntry({
         ...M180,
         title: "Time zone rules",
         brief: "Store UTC plus the clinic's zone ID; convert once",
-        owner: { kind: "project", id: LUMEN.project, title: "Lumen Health", read: LUMEN.project },
+        owner: {
+          kind: "project",
+          id: LUMEN.project,
+          title: "Lumen Health",
+          path: "Client work/Lumen Health",
+          read: LUMEN.project,
+        },
         last: {
           by: "agent:codex-work",
           at: "2026-11-10T15:02:00Z",
@@ -264,6 +274,7 @@ export const pageRead = defineEntry({
         kind: "project",
         id: LUMEN.project,
         title: "Lumen Health",
+        path: "Client work/Lumen Health",
         brief: "Patient portal for the clinic group; appointments and reports",
         for_agents: {
           text: "Never mail the clinic directly: drafts come to me.",
@@ -277,6 +288,7 @@ export const pageRead = defineEntry({
             kind: "project",
             id: LUMEN.top,
             title: "Client work",
+            path: "Client work",
             brief: "Paid work for clients; reports go out every Friday",
             read: LUMEN.top,
             has_description: false,
@@ -326,6 +338,19 @@ export const pageRead = defineEntry({
           },
         ],
         more: { pages: 0, task_pages: 0 },
+      },
+    },
+    {
+      title: "Read on in Lumen Health's description from where the read stopped",
+      input: { target: LUMEN.project, cursor: "b2000" },
+      output: {
+        view: "part",
+        as_of: AS_OF,
+        kind: "project",
+        id: LUMEN.project,
+        path: "Client work/Lumen Health",
+        text: "Each clinic keeps its own zone; the reports convert once, at render time.",
+        slice: { from: 2000, to: 2073, of: 2073 },
       },
     },
   ],

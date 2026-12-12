@@ -108,6 +108,11 @@ export const EntryOn = z
   .max(250)
   .describe('A project by path or ID, "space", or a page (M-180), in place of task');
 
+/** A project's path, given beside its ID; none where no path names the project alone. */
+export const ProjectPath = z
+  .string()
+  .describe("Its path, which a call takes; absent where no path names it alone: use the ID");
+
 /** What an answer names that `on` wrote on: a project's ID, "space", or a page's reference. */
 export const EntryOnAnswer = z
   .string()
@@ -189,7 +194,9 @@ export const KnownSource = z.strictObject({
 export const NodeLink = z.strictObject({
   ref: PageRef.describe("The page's or the source's reference"),
   title: z.string().describe("Its title"),
-  on: z.string().describe("Where it lives, by name"),
+  on: z
+    .string()
+    .describe("Where it lives: the space's name, a project's title or a task's reference"),
   kind: z.enum(SOURCE_KINDS).describe("A source's kind; none: a page").optional(),
   brief: z.string().describe("A page's brief").optional(),
   url: z.string().describe("A source's address").optional(),
@@ -207,6 +214,7 @@ export const TrailLevel = z.strictObject({
   kind: z.enum(NODE_KINDS).describe("What the level is"),
   id: NodeId,
   title: z.string().describe("Its name"),
+  path: ProjectPath.optional(),
   brief: z.string().describe("One line: what it is; empty: none given"),
   read: z.string().max(40).describe("Pass it to read for its description and all its pages"),
   has_description: z.boolean().describe("It has a description: read it"),
