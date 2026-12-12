@@ -167,3 +167,88 @@ test.describe("[A1.5.backup.page-e2e] Settings > Backups shows each space's fold
     }
   });
 });
+
+/** The two pictures of a state: Washi at a desk's width, Sumi at a phone's. */
+async function twoPictures(page: Page, world: World, name: string, home: string): Promise<void> {
+  for (const [theme, width] of [
+    ["washi", 1440],
+    ["sumi", 390],
+  ] as const) {
+    await eachTheme(world, async () => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.mouse.move(1, 1);
+      await atRest(page);
+      await picture(page, `backup-now-${name}-${theme}-${String(width)}.png`, { home });
+    }, [theme]);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+}
+
+test.describe("[A1.5.backup.page-now-e2e] Back up now makes a backup from Settings > Backups", () => {
+  test("a press says it is backing up while the page stays in use, the backup then stands in the list checked by its restore, and a refusal says why @one-browser", async ({
+    page,
+    world,
+  }) => {
+    const home = dirname(world.home);
+    await signIn(page, world, `/s/${world.mira.id}/settings/backups`);
+    await showsSpace(page, world.mira.name);
+    const mira = space(page, world.mira.name);
+    const lines = mira.locator('[data-part="backup"]');
+    await expect(lines).not.toHaveCount(0, { timeout: SLOW_MS });
+    const count = await lines.count();
+    const now = mira.getByRole("button", { name: `Back up ${world.mira.name} now` });
+    await expect(now).toHaveText("Back up now");
+    await twoPictures(page, world, "rest", home);
+
+    // Held on its way: it says so, cannot start a second, and the rest of the page stays in use.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/api/v1/space/backup", async (route) => {
+      await held;
+      await route.continue();
+    });
+    await now.click();
+    const making = mira.locator('[data-part="backup-now"]');
+    await expect(making).toHaveText("Backing up…");
+    await expect(making).toBeDisabled();
+    await twoPictures(page, world, "making", home);
+    const studio = space(page, world.studio.name);
+    await expect(studio.getByRole("button", { name: /^Back up/u })).toBeEnabled();
+    await lines.first().click();
+    await expect(section(page).locator('[data-part="chosen"]')).toContainText("1 backup chosen");
+    await section(page).getByRole("button", { name: "Clear" }).click();
+    release();
+
+    // Done: one more, made by you, and its trial restore passed.
+    await expect(lines).toHaveCount(count + 1, { timeout: SLOW_MS });
+    await expect(now).toHaveText("Back up now");
+    await expect(lines.first()).toHaveText(/^\d{2}:\d{2}Made by youChecked by a restore/u);
+    await twoPictures(page, world, "done", home);
+    await page.unroute("**/api/v1/space/backup");
+
+    // A disk without the room: said in the daily backup's words, with the step that helps.
+    await page.route("**/api/v1/space/backup", (route) =>
+      route.fulfill({
+        status: 500,
+        json: {
+          error: {
+            code: "storage_failed",
+            message: "The disk lacks the free space for it, with 1 GB to spare.",
+            data: { cause: "BUNDLE_LIMIT_EXCEEDED" },
+          },
+        },
+      }),
+    );
+    await now.click();
+    const notMade = mira.locator('[data-part="not-made"]');
+    await expect(notMade).toHaveText(
+      "No backup was made: the disk has too little free space. Free some space, then try again.",
+    );
+    await expect(lines).toHaveCount(count + 1);
+    expect(await axeFound(page, ['[data-part="backups"]'])).toEqual([]);
+    await twoPictures(page, world, "refused", home);
+    await page.unroute("**/api/v1/space/backup");
+  });
+});

@@ -1,5 +1,5 @@
-// Settings > Backups: the backups folder, a space's own folder, every backup TTasks finds and
-// deleting them. The folders come from the settings alone and show at once, each as a folder's
+// Settings > Backups: the backups folder, a space's own folder, Back up now for a space that is
+// open, every backup TTasks finds and deleting them. The folders come from the settings alone and show at once, each as a folder's
 // pill; each folder's backups show as that folder answers, and one that has not answered yet says
 // so while the page stays in use. A change of folder is proved by a backup into it before it is
 // kept, and says where the earlier backups stay. A delete says exactly what goes and that it does
@@ -31,6 +31,7 @@ import { FolderPill, useFolderMenu } from "../task/FolderChip.tsx";
 import taskCss from "../task/Task.module.css";
 import { dimMotion } from "../theme/motion.ts";
 import { classes } from "./css.ts";
+import { withFolders } from "./folders.tsx";
 import { useToast } from "./frame.ts";
 import { CheckIcon, ViewIcon } from "./Icons.tsx";
 import { useMachine } from "./machine.ts";
@@ -44,6 +45,7 @@ import {
   type Group,
   type GroupFolder,
 } from "./backups.ts";
+import { useBackUpNow } from "./backup-now.ts";
 import css from "./Backups.module.css";
 import settingsCss from "./Settings.module.css";
 import setupCss from "./Setup.module.css";
@@ -61,6 +63,7 @@ const styles = classes(css, [
   "kind",
   "list",
   "made",
+  "notMade",
   "path",
   "quiet",
   "row",
@@ -68,6 +71,7 @@ const styles = classes(css, [
   "state",
   "checked",
   "sub",
+  "tools",
   "total",
 ]);
 const settings = classes(settingsCss, [
@@ -131,33 +135,40 @@ export function Backups() {
   const [changed, setChanged] = useState<string>();
   const [asked, setAsked] = useState<Asked>();
 
-  /** The folders, then each folder's backups as it answers; a refresh keeps what it showed. */
+  /**
+   * The folders, then each folder's backups as it answers; a refresh keeps what it showed. Settles
+   * once every folder answered, and never fails.
+   */
   const load = useCallback(
-    (next?: BackupsView) => {
+    async (next?: BackupsView): Promise<void> => {
       if (api === undefined) return;
-      const reading = (v: BackupsView) => {
+      const reading = async (v: BackupsView) => {
         setView(v);
-        for (const f of v.folders) {
-          api.backupsRead(f.key).then(
-            (read) => {
-              setReads((m) => new Map(m).set(f.key, read));
-            },
-            () => {
-              setReads((m) => new Map(m).set(f.key, { key: f.key, state: "unreadable" }));
-            },
-          );
-        }
+        await Promise.all(
+          v.folders.map((f) =>
+            api.backupsRead(f.key).then(
+              (read) => {
+                setReads((m) => new Map(m).set(f.key, read));
+              },
+              () => {
+                setReads((m) => new Map(m).set(f.key, { key: f.key, state: "unreadable" }));
+              },
+            ),
+          ),
+        );
       };
-      if (next !== undefined) reading(next);
+      if (next !== undefined) await reading(next);
       else {
-        api.backups().then(reading, () => {
+        await api.backups().then(reading, () => {
           setFailed(true);
         });
       }
     },
     [api],
   );
-  useEffect(load, [load]);
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   const groups = useMemo(() => (view === undefined ? [] : groupsOf(view, reads)), [view, reads]);
 
@@ -166,7 +177,7 @@ export function Backups() {
   }
 
   const afterChange = (done: BackupsChanged, space: BackupsSpace | undefined) => {
-    load(done.view);
+    void load(done.view);
     const now = done.view;
     const where =
       (space === undefined ? now.chosen : now.spaces.find((s) => s.id === space.id)?.folder) ??
@@ -220,7 +231,7 @@ export function Backups() {
               .filter((s) => s !== "")
               .join(" "),
           );
-          load();
+          void load();
         },
         (error: unknown) => {
           say(
@@ -228,7 +239,7 @@ export function Backups() {
               ? error.said
               : t("backups.notDeleted"),
           );
-          load();
+          void load();
         },
       );
   };
@@ -338,6 +349,7 @@ export function Backups() {
                       files: { folder, space: group.id },
                     });
                   }}
+                  onMade={load}
                 />
               );
             })}
@@ -449,6 +461,7 @@ function SpaceBackups({
   chosen,
   onToggle,
   onDeleteAll,
+  onMade,
 }: {
   readonly group: Group;
   /** The space on this computer, whose folder changes here; none for a removed space. */
@@ -460,8 +473,11 @@ function SpaceBackups({
   readonly chosen: ReadonlySet<string>;
   readonly onToggle: (id: string, on: boolean) => void;
   readonly onDeleteAll: (folder: GroupFolder) => void;
+  /** A backup was made: the list reads again, and settles once it shows it. */
+  readonly onMade: () => Promise<void>;
 }) {
   const t = useT();
+  const now = useBackUpNow(group.id, onMade);
   const total = group.folders.reduce(
     (sum, f) => sum + f.filesSize + f.backups.reduce((s, b) => s + b.size, 0),
     0,
@@ -482,22 +498,40 @@ function SpaceBackups({
           {total === 0 ? null : <span className={styles.total}>{sizeText(total)}</span>}
         </h3>
         {space === undefined ? null : (
-          <div className={settings.pill}>
-            <BackupsPill
-              label={t("backups.folderOf", { name })}
-              path={space.folder ?? defaultPath}
-              follows={space.folder === undefined}
-              folder={current?.key}
-              state={current?.state}
-              onChoose={onChoose}
-              onShow={onShow}
-              {...(space.folder === undefined
-                ? {}
-                : { onClear, clearText: t("backups.useDefault") })}
-            />
+          <div className={styles.tools}>
+            {space.open === true ? (
+              <Button
+                className={settings.button}
+                data-part="backup-now"
+                aria-label={now.working ? t("backups.making") : t("backups.nowOf", { name })}
+                isDisabled={now.working}
+                onPress={now.start}
+              >
+                {now.working ? t("backups.making") : t("backups.now")}
+              </Button>
+            ) : null}
+            <div className={settings.pill}>
+              <BackupsPill
+                label={t("backups.folderOf", { name })}
+                path={space.folder ?? defaultPath}
+                follows={space.folder === undefined}
+                folder={current?.key}
+                state={current?.state}
+                onChoose={onChoose}
+                onShow={onShow}
+                {...(space.folder === undefined
+                  ? {}
+                  : { onClear, clearText: t("backups.useDefault") })}
+              />
+            </div>
           </div>
         )}
       </div>
+      {now.notMade === undefined ? null : (
+        <p className={styles.notMade} role="alert" data-part="not-made" dir="auto">
+          {withFolders(now.notMade)}
+        </p>
+      )}
       {words === undefined ? null : <p className={styles.quiet}>{words}</p>}
       {group.folders.map((folder) => (
         <div key={folder.key} className={styles.folder} data-state={folder.state}>

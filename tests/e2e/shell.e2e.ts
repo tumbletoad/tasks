@@ -1165,11 +1165,9 @@ test.describe("[A5.3.3.e2e.ways-out] The page's own way out of a space that is n
 });
 
 test.describe("[A5.3.3.e2e.backup-trouble] A space whose backups fail says so calmly in the switcher", () => {
-  test("the switcher carries a mark, and its popover names what to run; the mark goes when backups work again", async ({
-    page,
-    world,
-  }) => {
-    // The service's answer for an open space whose daily backup failed for want of disk space.
+  /** The service's answer for an open space whose daily backup failed for want of disk space,
+   * until the returned function says it works again. */
+  async function failingBackups(page: Page, world: World): Promise<() => void> {
     let failing = true;
     await page.route("**/api/v1/space/list", async (route) => {
       const response = await answerOf(route);
@@ -1189,6 +1187,16 @@ test.describe("[A5.3.3.e2e.backup-trouble] A space whose backups fail says so ca
         },
       });
     });
+    return () => {
+      failing = false;
+    };
+  }
+
+  test("the switcher carries a mark, and its popover names what to run; the mark goes when backups work again", async ({
+    page,
+    world,
+  }) => {
+    const works = await failingBackups(page, world);
     // Screenshots of the popover as it stands, not as it fades in.
     await page.emulateMedia({ reducedMotion: "reduce" });
     await signIn(page, world, `/s/${world.mira.id}/inbox`);
@@ -1208,11 +1216,35 @@ test.describe("[A5.3.3.e2e.backup-trouble] A space whose backups fail says so ca
     // without opening the switcher.
     await page.keyboard.press("Escape");
     await expect(note).toBeHidden();
-    failing = false;
+    works();
     await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
     await expect(
       page.getByRole("button", { name: `Space ${world.mira.name}. Switch space` }),
     ).toBeVisible();
+    await expect(page.locator('[data-part="backup-attention"]')).toHaveCount(0);
+  });
+
+  test("Back up now in the note makes a backup, and the note goes with the mark", async ({
+    page,
+    world,
+  }) => {
+    const works = await failingBackups(page, world);
+    // Once a backup is asked for, the service's list says the space's backups work again.
+    page.on("request", (request) => {
+      if (request.url().endsWith("/api/v1/space/backup")) works();
+    });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await signIn(page, world, `/s/${world.mira.id}/inbox`);
+    await page
+      .getByRole("button", {
+        name: `Space ${world.mira.name}. Its backups need attention. Switch space`,
+      })
+      .click();
+    const note = spaces(page).locator('[data-part="backup-trouble"]');
+    const made = page.waitForResponse("**/api/v1/space/backup");
+    await note.getByRole("button", { name: "Back up now" }).click();
+    expect((await made).ok()).toBe(true);
+    await expect(note).toHaveCount(0);
     await expect(page.locator('[data-part="backup-attention"]')).toHaveCount(0);
   });
 });

@@ -40,10 +40,29 @@
 /* A space's line: its name and the room its backups take, and its folder's pill at the end. */
 .head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 6px 12px;
   min-height: 30px;
+}
+
+/* Back up now and the folder's pill, at the head's end; on a narrow screen under the name. */
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+/* Why Back up now made no backup, under the space's name. */
+.notMade {
+  margin: 0;
+  color: var(--k-late);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
 }
 
 .heading {
