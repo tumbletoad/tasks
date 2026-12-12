@@ -2313,6 +2313,23 @@ describe("[A5.3.12.web.undo-answer] Undo goes by what each write's answer says o
     expect(history(w)).toEqual([["history.undo", commitAt(11)]]);
   });
 
+  test("Ctrl+Z on a write still on its way that changed nothing says Nothing to undo once; the next Ctrl+Z takes the step before it", async () => {
+    const w = new World([task(1), task(2, { priority: 1 })]);
+    await checkedOff(w, 1, 11);
+    let answer!: (value: unknown) => void;
+    w.answer("task.update", () => new Promise((resolve) => (answer = resolve)));
+    w.edits.edit(task(2, { priority: 1 }), priorityChange(1));
+    const first = w.edits.undo();
+    await flush();
+    answer({ result: "no_change", task: "M-2", fields: [], as_of: w.asOf(11), warnings: [] });
+    await first;
+    expect(w.lastToast()?.text).toEqual({ id: "toast.nothingToUndo" });
+    expect(history(w)).toEqual([]);
+    w.answer("history.undo", back(w, "undone", commitAt(11), 12));
+    await w.edits.undo();
+    expect(history(w)).toEqual([["history.undo", commitAt(11)]]);
+  });
+
   test("Ctrl+Z pressed right after Redo takes the step that Redo puts back", async () => {
     const w = new World([task(1), task(2)]);
     await checkedOff(w, 1, 11);

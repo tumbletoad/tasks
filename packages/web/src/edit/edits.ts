@@ -2261,7 +2261,11 @@ export class Edits {
   /** Whether an undo or a redo got no decision from the service: its step stays to try again. */
   #retryable(error: unknown): boolean {
     return (
-      !(error instanceof UnknownCommit || error instanceof AlreadyDone) && !this.#decided(error)
+      !(
+        error instanceof UnknownCommit ||
+        error instanceof AlreadyDone ||
+        error instanceof NoStep
+      ) && !this.#decided(error)
     );
   }
 
