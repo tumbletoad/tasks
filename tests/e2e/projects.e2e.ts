@@ -170,6 +170,10 @@ test.describe("[A7.3.12.m5-14.e2e.task-folder] A task's own folder set and clear
       });
       await expect(folderField(dialog)).toHaveValue(later);
       await expect(place).toHaveAttribute("data-state", "here");
+      // What the window says of the folder now shown comes after it, and moves the buttons.
+      await expect(dialog.locator('[data-part="folder-facts"]')).toContainText(`later-${browser}`, {
+        timeout: SLOW_MS,
+      });
       await dialog.getByRole("button", { name: "No folder" }).click();
       await expect(dialog).toHaveCount(0);
       await expect(toast(page)).toHaveText("Folder cleared");
