@@ -42,7 +42,10 @@ export function NodeOpen({
   const say = useToast();
   const { api, live } = useContext(Session);
   const opens = openers(useLive().instances);
-  const [last, setLast] = useState<LastUsed>(NONE);
+  // Unknown until the first read answers or fails: until then nothing of it shows but its place,
+  // since Open's agent and Run's model both come from it.
+  const [read, setRead] = useState<LastUsed>();
+  const last = read ?? NONE;
   const [cannot, setCannot] = useState<ReadonlyMap<string, string>>(new Map());
   const [busy, setBusy] = useState(false);
   const refusedIn = useCallback((instance: string, why: string | undefined) => {
@@ -59,9 +62,11 @@ export function NodeOpen({
   const readLast = useCallback(() => {
     api.busy().then(
       (reply) => {
-        setLast(reply.last);
+        setRead(reply.last);
       },
-      () => undefined,
+      () => {
+        setRead((before) => before ?? NONE);
+      },
     );
   }, [api]);
   useEffect(readLast, [readLast]);
@@ -132,7 +137,7 @@ export function NodeOpen({
 
   return (
     <>
-      <div className={styles.launch}>
+      <div className={styles.launch} data-reading={read === undefined || undefined}>
         {first === undefined ? null : (
           <>
             <Button
@@ -172,11 +177,11 @@ export function NodeOpen({
           name={name}
           last={last}
           ran={(choice) => {
-            setLast((before) => afterRun(before, choice));
+            setRead((before) => afterRun(before ?? NONE, choice));
           }}
         />
       </div>
-      <div className={styles.tools}>
+      <div className={styles.tools} data-reading={read === undefined || undefined}>
         <Button
           className={toolClass}
           data-part="node-copy"
