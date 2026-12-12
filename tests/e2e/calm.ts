@@ -32,7 +32,6 @@ export async function standing(page: Page): Promise<void> {
 export interface Moved {
   readonly what: string;
   readonly top: number;
-  readonly bottom: number;
   readonly dx: number;
   readonly dy: number;
 }
@@ -43,22 +42,20 @@ export interface Moved {
  */
 export async function inView(page: Page): Promise<() => Promise<Moved[]>> {
   await page.evaluate(() => {
-    const seen = new Map<Element, { x: number; y: number; bottom: number }>();
+    const seen = new Map<Element, { x: number; y: number }>();
     for (const e of document.querySelectorAll("a, button, input, h1, h2, h3, li, p, [data-part]")) {
       const r = e.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) continue;
       if (r.bottom <= 0 || r.top >= innerHeight || r.right <= 0 || r.left >= innerWidth) continue;
       if (getComputedStyle(e).visibility === "hidden") continue;
       if (e.textContent.trim() === "" && e.querySelector("svg, img") === null) continue;
-      seen.set(e, { x: r.x, y: r.y, bottom: r.bottom });
+      seen.set(e, { x: r.x, y: r.y });
     }
     (window as unknown as { stood: typeof seen }).stood = seen;
   });
   return () =>
     page.evaluate(() => {
-      const seen = (
-        window as unknown as { stood: Map<Element, { x: number; y: number; bottom: number }> }
-      ).stood;
+      const seen = (window as unknown as { stood: Map<Element, { x: number; y: number }> }).stood;
       const moved: Moved[] = [];
       for (const [e, was] of seen) {
         if (!e.isConnected) continue;
@@ -71,7 +68,6 @@ export async function inView(page: Page): Promise<() => Promise<Moved[]>> {
         moved.push({
           what: `${e.tagName.toLowerCase()} ${what}`,
           top: Math.round(was.y),
-          bottom: Math.round(was.bottom),
           dx: Math.round(r.x - was.x),
           dy: Math.round(r.y - was.y),
         });
