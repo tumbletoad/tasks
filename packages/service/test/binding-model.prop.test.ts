@@ -458,7 +458,16 @@ async function run(initial: DefaultSpace, events: readonly Event[]): Promise<str
       if (open === undefined) throw new Error("no bridge");
       session = open.session;
       space = open.space;
-      if (space === undefined) return { kind: "refused", code: "space_unavailable" };
+      if (space === undefined) {
+        // An agent whose home is off hears that first while a default would give it a space: a
+        // restart alone would not help it. With no default either, it hears that there is none.
+        const off = isLaunched(name) && launchOf(name).row.revoked_at !== null;
+        if (off && machineDefault !== undefined) {
+          reach("a home turned off on a bridge with no space");
+          return { kind: "refused", code: "forbidden" };
+        }
+        return { kind: "refused", code: "space_unavailable" };
+      }
       // A session works in its launch's space while its home is on; an agent of its own in the
       // default space, while its home is on.
       if (isLaunched(name)) {
@@ -712,6 +721,22 @@ async function run(initial: DefaultSpace, events: readonly Event[]): Promise<str
   return violations;
 }
 
+/**
+ * A launched agent ends, and its bridge binds as its own while no space is the default, so it
+ * holds none. Its home is turned off, a default is set, and it calls again: it is told its home is
+ * off, not to restart its app.
+ */
+const homeOffWithoutSpace: [DefaultSpace, Event[]] = [
+  0,
+  [
+    { e: "end", agent: "P", late: false },
+    { e: "write", agent: "P", via: "bridge", task: "own" },
+    { e: "revoke", agent: "P" },
+    { e: "default", space: 2 },
+    { e: "retry", agent: "P", via: "bridge", k: 0 },
+  ],
+];
+
 describe("[A3.3.7.binding.model] who a connection is, under random interleavings of what agents do", () => {
   test(
     "every answer and every kept change is what the world says it must be",
@@ -727,7 +752,12 @@ describe("[A3.3.7.binding.model] who a connection is, under random interleavings
           },
         ),
         // Every check runs a seed that reaches each kind of trouble listed below in 60 runs.
-        { numRuns: deep ? 1_000 : 60, ...(deep ? {} : { seed: 4_221_122 }), endOnFailure: true },
+        {
+          numRuns: deep ? 1_000 : 60,
+          ...(deep ? {} : { seed: 4_221_122 }),
+          examples: [homeOffWithoutSpace],
+          endOnFailure: true,
+        },
       );
       for (const what of [
         "restart",
@@ -740,6 +770,7 @@ describe("[A3.3.7.binding.model] who a connection is, under random interleavings
         "a held none bound again after a default was set",
         "a held space bound again after the default moved",
         "an open bridge after its agent's end",
+        "a home turned off on a bridge with no space",
       ]) {
         expect(reached.get(what) ?? 0, what).toBeGreaterThan(0);
       }

@@ -48,24 +48,41 @@ export function takeFromPane(line: HTMLElement): void {
 }
 
 /**
- * Into a view just reached by its keys: its list's row, or its empty line, or the view itself while
- * its rows are on their way, and the row or the empty line once it comes unless the person moved
- * on. A view with neither keeps the focus itself, so Tab goes on to its first control.
+ * Where a view without a task list is entered, in this order: its first row's title, its empty
+ * line, its heading, or the first line of the log it is made of where it has no heading
+ * (Activity's).
+ */
+const WAY_IN = ["[data-row-title]", "[data-empty-line]", "h1, h2, ol[aria-label] > li"];
+
+/** Focuses the main view's list row, or else its way in; false when it has neither yet. */
+function reachView(main: HTMLElement): boolean {
+  if (reachList(main)) return true;
+  // A part still being read may bring rows that come before what stands now.
+  if (main.querySelector('[aria-busy="true"]') !== null) return false;
+  for (const way of WAY_IN) {
+    const target = main.querySelector<HTMLElement>(way);
+    if (target === null) continue;
+    // A heading or a line takes the focus only when told it may; the Tab order keeps passing it.
+    if (!target.hasAttribute("tabindex") && target.tabIndex < 0) target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+    return target === document.activeElement;
+  }
+  return false;
+}
+
+/**
+ * Into a view just reached by its keys: its list's row or its way in, with the ring; or the view
+ * itself while those are on their way, and the row or the way in once it comes unless the person
+ * moved on. A view with neither keeps the focus itself, so Tab goes on to its first control.
  */
 export function arrive(): void {
-  if (reachList()) return;
   const main = document.getElementById("main");
-  if (main === null) return;
-  const line = main.querySelector<HTMLElement>("[data-empty-line]");
-  if (line !== null) {
-    line.focus({ preventScroll: true });
-    return;
-  }
+  if (main === null || reachView(main)) return;
   main.focus({ preventScroll: true });
   const rows = new MutationObserver(() => {
-    if (document.activeElement !== main || reachList()) rows.disconnect();
+    if (document.activeElement !== main || reachView(main)) rows.disconnect();
   });
-  rows.observe(main, { childList: true, subtree: true });
+  rows.observe(main, { childList: true, subtree: true, attributeFilter: ["aria-busy"] });
   main.addEventListener(
     "blur",
     () => {
