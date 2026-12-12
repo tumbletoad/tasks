@@ -318,12 +318,17 @@ export function ActivityPage() {
   return (
     <>
       {state.phase === "ready" && state.lines.length === 0 ? (
-        <p className={styles.empty}>{t("activity.empty")}</p>
+        <p className={styles.empty}>
+          <span data-empty-line="" tabIndex={-1}>
+            {t("activity.empty")}
+          </span>
+        </p>
       ) : (
         <ol
           ref={root}
           className={styles.log}
           aria-label={t("activity.label")}
+          aria-busy={state.phase !== "ready" || undefined}
           onPointerEnter={() => {
             pointer.current = true;
           }}

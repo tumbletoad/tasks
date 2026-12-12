@@ -92,7 +92,7 @@ export function TrashPage() {
     };
   }, [typed]);
   return (
-    <div className={styles.page}>
+    <div className={styles.page} aria-busy={!settled || undefined}>
       <input
         type="search"
         className={styles.find}

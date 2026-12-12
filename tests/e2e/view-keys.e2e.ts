@@ -1,6 +1,7 @@
 // Every view of the side menu two keys away: `g`, then the view's letter, which the side menu shows
-// while `g` waits. The focus lands on the view's first task, or on its empty line when it has none,
-// with the ring that says where it is, so j and Tab go on from there; `g p` lands on the side menu's projects. Nothing goes anywhere while a
+// while `g` waits. The focus lands on the view's first task, or on its empty line when it has none;
+// on a page without tasks, on its first row or else its heading. The ring says where it is, so j
+// and Tab go on from there. `g p` lands on the side menu's projects. Nothing goes anywhere while a
 // person types. Made-up text.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
@@ -164,6 +165,77 @@ test.describe("[A7.keys.views.e2e] g and a view's letter go to that view", () =>
     await page.keyboard.press("g");
     await page.keyboard.press("b");
     await landedIn(page, "backlog");
+  });
+
+  test("on Routines, Activity and the Library the focus lands on the first row's title, or else the page's heading or its log's first line, with its ring", async ({
+    page,
+    world,
+  }) => {
+    const space = world.mira.id;
+    const own = test.info().project.name;
+    await world.op(space, "routine.manage", {
+      action: "make",
+      title: `Water the ferns (${own})`,
+      rule: "FREQ=WEEKLY;BYDAY=MO",
+      // Its first time far ahead: nothing of it is due while the test runs.
+      start: "2030-01-07",
+      tz: "UTC",
+    });
+    await world.op(
+      space,
+      "page.write",
+      {
+        action: "create",
+        on: "space",
+        title: `Fern care (${own})`,
+        brief: "Fixture brief of a page",
+        body: "Fixture words of a page.",
+        why: "fixture page",
+      },
+      "agent",
+    );
+    await signIn(page, world, `/s/${space}/inbox`);
+    await showsSpace(page, world.mira.name);
+    await expect(titles(page).first()).toBeVisible({ timeout: SLOW_MS });
+
+    /** The focus is on `wanted`, the first of its kind in the main view, and shows its ring. */
+    const lands = async (letter: string, wanted: string) => {
+      await page.keyboard.press("g");
+      await page.keyboard.press(letter);
+      await expect
+        .poll(
+          () =>
+            page.evaluate((selector) => {
+              const at = document.activeElement;
+              const first = document.querySelector(`main ${selector}`);
+              if (at === null || at !== first)
+                return `${at?.tagName ?? "none"} ${at?.textContent ?? ""}`;
+              return at.matches(":focus-visible") ? "landed" : "landed, with no ring";
+            }, wanted),
+          { timeout: SLOW_MS },
+        )
+        .toBe("landed");
+    };
+    await eachTheme(world, async (theme) => {
+      for (const [letter, wanted, view] of [
+        ["u", '[data-part="routine-open"]', "routines"],
+        // The page above was an agent's: the log has a line.
+        ["v", 'ol[aria-label="What agents did"] > li', "activity"],
+        ["l", '[data-part="page-row"]', "library"],
+      ] as const) {
+        await lands(letter, wanted);
+        // The side menu's mark of the view moves over: the picture waits for it.
+        await page.evaluate(() =>
+          Promise.all(document.getAnimations().map((animation) => animation.finished)),
+        );
+        await picture(page, `view-keys-${view}-${theme}.png`);
+      }
+    });
+
+    // A Library with no page: its heading.
+    await signIn(page, world, `/s/${world.quiet.id}/inbox`);
+    await showsSpace(page, world.quiet.name);
+    await lands("l", "h1");
   });
 
   test("g p puts the focus on the side menu's projects, the current one or the first; ↑ and ↓ move between them, Enter opens one; in the narrow layout the drawer opens on them", async ({
