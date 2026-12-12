@@ -44,12 +44,16 @@ export interface RoutineCardActions {
   readonly change: (routine: RoutineRow, change: RoutineChange) => Promise<boolean>;
   /** An agent's routine runs now: for its open time once that has come, else an extra time. */
   readonly run: (routine: RoutineRow) => void;
-  /** Its brief or description: resolves once saved, rejects with the refusal. */
+  /**
+   * Its brief or description, the description with the pictures it names as `attachment:N`:
+   * resolves once saved, with the answer, and rejects with the refusal.
+   */
   readonly text: (
     routine: RoutineRow,
     part: "brief" | "description" | "words",
     words: string,
     base: string | undefined,
+    uploads?: readonly UploadedFile[],
   ) => Promise<unknown>;
 }
 
@@ -82,13 +86,14 @@ export function useRoutineActions(): RoutineActions & RoutineCardActions {
           },
         );
     // A refusal rejects, so the editor keeps the person's words under the text as not saved.
-    const text: RoutineCardActions["text"] = (routine, part, words, base) =>
+    const text: RoutineCardActions["text"] = (routine, part, words, base, uploads) =>
       edits.write(
         (request, sent) =>
           api.client.routine.manage({
             action: "change",
             routine: routine.ref,
             [part]: words,
+            ...(uploads === undefined ? {} : { uploads: [...uploads] }),
             request_id: request,
             ...(sent === undefined ? {} : { base: sent }),
           }),

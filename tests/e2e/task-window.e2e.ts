@@ -905,7 +905,7 @@ test.describe("[A7.3.12.m5-06.e2e.escape] One Escape closes the window, whatever
 });
 
 test.describe("[A7.3.12.m5-06.e2e.fold] The description's More stands exactly when words are cut", () => {
-  test("ten lines show whole without More; an agent's eleventh brings it, ten again take it away, and a window narrow enough to wrap a line brings it back", async ({
+  test("ten lines show whole without More; an agent's eleventh brings it, ten again take it away, and a window narrow enough to wrap a line brings it back; opened and then cut short, neither More nor Less stands", async ({
     page,
     world,
   }) => {
@@ -946,5 +946,14 @@ test.describe("[A7.3.12.m5-06.e2e.fold] The description's More stands exactly wh
 
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(more).toBeVisible();
+
+    // Opened, then cut short: nothing is folded, so neither More nor Less stands under it.
+    await more.click();
+    const less = context.getByRole("button", { name: "Less" });
+    await expect(less).toBeVisible();
+    await write(rows.slice(0, 2));
+    await expect(context).not.toContainText("Row 10", { timeout: SLOW_MS });
+    await expect(less).toHaveCount(0);
+    await expect(more).toHaveCount(0);
   });
 });
