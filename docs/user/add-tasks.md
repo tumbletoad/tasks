@@ -28,6 +28,9 @@ is what is left:
 | `effort:s` | That effort level, by its name in Settings > Effort levels. |
 | `every friday`, `daily`, `weekdays at 7` | In the quick add, a routine on that schedule. See [Routines](./routines.md). The window makes one task, so there they stay words. |
 
+A date such as `tomorrow` counts from the day you started typing: a draft left overnight keeps
+that day, also for the words you add to it later.
+
 After `#`, the projects whose name starts with what you typed show under the title. Enter or Tab
 takes the marked one, the arrows mark another, and Esc closes the list.
 

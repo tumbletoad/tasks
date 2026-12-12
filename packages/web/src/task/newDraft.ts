@@ -40,7 +40,12 @@ export interface NewDraft {
   readonly hand?: readonly Hand[] | undefined;
   /** The keys of the shortcuts the quick add it came from kept as text. */
   readonly kept?: readonly string[] | undefined;
+  /** The day its title was typed on, YYYY-MM-DD: "tomorrow" in it is the day after that one. */
+  readonly day?: string | undefined;
 }
+
+/** A day as a draft keeps it. */
+export const DAY = /^\d{4}-\d{2}-\d{2}$/u;
 
 type AddDraft = Parameters<Client["task"]["add"]>[0]["tasks"][number];
 
@@ -64,6 +69,7 @@ export function draftOf(o: Record<string, unknown>): NewDraft {
     description: text("description"),
   };
   for (const key of LINES) if (typeof o[key] === "string") draft[key] = o[key];
+  if (typeof o["day"] === "string" && DAY.test(o["day"])) draft["day"] = o["day"];
   if (typeof o["priority"] === "number") draft["priority"] = o["priority"];
   if (o["focus"] === true) draft["focus"] = true;
   const list = (key: string) => (Array.isArray(o[key]) ? (o[key] as unknown[]) : []);
@@ -87,6 +93,12 @@ export function keepDraft(
   keepKept(draftName(space), draft, emptyDraft(place), kept);
 }
 
+/** The draft with `title`, typed on its first day, or on `today` when it held none: an empty title has no day. */
+export const titled = (draft: NewDraft, title: string, today: string): NewDraft => {
+  const { day, ...rest } = draft;
+  return title === "" ? { ...rest, title } : { ...rest, title, day: day ?? today };
+};
+
 /** The field set by hand, which its kind's words no longer set. */
 export const byHand = (draft: NewDraft, kind: Hand, part: Partial<NewDraft>): NewDraft => ({
   ...draft,
@@ -107,6 +119,7 @@ export function readTitle(
 ): { readonly capture: Capture; readonly task: NewDraft } {
   const capture = parseCapture(draft.title, {
     ...reading,
+    today: draft.day ?? reading.today,
     kept: new Set(draft.kept),
     unread: new Set<ChipKind>([...(draft.hand ?? []), "repeat"]),
   });
