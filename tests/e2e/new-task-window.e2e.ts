@@ -231,7 +231,7 @@ test.describe("[A7.3.12.new-task.e2e.draft] What a person typed or set in the ne
     await expect(win.locator('[data-part="new-title"]')).toHaveValue("");
   });
 
-  test("Discard's Undo brings the words back into the window open when it is pressed, also one closed and opened again since", async ({
+  test("Discard's Undo brings the words back into the window open when it is pressed, also one closed and opened again since, and goes once new words are typed", async ({
     page,
     world,
   }) => {
@@ -257,6 +257,12 @@ test.describe("[A7.3.12.new-task.e2e.draft] What a person typed or set in the ne
     await page.reload();
     await expect(title).toHaveValue("Paint the gate", { timeout: SLOW_MS });
     await expect(brief).toHaveValue("Green, as before, two coats");
+    // The next task's words: the Undo goes, so nothing can replace them.
+    await win.locator('[data-part="new-discard"]').click();
+    await expect(page.locator('[data-part="toast-action"]')).toHaveCount(1);
+    await title.fill("Oil the hinges");
+    await expect(page.locator('[data-part="toast-action"]')).toHaveCount(0);
+    await expect(title).toHaveValue("Oil the hinges");
   });
 
   test("a property set before any title is kept; shortcuts alone are carried; the star and schedule words too", async ({
