@@ -184,6 +184,39 @@ describe("[A5.agents.pace] the pace's follow-ups", () => {
     expect(again.views.map((v) => v.trouble?.kind)).toEqual(["missing", "missing"]);
   });
 
+  test("an Agents page that opens before the first answer is told at once of a monitor known missing", () => {
+    const clock = testClock<PaceTimerKind>({ virtual: "all" });
+    const asks: ((answer: MonitorAnswer) => void)[] = [];
+    let rechecks = 0;
+    const pace = new MonitorPace({
+      monitor: {
+        ask: () =>
+          new Promise<MonitorAnswer>((resolve) => {
+            asks.push(resolve);
+          }),
+        recheck: () => {
+          rechecks += 1;
+        },
+        status: () => ({
+          state: "problem",
+          slow: false,
+          build: null,
+          problem: { kind: "missing" },
+        }),
+      },
+      timers: clock.timers,
+      now: () => clock.now,
+      platform: process.platform,
+    });
+    const views: AgentsView[] = [];
+    pace.watch({ show: (v) => views.push(v) }, LOOKED);
+    expect(views).toEqual([{ picture: null, trouble: { kind: "missing" }, threads: [] }]);
+    // Opening the page still looks again.
+    expect(rechecks).toBe(1);
+    expect(asks).toHaveLength(1);
+    pace.close();
+  });
+
   test("a launch while nobody watches asks nothing", async () => {
     const s = setup();
     await s.reply(false);

@@ -868,16 +868,15 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
     });
     // The monitor runs in the person's own environment, as Open's agents get it.
     const monitorHome = personHome ?? layout.state;
-    const monitorIn = (found: Env): Promise<MonitorCommand> =>
-      options.monitor?.command() ??
-      Promise.resolve(
-        findMonitor(
-          nodeDetectHost({ platform, env: found, home: monitorHome }),
-          monitorHome,
-          env[MONITOR_VARIABLE],
-          options.versionFolder,
-        ),
+    const findIn = (found: Env): MonitorCommand =>
+      findMonitor(
+        nodeDetectHost({ platform, env: found, home: monitorHome }),
+        monitorHome,
+        env[MONITOR_VARIABLE],
+        options.versionFolder,
       );
+    const monitorIn = (found: Env): Promise<MonitorCommand> =>
+      options.monitor?.command() ?? Promise.resolve(findIn(found));
     const monitorCommand = async (): Promise<MonitorCommand> => {
       const source = launching.service?.environment;
       return monitorIn(
@@ -906,6 +905,9 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
       onChange: () => {
         httpRunning?.app.agents?.changed();
       },
+      // Where the monitor stands does not depend on the person's environment: an Agents page
+      // that opens before the first look says at once that it is missing.
+      ...(options.monitor === undefined && !findIn(env).ok ? { missing: true as const } : {}),
     });
     // The sessions TTasks started here, which link the monitor's agents to their tasks.
     const held = () =>

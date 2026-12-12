@@ -138,6 +138,11 @@ export class MonitorPace {
         : (before?.lookedUntil ?? -Infinity);
     const entry: Watching = { facts, lookedUntil };
     this.#watching.set(watcher, entry);
+    // Before the first answer, a monitor known to be missing is said at once, then looked for.
+    if (this.#answeredAt === undefined && this.#problem === undefined) {
+      const known = this.#options.monitor.status().problem ?? undefined;
+      if (verdict(known)) this.#problem = known;
+    }
     const recheck = (opened || focusBack) && verdict(this.#problem);
     if (recheck) this.#options.monitor.recheck();
     if (was === "none" && this.#attention(entry, now) !== "none") watcher.show(this.#view());

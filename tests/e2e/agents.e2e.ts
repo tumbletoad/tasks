@@ -87,6 +87,38 @@ test.describe("[A5.agents.e2e.none] without a monitor the Agents page is as it w
     await expect(computer(page)).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Plan usage" })).toHaveCount(0);
   });
+
+  test("the page says at once that the monitor is missing, at its first opening and each after", async ({
+    page,
+    world,
+  }) => {
+    // Every line of the monitor's part the page shows, however briefly.
+    await page.addInitScript(() => {
+      const seen: string[] = [];
+      (window as unknown as { seen: string[] }).seen = seen;
+      new MutationObserver(() => {
+        for (const part of document.querySelectorAll(
+          '[data-part="monitor-status"], [data-part="monitor-note"]',
+        )) {
+          const line = part.textContent;
+          if (seen.at(-1) !== line) seen.push(line);
+        }
+      }).observe(document, { subtree: true, childList: true, characterData: true });
+    });
+    await openAgents(page, world);
+    await expect(note(page)).toBeVisible({ timeout: SLOW_MS });
+    for (let i = 0; i < 2; i += 1) {
+      await page.getByRole("link", { name: "Today" }).click();
+      await expect(note(page)).toHaveCount(0);
+      await page.getByRole("link", { name: "Agents" }).click();
+      await expect(note(page)).toBeVisible();
+    }
+    // The page never says it is looking first.
+    const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+    expect(seen).toEqual([
+      "TTAM Core is missing from TTasks. Run TTasks's one-line install again to see every agent on this computer here.",
+    ]);
+  });
 });
 
 test.describe("[A5.agents.e2e.screens] every state of the monitor on the Agents page, in both themes and at both widths", () => {
