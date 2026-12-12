@@ -41,7 +41,7 @@ import { InPanel } from "../panel/context.ts";
 import { useListBeneath, useShownTask } from "../task/Tasks.tsx";
 import css from "./TaskList.module.css";
 
-const styles = classes(css, ["line", "announce"]);
+const styles = classes(css, ["announce"]);
 
 const NO_INSTANCES: readonly Instance[] = [];
 /** How long a row an agent added keeps its accent. */
@@ -322,9 +322,7 @@ export function TaskList({
         tree={view === "area"}
         elsewhere={state.elsewhere + departed.current.count}
         // The empty line shows once the rows are live; the list keeps a row that holds focus.
-        {...(state.phase === "live" && empty !== undefined
-          ? { empty: <p className={styles.line}>{empty}</p> }
-          : {})}
+        {...(state.phase === "live" && empty !== undefined ? { empty } : {})}
       />
       <div className={styles.announce} role="status" aria-live="polite">
         {announcement}

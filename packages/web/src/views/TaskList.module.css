@@ -1,7 +1,6 @@
-/* A view's list: its empty line and the polite region that announces agents' changes. */
+/* A view's list: its lines of status and the polite region that announces agents' changes. */
 
-/* A row's box (Row.module.css): the line takes the place of the last row, and what is below
-   stays where it was. */
+/* A line of status in a row's box (Row.module.css), such as a read that failed. */
 .line {
   display: flex;
   align-items: center;
