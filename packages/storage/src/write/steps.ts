@@ -40,14 +40,10 @@ const sameTask = (field: string): string =>
   "EXISTS (SELECT 1 FROM main.changes d WHERE d.seq = c.seq " +
   `AND d.entity_id = ${TASK_OF} AND ${taskField("d", field)})`;
 
-/** A project's own node at either level, its texts aside; `inside`: one inside another project. */
-const project = (a: string, inside = false): string =>
+/** A project's own node at either level, its texts aside. */
+const project = (a: string): string =>
   `(${a}.entity = 'nodes' AND ${kindOf(a)} = 'project' AND coalesce(${a}.field, '') ` +
-  "NOT IN ('description', 'for_agents')" +
-  (inside
-    ? ` AND coalesce((SELECT p.kind FROM main.nodes x JOIN main.nodes p ON p.id = x.parent_id ` +
-      `WHERE x.id = ${a}.entity_id), '') <> 'space')`
-    : ")");
+  "NOT IN ('description', 'for_agents'))";
 
 /** A node's texts: a node's description and text for agents, and the space's brief. */
 const TEXTS =
@@ -91,12 +87,10 @@ const KINDS: KindRows = {
   move:
     `${taskField("c", "under")} OR (c.entity = 'nodes' AND c.field = 'place' ` +
     `AND ${kindOf("c")} = 'routine') OR (${project("c")} AND (c.field = 'place' ` +
-    `OR (c.field = 'slug' AND ${PROJECT_MOVED})))`,
+    `OR (c.field = 'slug' AND ${PROJECT_MOVED}))) OR (c.entity = 'sources' AND c.field = 'owner')`,
   group:
     `(${project("c")} AND (c.action = 'create' OR (c.field = 'archived' ` +
-    "AND (json_extract(c.before, '$') IS NOT NULL OR json_extract(c.after, '$') IS NOT NULL)))) " +
-    "OR (c.entity = 'folders' AND c.action = 'create' AND EXISTS (SELECT 1 FROM main.changes p " +
-    `WHERE p.seq = c.seq AND p.action = 'create' AND ${project("p", true)}))`,
+    "AND (json_extract(c.before, '$') IS NOT NULL OR json_extract(c.after, '$') IS NOT NULL))))",
   dismissal: taskField("c", "reviewed_at"),
   // As the writer takes it: the kind, and what changed with it on the same node.
   repeat:
@@ -106,6 +100,7 @@ const KINDS: KindRows = {
     "AND c.field IN ('due', 'planned_for', 'inbox'))))",
   routine: ROUTINE_ROWS,
   link: "c.entity = 'links'",
+  folder: "c.entity = 'folders'",
 };
 
 const RULE = undoRule(KINDS);

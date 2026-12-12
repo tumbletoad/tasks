@@ -17,7 +17,10 @@ const UNDO_KINDS = [
   "setting",
   /** A new task, routine, note, page or source, with the pictures it placed. */
   "add",
-  /** A task's or a project's move to another parent, with the free name a project took there. */
+  /**
+   * A task's or a project's move to another parent, with the free name a project took there; a
+   * source's move to another node, with the links that moved with it.
+   */
   "move",
   /** A new group or project, and its archive and unarchive. */
   "group",
@@ -29,6 +32,8 @@ const UNDO_KINDS = [
   "routine",
   /** A link from a node to a page or a source, added or taken off. */
   "link",
+  /** A folder set, changed or cleared, with the folders inside the old one that moved along. */
+  "folder",
 ] as const;
 
 type UndoKind = (typeof UNDO_KINDS)[number];

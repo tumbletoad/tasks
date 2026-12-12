@@ -342,6 +342,22 @@ describe("[S2.tree.projects.service] projects at any depth through organize on a
     expect(shared).toMatchObject({ result: "created", also: [{ name: "Portal" }] });
   });
 
+  test("New project naming one that exists, with a folder it has not, is a step: Undo takes the folder back, Redo sets it again", async () => {
+    await organize("create", { path: "Orchard" });
+    const set = await organize("create", { path: "Orchard", folder: folder("orchard") });
+    expect(set).toMatchObject({ result: "folder_set" });
+    const orchard = async () => (await organize("list", { path: "Orchard" })).projects[0];
+    expect(await w.call("history.undo", {})).toMatchObject({ result: "undone" });
+    // The folder went, and the project stays as it was: the step was the folder alone.
+    const undone = await orchard();
+    expect(undone).toMatchObject({ path: "Orchard" });
+    expect(undone).not.toHaveProperty("archived");
+    expect(undone).not.toHaveProperty("folder");
+    expect(await w.call("history.redo", {})).toMatchObject({ result: "redone" });
+    expect(await orchard()).toMatchObject({ path: "Orchard", folder: stored("orchard") });
+    expect(await w.problems()).toEqual([]);
+  });
+
   test("a new task with a folder joins the project whose folder holds it, at the top or deep", async () => {
     await organize("create", { path: "Api", folder: folder("api") });
     await w.call(

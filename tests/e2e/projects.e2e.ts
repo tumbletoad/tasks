@@ -1,13 +1,13 @@
 // Folders in the page: a project's folder changed with the folders inside it following, a task's
-// own folder set and cleared, and Open refused on its folder with the way on in place. Every change
-// is undone from its toast or with Ctrl+Z. Scratch folders of this run only.
+// own folder set and cleared, and Open refused on its folder with the way on in place. A folder's
+// change and its clear are steps of Undo. Scratch folders of this run only.
 import { mkdirSync, mkdtempSync, renameSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { FAKE_INSTANCE } from "./fake-terminal.ts";
 import { test } from "./fixture.ts";
-import { showsSpace, signIn, violations, watchViolations, taskOn } from "./page.ts";
+import { picture, showsSpace, signIn, violations, watchViolations, taskOn } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 const toast = (page: Page) => page.locator('[data-part="toast-text"]');
@@ -33,7 +33,7 @@ async function signedIn(page: Page, world: World, to: string): Promise<void> {
 }
 
 test.describe("[A7.3.12.m5-14.e2e.project-folder] A project's folder changed after a move takes its tasks' folders along", () => {
-  test("the pill shows the folder, a press after a move says what followed, the task's folder follows, and No folder in its menu takes the folder away; a folder change offers no Undo @one-browser", async ({
+  test("the pill shows the folder, a press after a move says what followed, the task's folder follows, and No folder in its menu takes the folder away; Ctrl+Z puts it back @one-browser", async ({
     page,
     world,
   }) => {
@@ -77,20 +77,23 @@ test.describe("[A7.3.12.m5-14.e2e.project-folder] A project's folder changed aft
       await row.locator('[data-part="title"]').click();
       const place = row.locator('[data-part="place"]');
       await expect(place).toContainText(join("two", `billing-${browser}`, "invoices"));
-      // The folder followed the one on disk: there is nothing to put back.
-      await expect(toastAction(page)).toHaveCount(0);
+      await expect(toastAction(page)).toHaveText("Undo");
       await page.keyboard.press("Escape");
       await expect(row.locator('[data-part="window-title"]')).toHaveCount(0);
 
-      // No folder in the pill's menu: the folder goes, with no Undo; Ctrl+Z takes back nothing.
+      // No folder in the pill's menu: the folder goes, and Ctrl+Z puts it back.
       await line.click({ button: "right" });
       await page.getByRole("menuitem", { name: "No folder" }).click();
       await expect(toast(page)).toHaveText("Folder cleared");
-      await expect(toastAction(page)).toHaveCount(0);
+      await expect(toastAction(page)).toHaveText("Undo");
       await expect(line).toHaveAttribute("data-state", "none");
+      await picture(page, "folder-cleared-undo-1440.png");
+      await page.setViewportSize({ width: 390, height: 844 });
+      await picture(page, "folder-cleared-undo-390.png");
+      await page.setViewportSize({ width: 1440, height: 900 });
       await page.locator("body").press("ControlOrMeta+z");
-      await expect(toast(page)).toHaveText("Nothing to undo");
-      await expect(line).toHaveAttribute("data-state", "none");
+      await expect(line).toHaveAttribute("data-state", "here", { timeout: SLOW_MS });
+      await expect(line).toContainText(join("two", `billing-${browser}`));
       expect(await violations(page)).toEqual([]);
     } finally {
       temp.done();
@@ -99,7 +102,7 @@ test.describe("[A7.3.12.m5-14.e2e.project-folder] A project's folder changed aft
 });
 
 test.describe("[A7.3.12.m5-14.e2e.task-folder] A task's own folder set and cleared from its folder chip", () => {
-  test("a press on the pill sets it and No folder takes it away, from the pill's menu or its window, each with no Undo", async ({
+  test("a press on the pill sets it and No folder takes it away, from the pill's menu or its window, each with Undo", async ({
     page,
     world,
   }) => {
@@ -126,8 +129,7 @@ test.describe("[A7.3.12.m5-14.e2e.task-folder] A task's own folder set and clear
       await expect(place).toHaveAttribute("data-state", "here", { timeout: SLOW_MS });
       await expect(place).toContainText(`notes-${browser}`);
       await expect(toast(page)).toContainText(`Folder set to`);
-
-      await expect(toastAction(page)).toHaveCount(0);
+      await expect(toastAction(page)).toHaveText("Undo");
 
       // Its menu, by the keys too, offers the path, the folder and none.
       await place.focus();
@@ -139,7 +141,7 @@ test.describe("[A7.3.12.m5-14.e2e.task-folder] A task's own folder set and clear
       ]);
       await page.getByRole("menuitem", { name: "No folder" }).click();
       await expect(toast(page)).toHaveText("Folder cleared");
-      await expect(toastAction(page)).toHaveCount(0);
+      await expect(toastAction(page)).toHaveText("Undo");
       await expect(place).toHaveAttribute("data-state", "work_folder", { timeout: SLOW_MS });
       await place.click();
       await folderField(dialog).fill(folder);
@@ -168,6 +170,10 @@ test.describe("[A7.3.12.m5-14.e2e.task-folder] A task's own folder set and clear
       });
       await expect(folderField(dialog)).toHaveValue(later);
       await expect(place).toHaveAttribute("data-state", "here");
+      // What the window says of the folder now shown comes after it, and moves the buttons.
+      await expect(dialog.locator('[data-part="folder-facts"]')).toContainText(`later-${browser}`, {
+        timeout: SLOW_MS,
+      });
       await dialog.getByRole("button", { name: "No folder" }).click();
       await expect(dialog).toHaveCount(0);
       await expect(toast(page)).toHaveText("Folder cleared");

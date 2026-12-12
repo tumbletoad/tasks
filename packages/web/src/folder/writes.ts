@@ -1,7 +1,7 @@
 // The page's folder and project writes: a new project with its folder, and setting or clearing a
 // project's or a task's folder here. A folder goes through folder.manage and a new project through
-// group.manage, as the person, in turn with the page's other edits. A new project is on Undo, as the
-// page cannot remove one; a folder is set or cleared again by hand.
+// group.manage, as the person, in turn with the page's other edits. Each is a step of Undo: a
+// folder's Undo puts back the one before, with the folders that moved along.
 import { useContext, useMemo } from "react";
 import type { Client } from "@ttasks/contracts/generated/client.ts";
 import { Session } from "../context.ts";
@@ -101,7 +101,7 @@ export function folderWrites(
             request_id: request,
           }),
         (result) => said(result, told, list),
-        { base },
+        { base, undo: true },
       )
       .then((result): Written => ({
         result: result.result,

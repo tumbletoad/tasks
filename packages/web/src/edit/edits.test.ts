@@ -1477,6 +1477,24 @@ describe("[A5.3.12.web.undo] check-off with its hold, undo and redo, and their c
     );
   });
 
+  test("an undo or a redo that cannot be applied says why, in the service's words", async () => {
+    const w = new World([task(1)]);
+    const kept = (n: number, why: string) => () => ({
+      result: "kept",
+      commit: `op_${String(n).padStart(26, "0")}`,
+      tasks: [],
+      task_count: 0,
+      why,
+      as_of: w.asOf(n),
+    });
+    w.answer("history.undo", kept(11, "It has another folder there now"));
+    await w.edits.undo(STEP);
+    expect(said(w.lastToast()?.text)).toBe("Not undone: it has another folder there now");
+    w.answer("history.redo", kept(12, "M-1 is in the Trash"));
+    await w.edits.redo(STEP);
+    expect(said(w.lastToast()?.text)).toBe("Not redone: M-1 is in the Trash");
+  });
+
   test("a toast names an agent as the page does: its instance's label for each of its sessions, and Agent for one that did not say who it is", async () => {
     const w = new World([task(1)]);
     w.instances = [{ key: "codex-work", app: "Codex", label: "Codex · work", target: "codex-cli" }];
@@ -2836,7 +2854,7 @@ describe("[A7.3.12.m5-14.web-write] a write that is no field of a task: in turn,
       name: "history.undo",
       input: { commit: `op_${"11".padStart(26, "0")}` },
     });
-    // A folder is set again by hand: its toast says what happened and offers nothing.
+    // A write that is no step, as Settings is: its toast says what happened and offers nothing.
     await w.edits.write(
       () => Promise.resolve({ result: "cleared", as_of: w.asOf(14) }),
       () => ({ id: "toast.folderCleared" }),

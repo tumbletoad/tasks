@@ -102,8 +102,6 @@ export function useKnownWrites(on: string, onDone: () => void) {
      */
     add: (source: { title: string; url?: string; key?: string }) => {
       let held: string | undefined;
-      // Filed here while the task that held its key is in the Trash, it moved here: no step yet.
-      let moved = false;
       return edits
         .write(
           async (request) => {
@@ -118,9 +116,6 @@ export function useKnownWrites(on: string, onDone: () => void) {
                 .read({ target: said.target })
                 .catch(() => undefined);
               held = read?.view === "source" ? read.title : said.target;
-              moved =
-                read?.view === "source" &&
-                (read.owner.kind === "space" ? on === "space" : read.owner.id === on);
             }
             return said;
           },
@@ -128,7 +123,7 @@ export function useKnownWrites(on: string, onDone: () => void) {
             said.result === "created"
               ? { id: "known.added", values: { title: source.title } }
               : { id: "known.linkedExisting", values: { title: held ?? said.target } },
-          { undo: () => !moved },
+          { undo: true },
         )
         .then(onDone);
     },

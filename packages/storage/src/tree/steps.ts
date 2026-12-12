@@ -6,10 +6,11 @@
 // someone else worked on since. A step that newer work keeps, or whose opposite cannot be applied,
 // leaves the stack, and the answer says whose work or why.
 import { newerBy } from "@ttasks/contracts/newer-work";
-import type { Connection, Row } from "../driver.ts";
+import type { Connection, Row, SqlValue } from "../driver.ts";
 import { misuse } from "../errors.ts";
 import { formatTaskRef } from "../refs.ts";
 import { columnsValue, fieldJson } from "../write/fields.ts";
+import type { Back } from "./back.ts";
 import type { HistoryRun, Tx } from "./tx.ts";
 import { columnsOf, isEntity, TreeProblem } from "./fields.ts";
 import {
@@ -73,14 +74,11 @@ const KINDS: KindRows = {
     "WHERE d.seq = c.seq AND d.action = 'create' AND d.entity IN ('nodes', 'notes')))",
   move:
     `(c.entity = 'nodes' AND c.field = 'place' AND (${IS_TASK} OR ${IS_PROJECT})) ` +
-    `OR (c.entity = 'nodes' AND c.field = 'slug' AND ${IS_PROJECT} AND ${sameNode("place")})`,
+    `OR (c.entity = 'nodes' AND c.field = 'slug' AND ${IS_PROJECT} AND ${sameNode("place")}) ` +
+    "OR (c.entity = 'sources' AND c.field = 'owner')",
   // An archive pauses the routines in its project, and an unarchive leaves them paused.
-  // A project made for a folder is one step, its folder coming along.
   group:
     `(c.entity = 'nodes' AND ${IS_PROJECT} AND (c.action = 'create' OR c.field = 'archived')) ` +
-    "OR (c.entity = 'folders' AND c.action = 'create' AND EXISTS (SELECT 1 FROM changes p " +
-    "WHERE p.seq = c.seq AND p.entity = 'nodes' AND p.action = 'create' AND EXISTS " +
-    "(SELECT 1 FROM nodes n WHERE n.id = p.entity_id AND n.kind = 'project'))) " +
     "OR (c.entity = 'routines' AND c.field = 'paused' AND EXISTS (SELECT 1 FROM changes d " +
     "WHERE d.seq = c.seq AND d.entity = 'nodes' AND d.field = 'archived'))",
   dismissal: "c.entity = 'tasks' AND c.field = 'reviewed_at'",
@@ -91,6 +89,7 @@ const KINDS: KindRows = {
     `OR (c.entity = 'runs' AND c.field = 'state' AND ${sameNode("kind")})`,
   routine: ROUTINE_ROWS,
   link: "c.entity = 'links'",
+  folder: "c.entity = 'folders'",
 };
 
 const RULE = undoRule(KINDS);
@@ -114,10 +113,16 @@ const SQL = {
     "WHERE n.kind = 'task' AND n.deleted_at IS NULL) SELECT id FROM down",
   ref: "SELECT ref FROM tasks WHERE id = $id",
   enabledBy: "SELECT enabled_by FROM routines WHERE id = $id",
-  /** Who changed, after `$since`, field `$field` of row `$entity` `$id` (every field when null), or anything of node `$task`. */
   comments: "SELECT id FROM notes WHERE owner_id = $id",
   sourceHome: "SELECT owner_id FROM sources WHERE id = $id",
   linkTarget: "SELECT target_id FROM links WHERE id = $id",
+  trashed: "SELECT 1 FROM nodes WHERE id = $id AND deleted_at IS NOT NULL",
+  folder: "SELECT * FROM folders WHERE id = $id",
+  /** A folder's `$field` as the first change after `$since` found it. */
+  folderSince:
+    "SELECT before FROM changes WHERE entity = 'folders' AND entity_id = $id AND field = $field " +
+    "AND seq > $since ORDER BY seq, n LIMIT 1",
+  /** Who changed, after `$since`, field `$field` of row `$entity` `$id` (every field when null), or anything of node `$task`. */
   // Today's rule (undo-rule.ts): a background run on the task is work on it.
   newer: newerSql("c.node_id", RUNS_OF_TASK),
 } as const;
@@ -243,9 +248,9 @@ function kindBack(conn: Connection, changes: readonly Stored[], id: string): Cal
 }
 
 /**
- * The nodes `changes` made or moved in or out of the Trash: their links come along with them. A
- * restore leaves a key another open task took with that task, so the link it removed stays removed
- * when the task goes back to the Trash.
+ * The nodes `changes` made or moved in or out of the Trash: their links and folders come along with
+ * them. A restore leaves a key another open task took with that task, so the link it removed stays
+ * removed when the task goes back to the Trash; a folder made with its project stays with it.
  */
 const madeOrTrashed = (changes: readonly Stored[]): ReadonlySet<string> =>
   new Set(
@@ -254,9 +259,23 @@ const madeOrTrashed = (changes: readonly Stored[]): ReadonlySet<string> =>
       .map((c) => c.id),
   );
 
-/** Whether link row `c` came along with its node, made or trashed by the same commit. */
-const linkAlong = (c: Stored, nodes: ReadonlySet<string>): boolean =>
-  c.entity === "links" && c.node !== null && nodes.has(c.node);
+/** Whether link or folder row `c` came along with its node, made or trashed by the same commit. */
+const cameAlong = (c: Stored, nodes: ReadonlySet<string>): boolean =>
+  (c.entity === "links" || c.entity === "folders") && c.node !== null && nodes.has(c.node);
+
+/** Whether `changes` moved a source: its links went with it, and go back with it. */
+const sourceMoved = (changes: readonly Stored[]): boolean =>
+  changes.some((c) => c.entity === "sources" && c.field === "owner");
+
+/** A row as `row.back` writes it back: a new one tombstoned, else its fields as they were. */
+function backOf(group: readonly Stored[]): Back {
+  const [first] = group as [Stored];
+  const entity = first.entity as Back["entity"];
+  if (group.some((c) => c.action === "create")) return { entity, id: first.id, gone: true };
+  const set: Record<string, SqlValue> = {};
+  for (const c of group) if (c.field !== null) set[c.field] = parsed(c.before) as SqlValue;
+  return { entity, id: first.id, set };
+}
 
 /** A change that a routine's pause or open time came along with: an entry, the Trash, an archive. */
 const along = (c: Stored): boolean =>
@@ -275,6 +294,8 @@ function oppositeOf(conn: Connection, changes: readonly Stored[]): Call[] {
       .map((c) => c.id),
   );
   const nodes = madeOrTrashed(changes);
+  const moved = sourceMoved(changes);
+  const back: Back[] = [];
   const calls: Call[] = [];
   // A kind changed: one command turns it back, with what came along with the change.
   const kinds = new Set(
@@ -462,9 +483,18 @@ function oppositeOf(conn: Connection, changes: readonly Stored[]): Call[] {
       continue;
     }
     if (first.entity === "routines" || first.entity === "runs") continue;
-    // A folder made with its project stays with it, archived or not; so does a placed picture's
-    // file, which an earlier version and a Redo still show.
-    if (first.entity === "folders" || first.entity === "attachments") continue;
+    // A placed picture's file stays, which an earlier version and a Redo still show.
+    if (first.entity === "attachments") continue;
+    // A folder, and a moved source with its links, go back row by row.
+    if (
+      (first.entity === "folders" && !cameAlong(first, nodes)) ||
+      (moved &&
+        (first.entity === "links" || (first.entity === "sources" && of("owner") !== undefined)))
+    ) {
+      back.push(backOf(group));
+      continue;
+    }
+    if (first.entity === "folders") continue;
     if (first.entity === "pages") {
       // A new page goes to the Trash, as a new task does.
       if (first.action === "create") {
@@ -510,7 +540,7 @@ function oppositeOf(conn: Connection, changes: readonly Stored[]): Call[] {
     }
     // A link added is taken off, and one taken off is added again.
     if (first.entity === "links") {
-      if (linkAlong(first, nodes)) continue;
+      if (cameAlong(first, nodes)) continue;
       const removed = of("removed");
       const was = first.action === "set" && removed !== undefined && !tombstoned(removed.before);
       const target = conn.prepare(SQL.linkTarget).get({ id })?.["target_id"];
@@ -540,6 +570,7 @@ function oppositeOf(conn: Connection, changes: readonly Stored[]): Call[] {
         });
     }
   }
+  if (back.length > 0) calls.push({ command: "row.back", input: { rows: back } });
   if (calls.length === 0) throw misuse("A step's change rows have no opposite");
   return calls;
 }
@@ -552,10 +583,12 @@ function written(changes: readonly Stored[]): Stored[] {
   const nodes = madeOrTrashed(changes);
   const finished = new Set(changes.filter((c) => c.field === "lifecycle").map((c) => c.id));
   return changes.filter((c) => {
-    if (!isEntity(c.entity) || ["folders", "attachments"].includes(c.entity)) return false;
-    if (linkAlong(c, nodes)) return false;
-    // A routine's row made by "Repeat…" is weighed whole in newerOn; a new task by its node.
+    if (!isEntity(c.entity) || c.entity === "attachments") return false;
+    if (cameAlong(c, nodes)) return false;
+    // A routine's row made by "Repeat…" and a folder are weighed whole in newerOn; a new task by
+    // its node.
     if (c.action === "create" && (c.entity === "routines" || c.entity === "tasks")) return false;
+    if (c.entity === "folders") return false;
     if (c.entity === "nodes" && deleted.has(c.id)) return c.field === "deleted";
     if (c.entity === "tasks" && finished.has(c.id))
       return c.field === "lifecycle" || c.field === "wrap";
@@ -681,6 +714,39 @@ class Work {
   }
 }
 
+/** A folder's two fields a step's Undo or Redo may write. */
+const FOLDER_FIELDS = ["path", "deleted"] as const;
+
+/**
+ * The fields of folder `id` that stand otherwise now than step `group` left them: its path and its
+ * removal both, whichever of the two the step wrote, so that neither goes back over a newer choice.
+ */
+function folderMoved(conn: Connection, id: string, group: readonly Stored[], since: number) {
+  const now = conn.prepare(SQL.folder).get({ id });
+  const made = group.find((c) => c.action === "create");
+  return FOLDER_FIELDS.filter((field) => {
+    const left =
+      made !== undefined
+        ? fieldJson(columnsValue(columns(made.after), columnsOf("folders", field)))
+        : (group.find((c) => c.field === field)?.after ??
+          conn.prepare(SQL.folderSince).get({ id, field, since })?.["before"]);
+    // A field the step did not write and nothing wrote since stands as the step left it.
+    if (typeof left !== "string") return false;
+    const value =
+      now === undefined ? undefined : fieldJson(columnsValue(now, columnsOf("folders", field)));
+    const c: Stored = {
+      entity: "folders",
+      id,
+      node: null,
+      action: "set",
+      field,
+      before: null,
+      after: left,
+    };
+    return stateOf(c, value) !== stateOf(c, left);
+  });
+}
+
 /** Whose change since stands in the way of undoing `changes`; undefined when none does. */
 function newerOn(
   conn: Connection,
@@ -703,6 +769,29 @@ function newerOn(
       field: c.action === "create" ? null : c.field,
       task: null,
     });
+  }
+  // A folder's path or removal changed since, by anyone, the person's own retired steps included,
+  // keeps the step; so does the Trash since of the node a folder or a moved source goes back to.
+  const along = madeOrTrashed(changes);
+  const folders = new Map<string, Stored[]>();
+  for (const c of changes)
+    if (c.entity === "folders" && !cameAlong(c, along))
+      folders.set(c.id, [...(folders.get(c.id) ?? []), c]);
+  for (const [id, group] of folders)
+    for (const field of folderMoved(conn, id, group, since)) {
+      moved = true;
+      work.add({ since, principal, anyone: true, entity: "folders", id, field, task: null });
+    }
+  for (const c of changes) {
+    const folder = c.entity === "folders" && !cameAlong(c, along);
+    const home = folder
+      ? c.node
+      : c.entity === "sources" && c.field === "owner"
+        ? String(parsed(c.before))
+        : null;
+    if (home === null || conn.prepare(SQL.trashed).get({ id: home }) === undefined) continue;
+    const node = { entity: "nodes", id: home, field: "deleted", task: null };
+    if (work.add({ since, principal, anyone: true, ...node })) moved = true;
   }
   // The kind turned back writes only what changed with it (above); a routine done, skipped or
   // changed since, by anyone, keeps it a routine all the same.

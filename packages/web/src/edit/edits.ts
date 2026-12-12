@@ -511,7 +511,7 @@ function listText({ shown, more }: ShortList, name: (item: string) => string | M
 /**
  * The toast of an undo or redo that someone's newer work kept: who changed which tasks
  * since, the tasks by their numbers and the authors by their names, as the command line says it
- * (newerSaid), or that it cannot be put back now. The step stays as it is and is gone from Undo.
+ * (newerSaid), or why it cannot be put back now. The step stays as it is and is gone from Undo.
  */
 function keptToast(
   kind: "undo" | "redo",
@@ -526,8 +526,11 @@ function keptToast(
     ...(task === undefined ? {} : { task }),
   }));
   if (work.length === 0) {
-    const id = why === undefined ? "toast.notDoneOwn" : "toast.notApplied";
-    return { kind: "error", text: { id, values: { kind } } };
+    if (why === undefined)
+      return { kind: "error", text: { id: "toast.notDoneOwn", values: { kind } } };
+    // The reason is a sentence of its own; here it follows a colon.
+    const reason = why.replace(/^\p{Lu}(?=\p{Ll})/u, (c) => c.toLowerCase());
+    return { kind: "error", text: { id: "toast.notApplied", values: { kind, why: reason } } };
   }
   const { who, tasks } = newerSaid(work);
   const it: Msg = { id: "toast.it" };
@@ -1312,11 +1315,7 @@ export class Edits {
     options: {
       readonly base?: string | undefined;
       readonly overlay?: Overlay;
-      /**
-       * A step of Undo; or whether the answer made one, where only the answer tells: the step
-       * keeps its place from the send, and leaves Undo again when the answer says it is none.
-       */
-      readonly undo?: boolean | ((value: T) => boolean);
+      readonly undo?: boolean;
       /** With `undo`: what its Undo says, when "Undone" alone would leave out something. */
       readonly undone?: Msg;
       readonly kept?: boolean;
@@ -1352,16 +1351,7 @@ export class Edits {
     this.#release(sent.answer, () => {
       if (this.#gate === turn) this.#gate = undefined;
     });
-    const step = options.undo;
-    const action =
-      step === undefined || step === false
-        ? undefined
-        : this.#stepped(
-            sent,
-            undefined,
-            {},
-            step === true ? undefined : (step as (v: unknown) => boolean),
-          );
+    const action = options.undo === true ? this.#stepped(sent) : undefined;
     if (action !== undefined && options.undone !== undefined) {
       this.#undoneWords.set(sent, options.undone);
     }
@@ -1372,7 +1362,7 @@ export class Edits {
       if (text !== undefined) {
         // Its Undo only while it is still the person's newest change.
         this.#toast(
-          action === undefined || era !== this.#era || (typeof step === "function" && !step(value))
+          action === undefined || era !== this.#era
             ? { kind: "info", text }
             : { kind: "undo", text, action },
         );
@@ -2146,14 +2136,12 @@ export class Edits {
 
   /**
    * The one place a change becomes an undoable step: the newest on this tab's Undo, and the end of
-   * its Redo. One that wrote nothing, was refused, or whose answer `isStep` says is none, leaves
-   * Undo again. Returns its toast's Undo.
+   * its Redo. One that wrote nothing, or was refused, leaves Undo again. Returns its toast's Undo.
    */
   #stepped(
     sent: Pick<Sent<unknown>, "commit" | "request" | "answer">,
     task?: Pick<TaskRow, "id" | "ref"> & { readonly title?: string },
     did: Pick<StepOn, "act" | "field"> = {},
-    isStep?: (answer: unknown) => boolean,
   ): ToastAction {
     this.#era += 1;
     this.#undoable.push(sent);
@@ -2190,7 +2178,7 @@ export class Edits {
     sent.answer.then(
       (value) => {
         const said = value as { result?: unknown; as_of?: unknown } | undefined;
-        const wrote = !WROTE_NOTHING.has(String(said?.result)) && (isStep?.(value) ?? true);
+        const wrote = !WROTE_NOTHING.has(String(said?.result));
         if (wrote && typeof said?.as_of === "string") this.#inOrder(sent, positionOf(said.as_of));
         settled(wrote);
       },
