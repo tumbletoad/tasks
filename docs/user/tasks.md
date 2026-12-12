@@ -77,8 +77,8 @@ or a picture can also be read in the side panel, beside your work: see
 
 ## Pictures in a text
 
-A task's or a project's description, a page, and a new task's or routine's description can hold
-pictures (PNG, JPEG, GIF or WebP) of up to 25 MB each. While you write, paste one, drop it on the
+The description of a task, a project or the space, a new task's or routine's description, and a
+page can hold pictures (PNG, JPEG, GIF or WebP) of up to 25 MB each. While you write, paste one, drop it on the
 box, or pick it with the picture button beside **Preview**. It uploads at once and stands in the
 words where you put it, as `![its name](attachment:1)`: change the name in brackets to say what it
 shows, or delete the line to take it out. The text saves once its pictures are there. Saved, each

@@ -96,17 +96,16 @@ need.</li>
 <h2 id="undo-history-and-the-trash">Undo, history and the Trash</h2>
 <ul>
 <li>Undo takes back your last change to your work, one at a time, and Redo makes it again: a new task,
-routine, note or page, anything you set on a task, checking off, the Trash, words, moves, a
-project&#39;s name, a routine&#39;s settings, a source added and a link added or removed. Settings, a
-folder set or cleared, a source moved, and emptying the Trash are not on Undo: it passes over them
-to the change before.</li>
+routine, note, project or page, a note removed, anything you set on a task, checking off, the
+Trash, words, moves, archiving a project and bringing it back, a question dismissed, Repeat and
+Stop repeating, a routine&#39;s settings, a source added, and a link added or removed. Settings, a
+folder set or cleared, and a source moved are not on Undo: it passes over them to the change
+before.</li>
 <li>Undo and Redo never write over a change made since, by anyone, you included: the newer change
 stays, you are told who made it, and that step leaves your history, so the next Undo reaches the
 one before.</li>
 <li>A task&#39;s history (<code><span>ttasks</span> <span>show</span> <span>&lt;task&gt;</span> <span>--section</span> <span>history</span></code>) names each Undo and Redo, and the change
 it took back or made again.</li>
-<li>A task&#39;s updates in its window start with who made it and when, and say who changed its title,
-brief or description, added a source or a page, or moved it to another project.</li>
 <li>Your undo history survives a restart and an upgrade of the data format, and is shared by your
 windows and the command line. In the page, Undo reaches only what that tab did since it opened,
 so it never takes back something you did not expect; <code><span>ttasks</span> <span>undo</span></code> reaches the rest.</li>
@@ -130,7 +129,7 @@ each under the agent&#39;s name, with Restore.</li>
 <li>Undo steps back through your own changes only.</li>
 <li>An outcome given to a task already finished has no Undo.</li>
 <li>A new project whose creation you undid is archived, not gone.</li>
-<li>A task&#39;s updates show its newest 200 such changes; its history has every one.</li>
+<li>A task&#39;s updates show its newest 200 changes; its history has every one.</li>
 <li>A brief&#39;s earlier lines are kept, and nothing lists them. A description brought back is listed
 as your change, without naming the version it came from.</li>
 </ul>
@@ -567,6 +566,9 @@ press it.</li>
 <li>A picture attached by an earlier version, or one whose file does not say its size for sure, stands
 fitted in a frame of one size.</li>
 <li>A note that places a picture another note carries gets its room a moment after the note shows.</li>
+<li>A paragraph, list item or quote whose lines before the last are 60 characters or longer, with
+one break mid-sentence, shows as one flowing paragraph, as agents often wrap their text; the text
+keeps its breaks. Two spaces or a <code>\</code> at the end of a line keep its break on screen.</li>
 <li>The side panel holds tasks, routines, projects, pages, Activity, Agents, the Library and the
 files attached to notes: a task list or a project&#39;s screen you open from it opens in the main
 view. Its tabs, their order and its width are kept in this browser, so another browser starts
