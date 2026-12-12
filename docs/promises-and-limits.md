@@ -515,6 +515,9 @@ lists only what is built; each section ends with its limits.
 - A picture attached by an earlier version, or one whose file does not say its size for sure, stands
   fitted in a frame of one size.
 - A note that places a picture another note carries gets its room a moment after the note shows.
+- A paragraph whose lines are 60 characters or longer and break mid-sentence, as agents often wrap
+  their text, shows as one flowing paragraph; the text keeps its breaks. Two spaces or a `\` at the
+  end of a line keep its break on screen.
 - The side panel holds tasks, routines, projects, pages, Activity, Agents, the Library and the
   files attached to notes: a task list or a project's screen you open from it opens in the main
   view. Its tabs, their order and its width are kept in this browser, so another browser starts
