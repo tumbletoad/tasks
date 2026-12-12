@@ -31,7 +31,13 @@ import {
   writeCurrent,
   writeInstallRecord,
 } from "./switch.ts";
-import { applyUninstall, endRunning, planUninstall } from "./uninstall.ts";
+import {
+  applyUninstall,
+  endRunning,
+  planUninstall,
+  PROCESSES,
+  type ProcessTable,
+} from "./uninstall.ts";
 
 const platform = process.platform;
 const windows = platform === "win32";
@@ -376,7 +382,14 @@ describe("[A2.install.windows-uninstall] the per-user Windows install's uninstal
 
   test.runIf(windows)(
     "what runs from the program is ended; another program in the command folder runs on",
-    async () => {
+    async ({ onTestFailed }) => {
+      // A hang here leaves no other trace: on a failure the test says what happened when.
+      const began = Date.now();
+      const trace: string[] = [];
+      const note = (what: string) => trace.push(`${String(Date.now() - began)} ms: ${what}`);
+      onTestFailed(() => {
+        console.error(`What happened when:\n${trace.join("\n")}`);
+      });
       const layout = dailyLayout();
       installed(layout);
       const runtime = join(layout.root, "versions", VERSION, "runtime");
@@ -385,15 +398,41 @@ describe("[A2.install.windows-uninstall] the per-user Windows install's uninstal
       copyFileSync(process.execPath, node);
       const other = join(layout.bin, "other-tool.exe");
       copyFileSync(process.execPath, other);
-      const start = (exe: string) => {
+      const start = (name: string, exe: string) => {
         const child = spawn(exe, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
-        return { child, ended: once(child, "exit"), spawned: once(child, "spawn") };
+        const ended = once(child, "exit").then(() => {
+          note(`${name} ended`);
+        });
+        return { child, ended, spawned: once(child, "spawn") };
       };
-      const ours = start(node);
-      const theirs = start(other);
+      const ours = start("ours", node);
+      const theirs = start("theirs", other);
       await Promise.all([ours.spawned, theirs.spawned]);
+      note(`started ours (${String(ours.child.pid)}) and theirs (${String(theirs.child.pid)})`);
+      const traced: ProcessTable = {
+        ...PROCESSES,
+        list: async (timeoutMs) => {
+          note(`list asked, within ${String(timeoutMs)} ms`);
+          try {
+            const all = await PROCESSES.list(timeoutMs);
+            const path = all.find((p) => p.pid === ours.child.pid)?.path;
+            note(`list read: ours ${path === undefined ? "not in it" : `as "${path}"`}`);
+            return all;
+          } catch (error) {
+            note(`list failed: ${String(error)}`);
+            throw error;
+          }
+        },
+        kill: (pid) => {
+          note(`kill ${String(pid)}`);
+          PROCESSES.kill(pid);
+        },
+      };
       try {
-        expect((await endRunning(layout)).left).toEqual([]);
+        const { ended, left } = await endRunning(layout, undefined, traced);
+        note("endRunning returned");
+        expect(left).toEqual([]);
+        expect(ended).toEqual([expect.stringContaining(`(process ${String(ours.child.pid)}`)]);
         await ours.ended;
         expect(ours.child.exitCode !== null || ours.child.signalCode !== null).toBe(true);
         expect(theirs.child.exitCode).toBeNull();
