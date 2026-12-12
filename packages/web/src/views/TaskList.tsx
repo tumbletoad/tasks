@@ -131,13 +131,17 @@ export function TaskList({
   // The view's rows, grouped, as one sequence of items. Recomputed when the published rows change.
   // The window's task is not among them unless the view holds it: the list does not change when a
   // window opens.
-  const items = useMemo(() => {
-    const groups =
+  const groups = useMemo(
+    () =>
       groupsOf !== undefined
         ? groupsOf(tasks)
-        : group([...tasks.values()].filter(filter), state.nodes);
-    return itemsOf(groups, state.nodes, areaSlots(state.nodes));
-  }, [tasks, state.nodes, filter, group, groupsOf]);
+        : group([...tasks.values()].filter(filter), state.nodes),
+    [tasks, state.nodes, filter, group, groupsOf],
+  );
+  const items = useMemo(
+    () => itemsOf(groups, state.nodes, areaSlots(state.nodes)),
+    [groups, state.nodes],
+  );
   // The main view's rows, as the list shows them, are the window's way to the next task.
   const rows = useMemo(
     () =>
@@ -156,6 +160,18 @@ export function TaskList({
   const ctx = useMemo(
     () => contextFor(view, grouping, clock, efforts),
     [view, grouping, clock, efforts],
+  );
+  // A group that states more than its view, such as the Inbox's Review, gives its rows their own.
+  const groupCtx = useMemo(
+    () =>
+      new Map(
+        groups.flatMap((g) =>
+          g.implies === undefined
+            ? []
+            : [[g.key, contextFor(view, grouping, clock, efforts, g.implies)] as const],
+        ),
+      ),
+    [groups, view, grouping, clock, efforts],
   );
   const finishedCtx = useMemo(
     () => contextFor("completed", grouping, clock, efforts),
@@ -275,7 +291,11 @@ export function TaskList({
       instances={launches ? state.instances : NO_INSTANCES}
       last={last}
       busy={busy.get(item.key)}
-      ctx={item.finished && item.task.lifecycle !== "active" ? finishedCtx : ctx}
+      ctx={
+        item.finished && item.task.lifecycle !== "active"
+          ? finishedCtx
+          : (groupCtx.get(item.group) ?? ctx)
+      }
       current={place.current}
       fresh={fresh.has(item.key)}
       posinset={item.posinset}

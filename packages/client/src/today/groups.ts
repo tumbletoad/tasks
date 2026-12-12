@@ -19,6 +19,9 @@ interface Section {
   readonly tasks: readonly TaskRow[];
 }
 
+/** A fact a view or group may already state, so its rows leave it out. */
+export type Fact = "area" | "project" | "status" | "blocked_on" | "due";
+
 /** The keys of the headings these groupings name: each app maps them to its own words. */
 type GroupLabel = "group.nobody" | "nav.new" | "nav.review";
 
@@ -48,6 +51,8 @@ export interface Group<Label extends string = GroupLabel> {
   readonly action?: { readonly label: string; readonly run: () => void };
   /** A short line after the heading's name, such as how a project stands. */
   readonly line?: string;
+  /** What the group states beyond its view, such as the Inbox's Review its rows' status. */
+  readonly implies?: readonly Fact[];
   /** The heading folds its rows away: whether they show, and the person's fold or unfold. */
   readonly fold?: { readonly open: boolean; readonly toggle: () => void };
   readonly sections: readonly Section[];

@@ -13,7 +13,13 @@ import type { MessageId } from "../i18n/intl.tsx";
 import type { TaskRow } from "@ttasks/client/store";
 import type { EffortLevel } from "@ttasks/contracts/preferences";
 import { dayNumber, isStarred, localDate } from "@ttasks/contracts/day";
-import { formatDay, formatInstant, type Clock, type Grouping } from "@ttasks/client/today";
+import {
+  formatDay,
+  formatInstant,
+  type Clock,
+  type Fact,
+  type Grouping,
+} from "@ttasks/client/today";
 import { LINK_SCHEMES } from "../links.ts";
 import { launchOf, type BusyOf, type LaunchBlock, type LaunchModel } from "./launch.ts";
 
@@ -53,9 +59,6 @@ export type RowView =
   | "completed"
   | "agents"
   | "trash";
-
-/** A fact a view or group may already state, so the row leaves it out. */
-export type Fact = "area" | "project" | "status" | "blocked_on" | "due";
 
 export interface RowContext {
   readonly view: RowView;
@@ -105,8 +108,8 @@ const VIEW_STATUS: Readonly<Partial<Record<RowView, string>>> = {
 /**
  * The row context of a view with its grouping. A status view states its status;
  * area headings state the area and project, project labels the project (and the area view its
- * area), person labels the blocked person. A view whose rows come from several areas without area
- * headings mixes areas.
+ * area), person labels the blocked person; `extra` is what the row's own group states besides. A view
+ * whose rows come from several areas without area headings mixes areas.
  */
 export function contextFor(
   view: RowView,
