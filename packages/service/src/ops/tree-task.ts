@@ -6,11 +6,16 @@ import { formatTaskRef, TASK_NODE, UNDER_PATH } from "@ttasks/storage";
 export { UNDER_PATH, UNDER } from "@ttasks/storage";
 
 /**
- * Project `id` (an SQL expression) as an answer names it: its path, which a call takes back, or
- * its name `title` in quotes where the path would not name it alone (UNDER_PATH gives its ID then).
+ * Project `id`'s (an SQL expression) path, which a call takes back; NULL where no path names it
+ * alone (UNDER_PATH gives its ID then).
  */
-export const PROJECT_SHOWN = (id: string, title: string): string =>
-  `coalesce(nullif(${UNDER_PATH(id)}, ${id}), json_quote(${title}))`;
+export const PROJECT_PATH = (id: string): string => `nullif(${UNDER_PATH(id)}, ${id})`;
+
+/** A project's `path` (PROJECT_PATH) as an answer's field: none where no path names it. */
+export const pathOf = (
+  row: Readonly<Record<string, unknown>> | undefined,
+  column = "path",
+): { path?: string } => (typeof row?.[column] === "string" ? { path: row[column] } : {});
 
 /** A task's field versions or provenance: its task row's, with its node's under the task's names. */
 const fieldsOf = (map: "fp" | "fv"): string =>

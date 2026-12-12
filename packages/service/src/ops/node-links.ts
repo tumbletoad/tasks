@@ -13,7 +13,7 @@ import {
   type Row,
   type WorkerConnection,
 } from "@ttasks/storage";
-import { PROJECT_SHOWN } from "./tree-task.ts";
+import { pathOf, PROJECT_PATH } from "./tree-task.ts";
 
 /** Where a row with home `h` lives, by name: the space's name, a project's title, a task's ref. */
 const HOME =
@@ -52,7 +52,7 @@ const SOURCE_BY_KEY = "SELECT s.id FROM main.sources s WHERE s.id = $id OR s.ref
 
 /** What a source's or a link's write answers: its target's reference, and where that lives. */
 const TARGET =
-  `SELECT k.ref, ${HOME} AS home_name FROM (SELECT p.ref, p.owner_id AS home FROM main.pages p ` +
+  `SELECT k.ref, ${HOME} AS home_name, ${PROJECT_PATH("h.id")} AS path FROM (SELECT p.ref, p.owner_id AS home FROM main.pages p ` +
   "WHERE p.id = $target UNION ALL SELECT s.ref, s.owner_id FROM main.sources s " +
   "WHERE s.id = $target) k JOIN main.nodes h ON h.id = k.home";
 
@@ -78,13 +78,17 @@ export async function knownTarget(
   reader: WorkerConnection,
   prefix: string,
   id: string,
-): Promise<{ ref: string; on: string } | undefined> {
+): Promise<{ ref: string; on: string; path?: string } | undefined> {
   const target = id.startsWith("lk_")
     ? (await reader.get("SELECT target_id FROM main.links WHERE id = $id", { id }))?.["target_id"]
     : id;
   const row = await reader.get(TARGET, { target: String(target) });
   if (row === undefined) return undefined;
-  return { ref: formatTaskRef(prefix, Number(row["ref"])), on: String(row["home_name"]) };
+  return {
+    ref: formatTaskRef(prefix, Number(row["ref"])),
+    on: String(row["home_name"]),
+    ...pathOf(row),
+  };
 }
 
 /**
@@ -93,7 +97,7 @@ export async function knownTarget(
  */
 export const SOURCE_HOLDER =
   "CASE h.kind WHEN 'routine' THEN 'task' ELSE h.kind END AS owner_kind, " +
-  `CASE h.kind WHEN 'project' THEN ${PROJECT_SHOWN("h.id", "h.title")} ELSE h.title END AS owner_title, ` +
+  `h.title AS owner_title, ${PROJECT_PATH("h.id")} AS owner_path, ` +
   "(SELECT t.ref FROM main.tasks t WHERE t.id = h.id) AS owner_ref";
 
 /** A live source by its reference, shown only while what holds it is out of the Trash. */
@@ -107,12 +111,12 @@ const SOURCE_READ =
 export function sourceOwner(
   space: { readonly name: string; readonly refPrefix: string },
   row: Row,
-): { kind: string; id: string; title: string; read: string } {
+): { kind: string; id: string; title: string; path?: string; read: string } {
   const kind = String(row["owner_kind"]);
   const id = String(row["owner_id"]);
   if (kind === "space") return { kind, id, title: space.name, read: "space" };
   const read = kind === "task" ? formatTaskRef(space.refPrefix, Number(row["owner_ref"])) : id;
-  return { kind, id, title: String(row["owner_title"]), read };
+  return { kind, id, title: String(row["owner_title"]), ...pathOf(row, "owner_path"), read };
 }
 
 /** The source a tree space holds under reference `ref` (M-73), or undefined. */

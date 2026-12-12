@@ -3,7 +3,7 @@
 // out. A row moved or added between two pages can shift the next page by one.
 import { z } from "zod";
 import { defineEntry } from "../define.ts";
-import { ProjectShown } from "../pages.ts";
+import { ProjectPath } from "../pages.ts";
 import { AsOf, Cwd } from "../schemas.ts";
 import { TreeCounts, TreeHidden, TreeKey, TreeRow } from "../tree-map.ts";
 import { AS_OF, M14 } from "./fixture.ts";
@@ -38,7 +38,7 @@ const TreeListResult = z.strictObject({
       key: TreeKey,
       kind: z.enum(["space", "project", "task", "routine"]).describe("What it is"),
       title: z.string().describe("Title"),
-      path: ProjectShown.optional(),
+      path: ProjectPath.optional(),
     })
     .describe("What the rows are under"),
   counts: TreeCounts.describe("What is under the root, at every depth"),

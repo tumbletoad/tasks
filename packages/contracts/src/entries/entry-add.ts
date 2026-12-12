@@ -17,7 +17,7 @@ import {
   patterns,
 } from "../schemas.ts";
 import { AttachPaths, FileId, Uploads } from "../files.ts";
-import { EntryOn, EntryOnAnswer, ProjectShown } from "../pages.ts";
+import { EntryOn, EntryOnAnswer, ProjectPath } from "../pages.ts";
 import { AS_OF_NEXT, requestId } from "./fixture.ts";
 import { LUMEN } from "./page-read.ts";
 
@@ -54,7 +54,7 @@ export const EntryAddResult = z.strictObject({
   result: z.enum(["logged"]).describe("The entry was added"),
   task: TaskRef.optional(),
   on: EntryOnAnswer.optional(),
-  project: ProjectShown.describe("The project it is on").optional(),
+  path: ProjectPath.optional(),
   entry: z
     .string()
     .regex(patterns.entryRef)
@@ -106,7 +106,8 @@ export const entryAdd = defineEntry({
         "files, such as a screenshot.",
     },
   },
-  budget: { typical: 40, max: 120 },
+  // The longest: an entry on a project whose path is a place's 250 characters of four bytes each.
+  budget: { typical: 40, max: 760 },
   // forbidden: an agent that sends for_agents.
   errors: [
     "invalid_input",
@@ -151,7 +152,7 @@ export const entryAdd = defineEntry({
       output: {
         result: "logged",
         on: LUMEN.project,
-        project: "Client work/Lumen Health",
+        path: "Client work/Lumen Health",
         entry: "l1",
         kind: "decision",
         as_of: AS_OF_NEXT,

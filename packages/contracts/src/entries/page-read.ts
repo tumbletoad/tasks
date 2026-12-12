@@ -17,7 +17,7 @@ import {
   PageId,
   PageRef,
   PageRow,
-  ProjectShown,
+  ProjectPath,
   ReadCursor,
   Slice,
   TaskPageRow,
@@ -40,7 +40,8 @@ const PageReadInput = z.strictObject({
 const Owner = z.strictObject({
   kind: z.enum(PAGE_OWNER_KINDS).describe("What holds it"),
   id: z.string().max(40).describe("Its ID"),
-  title: z.string().describe("A project's path, a task's title or the space's name"),
+  title: z.string().describe("Its name, or the task's title"),
+  path: ProjectPath.optional(),
   read: z.string().max(40).describe("Pass it to read for it; a task: get_task"),
 });
 
@@ -53,7 +54,7 @@ export const NodeReadView = z.strictObject({
   kind: z.enum(NODE_KINDS).describe("What it is"),
   id: z.string().max(40).describe("Its ID"),
   title: z.string().describe("Its name"),
-  path: ProjectShown.optional(),
+  path: ProjectPath.optional(),
   brief: z.string().describe("One line: what it is"),
   for_agents: ForAgents.describe("The user's instruction for every task below it").optional(),
   instructions: z
@@ -163,6 +164,7 @@ export const PageReadResult = z.union([
     as_of: AsOf,
     kind: z.enum(NODE_KINDS).describe("What it is on"),
     id: z.string().max(40).describe("The ID of what it is on"),
+    path: ProjectPath.optional(),
     note: NodeNote.omit({ text: true })
       .describe("The note or log entry the text is of; without it, the description")
       .optional(),
@@ -249,7 +251,8 @@ export const pageRead = defineEntry({
         owner: {
           kind: "project",
           id: LUMEN.project,
-          title: "Client work/Lumen Health",
+          title: "Lumen Health",
+          path: "Client work/Lumen Health",
           read: LUMEN.project,
         },
         last: {
@@ -335,6 +338,19 @@ export const pageRead = defineEntry({
           },
         ],
         more: { pages: 0, task_pages: 0 },
+      },
+    },
+    {
+      title: "Read on in Lumen Health's description from where the read stopped",
+      input: { target: LUMEN.project, cursor: "b2000" },
+      output: {
+        view: "part",
+        as_of: AS_OF,
+        kind: "project",
+        id: LUMEN.project,
+        path: "Client work/Lumen Health",
+        text: "Each clinic keeps its own zone; the reports convert once, at render time.",
+        slice: { from: 2000, to: 2073, of: 2073 },
       },
     },
   ],

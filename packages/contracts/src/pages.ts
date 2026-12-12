@@ -108,12 +108,12 @@ export const EntryOn = z
   .max(250)
   .describe('A project by path or ID, "space", or a page (M-180), in place of task');
 
-/** What an answer names that `on` wrote on: a project's ID, "space", or a page's reference. */
-/** A project as an answer names it: its path, or its name in quotes where a path would not name it. */
-export const ProjectShown = z
+/** A project's path, given beside its ID; none where no path names the project alone. */
+export const ProjectPath = z
   .string()
-  .describe("Its path, as a call takes it; its name in quotes where no path names it alone");
+  .describe("Its path, which a call takes; absent where no path names it alone: use the ID");
 
+/** What an answer names that `on` wrote on: a project's ID, "space", or a page's reference. */
 export const EntryOnAnswer = z
   .string()
   .max(40)
@@ -214,7 +214,7 @@ export const TrailLevel = z.strictObject({
   kind: z.enum(NODE_KINDS).describe("What the level is"),
   id: NodeId,
   title: z.string().describe("Its name"),
-  path: ProjectShown.optional(),
+  path: ProjectPath.optional(),
   brief: z.string().describe("One line: what it is; empty: none given"),
   read: z.string().max(40).describe("Pass it to read for its description and all its pages"),
   has_description: z.boolean().describe("It has a description: read it"),

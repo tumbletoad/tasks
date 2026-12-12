@@ -14,7 +14,7 @@ import { z } from "zod";
 import { defineEntry, under } from "../define.ts";
 import { FileId, Uploads } from "../files.ts";
 import { safeLine, safeText } from "../safe-text.ts";
-import { EXCERPT_CHARS, LIBRARY_BUDGET, PAGE_LIMITS, ReadCursor } from "../pages.ts";
+import { EXCERPT_CHARS, LIBRARY_BUDGET, PAGE_LIMITS, ProjectPath, ReadCursor } from "../pages.ts";
 import {
   Base,
   Replayed,
@@ -99,10 +99,8 @@ const PAGE_RESULTS = [
 export const PageWriteResult = z.strictObject({
   result: z.enum(PAGE_RESULTS).describe("stale, ambiguous: nothing written"),
   target: z.string().max(40).describe("The page's or the source's reference, or the node's ID"),
-  on: z
-    .string()
-    .describe("What holds the page or the source now: a project's path, a task's title")
-    .optional(),
+  on: z.string().describe("What holds the page or the source now, by name").optional(),
+  path: ProjectPath.optional(),
   holder: z
     .strictObject({
       kind: z.enum(["space", "project", "task"]).describe("What kind of level holds it"),
@@ -230,7 +228,13 @@ export const pageWrite = defineEntry({
         why: "what M-14 found about the clinic's times",
         request_id: requestId(90),
       },
-      output: { result: "created", target: ref, on: "Client work/Lumen Health", as_of: AS_OF_NEXT },
+      output: {
+        result: "created",
+        target: ref,
+        on: "Lumen Health",
+        path: "Client work/Lumen Health",
+        as_of: AS_OF_NEXT,
+      },
     },
     {
       title: "Correct one sentence of M-180",
@@ -242,7 +246,13 @@ export const pageWrite = defineEntry({
         why: "a clinic changed its zone on 1 Nov (M-14)",
         request_id: requestId(91),
       },
-      output: { result: "edited", target: ref, on: "Client work/Lumen Health", as_of: AS_OF_NEXT },
+      output: {
+        result: "edited",
+        target: ref,
+        on: "Lumen Health",
+        path: "Client work/Lumen Health",
+        as_of: AS_OF_NEXT,
+      },
     },
     {
       title: "An edit whose old words are gone writes nothing",
@@ -275,7 +285,8 @@ export const pageWrite = defineEntry({
       output: {
         result: "set",
         target: LUMEN.project,
-        on: "Client work/Lumen Health",
+        on: "Lumen Health",
+        path: "Client work/Lumen Health",
         as_of: AS_OF_NEXT,
       },
     },
@@ -283,7 +294,13 @@ export const pageWrite = defineEntry({
       title: "The person restores an earlier version of M-180",
       actor: "user",
       input: { action: "set", target: ref, from_seq: 1012, base: AS_OF, request_id: requestId(94) },
-      output: { result: "set", target: ref, on: "Client work/Lumen Health", as_of: AS_OF_NEXT },
+      output: {
+        result: "set",
+        target: ref,
+        on: "Lumen Health",
+        path: "Client work/Lumen Health",
+        as_of: AS_OF_NEXT,
+      },
     },
     {
       title: "Move M-180 up to the project above, where a second project needs it",
@@ -294,7 +311,13 @@ export const pageWrite = defineEntry({
         why: "the reports project converts times too",
         request_id: requestId(95),
       },
-      output: { result: "moved", target: ref, on: "Client work", as_of: AS_OF_NEXT },
+      output: {
+        result: "moved",
+        target: ref,
+        on: "Client work",
+        path: "Client work",
+        as_of: AS_OF_NEXT,
+      },
     },
     {
       title: "File the clinic's API specification on its project, not on the task that found it",
@@ -312,7 +335,8 @@ export const pageWrite = defineEntry({
       output: {
         result: "created",
         target: "M-232",
-        on: "Client work/Lumen Health",
+        on: "Lumen Health",
+        path: "Client work/Lumen Health",
         as_of: AS_OF_NEXT,
       },
     },
@@ -325,7 +349,13 @@ export const pageWrite = defineEntry({
         why: "the monthly report shows clinic times",
         request_id: requestId(100),
       },
-      output: { result: "linked", target: ref, on: "Client work/Lumen Health", as_of: AS_OF_NEXT },
+      output: {
+        result: "linked",
+        target: ref,
+        on: "Lumen Health",
+        path: "Client work/Lumen Health",
+        as_of: AS_OF_NEXT,
+      },
     },
   ],
 });

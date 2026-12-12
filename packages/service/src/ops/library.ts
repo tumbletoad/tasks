@@ -40,7 +40,8 @@ import { lookupProject, type TreeProject } from "./tree-groups.ts";
 import {
   AREA_ID,
   PROJECT_ID,
-  PROJECT_SHOWN,
+  pathOf,
+  PROJECT_PATH,
   TASK_LEVELS,
   TASKS,
   UNDER,
@@ -127,7 +128,7 @@ const SQL = {
   textsWho: `SELECT ${WHO} FROM ${NODE_TEXTS} ${BY_SEQ("x.version")} WHERE x.owner_id = $id`,
   project:
     "SELECT g.id, g.title, g.brief, CASE WHEN s.kind = 'project' THEN g.parent_id END AS area_id, " +
-    `g.deleted_at, ${PROJECT_SHOWN("g.id", "g.title")} AS shown FROM ${PROJECT} ` +
+    `g.deleted_at, ${PROJECT_PATH("g.id")} AS path FROM ${PROJECT} ` +
     "WHERE g.kind = 'project' AND g.id = $id",
   task:
     `SELECT t.id, t.ref, n.title, ${AREA_ID} AS area_id, ${PROJECT_ID} AS project_id, ` +
@@ -309,12 +310,12 @@ export function pageView(
   return { ...base, body: shown, ...(slice ? { slice } : {}), ...(next ? { cursor: next } : {}) };
 }
 
-/** What holds a page, by name and with its own `read` target. */
+/** What holds a page: by name, a project with its path, and with its own `read` target. */
 export async function ownerOf(
   reader: WorkerConnection,
   space: SpaceFacts,
   row: Row,
-): Promise<{ kind: string; id: string; title: string; read: string }> {
+): Promise<{ kind: string; id: string; title: string; path?: string; read: string }> {
   const kind = text(row["owner_kind"]);
   const id = text(row["owner_id"]);
   if (kind === "space") return { kind, id, title: space.name, read: "space" };
@@ -325,19 +326,19 @@ export async function ownerOf(
     const ref = formatTaskRef(space.refPrefix, Number(owner["ref"]));
     return { kind, id, title: text(owner["title"]), read: ref };
   }
-  return { kind, id, title: text(owner["shown"]), read: id };
+  return { kind, id, title: text(owner["title"]), ...pathOf(owner), read: id };
 }
 
-/** Project `id` as an answer names it (PROJECT_SHOWN), or undefined when it is no project. */
-export async function projectShown(
+/** Project `id`'s name and its path (PROJECT_PATH), or undefined when it is no project. */
+export async function projectNamed(
   reader: WorkerConnection,
   id: string,
-): Promise<string | undefined> {
+): Promise<{ title: string; path?: string } | undefined> {
   const [found] = await reader.transaction("deferred", [
     { sql: SQL.project, mode: "get", params: { id } },
   ]);
-  const shown = (found as Row | null)?.["shown"];
-  return typeof shown === "string" ? shown : undefined;
+  const row = (found as Row | null) ?? undefined;
+  return row === undefined ? undefined : { title: text(row["title"]), ...pathOf(row) };
 }
 
 /** One page in a list. */
@@ -457,7 +458,7 @@ export async function nodeView(
     kind: node.kind,
     id,
     title: node.kind === "space" ? space.name : text(r["title"]),
-    ...(node.kind === "space" ? {} : { path: text(r["shown"]) }),
+    ...(node.kind === "space" ? {} : pathOf(r)),
     brief: node.kind === "space" ? text(t?.["brief"]) : text(r["brief"]),
     ...(forAgents === "" || !first
       ? {}
@@ -588,6 +589,7 @@ export async function nodePartView(
     as_of: spaceFacts(now).asOf,
     kind: node.kind,
     id,
+    ...(node.kind === "space" ? {} : pathOf(r)),
     ...(note === undefined
       ? {}
       : { note: Object.fromEntries(Object.entries(note).filter(([k]) => k !== "text")) }),
@@ -787,7 +789,7 @@ export async function taskGroups(
 export async function holderNow(
   reader: WorkerConnection,
   owner: { kind: string; id: string },
-): Promise<{ kind: string; title: string; read: string }> {
+): Promise<{ kind: string; title: string; path?: string; read: string }> {
   const [spaceRow] = await reader.transaction("deferred", [{ sql: SQL.space, mode: "get" }]);
   const space = spaceFacts(spaceRow);
   return ownerOf(reader, space, { owner_kind: owner.kind, owner_id: owner.id });
@@ -1112,7 +1114,7 @@ const TREE_LEVELS = {
     "WITH RECURSIVE up(id, depth) AS (SELECT parent_id, 1 FROM nodes WHERE id = $id " +
     "UNION ALL SELECT n.parent_id, depth + 1 FROM nodes n JOIN up ON n.id = up.id " +
     "WHERE n.parent_id IS NOT NULL) SELECT n.id, n.kind, n.title, n.brief, n.description, " +
-    `n.for_agents, n.fp, n.created_seq, ${PROJECT_SHOWN("n.id", "n.title")} AS shown ` +
+    `n.for_agents, n.fp, n.created_seq, ${PROJECT_PATH("n.id")} AS path ` +
     "FROM up JOIN nodes n ON n.id = up.id ORDER BY up.depth",
   pages:
     "SELECT p.ref, p.title, p.brief, k.at AS at, k.reason AS why, a.kind AS actor_kind, " +
@@ -1172,7 +1174,7 @@ async function treeLevelsAbove(
         kind,
         id: atSpace ? space.id : levelId,
         title: atSpace ? space.name : text(level["title"]),
-        ...(atSpace ? {} : { path: text(level["shown"]) }),
+        ...(atSpace ? {} : pathOf(level)),
         brief: text(level["brief"]),
         read: atSpace ? "space" : levelId,
         has_description: text(level["description"]) !== "",
