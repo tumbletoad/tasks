@@ -93,7 +93,7 @@ export function compare(a: readonly string[], b: readonly string[]): Step[] {
 /** What makes two blocks of one kind: a heading's level, a list's numbers or bullets. */
 function kindOf(block: Block): string {
   if (block.kind === "heading") return `h${String(block.level)}`;
-  if (block.kind === "item") return block.ordered ? "ol" : "ul";
+  if (block.kind === "item") return block.number === undefined ? "ul" : "ol";
   return block.kind;
 }
 

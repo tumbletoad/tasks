@@ -441,10 +441,10 @@ function element(
   );
 }
 
-/** A drawn block; a list item names its list, and whether the list is numbered. */
+/** A drawn block; a list item names its list, and the number a numbered list starts at. */
 interface Drawn {
   readonly node: ReactNode;
-  readonly list?: { readonly key: string; readonly ordered: boolean } | undefined;
+  readonly list?: { readonly key: string; readonly start: number | undefined } | undefined;
 }
 
 /** Drawn blocks with each run of items of one list in its list. */
@@ -464,7 +464,15 @@ function inLists(drawn: readonly Drawn[]): ReactNode[] {
       i += 1;
     }
     const key = `l${String(i)}`;
-    out.push(list.ordered ? <ol key={key}>{items}</ol> : <ul key={key}>{items}</ul>);
+    out.push(
+      list.start === undefined ? (
+        <ul key={key}>{items}</ul>
+      ) : (
+        <ol key={key} start={list.start === 1 ? undefined : list.start}>
+          {items}
+        </ol>
+      ),
+    );
   }
   return out;
 }
@@ -476,8 +484,7 @@ function markdown(text: string, headings: boolean, known: Known): ReactNode[] {
       const key = `b${String(i)}`;
       return {
         node: element(block, headings, content(block, known, key), key),
-        list:
-          block.kind === "item" ? { key: String(block.list), ordered: block.ordered } : undefined,
+        list: block.kind === "item" ? { key: String(block.list), start: block.number } : undefined,
       };
     }),
   );
@@ -631,10 +638,10 @@ function Difference({
     // Items of one kind side by side are one list: the words before and after number them apart.
     const list =
       block.kind === "item"
-        ? { key: block.ordered ? "ol" : "ul", ordered: block.ordered }
+        ? { key: block.number === undefined ? "ul" : "ol", start: block.number }
         : undefined;
     // An ordered list keeps the numbers of the words after the change, past an item that went.
-    const value = block.kind === "item" && block.ordered ? block.n + 1 : undefined;
+    const value = block.kind === "item" ? block.number : undefined;
     const node =
       entry.mark === "kept"
         ? element(block, headings, content(block, known.now, key), key, { value, focus })

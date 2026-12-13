@@ -126,6 +126,35 @@ describe("[A5.3.26.web.markdown] task Markdown is elements of an allow-list, nev
   );
 });
 
+describe("[A5.3.26.web.markdown.lists] a list keeps the numbers its writer gave it", () => {
+  const list = (text: string) =>
+    html(text).replace(/^<div dir="auto" data-md="">(.*)<\/div>$/su, "$1");
+
+  test("a step appended to a checklist after a blank line is its next item", () => {
+    expect(list("1. Run the tests.\n2. Tell Tom.\n\n3. Pay with a test card.")).toBe(
+      "<ol><li>Run the tests.</li><li>Tell Tom.</li><li>Pay with a test card.</li></ol>",
+    );
+  });
+
+  test("a list that starts at 3 is numbered from 3", () => {
+    expect(list("3. Place a test order.\n4. Tell Tom.")).toBe(
+      '<ol start="3"><li>Place a test order.</li><li>Tell Tom.</li></ol>',
+    );
+  });
+
+  test("a paragraph between two lists parts them, and each keeps its numbers", () => {
+    expect(list("1. Run the tests.\n\nThen, in the morning:\n\n2. Release.")).toBe(
+      '<ol><li>Run the tests.</li></ol><p>Then, in the morning:</p><ol start="2"><li>Release.</li></ol>',
+    );
+  });
+
+  test("bullets parted by blank lines are one list, and numbers after bullets are another", () => {
+    expect(list("- Milk\n\n\n- Bread\n\n1. Pay.\n")).toBe(
+      "<ul><li>Milk</li><li>Bread</li></ul><ol><li>Pay.</li></ol>",
+    );
+  });
+});
+
 describe("[A5.3.26.web.markdown.flow] a text wrapped at a fixed width flows; lines a person broke keep their breaks", () => {
   test("an agent's paragraph wrapped at 78 characters reads as one paragraph", () => {
     expect(
@@ -238,6 +267,14 @@ describe("[A5.pages.web.changes] a change drawn in place: what came, what went, 
     expect(out).toContain('<li value="2">Tell Tom.</li>');
   });
 
+  test("an item appended after a blank line is the only change, with its writer's number", () => {
+    const list = "3. Place a test order.\n4. Tell Tom.";
+    const out = changes(list, `${list}\n\n5. Pay with a test card.`);
+    expect(out).toContain('<li value="4">Tell Tom.</li>');
+    expect(out).toContain('<li data-change="added" value="5">');
+    expect(out.match(/data-change/gu)).toHaveLength(1);
+  });
+
   test("a link whose address changed names both addresses, and only the new one opens", () => {
     const out = changes(
       "See [the export](https://old.example/stock) first.",
@@ -277,7 +314,9 @@ describe("[A5.pages.web.changes] a change drawn in place: what came, what went, 
   });
 
   test("only spacing changed, or nothing, says so; a long unchanged run folds behind one button", () => {
-    expect(changes("One  line.", "One line.")).toContain("Only spacing and line breaks changed.");
+    const spacing = "Only spacing, line breaks or list numbers changed.";
+    expect(changes("One  line.", "One line.")).toContain(spacing);
+    expect(changes("4. Tell Tom.", "5. Tell Tom.")).toContain(spacing);
     expect(changes("One line.", "One line.")).toContain("The words did not change.");
     const kept = ["A.", "B.", "C.", "D.", "E."].join("\n\n");
     const out = changes(kept, `${kept}\n\nF.`);

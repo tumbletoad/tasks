@@ -21,12 +21,11 @@ export type Block =
   /** `level` is the count of `#`, 1 to 6. */
   | { readonly kind: "heading"; readonly level: number; readonly text: string }
   | { readonly kind: "quote"; readonly lines: readonly string[] }
-  /** An item of the `list`th list of the text, the `n`th in it from 0. */
+  /** An item of the `list`th list of the text; a bullet has no `number`. */
   | {
       readonly kind: "item";
-      readonly ordered: boolean;
       readonly list: number;
-      readonly n: number;
+      readonly number: number | undefined;
       readonly lines: readonly string[];
     }
   | { readonly kind: "paragraph"; readonly lines: readonly string[] };
@@ -56,8 +55,8 @@ export function wrapped(list: readonly string[]): boolean {
 const FENCE = /^\s{0,3}(```|~~~)/u;
 const HEADING_START = /^\s{0,3}#{1,6}(?:\s|$)/u;
 const QUOTE = /^\s{0,3}>\s?(.*)$/u;
-const BULLET = /^\s{0,3}[-*+]\s+(.*)$/u;
-const NUMBERED = /^\s{0,3}\d{1,9}[.)]\s+(.*)$/u;
+const BULLET = /^\s{0,3}[-*+]\s+(?<text>.*)$/u;
+const NUMBERED = /^\s{0,3}(?<number>\d{1,9})[.)]\s+(?<text>.*)$/u;
 const BLANK = /^\s*$/u;
 
 /** A `#` line's level, 1 to 6. */
@@ -78,7 +77,11 @@ function headingOf(line: string): string | undefined {
   return end < body.length && /\s/u.test(body[end - 1] ?? "") ? body.slice(0, end).trimEnd() : body;
 }
 
-/** The blocks of a Markdown text: paragraphs, `#` lines, quotes, list items and fenced code. */
+/**
+ * The blocks of a Markdown text: paragraphs, `#` lines, quotes, list items and fenced code. A
+ * numbered list counts from its first item's number, and a blank line between two items does not
+ * end their list (CommonMark): an agent's append always follows one.
+ */
 export function blocks(text: string): Block[] {
   const all = text.replace(/\r\n?/gu, "\n").split("\n");
   const out: Block[] = [];
@@ -117,23 +120,30 @@ export function blocks(text: string): Block[] {
       out.push({ kind: "quote", lines: body });
       continue;
     }
-    const ordered = NUMBERED.test(line);
-    if (ordered || BULLET.test(line)) {
-      const marker = ordered ? NUMBERED : BULLET;
+    const numbered = NUMBERED.exec(line);
+    if (numbered !== null || BULLET.test(line)) {
+      const marker = numbered === null ? BULLET : NUMBERED;
       const items: string[][] = [];
       while (i < all.length) {
         const current = all[i] ?? "";
         const item = marker.exec(current);
-        if (item !== null) items.push([item[1] ?? ""]);
-        else if (!BLANK.test(current) && /^\s+\S/u.test(current) && items.length > 0)
-          items[items.length - 1]?.push(current.trimStart());
+        if (item !== null) items.push([item.groups?.["text"] ?? ""]);
+        else if (BLANK.test(current)) {
+          let next = i + 1;
+          while (next < all.length && BLANK.test(all[next] ?? "")) next += 1;
+          if (!marker.test(all[next] ?? "")) break;
+          i = next;
+          continue;
+        } else if (/^\s+\S/u.test(current)) items[items.length - 1]?.push(current.trimStart());
         else break;
         i += 1;
       }
       const list = lists;
       lists += 1;
+      const first = numbered === null ? undefined : Number(numbered.groups?.["number"]);
       items.forEach((lines, n) => {
-        out.push({ kind: "item", ordered, list, n, lines });
+        const number = first === undefined ? undefined : first + n;
+        out.push({ kind: "item", list, number, lines });
       });
       continue;
     }
