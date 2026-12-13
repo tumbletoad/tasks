@@ -292,6 +292,7 @@ export async function installCommand(
         ...(finished.mac === undefined ? {} : { mac: finished.mac }),
         ...(samples === undefined ? {} : { samples }),
         service: daily && service !== undefined ? await service.install() : undefined,
+        olderRuns: pending,
       },
       style,
     ),
@@ -357,6 +358,11 @@ export interface InstalledFacts {
   readonly samples?: readonly SampleMade[];
   /** The service install's result; undefined when it did not run. */
   readonly service: ServiceSetUp | undefined;
+  /**
+   * The service still runs an older version: the Starts row does not say it runs, since the lines
+   * after the message say what runs and ask about the restart (offerRestart).
+   */
+  readonly olderRuns?: boolean;
 }
 
 function sampleText(sample: SampleMade, style: TerminalStyle): string {
@@ -401,7 +407,12 @@ export function installedMessage(facts: InstalledFacts, style: TerminalStyle): s
     ],
     ...(facts.service === undefined && facts.daily
       ? []
-      : [["Starts", startsText(facts.service, typed, style)] as [string, string[]]]),
+      : [
+          ["Starts", startsText(facts.service, facts.olderRuns === true, typed, style)] as [
+            string,
+            string[],
+          ],
+        ]),
     [
       "Command",
       named && !facts.onPath
@@ -474,6 +485,7 @@ type ServiceSetUp =
 /** The Starts row: when the service starts from now on, or why it does not. */
 function startsText(
   set: ServiceSetUp | undefined,
+  olderRuns: boolean,
   typed: (words: string) => string,
   style: TerminalStyle,
 ): string[] {
@@ -489,7 +501,8 @@ function startsText(
       `Once that is fixed: ${typed("service install")}`,
     ];
   }
-  const { starts, runs, note } = set.installed;
+  const { starts, note } = set.installed;
+  const runs = set.installed.runs && !olderRuns;
   const now = runs ? ", and it runs now" : "";
   const lines =
     starts === "turned_off"

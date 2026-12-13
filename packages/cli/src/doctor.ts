@@ -693,8 +693,8 @@ export function withVersions(
 
 /**
  * The update row: an update journal means an update runs now or was cut off,
- * which the service or `ttasks update --repair` finishes; else the last update's outcome from
- * install.json, a rolled-back one with its reason.
+ * which the service or `ttasks update --repair` finishes; else the last switch's outcome from
+ * install.json (an install's, an update's or a rollback's), a rolled-back one with its reason.
  */
 function updateCheck(state: string, installFile: string): Check {
   // An update's journal, or an install's (service/src/version/journal.ts).
