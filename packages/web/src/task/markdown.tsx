@@ -356,6 +356,11 @@ function content(block: Block, known: Known, key: string): ReactNode[] {
 interface Marked {
   readonly change?: "added" | "removed" | "changed" | undefined;
   readonly value?: number | undefined;
+  /**
+   * The first block a fold showed, which the focus can rest on in the place of its button; `then`
+   * while it takes the focus, called once it has it.
+   */
+  readonly focus?: { readonly then?: (() => void) | undefined } | undefined;
 }
 
 /**
@@ -367,9 +372,21 @@ function element(
   headings: boolean,
   children: ReactNode,
   key: string,
-  { change, value }: Marked = {},
+  { change, value, focus }: Marked = {},
 ): ReactNode {
-  const own = { "data-change": change };
+  const then = focus?.then;
+  const own = {
+    "data-change": change,
+    tabIndex: focus === undefined ? undefined : -1,
+    ref:
+      then === undefined
+        ? undefined
+        : (at: HTMLElement | null) => {
+            if (at === null) return;
+            at.focus();
+            then();
+          },
+  };
   if (block.kind === "code") {
     return (
       <pre key={key} {...own}>
@@ -600,6 +617,7 @@ function Difference({
 }) {
   const t = useT();
   const [open, setOpen] = useState<ReadonlySet<number>>(new Set());
+  const [shown, setShown] = useState<number>();
   const entries = useMemo(() => difference(before, after), [before, after]);
   if (entries.every((entry) => entry.mark === "kept")) {
     return (
@@ -611,7 +629,7 @@ function Difference({
   const named = renamed(entries);
   const was = { ...known.was, inert: true };
   const drawn: Drawn[] = [];
-  const draw = (entry: Entry, key: string) => {
+  const draw = (entry: Entry, key: string, focus?: Marked["focus"]) => {
     const { block } = entry;
     const code = block.kind === "code";
     // Items of one kind side by side are one list: the words before and after number them apart.
@@ -623,7 +641,7 @@ function Difference({
     const value = block.kind === "item" && block.ordered ? block.n + 1 : undefined;
     const node =
       entry.mark === "kept"
-        ? element(block, headings, content(block, known.now, key), key, { value })
+        ? element(block, headings, content(block, known.now, key), key, { value, focus })
         : entry.mark === "added"
           ? element(
               block,
@@ -657,7 +675,13 @@ function Difference({
     }
     if (open.has(i)) {
       entry.entries.forEach((one, j) => {
-        draw(one, `${key}.${String(j)}`);
+        const then =
+          shown === i
+            ? () => {
+                setShown(undefined);
+              }
+            : undefined;
+        draw(one, `${key}.${String(j)}`, j === 0 ? { then } : undefined);
       });
       return;
     }
@@ -670,6 +694,7 @@ function Difference({
           data-part="changes-unchanged"
           onClick={() => {
             setOpen(new Set([...open, i]));
+            setShown(i);
           }}
         >
           {t("versions.unchanged")}

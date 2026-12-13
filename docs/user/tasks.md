@@ -24,8 +24,9 @@ project's name. A link to anywhere else opens in a new browser tab.
 - **Description**: what deserves more words. A screenshot or another picture can stand in it:
   see [Pictures in a text](#pictures-in-a-text). Once it was rewritten, rest the pointer on it for
   **Versions** beside its pen: who changed it, when and why; once it was emptied, **Versions**
-  stands beside Add. **Show** puts an earlier version in its place, and **Restore** writes it back,
-  which Undo takes back.
+  stands beside Add. **Changes** puts what one change did in its place: the words it wrote
+  underlined, the words it replaced struck through. **Show** puts an earlier version in its place,
+  and **Restore** writes it back, which Undo takes back. Esc returns to the current words.
 - **Subtasks**: smaller tasks under the task, each checked off by itself.
 - **Knowledge**: the pages and sources that belong to this task. **+ Page** writes a new page.
 - **Updates**: everything on the task, oldest first: who made it, your notes, what agents logged,
