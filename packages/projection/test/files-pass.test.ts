@@ -201,23 +201,35 @@ describe("[S3.files.pass] a pass writes what differs from a fresh render, and ke
 
   test("a program reading a file while a pass replaces it reads the old bytes whole", async () => {
     const w = await filesWorld(temp.make());
-    const t = smallTree(w);
-    const p = w.projector();
-    p.start();
-    p.pass();
-    const abs = join(w.view, ...SITE.split("/"), `${t.menu}-fix-the-menu.md`);
-    const was = readFileSync(abs, "utf8");
-    const fd = openSync(abs, "r");
+    let fd: number | undefined;
     try {
+      const t = smallTree(w);
+      const p = w.projector();
+      p.start();
+      p.pass();
+      const abs = join(w.view, ...SITE.split("/"), `${t.menu}-fix-the-menu.md`);
+      const was = readFileSync(abs, "utf8");
+      fd = openSync(abs, "r");
       w.ok("task.patch", { task: t.menu, set: { priority: 1 } });
-      expect(p.pass()).toMatchObject({ rescued: 0, failed: 0 });
-      expect(readFileSync(abs, "utf8")).not.toBe(was);
+      const held = p.pass();
+      expect(held.rescued).toBe(0);
       expect(readFileSync(fd, "utf8")).toBe(was);
+      if (process.platform === "win32") {
+        // Windows refuses a rename over a file another program holds open.
+        expect(held).toMatchObject({ failed: 1, stamped: false });
+        expect(readFileSync(abs, "utf8")).toBe(was);
+        closeSync(fd);
+        fd = undefined;
+        expect(p.pass()).toMatchObject({ failed: 0, rescued: 0, stamped: true });
+      } else {
+        expect(held.failed).toBe(0);
+        expect(readFileSync(abs, "utf8")).not.toBe(was);
+      }
+      expectConverged(w);
     } finally {
-      closeSync(fd);
+      if (fd !== undefined) closeSync(fd);
+      w.fx.close();
     }
-    expectConverged(w);
-    w.fx.close();
   });
 
   test("a hard link to a generated file is never written through", async () => {
