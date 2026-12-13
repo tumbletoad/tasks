@@ -6,7 +6,7 @@
 // Agents write through their own requests outside the page. Fixture text only.
 import { expect, type Page } from "@playwright/test";
 import { built, test as base } from "./fixture.ts";
-import { atRest, eachTheme, picture, pictures, showsSpace, signIn } from "./page.ts";
+import { atRest, eachTheme, linkTab, picture, pictures, showsSpace, signIn } from "./page.ts";
 import { SLOW_MS, startWorld, topProjects, type World } from "./world.ts";
 
 /** A world of its own: its agents write pages no other file meets. */
@@ -248,7 +248,7 @@ test.describe("[A5.pages.e2e.version-changes] a version's Changes, in place of t
     await expect(versions(page)).toHaveCount(2, { timeout: SLOW_MS });
     const changes = versions(page).first().locator('[data-part="version-changes"]');
     for (let i = 0; i < 10 && !(await changes.evaluate((e) => e === document.activeElement)); i++)
-      await page.keyboard.press("Tab");
+      await page.keyboard.press(linkTab(page));
     await expect(changes).toBeFocused();
     await expect(changes).toHaveAccessibleName(/^Show the changes of /u);
     await page.keyboard.press("Enter");

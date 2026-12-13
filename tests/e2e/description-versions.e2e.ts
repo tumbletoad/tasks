@@ -1,6 +1,7 @@
 // A description's versions where it is read, against the real service: in a task's window and in a
 // project's Library, an agent's rewrite, the way to the list in sight only while the pointer rests
-// on the words, Show, Restore and its Undo, and an emptied description's way back to its words;
+// on the words, Changes, Show, Restore and its Undo, and an emptied description's way back to its
+// words, a project's too;
 // the pictures in Sumi and Washi at 1,440 and 390 px.
 // Agents write through their own requests outside the page. Fixture text only.
 import { expect, type Locator, type Page } from "@playwright/test";
@@ -83,6 +84,13 @@ async function walk(page: Page, words: Locator, text: Locator, name: string): Pr
   const listed = await versions.count();
   await shot(page, `${name}-list.png`);
 
+  // Changes on the rewrite: the words it replaced struck through, the words it wrote underlined.
+  await versions.first().locator('[data-part="version-changes"]').click();
+  const changes = words.locator('[data-part="version-shown"]');
+  await expect(changes.locator("del").first()).toContainText("blue");
+  await expect(changes.locator("ins").first()).toContainText("green");
+  await shot(page, `${name}-changes.png`);
+
   await versions.nth(1).locator('[data-part="version-show"]').click();
   const shown = words.locator('[data-part="version-shown"]');
   await expect(shown).toContainText(FIRST);
@@ -147,6 +155,38 @@ test.describe("[A5.pages.e2e.description-versions] a description's versions wher
     await shown.locator('[data-part="restore-shown"]').click();
     await expect(shown).toHaveCount(0, { timeout: SLOW_MS });
     await expect(window.locator('[data-part="context"]')).toContainText(FIRST);
+  });
+
+  test("a project's emptied description keeps its versions beside the empty field, with what the clear removed", async ({
+    page,
+    world,
+  }) => {
+    const project = (await topProjects(world)).find((a) => a.projects.length > 1)?.projects[1];
+    if (project === undefined) throw new Error("the fixture has no second project");
+    for (const words of [FIRST, ""]) {
+      const { as_of } = (await world.op(world.mira.id, "page.read", { target: project.id })) as {
+        as_of: string;
+      };
+      await world.op(world.mira.id, "page.write", {
+        action: "set",
+        target: project.id,
+        description: words,
+        base: as_of,
+      });
+    }
+    await open(page, world, `/s/${world.mira.id}/project/${project.id}/library`);
+    // An empty description waits behind Details, its versions beside it.
+    await page.locator('[data-part="details"]').click();
+    const field = page.locator('[data-part="description"]');
+    const toggle = field.locator('[data-part="versions-toggle"]');
+    await expect(toggle).toBeVisible({ timeout: SLOW_MS });
+    await toggle.click();
+    await field
+      .locator('[data-part="version"]')
+      .first()
+      .locator('[data-part="version-changes"]')
+      .click();
+    await expect(field.locator('[data-part="version-shown"] del')).toContainText(FIRST);
   });
 
   test("a project's Library: its description's versions, shown, restored and undone", async ({
