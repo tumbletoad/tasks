@@ -1,7 +1,15 @@
 // The app's few building blocks: its colours, light and dark, and its buttons. The colours are the
 // palette the page and the mark share (Sumi in the dark, Washi in the light), so one hue means the
 // same thing everywhere.
-import { Pressable, StyleSheet, Text, useColorScheme, View } from "react-native";
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  useColorScheme,
+  View,
+  type StyleProp,
+  type TextStyle,
+} from "react-native";
 import { SUMI, WASHI, type Tokens } from "@ttasks/brand/palette";
 
 export interface Colors {
@@ -130,6 +138,31 @@ export function Check(props: {
   );
 }
 
+/**
+ * Facts on a line, a quiet dot after each but the last, as the page's `.facts`: a fact that does
+ * not fit on the rest of the line moves to the next one whole, its dot staying with the fact before
+ * it, so no line starts with a dot. Only a fact wider than the line breaks inside itself.
+ */
+export function Facts(props: {
+  facts: readonly string[];
+  style: StyleProp<TextStyle>;
+  colors: Colors;
+}) {
+  const facts = props.facts.filter((fact) => fact !== "");
+  return (
+    <View style={styles.facts}>
+      {facts.map((fact, i) => (
+        <Text key={i} style={props.style}>
+          {fact}
+          {i === facts.length - 1 ? null : (
+            <Text style={{ color: props.colors.muted }}>{"\u00a0·"}</Text>
+          )}
+        </Text>
+      ))}
+    </View>
+  );
+}
+
 export const shared = StyleSheet.create({
   fill: { flex: 1 },
   middle: { flex: 1, justifyContent: "center", padding: 24, gap: 12 },
@@ -153,4 +186,6 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.6 },
   check: { width: 48, minHeight: 48, alignItems: "center", paddingTop: 13 },
   box: { width: 22, height: 22, borderRadius: 11 },
+  // The gap after a dot: as wide as the no-break space before it.
+  facts: { flexDirection: "row", flexWrap: "wrap", columnGap: 4 },
 });
