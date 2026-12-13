@@ -184,12 +184,15 @@ a.name:hover {
   color: var(--k-text);
 }
 
-/* An empty list's line, in a row's box: it takes the place of the last row, and what is below stays
-   where it was. Its words hold the focus a row would, ringed as a row's title is. */
+/* An empty list's line, in a row's box (Row.module.css), padding included: it takes the place of the
+   last row, and what is below stays where it was; words that wrap keep a row's room above and below.
+   Its words hold the focus a row would, ringed as a row's title is. The Routines page draws its own
+   with it too. */
 .empty {
   display: flex;
   align-items: center;
   min-height: 52px;
   margin: 0;
+  padding-block: 9px;
   color: var(--k-muted);
 }

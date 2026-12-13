@@ -181,7 +181,10 @@ export interface EditDeps {
   /** The effort levels the screen shows, keyed as a kept size remembers them (levelsKey). */
   readonly levels?: () => string;
   readonly newRequest: () => string;
-  /** False once the tab's session stopped: an unanswered request is not asked about any more. */
+  /**
+   * False once the tab's session stopped: an unanswered request is not asked about any more, and a
+   * hold lets nothing go on the page.
+   */
   readonly alive?: () => boolean;
   /** Runs `then` once the tab is offline or stopped, at once when it is; returns its stop. */
   readonly gone?: (then: () => void) => () => void;
@@ -2069,6 +2072,8 @@ export class Edits {
     leaving.set(row.id, { row, done: true, ...who });
     this.#set({ ...this.#state, leaving });
     const gone = this.#timers.set(() => {
+      // A stopped session's page has moved on, or is gone: its hold ends there touching nothing.
+      if (this.#deps.alive?.() === false) return;
       if (this.#state.leaving.get(row.id)?.done !== true) return;
       // The person's own check-off moves the list as the row leaves; another's leaves still.
       const moved = who.by === undefined ? this.#deps.moves?.() : undefined;

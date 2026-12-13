@@ -79,7 +79,7 @@ import { NewTask } from "./NewTask.tsx";
 import { NoteField, Refusal } from "./NoteField.tsx";
 import { Steps } from "./Steps.tsx";
 import { connectSocket, keep, native } from "./link/socket.ts";
-import { Button, Check, shared, type Colors } from "./ui.tsx";
+import { Button, Check, Facts, shared, type Colors } from "./ui.tsx";
 import { ago } from "./time.ts";
 import { WORDS } from "./words.ts";
 
@@ -687,9 +687,11 @@ export function Space(props: {
               }}
             >
               <Text style={[shared.body, { color: colors.accent }]}>{page.title}</Text>
-              <Text style={[shared.small, { color: colors.muted }]}>
-                {`${WORDS.who(page.by)} · ${formatWhen(page.at, clock)}`}
-              </Text>
+              <Facts
+                facts={[WORDS.who(page.by), formatWhen(page.at, clock)]}
+                style={[shared.small, { color: colors.muted }]}
+                colors={colors}
+              />
             </Pressable>
           ))}
         </View>
@@ -1076,9 +1078,11 @@ function Row(props: {
           <Text style={[styles.needs, { color: colors.accent }]}>{WORDS.needsYou}</Text>
         ) : null}
         {change === undefined ? null : (
-          <Text style={[shared.small, { color: colors.muted }]}>
-            {`${WORDS.who(change.actor)} · ${formatWhen(change.at, clock)}`}
-          </Text>
+          <Facts
+            facts={[WORDS.who(change.actor), formatWhen(change.at, clock)]}
+            style={[shared.small, { color: colors.muted }]}
+            colors={colors}
+          />
         )}
         {props.snippet === undefined || props.snippet === "" ? null : (
           <Text style={[shared.small, { color: colors.muted }]} numberOfLines={2}>

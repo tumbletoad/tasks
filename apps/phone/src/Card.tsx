@@ -36,7 +36,7 @@ import {
 import { trail, type NodeRow, type TaskRow } from "@ttasks/client/store";
 import { dueWhen, formatDay, formatWhen, type Clock } from "@ttasks/client/today";
 import { ago } from "./time.ts";
-import { Button, Check, levelOf, shared, type Colors } from "./ui.tsx";
+import { Button, Check, Facts, levelOf, shared, type Colors } from "./ui.tsx";
 import { WORDS } from "./words.ts";
 
 /** A text as the phone shows it: each file it names by its label, as the page names it. */
@@ -325,10 +325,12 @@ export function Card(props: {
         {(task.sources ?? []).length === 0 ? null : (
           <Section label={WORDS.sources} colors={colors}>
             {(task.sources ?? []).map((source) => (
-              <Text key={source.id} style={[shared.body, { color: colors.text }]}>
-                {[source.ref, source.title].filter(Boolean).join(" ") +
-                  (source.who === undefined || source.who === "" ? "" : ` · ${source.who}`)}
-              </Text>
+              <Facts
+                key={source.id}
+                facts={[[source.ref, source.title].filter(Boolean).join(" "), source.who ?? ""]}
+                style={[shared.body, { color: colors.text }]}
+                colors={colors}
+              />
             ))}
             {(task.sources_more ?? 0) === 0 ? null : (
               <Text style={[shared.small, { color: colors.muted }]}>
@@ -352,9 +354,11 @@ export function Card(props: {
               detail.entries.map((entry) => (
                 <View key={`${entry.kind}${entry.ref}`} style={styles.entry}>
                   <Text style={[shared.body, { color: colors.text }]}>{byLabel(entry.text)}</Text>
-                  <Text style={[shared.small, { color: colors.muted }]}>
-                    {`${WORDS.who(entry.by)} · ${formatWhen(Date.parse(entry.at), clock)}`}
-                  </Text>
+                  <Facts
+                    facts={[WORDS.who(entry.by), formatWhen(Date.parse(entry.at), clock)]}
+                    style={[shared.small, { color: colors.muted }]}
+                    colors={colors}
+                  />
                 </View>
               ))
             )}

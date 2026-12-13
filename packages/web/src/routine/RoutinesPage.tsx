@@ -1,6 +1,6 @@
 // The Routines page: every routine that comes back, Due, Coming and Paused, each opening its window
-// over the page (RoutineCard.tsx), and New routine under them, which opens the new routine's
-// (NewRoutineWindow.tsx).
+// over the page (RoutineCard.tsx), or a line that says what a routine is while there is none, and
+// New routine under them, which opens the new routine's (NewRoutineWindow.tsx).
 import { useMemo } from "react";
 import { areaSlots } from "@ttasks/client/today";
 import { useClock } from "../row/useClock.ts";
@@ -37,6 +37,8 @@ export function RoutinesPage() {
         onOpen={(routine, how) => {
           windows.open(routine.ref, how);
         }}
+        // The line shows once the routines are live, not while they load.
+        empty={state.phase === "live" ? t("routines.empty") : undefined}
       />
       <button
         type="button"

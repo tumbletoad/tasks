@@ -100,6 +100,8 @@ class World {
   moving = 0;
   /** The tasks whose rows the page was told to let go as the person's own hold ended. */
   readonly left: string[] = [];
+  /** False once the tab's session stopped. */
+  alive = true;
 
   constructor(
     rows: readonly TaskRow[],
@@ -161,6 +163,7 @@ class World {
         };
       },
       left: (task) => this.left.push(task),
+      alive: () => this.alive,
       gone: (then) => {
         this.#gone.add(then);
         return () => this.#gone.delete(then);
@@ -1171,6 +1174,19 @@ describe("[A5.3.12.web.undo] check-off with its hold, undo and redo, and their c
     expect({ moved: w.moved, moving: w.moving }).toEqual({ moved: 0, moving: 0 });
     // Focus on it keeps it: someone else's change does not move the person.
     expect(w.left).toEqual([]);
+  });
+
+  test("a hold that ends after the tab's session stopped moves nothing on the page and lets nothing go there", async () => {
+    const w = new World([task(1), task(2)]);
+    w.answer("task.finish", () => new Promise(() => undefined));
+    w.edits.checkOff(task(1));
+    w.alive = false;
+    await vi.advanceTimersByTimeAsync(HOLD_MS);
+    expect({ moved: w.moved, moving: w.moving, left: w.left }).toEqual({
+      moved: 0,
+      moving: 0,
+      left: [],
+    });
   });
 
   test("a check-off shows the row checked for a moment and then it leaves, never open again while its write is on its way; clicking again during the hold undoes it", async () => {

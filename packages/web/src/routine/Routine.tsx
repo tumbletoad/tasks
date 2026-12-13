@@ -17,6 +17,7 @@ import { noteFollowed } from "../library/parts.tsx";
 import { linkWay, usePanel } from "../panel/context.ts";
 import { useRoutineWindow, withRoutine } from "./address.ts";
 import css from "./Routine.module.css";
+import listCss from "../list/List.module.css";
 import { priorityOf, priorityTip, routineCheckName } from "../row/model.ts";
 import priorityCss from "../row/priority.module.css";
 import { sayMsg } from "../row/say.ts";
@@ -46,6 +47,7 @@ const styles = classes(css, [
   "place",
   "dot",
 ]);
+const { empty: emptyLine } = classes(listCss, ["empty"]);
 
 /** A loop: work that comes back. */
 export const LoopIcon = () => (
@@ -351,6 +353,7 @@ export function RoutineLists({
   onOpen,
   placeOf,
   nodes,
+  empty,
 }: {
   readonly routines: Iterable<RoutineRow>;
   readonly clock: Clock;
@@ -361,6 +364,8 @@ export function RoutineLists({
   readonly placeOf?: (routine: RoutineRow) => RoutinePlace | undefined;
   /** The tree, whose order lists routines due at one time with one title. */
   readonly nodes?: Nodes;
+  /** The words of the line shown instead when there is no routine. None: nothing shows. */
+  readonly empty?: string | undefined;
 }) {
   const t = useT();
   const groups = routineGroups(routines, clock, nodes);
@@ -385,6 +390,18 @@ export function RoutineLists({
         ))}
       </section>
     );
+  if (
+    empty !== undefined &&
+    groups.due.length + groups.coming.length + groups.paused.length === 0
+  ) {
+    return (
+      <p className={emptyLine}>
+        <span data-empty-line="" tabIndex={-1}>
+          {empty}
+        </span>
+      </p>
+    );
+  }
   return (
     <>
       {section("due", groups.due)}
