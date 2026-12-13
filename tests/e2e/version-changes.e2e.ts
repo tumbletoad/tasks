@@ -234,15 +234,16 @@ test.describe("[A5.pages.e2e.version-changes] a version's Changes, in place of t
     await shots(page, world, "changes-export", look);
   });
 
-  test("an item added to a checklist is that item alone, reached with the keys", async ({
+  test("an item an agent appends to a checklist is its next one, and the only change, reached with the keys", async ({
     page,
     changes: world,
   }) => {
     const ref = await makePage(world, "Fixture release checklist", CHECKLIST, "user");
-    await setBody(
+    await append(
       world,
       ref,
-      `${CHECKLIST}5. Pay with a test card, and refund it.\n`,
+      "5. Pay with a test card, and refund it.",
+      "agent",
       "a test payment before each release",
     );
     const look = async () => {
@@ -250,6 +251,8 @@ test.describe("[A5.pages.e2e.version-changes] a version's Changes, in place of t
       await newestChanges(page, 2);
     };
     await open(page, world, ref);
+    await expect(page.locator('[data-part="page-body"] ol')).toHaveCount(1);
+    await expect(page.locator('[data-part="page-body"] ol > li')).toHaveCount(5);
     const toggle = page.locator('[data-part="versions-toggle"]');
     await toggle.focus();
     await page.keyboard.press("Enter");

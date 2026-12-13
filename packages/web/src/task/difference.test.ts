@@ -7,7 +7,11 @@ import { blocks, tokens, type Block } from "./blocks.ts";
 import { CELLS, compare, difference, folded, type Entry } from "./difference.ts";
 
 const kind = (b: Block): string =>
-  b.kind === "heading" ? `h${String(b.level)}` : b.kind === "item" ? String(b.ordered) : b.kind;
+  b.kind === "heading"
+    ? `h${String(b.level)}`
+    : b.kind === "item"
+      ? String(b.number !== undefined)
+      : b.kind;
 
 /** Each entry as a mark and its words, what went struck as `-word`, what came as `+word`. */
 const read = (entries: readonly Entry[]) =>

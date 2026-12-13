@@ -1587,7 +1587,7 @@
   "versions.added": "added:",
   "versions.removed": "removed:",
   "versions.same": "The words did not change.",
-  "versions.spacing": "Only spacing and line breaks changed.",
+  "versions.spacing": "Only spacing, line breaks or list numbers changed.",
   "versions.unchanged": "Show unchanged text",
   "page.newer": "Changed by {changed}.",
   "page.showNewest": "Show the newest",
