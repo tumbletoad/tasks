@@ -153,7 +153,9 @@ const SQL = {
   version:
     `SELECT c.seq, ${WHO}, json_extract(k.ops, '$[0].input.from_seq') AS restored_from, ` +
     "CASE c.action WHEN 'create' THEN json_extract(c.after, $path) " +
-    "ELSE json_extract(c.after, '$') END AS text FROM main.changes c " +
+    "ELSE json_extract(c.after, '$') END AS text, " +
+    "CASE c.action WHEN 'set' THEN coalesce(json_extract(c.before, '$'), '') END AS before " +
+    "FROM main.changes c " +
     `${BY_SEQ("c.seq")} WHERE c.entity = $entity AND c.entity_id = $id AND c.seq = $seq ` +
     `AND (${MADE} OR c.field = $field)`,
 } as const;
@@ -646,11 +648,13 @@ export async function readHistory(
     const row = (rows as Row | null) ?? undefined;
     if (row === undefined) throw notFound("seq", "version made by that change");
     const words = text(row["text"]);
+    const before = row["before"];
     return {
       view: "version",
       as_of: space.asOf,
       version: version(row, Array.from(words).length),
       text: words,
+      ...(typeof before === "string" ? { before } : {}),
     };
   }
   const list = rows as Row[];

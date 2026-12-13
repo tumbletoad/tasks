@@ -1,7 +1,7 @@
 // page.history: the earlier versions of a page's body, or of a task's, a project's or the space's
 // description, for the person. The list holds who, when and why, never the words, a page at a
-// time; one version's words are read by its seq, for Show. Versions come from the change log: there
-// is no table of them.
+// time; one version's words are read by its seq, with the words its change replaced, for Show and
+// Changes. Versions come from the change log: there is no table of them.
 import { z } from "zod";
 import { defineEntry } from "../define.ts";
 import { PAGE_LIST, PageVersion } from "../pages.ts";
@@ -10,6 +10,8 @@ import { AS_OF } from "./fixture.ts";
 import { M180, TIME_ZONES } from "./page-read.ts";
 
 const FIRST_NOTES = "# Time zone rules\n\nStore every appointment in UTC. Convert when shown.";
+const ZONE_NOTES =
+  "# Time zone rules\n\nStore every appointment in UTC with its zone ID. Convert when shown.";
 
 /** Where the next page of versions starts: the last version's seq. */
 const HISTORY_CURSOR = /^[1-9][0-9]{0,15}$/u;
@@ -20,7 +22,7 @@ const PageHistoryInput = z.strictObject({
     .int()
     .min(1)
     .max(Number.MAX_SAFE_INTEGER)
-    .describe("This version's words, for Show")
+    .describe("This version's words, for Show and Changes")
     .optional(),
   limit: z
     .int()
@@ -46,6 +48,10 @@ const PageHistoryResult = z.union([
     as_of: AsOf,
     version: PageVersion.describe("The version"),
     text: z.string().describe("The body, or the description, as this version left it"),
+    before: z
+      .string()
+      .describe("The words this change replaced; absent when it made the page or the level")
+      .optional(),
   }),
 ]);
 
@@ -99,6 +105,23 @@ export const pageHistory = defineEntry({
           chars: FIRST_NOTES.length,
         },
         text: FIRST_NOTES,
+      },
+    },
+    {
+      title: "Show the version change 1018 made, with the words it replaced",
+      actor: "user",
+      input: { target: M180.ref, seq: 1018 },
+      output: {
+        view: "version",
+        as_of: AS_OF,
+        version: {
+          seq: 1018,
+          at: "2026-11-05T09:12:00Z",
+          by: "user",
+          chars: ZONE_NOTES.length,
+        },
+        text: ZONE_NOTES,
+        before: FIRST_NOTES,
       },
     },
   ],
