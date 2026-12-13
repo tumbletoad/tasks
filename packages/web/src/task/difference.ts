@@ -8,7 +8,7 @@ export interface Side {
   readonly places?: readonly string[];
 }
 
-export type Mark = "kept" | "added" | "removed";
+type Mark = "kept" | "added" | "removed";
 
 export interface Part {
   readonly mark: Mark;
@@ -212,7 +212,7 @@ export interface Fold {
 }
 
 /** The fewest unchanged blocks a fold hides: fewer stay in sight. */
-export const FOLDS_FROM = 4;
+const FOLDS_FROM = 4;
 
 /**
  * The comparison with each long run of unchanged blocks folded, one block kept in sight beside

@@ -50,6 +50,7 @@ const SAMPLE = {
   mod: "Ctrl",
   files: "plan.pdf",
   made: "11 December",
+  before: "10 Dec, 16:02",
   dates: "1 and 2 December",
   id: "sp_0123",
   larger: "Ctrl +",

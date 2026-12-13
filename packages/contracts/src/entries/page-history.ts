@@ -10,8 +10,6 @@ import { AS_OF } from "./fixture.ts";
 import { M180, TIME_ZONES } from "./page-read.ts";
 
 const FIRST_NOTES = "# Time zone rules\n\nStore every appointment in UTC. Convert when shown.";
-const ZONE_NOTES =
-  "# Time zone rules\n\nStore every appointment in UTC with its zone ID. Convert when shown.";
 
 /** Where the next page of versions starts: the last version's seq. */
 const HISTORY_CURSOR = /^[1-9][0-9]{0,15}$/u;
@@ -108,19 +106,20 @@ export const pageHistory = defineEntry({
       },
     },
     {
-      title: "Show the version change 1018 made, with the words it replaced",
+      title: "Show what change 1031 did: its words, and the words it replaced",
       actor: "user",
-      input: { target: M180.ref, seq: 1018 },
+      input: { target: M180.ref, seq: 1031 },
       output: {
         view: "version",
         as_of: AS_OF,
         version: {
-          seq: 1018,
-          at: "2026-11-05T09:12:00Z",
-          by: "user",
-          chars: ZONE_NOTES.length,
+          seq: 1031,
+          at: "2026-11-10T15:02:00Z",
+          by: "agent:codex-work",
+          why: "store the zone ID, not the offset: M-3's reports drifted",
+          chars: TIME_ZONES.length,
         },
-        text: ZONE_NOTES,
+        text: TIME_ZONES,
         before: FIRST_NOTES,
       },
     },
