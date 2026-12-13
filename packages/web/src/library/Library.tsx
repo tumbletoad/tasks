@@ -37,7 +37,7 @@ import { Known } from "./Known.tsx";
 import { Notes } from "./Notes.tsx";
 import { NewPage } from "./NewPage.tsx";
 import { PageList, Penned, useChanged, useFocusReturn } from "./parts.tsx";
-import { useVersions, VersionsPen } from "./Versions.tsx";
+import { useEarlier, useVersions, VersionsPen } from "./Versions.tsx";
 import { useLibraryWrites } from "./writes.ts";
 
 const styles = classes(css, [
@@ -147,8 +147,11 @@ function Texts({
       ? (_, words, when) => writes.restoreDescription(target, words, name, when, base)
       : undefined,
     onRead: onDone,
-    draw: (words) => <Markdown text={words} className={styles.md} headings />,
+    draw: (words, before) => (
+      <Markdown text={words} before={before} className={styles.md} headings />
+    ),
   });
+  const emptied = useEarlier(target, read.description, read.description === "");
   const waiting = {
     brief: useWaiting(space?.id ?? "", key, "brief"),
     for_agents: useWaiting(space?.id ?? "", key, "for_agents"),
@@ -339,9 +342,11 @@ function Texts({
                             {versions.shown}
                           </div>
                         )}
-                        {text === "" && versions.shown === undefined ? null : (
+                        {text !== "" || versions.shown !== undefined ? (
                           <VersionsPen versions={versions} />
-                        )}
+                        ) : emptied ? (
+                          <VersionsPen versions={versions} always />
+                        ) : null}
                         {versions.shown === undefined ? pen : null}
                       </div>
                     </>

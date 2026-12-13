@@ -1,8 +1,11 @@
 // The task's Markdown: untrusted text becomes React elements of a small allow-list, raw
 // HTML shows as text, and a link opens only through an allowed scheme, with no opener and no
 // referrer. Rendered to markup by React itself, so what is checked is what the page would draw.
+// A version's Changes draws what came in <ins> and what went in <del>, each named for a screen
+// reader, and never opens an address that went.
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
+import { I18n } from "../i18n/intl.tsx";
 import { Markdown } from "./markdown.tsx";
 
 const html = (text: string) => renderToStaticMarkup(<Markdown text={text} />);
@@ -171,5 +174,61 @@ describe("[A5.3.26.web.markdown.flow] a text wrapped at a fixed width flows; lin
     expect(out).toContain(
       "<p>The export keeps rows up to the fold and drops the ones below it, so a report that runs past the fold loses its totals, which Ana wants at the top now.  <br/>Signed off by Ana<br/>and by Ben</p>",
     );
+  });
+});
+
+/** The markup of the change from `before` to `text`. */
+const changes = (before: string, text: string) =>
+  renderToStaticMarkup(
+    <I18n>
+      <Markdown text={text} before={before} headings />
+    </I18n>,
+  );
+
+describe("[A5.pages.web.changes] a change drawn in place: what came, what went, named for a screen reader", () => {
+  test("a word replaced, a block that came and one that went, each block marked for its bar", () => {
+    const out = changes("# Plan (6 min)\n\nOld note.", "# Plan (8 min)\n\nNew words here.");
+    expect(out).toContain(
+      '<h2 data-change="changed">Plan (<del><span class="visually-hidden">removed: </span>6</del><ins><span class="visually-hidden">added: </span>8</ins> min)</h2>',
+    );
+    expect(out).toContain(
+      '<p data-change="removed"><del><span class="visually-hidden">removed: </span>Old note.</del></p>',
+    );
+    expect(out).toContain(
+      '<p data-change="added"><ins><span class="visually-hidden">added: </span>New words here.</ins></p>',
+    );
+  });
+
+  test("an item that went leaves the numbers of the words after the change", () => {
+    const out = changes(
+      "1. Run the tests.\n2. Release.\n3. Tell Tom.",
+      "1. Run the tests.\n2. Tell Tom.",
+    );
+    expect(out).toContain('<li value="1">Run the tests.</li>');
+    expect(out).toContain('<li data-change="removed">');
+    expect(out).toContain('<li value="2">Tell Tom.</li>');
+  });
+
+  test("a link whose address changed names both addresses, and only the new one opens", () => {
+    const out = changes(
+      "See [the export](https://old.example/stock) first.",
+      "See [the export](https://new.example/stock) first.",
+    );
+    expect(out).toContain("(https://old.example/stock)");
+    expect(out).toContain("(https://new.example/stock)");
+    expect(out).not.toContain('href="https://old.example/stock"');
+    expect(out).toContain('href="https://new.example/stock"');
+    const gone = changes("Read [it](https://old.example/a).\n\nKeep.", "Keep.");
+    expect(gone).not.toContain("<a ");
+  });
+
+  test("only spacing changed, or nothing, says so; a long unchanged run folds behind one button", () => {
+    expect(changes("One  line.", "One line.")).toContain("Only spacing and line breaks changed.");
+    expect(changes("One line.", "One line.")).toContain("The words did not change.");
+    const kept = ["A.", "B.", "C.", "D.", "E."].join("\n\n");
+    const out = changes(kept, `${kept}\n\nF.`);
+    expect(out).toContain(">Show unchanged text</button>");
+    expect(out).not.toContain("<p>A.</p>");
+    expect(out).toContain("<p>E.</p>");
   });
 });

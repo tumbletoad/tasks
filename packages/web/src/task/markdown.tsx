@@ -1,19 +1,29 @@
 // Markdown from a task: description, notes, log entries, outcome and learnings are written by
-// agents and arrive from emails, tickets and chats, so they are untrusted text. They are parsed
-// here into React elements from a small subset: paragraphs with their line breaks (a paragraph
+// agents and arrive from emails, tickets and chats, so they are untrusted text. They are drawn here
+// as React elements from the blocks blocks.ts reads: paragraphs with their line breaks (a paragraph
 // wrapped at a fixed width flows as one), `#` lines as strong lines (no heading elements in the
-// task), lists, quotes, fenced code, inline code, emphasis and links. A reference the space holds, such as M-14, links to its task, page or
-// routine with its title as the tip; the service says which (ref.list), and any other stays text,
-// so another system's key of the same shape never leads nowhere. Where the text names a file of
-// the space (contracts' file-references.ts), a picture stands as itself and any other file as its
-// chip (files/Files.tsx), by what the service says the file is; in a Preview, a picture not yet
-// saved stands by its slot. Nothing is ever HTML: raw HTML in the text shows as the text it is,
-// React escapes every string, and no string reaches `innerHTML`, so there is nothing to sanitise
-// and Trusted Types are never asked. A link opens only through an allowed scheme (`https:`,
-// `http:`, `mailto:`, `safeHref`), in a new tab with no opener and no referrer; any other link is
-// its text. A link to the space on screen opens in the page instead, as the page's own links do.
+// task), lists, quotes, fenced code, inline code, emphasis and links. A reference the space holds,
+// such as M-14, links to its task, page or routine with its title as the tip; the service says
+// which (ref.list), and any other stays text, so another system's key of the same shape never
+// leads nowhere. Where the text names a file of the space (contracts' file-references.ts), a
+// picture stands as itself and any other file as its chip (files/Files.tsx), by what the service
+// says the file is; in a Preview, a picture not yet saved stands by its slot. Nothing is ever HTML:
+// raw HTML in the text shows as the text it is, React escapes every string, and no string reaches
+// `innerHTML`, so there is nothing to sanitise and Trusted Types are never asked. A link opens only
+// through an allowed scheme (`https:`, `http:`, `mailto:`, `safeHref`), in a new tab with no opener
+// and no referrer; any other link is its text. A link to the space on screen opens in the page
+// instead, as the page's own links do. A version's Changes draws what one change did, in place
+// (difference.ts): what came underlined, what went struck through and never a link.
 import { Link, useRouter } from "@tanstack/react-router";
-import { createContext, useContext, useSyncExternalStore, type ReactNode } from "react";
+import {
+  createContext,
+  Fragment,
+  useContext,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { fileReferences, replaceReferences } from "@ttasks/contracts/file-references";
 import { REFS_PER_CALL } from "@ttasks/contracts/limits";
 import { Session, type SessionValue } from "../context.ts";
@@ -25,6 +35,7 @@ import {
   type DraftPicture,
 } from "../files/Files.tsx";
 import { isPicture, useFileFacts, type EntryFile } from "../files/files.ts";
+import { useT } from "../i18n/intl.tsx";
 import { PageLink } from "../library/parts.tsx";
 import { linkWay, usePanel, usePanelClick } from "../panel/context.ts";
 import { safeHref } from "../row/model.ts";
@@ -33,30 +44,22 @@ import { asked } from "../store/asked.ts";
 import { useLive } from "../store/hooks.ts";
 import { addressed, withWindow, type Addressed } from "../window/address.ts";
 import { WindowLink } from "../window/WindowLink.tsx";
+import { ASKED, blocks, BREAK, INLINE, wrapped, type Block, type Token } from "./blocks.ts";
+import { difference, folded, type Entry, type Part, type Side } from "./difference.ts";
 import css from "./Task.module.css";
 
-const styles = classes(css, ["reference"]);
+const styles = classes(css, ["reference", "changes", "unchanged", "none"]);
 
 /** A source or content link opens with no opener and no referrer. */
 export const LINK_REL = ["noopener", "noreferrer"].join(" ");
-
-/** A reference such as M-14 on its own, not part of a longer word. */
-const REFERENCE = /(?<![\w-])[A-Z]{1,6}-[1-9][0-9]{0,9}(?![\w-])/u;
-
-/** Inline tokens are looked for in this order at each place; the earliest match wins. */
-const INLINE = new RegExp(
-  /\uE000(\d{1,3})\uE001|`([^`\n]+)`|\[([^\]\n]{1,500})\]\(([^()\s]{1,2000})\)|\*\*([^*\n]+)\*\*|(?<![\w_])__([^_\n]+)__(?![\w_])|(?<![\w*])\*([^*\n]+)\*(?!\w)|(?<![\w_])_([^_\n]+)_(?!\w)|(https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"])/u
-    .source + `|(${REFERENCE.source})`,
-  "gu",
-);
 
 /** How deep emphasis may nest inside emphasis: beyond it, the rest is text. */
 const MAX_DEPTH = 4;
 
 /** A link in the text: `label` is what it shows, else the address. */
-function link(label: ReactNode, url: string, key: string): ReactNode {
+function link(label: ReactNode, url: string, key: string, inert = false): ReactNode {
   const safe = safeHref(url);
-  if (safe === undefined) return label ?? url;
+  if (safe === undefined || inert) return label ?? url;
   return <TextLink key={key} href={safe.href} address={url} label={label} />;
 }
 
@@ -253,6 +256,8 @@ interface Known {
   readonly places: Files;
   /** By reference: null for one the space holds nothing by, undefined while it is asked. */
   readonly refs: ReadonlyMap<string, Held | null>;
+  /** Words a change replaced: no link opens, and a reference stays text. */
+  readonly inert?: boolean;
 }
 
 /**
@@ -262,15 +267,19 @@ interface Known {
 function placeFiles(
   text: string,
   find: (target: string, label: string) => Place | undefined,
-): { text: string; placed: Files } {
+): { text: string; placed: Files; ids: string[] } {
   const placed: Place[] = [];
+  // What each place is, file and label, whatever its number: two versions number their own.
+  const ids: string[] = [];
   const marked = replaceReferences(text, ({ target, opening }) => {
-    const place = find(target, opening.replace(/^!?\[/u, ""));
+    const label = opening.replace(/^!?\[/u, "");
+    const place = find(target, label);
     if (place === undefined) return undefined;
     placed.push(place);
+    ids.push(`${target}\u0000${label}`);
     return `\uE000${String(placed.length - 1)}\uE001`;
   });
-  return { text: marked, placed };
+  return { text: marked, placed, ids };
 }
 
 /** A place in the text: a picture as itself, any other file as its chip. */
@@ -300,41 +309,22 @@ function inline(text: string, known: Known, key = "i", depth = 0, linked = false
     const inner = (s: string, inLink = linked) =>
       depth >= MAX_DEPTH ? [s] : inline(s, known, k, depth + 1, inLink);
     const file = place === undefined ? undefined : known.places[Number(place)];
-    const held = ref === undefined || linked ? undefined : known.refs.get(ref);
+    const held = ref === undefined || linked || known.inert ? undefined : known.refs.get(ref);
     if (file !== undefined) out.push(<Placed key={k} place={file} />);
     else if (code !== undefined) out.push(<code key={k}>{code}</code>);
-    else if (label !== undefined && url !== undefined) out.push(link(inner(label, true), url, k));
+    else if (label !== undefined && url !== undefined)
+      out.push(link(inner(label, true), url, k, known.inert));
     else if (bold1 !== undefined || bold2 !== undefined)
       out.push(<strong key={k}>{inner(bold1 ?? bold2 ?? "")}</strong>);
     else if (em1 !== undefined || em2 !== undefined)
       out.push(<em key={k}>{inner(em1 ?? em2 ?? "")}</em>);
-    else if (bare !== undefined) out.push(link(undefined, bare, k));
+    else if (bare !== undefined) out.push(link(undefined, bare, k, known.inert));
     else if (held !== undefined && held !== null) out.push(<RefLink key={k} held={held} />);
     else out.push(whole);
     at = start + whole.length;
   }
   if (at < text.length) out.push(text.slice(at));
   return out;
-}
-
-/** Shorter lines are broken by their writer: an address, a list of things, a poem. */
-const WRAP_WIDTH = 60;
-/** A line that ends a sentence, or leads into the next line. */
-const SENTENCE_END = /[.!?:]["'”’)\]*_]*$/u;
-/** A break the writer asked for, as Markdown has it: two spaces or a backslash at the line's end. */
-const ASKED = /(?: {2,}|\\)$/u;
-
-/**
- * Whether a block's lines were wrapped at a fixed width, as an agent often writes, rather than
- * broken by the writer: every break not asked for follows a long line, and one falls mid-sentence.
- */
-function wrapped(list: readonly string[]): boolean {
-  const broken = list.slice(0, -1).filter((line) => !ASKED.test(line));
-  return (
-    broken.length > 0 &&
-    broken.every((line) => Array.from(line.trimEnd()).length >= WRAP_WIDTH) &&
-    broken.some((line) => !SENTENCE_END.test(line.trimEnd()))
-  );
 }
 
 /**
@@ -355,151 +345,356 @@ function lines(list: readonly string[], known: Known, key: string): ReactNode[] 
   return out;
 }
 
-// Every block pattern has at most one unbounded quantifier that can meet another over the same
-// characters, so a long run of spaces or marks parses in linear time: the text is untrusted.
-const FENCE = /^\s{0,3}(```|~~~)/u;
-const HEADING_START = /^\s{0,3}#{1,6}(?:\s|$)/u;
-const QUOTE = /^\s{0,3}>\s?(.*)$/u;
-const BULLET = /^\s{0,3}[-*+]\s+(.*)$/u;
-const NUMBERED = /^\s{0,3}\d{1,9}[.)]\s+(.*)$/u;
-const BLANK = /^\s*$/u;
+/** A block's own content: a heading's or a code block's text, or its lines. */
+function content(block: Block, known: Known, key: string): ReactNode[] {
+  if (block.kind === "code") return [block.text];
+  if (block.kind === "heading") return inline(block.text, known, key);
+  return lines(block.lines, known, key);
+}
 
-/**
- * A `#` line's text, without its marks and an optional closing run of `#` (CommonMark: the closing
- * run follows a space, so "C#" keeps its mark), or undefined when the line is no heading. Plain
- * scans, not one pattern: a lazy body between two runs of spaces backtracks without bound.
- */
-/** A `#` line's level, 1 to 6. */
-const levelOf = (line: string): number => /#+/u.exec(line)?.[0].length ?? 1;
-
-function headingOf(line: string): string | undefined {
-  const start = HEADING_START.exec(line);
-  if (start === null) return undefined;
-  const body = line.slice(start[0].length).trim();
-  let end = body.length;
-  while (end > 0 && body[end - 1] === "#") end -= 1;
-  if (end === 0) return "";
-  return end < body.length && /\s/u.test(body[end - 1] ?? "") ? body.slice(0, end).trimEnd() : body;
+/** What a block of a comparison carries: whether it changed, and an ordered item's number. */
+interface Marked {
+  readonly change?: "added" | "removed" | "changed" | undefined;
+  readonly value?: number | undefined;
 }
 
 /**
- * The blocks of a Markdown text, as React elements. With `headings`, a `#` line is a heading one
- * level below the screen's own (a page's title is its h1); otherwise a strong line, as in a task.
+ * A block's element around its content. With `headings`, a `#` line is a heading one level below
+ * the screen's own (a page's title is its h1); otherwise a strong line, as in a task.
  */
-function markdown(text: string, headings: boolean, known: Known): ReactNode[] {
-  const all = text.replace(/\r\n?/gu, "\n").split("\n");
+function element(
+  block: Block,
+  headings: boolean,
+  children: ReactNode,
+  key: string,
+  { change, value }: Marked = {},
+): ReactNode {
+  const own = { "data-change": change };
+  if (block.kind === "code") {
+    return (
+      <pre key={key} {...own}>
+        <code>{children}</code>
+      </pre>
+    );
+  }
+  if (block.kind === "heading") {
+    if (!headings) {
+      return (
+        <p key={key} {...own}>
+          <strong>{children}</strong>
+        </p>
+      );
+    }
+    const level = Math.min(block.level + 1, 4);
+    return level === 2 ? (
+      <h2 key={key} {...own}>
+        {children}
+      </h2>
+    ) : level === 3 ? (
+      <h3 key={key} {...own}>
+        {children}
+      </h3>
+    ) : (
+      <h4 key={key} {...own}>
+        {children}
+      </h4>
+    );
+  }
+  if (block.kind === "quote") {
+    return (
+      <blockquote key={key} {...own}>
+        <p>{children}</p>
+      </blockquote>
+    );
+  }
+  if (block.kind === "item") {
+    return (
+      <li key={key} {...own} value={value}>
+        {children}
+      </li>
+    );
+  }
+  return (
+    <p key={key} {...own}>
+      {children}
+    </p>
+  );
+}
+
+/** A drawn block; a list item names its list, and whether the list is numbered. */
+interface Drawn {
+  readonly node: ReactNode;
+  readonly list?: { readonly key: string; readonly ordered: boolean } | undefined;
+}
+
+/** Drawn blocks with each run of items of one list in its list. */
+function inLists(drawn: readonly Drawn[]): ReactNode[] {
   const out: ReactNode[] = [];
   let i = 0;
-  const key = () => `b${String(out.length)}`;
-  while (i < all.length) {
-    const line = all[i] ?? "";
-    if (BLANK.test(line)) {
+  while (i < drawn.length) {
+    const list = drawn[i]?.list;
+    if (list === undefined) {
+      out.push(drawn[i]?.node);
       i += 1;
       continue;
     }
-    const fence = FENCE.exec(line);
-    if (fence !== null) {
-      const body: string[] = [];
-      i += 1;
-      while (i < all.length && !(all[i] ?? "").trimStart().startsWith(fence[1] ?? "```")) {
-        body.push(all[i] ?? "");
-        i += 1;
-      }
-      i += 1;
-      out.push(
-        <pre key={key()}>
-          <code>{body.join("\n")}</code>
-        </pre>,
-      );
-      continue;
-    }
-    const heading = headingOf(line);
-    if (heading !== undefined) {
-      const k = key();
-      const level = Math.min(levelOf(line) + 1, 4);
-      out.push(
-        headings ? (
-          level === 2 ? (
-            <h2 key={k}>{inline(heading, known, k)}</h2>
-          ) : level === 3 ? (
-            <h3 key={k}>{inline(heading, known, k)}</h3>
-          ) : (
-            <h4 key={k}>{inline(heading, known, k)}</h4>
-          )
-        ) : (
-          <p key={k}>
-            <strong>{inline(heading, known, k)}</strong>
-          </p>
-        ),
-      );
-      i += 1;
-      continue;
-    }
-    if (QUOTE.test(line)) {
-      const body: string[] = [];
-      while (i < all.length && QUOTE.test(all[i] ?? "")) {
-        body.push(QUOTE.exec(all[i] ?? "")?.[1] ?? "");
-        i += 1;
-      }
-      const k = key();
-      out.push(
-        <blockquote key={k}>
-          <p>{lines(body, known, k)}</p>
-        </blockquote>,
-      );
-      continue;
-    }
-    const ordered = NUMBERED.test(line);
-    if (ordered || BULLET.test(line)) {
-      const marker = ordered ? NUMBERED : BULLET;
-      const items: string[][] = [];
-      while (i < all.length) {
-        const current = all[i] ?? "";
-        const item = marker.exec(current);
-        if (item !== null) items.push([item[1] ?? ""]);
-        else if (!BLANK.test(current) && /^\s+\S/u.test(current) && items.length > 0)
-          items[items.length - 1]?.push(current.trimStart());
-        else break;
-        i += 1;
-      }
-      const k = key();
-      const children = items.map((item, j) => (
-        <li key={`${k}.${String(j)}`}>{lines(item, known, `${k}.${String(j)}`)}</li>
-      ));
-      out.push(ordered ? <ol key={k}>{children}</ol> : <ul key={k}>{children}</ul>);
-      continue;
-    }
-    const body: string[] = [];
-    while (i < all.length) {
-      const current = all[i] ?? "";
-      if (
-        BLANK.test(current) ||
-        FENCE.test(current) ||
-        headingOf(current) !== undefined ||
-        QUOTE.test(current) ||
-        BULLET.test(current) ||
-        NUMBERED.test(current)
-      ) {
-        break;
-      }
-      body.push(current);
+    const items: ReactNode[] = [];
+    while (i < drawn.length && drawn[i]?.list?.key === list.key) {
+      items.push(drawn[i]?.node);
       i += 1;
     }
-    const k = key();
-    out.push(<p key={k}>{lines(body, known, k)}</p>);
+    const key = `l${String(i)}`;
+    out.push(list.ordered ? <ol key={key}>{items}</ol> : <ul key={key}>{items}</ul>);
   }
   return out;
 }
 
-/** A Markdown text in a container of its own: `dir="auto"`, so each text keeps its direction. */
+/** The blocks of a Markdown text, as React elements. */
+function markdown(text: string, headings: boolean, known: Known): ReactNode[] {
+  return inLists(
+    blocks(text).map((block, i) => {
+      const key = `b${String(i)}`;
+      return {
+        node: element(block, headings, content(block, known, key), key),
+        list:
+          block.kind === "item" ? { key: String(block.list), ordered: block.ordered } : undefined,
+      };
+    }),
+  );
+}
+
+/** A link written as `[label](address)`. */
+const LINK = /^\[([^\]\n]{1,500})\]\(([^()\s]{1,2000})\)$/u;
+
+/**
+ * Tokens drawn as their source reads, a break as a break, in code as written. A link in `named`
+ * (its label stands both before and after the change) names its address after it.
+ */
+function drawTokens(
+  list: readonly Token[],
+  known: Known,
+  code: boolean,
+  named: ReadonlySet<string>,
+  key: string,
+): ReactNode[] {
+  if (code) return [list.map((t) => t.text).join("")];
+  const out: ReactNode[] = [];
+  let source = "";
+  const flush = () => {
+    if (source !== "") out.push(...inline(source, known, `${key}.${String(out.length)}`));
+    source = "";
+  };
+  list.forEach((token, i) => {
+    const gap = i > 0 && token.gap ? " " : "";
+    if (token === BREAK || token.key === BREAK.key) {
+      flush();
+      out.push(<br key={`${key}.br${String(i)}`} />);
+      return;
+    }
+    const linked = LINK.exec(token.text);
+    if (linked !== null && named.has(linked[1] ?? "")) {
+      source += gap;
+      flush();
+      out.push(...inline(token.text, known, `${key}.${String(i)}`), ` (${linked[2] ?? ""})`);
+      return;
+    }
+    source += gap + token.text;
+  });
+  flush();
+  return out;
+}
+
+/** Words that came, with what a screen reader says before them. */
+function Came({ children }: { readonly children: ReactNode }) {
+  const t = useT();
+  return (
+    <ins>
+      <span className="visually-hidden">{t("versions.added")} </span>
+      {children}
+    </ins>
+  );
+}
+
+/** Words that went. */
+function Went({ children }: { readonly children: ReactNode }) {
+  const t = useT();
+  return (
+    <del>
+      <span className="visually-hidden">{t("versions.removed")} </span>
+      {children}
+    </del>
+  );
+}
+
+/** The labels of the links among `list`. */
+const labels = (list: readonly Token[]): string[] =>
+  list.flatMap((t) => {
+    const label = LINK.exec(t.text)?.[1];
+    return label === undefined ? [] : [label];
+  });
+
+/** The labels of links whose address a change replaced: a link went and one came with its label. */
+function renamed(entries: readonly Entry[]): Set<string> {
+  const went = new Set<string>();
+  const came = new Set<string>();
+  for (const entry of entries) {
+    if (entry.mark === "removed") labels(entry.tokens).forEach((l) => went.add(l));
+    else if (entry.mark === "added") labels(entry.tokens).forEach((l) => came.add(l));
+    else if (entry.mark === "changed") {
+      for (const part of entry.parts) {
+        if (part.mark === "kept") continue;
+        labels([part.token]).forEach((l) => (part.mark === "removed" ? went : came).add(l));
+      }
+    }
+  }
+  return new Set([...went].filter((label) => came.has(label)));
+}
+
+/** A changed block's parts, each run of words that went or came marked as such. */
+function drawParts(
+  parts: readonly Part[],
+  known: { readonly was: Known; readonly now: Known },
+  code: boolean,
+  named: ReadonlySet<string>,
+  key: string,
+): ReactNode[] {
+  const out: ReactNode[] = [];
+  let i = 0;
+  while (i < parts.length) {
+    const mark = parts[i]?.mark;
+    const run: Token[] = [];
+    while (i < parts.length && parts[i]?.mark === mark) {
+      run.push((parts[i] as Part).token);
+      i += 1;
+    }
+    const k = `${key}.${String(i)}`;
+    if (out.length > 0 && run[0]?.gap === true && !code) out.push(" ");
+    const drawn = drawTokens(run, mark === "removed" ? known.was : known.now, code, named, k);
+    out.push(
+      mark === "kept" ? (
+        <Fragment key={k}>{drawn}</Fragment>
+      ) : mark === "added" ? (
+        <Came key={k}>{drawn}</Came>
+      ) : (
+        <Went key={k}>{drawn}</Went>
+      ),
+    );
+  }
+  return out;
+}
+
+/**
+ * What one change did to a text, in place: what came underlined, what went struck through, a bar in
+ * the margin beside each block it touched, and long runs of unchanged blocks folded.
+ */
+function Difference({
+  before,
+  after,
+  headings,
+  known,
+}: {
+  readonly before: Side;
+  readonly after: Side;
+  readonly headings: boolean;
+  readonly known: { readonly was: Known; readonly now: Known };
+}) {
+  const t = useT();
+  const [open, setOpen] = useState<ReadonlySet<number>>(new Set());
+  const entries = useMemo(() => difference(before, after), [before, after]);
+  if (entries.every((entry) => entry.mark === "kept")) {
+    return (
+      <p className={styles.none} data-part="changes-none">
+        {t(before.text === after.text ? "versions.same" : "versions.spacing")}
+      </p>
+    );
+  }
+  const named = renamed(entries);
+  const was = { ...known.was, inert: true };
+  const drawn: Drawn[] = [];
+  const draw = (entry: Entry, key: string) => {
+    const { block } = entry;
+    const code = block.kind === "code";
+    // Items of one kind side by side are one list: the words before and after number them apart.
+    const list =
+      block.kind === "item"
+        ? { key: block.ordered ? "ol" : "ul", ordered: block.ordered }
+        : undefined;
+    // An ordered list keeps the numbers of the words after the change, past an item that went.
+    const value = block.kind === "item" && block.ordered ? block.n + 1 : undefined;
+    const node =
+      entry.mark === "kept"
+        ? element(block, headings, content(block, known.now, key), key, { value })
+        : entry.mark === "added"
+          ? element(
+              block,
+              headings,
+              <Came>{drawTokens(entry.tokens, known.now, code, named, key)}</Came>,
+              key,
+              { change: "added", value },
+            )
+          : entry.mark === "removed"
+            ? element(
+                block,
+                headings,
+                <Went>{drawTokens(entry.tokens, was, code, named, key)}</Went>,
+                key,
+                { change: "removed" },
+              )
+            : element(
+                block,
+                headings,
+                drawParts(entry.parts, { was, now: known.now }, code, named, key),
+                key,
+                { change: "changed", value },
+              );
+    drawn.push({ node, list });
+  };
+  folded(entries).forEach((entry, i) => {
+    const key = `d${String(i)}`;
+    if (entry.mark !== "folded") {
+      draw(entry, key);
+      return;
+    }
+    if (open.has(i)) {
+      entry.entries.forEach((one, j) => {
+        draw(one, `${key}.${String(j)}`);
+      });
+      return;
+    }
+    drawn.push({
+      node: (
+        <button
+          key={key}
+          type="button"
+          className={styles.unchanged}
+          data-part="changes-unchanged"
+          onClick={() => {
+            setOpen(new Set([...open, i]));
+          }}
+        >
+          {t("versions.unchanged")}
+        </button>
+      ),
+    });
+  });
+  return <>{inLists(drawn)}</>;
+}
+
+/**
+ * A Markdown text in a container of its own: `dir="auto"`, so each text keeps its direction. With
+ * `before`, what the change from those words to `text` did.
+ */
 export function Markdown({
   text,
+  before,
   className,
   headings = false,
   files,
   preview = false,
 }: {
   readonly text: string;
+  /** The words a change replaced with `text`: the text is drawn as that change. */
+  readonly before?: string | undefined;
   readonly className?: string | undefined;
   /** A page's body: its `#` lines are headings. */
   readonly headings?: boolean;
@@ -511,12 +706,14 @@ export function Markdown({
   const api = (useContext(Session) as SessionValue | undefined)?.api;
   const drafts = useContext(DraftPictures);
   const own = files ?? [];
-  const other = fileReferences(text)
+  // A picture the change removed is drawn too: both versions' files and references are asked.
+  const both = before === undefined ? text : `${before}\n${text}`;
+  const other = fileReferences(both)
     .map((reference) => reference.target)
     .filter((target) => target.startsWith("at_") && !own.some((file) => file.id === target));
   const facts = useFileFacts(api, other);
-  const refs = useHeld(api, useOwnRefs(text));
-  const { text: marked, placed } = placeFiles(text, (target, label): Place | undefined => {
+  const refs = useHeld(api, useOwnRefs(both));
+  const find = (target: string, label: string): Place | undefined => {
     if (!target.startsWith("at_")) {
       const picture = drafts.get(Number(target));
       return picture === undefined ? undefined : { kind: "draft", picture };
@@ -524,11 +721,26 @@ export function Markdown({
     const file = own.find((one) => one.id === target) ?? facts.get(target);
     if (file === null || (file === undefined && api === undefined)) return undefined;
     return file === undefined ? { kind: "asked" } : { kind: "file", file, label };
-  });
+  };
+  const now = placeFiles(text, find);
+  const was = before === undefined ? undefined : placeFiles(before, find);
   return (
     <InPreview.Provider value={preview}>
-      <div className={className} dir="auto" data-md="">
-        {markdown(marked, headings, { places: placed, refs })}
+      <div
+        className={was === undefined ? className : `${className ?? ""} ${styles.changes}`.trim()}
+        dir="auto"
+        data-md=""
+      >
+        {was === undefined ? (
+          markdown(now.text, headings, { places: now.placed, refs })
+        ) : (
+          <Difference
+            before={{ text: was.text, places: was.ids }}
+            after={{ text: now.text, places: now.ids }}
+            headings={headings}
+            known={{ was: { places: was.placed, refs }, now: { places: now.placed, refs } }}
+          />
+        )}
       </div>
     </InPreview.Provider>
   );

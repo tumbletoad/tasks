@@ -1,7 +1,9 @@
 // The versions of a text, wherever it is read: a Library page's body, and the description of a
 // task, a routine, a project or the space. The list opens a part at a time, newest first, each
-// version with who changed it, when and why, and Show and Restore. Show puts the version's words in
-// place of the text, read-only, under a line with Restore and the way back to the current words.
+// version with who changed it, when and why, and Changes, Show and Restore. Changes puts what that
+// version's change did in place of the text: the words it replaced and the words it wrote, marked,
+// under a line that names both versions. Show puts the version's words in place of the text,
+// read-only, under a line with Restore. Both lines have the way back to the current words, as Esc.
 // Restore writes the version back as a new edit over the words the screen read: when someone changed
 // them since, nothing is written, the words are read again and Restore is there on the newest.
 // Where the words are only read (a read-only space, a task in the Trash or finished), a version is
@@ -32,11 +34,33 @@ const styles = classes(css, [
   "more",
   "quiet",
   "shown",
+  "shownWords",
   "versionsPen",
 ]);
 
 const codeOf = (error: unknown): unknown =>
   typeof error === "object" && error !== null ? (error as { code?: unknown }).code : undefined;
+
+/** A version's words, and the words its change replaced; none where the change made the text. */
+interface Words {
+  readonly text: string;
+  readonly before?: string | undefined;
+}
+
+/** A change shown, with its time and the time of the version it changed, as the list says them. */
+interface Changes {
+  readonly when: string;
+  /** None where the list has not read the version before. */
+  readonly before?: string | undefined;
+}
+
+/** What stands in place of the words: a version, or with `changes` what its change did. */
+interface Shown extends Words {
+  readonly version: Version;
+  readonly changes?: Changes | undefined;
+}
+
+const changesOf = (shown: Shown): boolean => shown.changes !== undefined;
 
 export interface VersionsOf {
   /** page.history's target: a page's or a task's reference, a project's ID, or "space". */
@@ -50,8 +74,8 @@ export interface VersionsOf {
     ((version: Version, text: string, when: string) => Promise<unknown>) | undefined;
   /** After a Restore with the words it brought back, or after one refused: read the words again. */
   readonly onRead?: (restored: string | undefined) => void;
-  /** The version's words as the place draws its text. */
-  readonly draw: (text: string) => ReactNode;
+  /** The version's words as the place draws its text; with `before`, as the change from them. */
+  readonly draw: (text: string, before?: string) => ReactNode;
 }
 
 export interface Versions {
@@ -72,7 +96,7 @@ export function useVersions({ target, round, name, restore, onRead, draw }: Vers
   const { instances } = useLive();
   const clock = useClock(true);
   const [open, setOpen] = useState(false);
-  const [shown, setShown] = useState<{ readonly version: Version; readonly text: string }>();
+  const [shown, setShown] = useState<Shown>();
   const banner = useRef<HTMLParagraphElement>(null);
   const pen = useRef<HTMLButtonElement>(null);
   const showing = shown !== undefined;
@@ -84,16 +108,16 @@ export function useVersions({ target, round, name, restore, onRead, draw }: Vers
     wasShowing.current = showing;
   }, [showing, shown]);
   const whenOf = (version: Version) => formatWhen(Date.parse(version.at), clock);
-  const wordsOf = async (version: Version): Promise<string> => {
-    if (shown?.version.seq === version.seq) return shown.text;
+  const wordsOf = async (version: Version): Promise<Words> => {
+    if (shown?.version.seq === version.seq) return shown;
     const answer = await api.client.page.history({ target, seq: version.seq });
     if (answer.view !== "version") throw new Error("not a version");
-    return answer.text;
+    return { text: answer.text, before: answer.before };
   };
-  const show = (version: Version) => {
+  const show = (version: Version, changes?: Changes) => {
     wordsOf(version).then(
-      (text) => {
-        setShown({ version, text });
+      (words) => {
+        setShown({ version, text: words.text, before: words.before, changes });
       },
       (error: unknown) => {
         if (!live.failed(error)) say(t("versions.failed"));
@@ -106,7 +130,7 @@ export function useVersions({ target, round, name, restore, onRead, draw }: Vers
       : (version: Version) => {
           let words = "";
           wordsOf(version)
-            .then((text) => {
+            .then(({ text }) => {
               words = text;
               return restore(version, text, whenOf(version));
             })
@@ -130,6 +154,16 @@ export function useVersions({ target, round, name, restore, onRead, draw }: Vers
               },
             );
         };
+  const lineOf = (now: Shown): string => {
+    const who = actorName(now.version.by, instances, t, IN_TEXT);
+    if (now.changes === undefined) {
+      return t("versions.versionOf", { when: whenOf(now.version), who });
+    }
+    const { when, before } = now.changes;
+    return before === undefined
+      ? t("versions.changesOf", { when, who })
+      : t("versions.changesTo", { when, who, before });
+  };
   return {
     pen,
     open,
@@ -138,20 +172,29 @@ export function useVersions({ target, round, name, restore, onRead, draw }: Vers
       <List
         target={target}
         round={round}
-        shown={shown?.version.seq}
+        shown={
+          shown === undefined
+            ? undefined
+            : `${changesOf(shown) ? "c" : "s"}${String(shown.version.seq)}`
+        }
         onShow={show}
         onRestore={restoring}
       />
     ) : null,
     shown:
       shown === undefined ? undefined : (
-        <>
-          <p ref={banner} tabIndex={-1} className={styles.shown}>
-            {t("versions.versionOf", {
-              when: whenOf(shown.version),
-              who: actorName(shown.version.by, instances, t, IN_TEXT),
-            })}
-            {restoring === undefined ? null : (
+        <div
+          className={styles.shownWords}
+          onKeyDown={(event) => {
+            if (event.key !== "Escape") return;
+            // The way back, as its button: the words take its place, not the window's own Esc.
+            event.stopPropagation();
+            setShown(undefined);
+          }}
+        >
+          <p ref={banner} tabIndex={-1} className={styles.shown} data-part="shown-line">
+            {lineOf(shown)}
+            {restoring === undefined || changesOf(shown) ? null : (
               <button
                 type="button"
                 className={styles.act}
@@ -174,10 +217,33 @@ export function useVersions({ target, round, name, restore, onRead, draw }: Vers
               {t("versions.backToCurrent")}
             </button>
           </p>
-          {draw(shown.text)}
-        </>
+          {draw(shown.text, changesOf(shown) ? (shown.before ?? "") : undefined)}
+        </div>
       ),
   };
+}
+
+/**
+ * Whether a text has a version, asked only while `ask` (it is empty): an emptied description keeps
+ * the way to its earlier words in sight, and one never written shows none.
+ */
+export function useEarlier(target: string, round: unknown, ask: boolean): boolean {
+  const { api } = useContext(Session);
+  const [some, setSome] = useState(false);
+  useEffect(() => {
+    if (!ask) return;
+    let current = true;
+    api.client.page.history({ target, limit: 1 }).then(
+      (answer) => {
+        if (current && answer.view === "versions") setSome(answer.versions.length > 0);
+      },
+      () => undefined,
+    );
+    return () => {
+      current = false;
+    };
+  }, [api, target, round, ask]);
+  return ask && some;
 }
 
 /**
@@ -214,7 +280,10 @@ export function VersionsPen({
   );
 }
 
-/** The versions, newest first, a part at a time; each with Show and, where it may be, Restore. */
+/**
+ * The versions, newest first, a part at a time; each with Changes where a version stands before it,
+ * Show, and where it may be, Restore.
+ */
 function List({
   target,
   round,
@@ -224,8 +293,9 @@ function List({
 }: {
   readonly target: string;
   readonly round: unknown;
-  readonly shown: number | undefined;
-  readonly onShow: (version: Version) => void;
+  /** What stands in place of the words: `c` and a version's seq for its Changes, `s` for Show. */
+  readonly shown: string | undefined;
+  readonly onShow: (version: Version, changes?: Changes) => void;
   readonly onRestore: ((version: Version) => void) | undefined;
 }) {
   const t = useT();
@@ -308,7 +378,7 @@ function List({
             key={version.seq}
             className={styles.version}
             data-part="version"
-            data-shown={shown === version.seq || undefined}
+            data-shown={shown?.slice(1) === String(version.seq) || undefined}
           >
             <span className={styles.when}>{whenOf(version)}</span>
             <span className={styles.who}>{actorName(version.by, instances, t, IN_TEXT)}</span>
@@ -316,6 +386,24 @@ function List({
               {whyOf(version)}
             </span>
             <span className={styles.acts}>
+              {i < list.versions.length - 1 || list.cursor !== undefined ? (
+                <button
+                  type="button"
+                  className={styles.act}
+                  data-part="version-changes"
+                  aria-label={t("versions.changesLabel", { when: whenOf(version) })}
+                  aria-pressed={shown === `c${String(version.seq)}`}
+                  onClick={() => {
+                    const before = list.versions[i + 1];
+                    onShow(version, {
+                      when: whenOf(version),
+                      before: before === undefined ? undefined : whenOf(before),
+                    });
+                  }}
+                >
+                  {t("versions.changes")}
+                </button>
+              ) : null}
               {i === 0 ? (
                 <span className={styles.current}>{t("versions.current")}</span>
               ) : (
@@ -325,7 +413,7 @@ function List({
                     className={styles.act}
                     data-part="version-show"
                     aria-label={t("versions.showLabel", { when: whenOf(version) })}
-                    aria-pressed={shown === version.seq}
+                    aria-pressed={shown === `s${String(version.seq)}`}
                     onClick={() => {
                       onShow(version);
                     }}

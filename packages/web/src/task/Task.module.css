@@ -1042,6 +1042,89 @@ a + .muted,
   white-space: nowrap;
 }
 
+/*
+ * A version's Changes, in ink alone so they read without colour: what came is underlined, what went
+ * is struck through, and a bar in the margin stands beside each block the change touched.
+ */
+.changes ins {
+  border-radius: 2px;
+  background: var(--k-sunken);
+  text-decoration: underline 2px var(--k-text-2);
+  text-decoration-skip-ink: none;
+  text-underline-offset: 4px;
+}
+
+.changes del {
+  color: var(--k-muted);
+  text-decoration: line-through 1.5px var(--k-text-2);
+}
+
+/* A word that replaced another stands apart from it. */
+.changes del + ins {
+  margin-inline-start: 0.25em;
+}
+
+.changes [data-change] {
+  position: relative;
+}
+
+.changes [data-change]::before {
+  content: "";
+  position: absolute;
+  inset-block: 3px;
+  inset-inline-start: -14px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--k-text-2);
+}
+
+/* An item's bar stands with the other blocks', left of its number or bullet. */
+.changes li[data-change]::before {
+  inset-inline-start: -36px;
+}
+
+/* The numbers are those of the words after the change: an item that went has none. */
+.changes ol > li[data-change="removed"] {
+  list-style-type: none;
+}
+
+.changes ins [data-part="placed"] {
+  outline: 2px solid var(--k-text-2);
+  outline-offset: 2px;
+}
+
+.changes del [data-part="placed"] {
+  outline: 1px dashed var(--k-control);
+  outline-offset: 2px;
+  opacity: 0.5;
+}
+
+.unchanged {
+  display: block;
+  margin: 0 0 12px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.8125rem;
+  color: var(--k-muted);
+  cursor: pointer;
+}
+
+.unchanged::before {
+  content: "⋯" / "";
+  margin-inline-end: 8px;
+}
+
+.unchanged:hover {
+  color: var(--k-text);
+}
+
+.none {
+  margin: 0;
+  color: var(--k-muted);
+}
+
 /* The way through the list beneath the window, apart from the task's own tools. */
 .walk {
   display: flex;
