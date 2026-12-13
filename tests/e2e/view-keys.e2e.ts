@@ -1,8 +1,8 @@
 // Every view of the side menu two keys away: `g`, then the view's letter, which the side menu shows
 // while `g` waits. The focus lands on the view's first task, or on its empty line when it has none;
-// on a page without tasks, on its first row or else its heading, and j and k walk its rows. The
-// ring says where it is, so j and Tab go on from there. `g p` lands on the side menu's projects.
-// Nothing goes anywhere while a person types. Made-up text.
+// on a page without tasks, on its first row, or else its empty line or its heading, and j and k
+// walk its rows. The ring says where it is, so j and Tab go on from there. `g p` lands on the side
+// menu's projects. Nothing goes anywhere while a person types. Made-up text.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import { quickAdd, eachTheme, picture, showsSpace, signIn } from "./page.ts";
@@ -167,7 +167,7 @@ test.describe("[A7.keys.views.e2e] g and a view's letter go to that view", () =>
     await landedIn(page, "backlog");
   });
 
-  test("on Routines, Activity and the Library the focus lands on the first row's title, or else the page's heading or its log's first line, with its ring; j and k walk the rows across the page's sections and stay at either end", async ({
+  test("on Routines, Activity and the Library the focus lands on the first row's title, or else the empty line or the page's heading, with its ring; j and k walk the rows across the page's sections and stay at either end", async ({
     page,
     world,
   }) => {
@@ -280,10 +280,11 @@ test.describe("[A7.keys.views.e2e] g and a view's letter go to that view", () =>
     await page.keyboard.press("j");
     await on(routines, 0);
 
-    // A Library with no page: its heading.
+    // A Library with no page: its heading. Routines with none: the line that says what they are.
     await signIn(page, world, `/s/${world.quiet.id}/inbox`);
     await showsSpace(page, world.quiet.name);
     await lands("l", "h1");
+    await lands("u", "[data-empty-line]");
   });
 
   test("g p puts the focus on the side menu's projects, the current one or the first; ↑ and ↓ move between them, Enter opens one; in the narrow layout the drawer opens on them", async ({

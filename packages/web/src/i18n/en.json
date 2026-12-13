@@ -1651,6 +1651,7 @@
   "routines.due": "Due",
   "routines.coming": "Coming",
   "routines.paused": "Paused ({count})",
+  "routines.empty": "No routines yet. A routine is a task that comes back on a schedule, such as watering the plants every Saturday.",
   "routines.finished": "Routines finished for good",
   "routine.entries": "Done",
   "routine.entriesNone": "No time done yet.",
