@@ -297,7 +297,7 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
     }
   });
 
-  test("a press on Add project that the folder's facts arrive during still adds the project", async ({
+  test("a press on Add project that the folder's facts arrive during still adds the project, also when another project has the folder", async ({
     page,
     tree: world,
   }) => {
@@ -305,35 +305,45 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
     try {
       const folder = join(temp.root, "Seed shed");
       mkdirSync(folder);
-      await open(page, world, "/today");
-      await newProject(page).click();
-      await chooseFolder(page).click();
-      const url = "**/api/v1/machine/folders";
-      let release!: () => void;
-      const gate = new Promise<void>((resolve) => {
-        release = resolve;
-      });
-      const held: Promise<void>[] = [];
-      await page.route(url, (route) => {
-        held.push(gate.then(() => route.continue()));
-      });
-      await folderField(dialog(page)).fill(folder);
-      await expect.poll(() => held.length).toBeGreaterThan(0);
-      // The button goes down before the folder is read and comes up after its facts are shown.
-      const add = await dialog(page).getByRole("button", { name: "Add project" }).boundingBox();
-      if (add === null) throw new Error("Add project is not shown");
-      await page.mouse.move(add.x + add.width / 2, add.y + add.height / 2);
-      await page.mouse.down();
-      release();
-      await Promise.all(held);
-      await page.unroute(url);
-      await expect(dialog(page).locator('[data-part="folder-facts"]')).toHaveText(
-        "The folder Seed shed.",
-      );
-      await page.mouse.up();
-      await expect(crumbs(page).getByRole("listitem")).toHaveText(["Seed shed"], {
-        timeout: SLOW_MS,
-      });
+      // The second project has the first one's folder, which its facts name too.
+      const cases = [
+        { name: undefined, facts: "The folder Seed shed.", added: "Seed shed" },
+        {
+          name: "Bulb crates",
+          facts: "The folder Seed shed. Also the folder of Seed shed.",
+          added: "Bulb crates",
+        },
+      ];
+      for (const { name, facts, added } of cases) {
+        await open(page, world, "/today");
+        await newProject(page).click();
+        if (name !== undefined) await nameField(page).fill(name);
+        await chooseFolder(page).click();
+        const url = "**/api/v1/machine/folders";
+        let release!: () => void;
+        const gate = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        const held: Promise<void>[] = [];
+        await page.route(url, (route) => {
+          held.push(gate.then(() => route.continue()));
+        });
+        await folderField(dialog(page)).fill(folder);
+        await expect.poll(() => held.length).toBeGreaterThan(0);
+        // The button goes down before the folder is read and comes up after its facts are shown.
+        const add = await dialog(page).getByRole("button", { name: "Add project" }).boundingBox();
+        if (add === null) throw new Error("Add project is not shown");
+        await page.mouse.move(add.x + add.width / 2, add.y + add.height / 2);
+        await page.mouse.down();
+        release();
+        await Promise.all(held);
+        await page.unroute(url);
+        await expect(dialog(page).locator('[data-part="folder-facts"]')).toHaveText(facts);
+        await page.mouse.up();
+        await expect(crumbs(page).getByRole("listitem")).toHaveText([added], {
+          timeout: SLOW_MS,
+        });
+      }
     } finally {
       temp.done();
     }
@@ -484,8 +494,8 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
       await newProject(page).click();
       await chooseFolder(page).click();
       await folderField(dialog(page)).fill(folder);
-      await expect(dialog(page).locator('[data-part="folder-also"]')).toHaveText(
-        "Also the folder of Writing.",
+      await expect(dialog(page).locator('[data-part="folder-facts"]')).toHaveText(
+        "The folder Quarterly. Also the folder of Writing.",
       );
       await nameField(page).fill("Notebook");
       await dialog(page).getByRole("button", { name: "Add project" }).click();

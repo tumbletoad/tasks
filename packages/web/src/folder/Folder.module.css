@@ -179,7 +179,10 @@
   overflow-wrap: anywhere;
 }
 
-/* What the folder is: one line kept while it is read, so the buttons below never move under a press. */
+/*
+ * What the folder is, and the projects that have it too: one line kept while it is read, so the
+ * buttons below never move under a press.
+ */
 .facts {
   min-height: 1lh;
 }
