@@ -8,11 +8,12 @@
 // program) keeps its record and is tried at the next pass, which the loop runs soon without
 // waiting for a commit.
 //
-// **A kill.** Before a pass acts, the record gains each new hash as pending; after, it keeps what
-// was placed. The next start looks at what reached the disk before it drops either hash: a path
-// that holds the pending bytes has them placed, one that holds the old bytes keeps those, one that
-// holds neither is a person's. Only then does it read a snapshot, so nothing of its own is rescued
-// and nothing of a person's is taken for its own.
+// **A kill.** Before a pass acts, the record gains the hash of each file it writes as pending;
+// after, it keeps what was placed. The next start looks at what reached the disk before it drops
+// either hash: a path that holds the pending bytes has them placed, one that holds the old bytes
+// keeps those, an empty file is the kill's (between a file's creation and its write), and one that
+// holds anything else is a person's. Only then does it read a snapshot, so nothing of its own is
+// rescued and nothing of a person's is taken for its own.
 //
 // **A person's files.** A file a person adds at a path the record does not know stays. A file of
 // ours that a person changed is rescued when a pass must replace it, and left where it is when its
@@ -160,6 +161,8 @@ export class FilesProjector {
       if (same(bytes, entry.pending)) {
         entry.placed = entry.pending;
         recovered += 1;
+      } else if (found.kind === "file" && found.size === 0 && found.links === 1) {
+        entry.placed = { sha256: found.sha256, size: 0 };
       }
       delete entry.pending;
       if (entry.placed === undefined) this.#record.files.delete(path);
@@ -425,7 +428,7 @@ export class FilesProjector {
       for (const path of writes) {
         const entry = this.#record.files.get(path) ?? {};
         const own = wanted.get(path)?.own;
-        if (own !== undefined && !same(entry.placed, own)) entry.pending = own;
+        if (own !== undefined) entry.pending = own;
         this.#record.files.set(path, entry);
       }
       this.#save();

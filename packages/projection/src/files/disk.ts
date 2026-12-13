@@ -7,10 +7,12 @@
 // - **Not ours** is never written through, overwritten or deleted. Where a pass needs its path, it
 //   is moved aside by one rename, never followed, into `rescued/<stem>/<path>` in the space's
 //   folder, a folder made fresh for that pass. At a path no longer used it is left where it is.
-// - **A placement** writes a temporary file beside its place, read-only from its creation, and
-//   renames it over the path. Windows refuses a rename over a read-only file, so the attribute of
-//   a file proven ours is cleared through the descriptor that proved it. A path held by another
-//   program fails at once: the pass goes on with the others and is tried again.
+// - **A placement** at a path where nothing is creates the file there exclusively, read-only from
+//   its creation: no reader can hold a file that was not there. Over a file it writes a temporary
+//   file beside its place the same way, and renames it over the path, so a reader sees the old
+//   bytes or the new. Windows refuses a rename over a read-only file, so the attribute of a file
+//   proven ours is cleared through the descriptor that proved it. A path held by another program
+//   fails at once: the pass goes on with the others and is tried again.
 // - **A project's folder that moves** is renamed whole, never copied, when its new name is free;
 //   the folders on the way to it are made first.
 // - **Temporary files prove themselves**: `.<name>.<32 hex>.<8 hex>.tmp`, the start of the
@@ -64,7 +66,16 @@ export function codeOf(error: unknown, code = "EIO"): string {
 
 /** Every act on disk, named for the crash tests: a hook runs before each. */
 export type Act =
-  "mkdir" | "temp" | "write" | "chmod" | "rename" | "rescue" | "unlink" | "rmdir" | "record";
+  | "mkdir"
+  | "create"
+  | "temp"
+  | "write"
+  | "chmod"
+  | "rename"
+  | "rescue"
+  | "unlink"
+  | "rmdir"
+  | "record";
 
 /** Tests only: runs before every act on disk. Throwing is a kill: the act does not happen. */
 export type Hook = (act: Act, path: string) => void;
@@ -278,6 +289,7 @@ export class Disk {
     const data = Buffer.from(content, "utf8");
     const hash = sha256(data);
     this.#folders(path, rescue);
+    if (this.#create(path, data)) return "written";
     const temp = tempPathOf(path, hash, tag);
     const tempAbs = this.#abs(temp);
     this.#act("temp", temp);
@@ -294,6 +306,36 @@ export class Disk {
       this.#dropTemp(temp);
       throw error;
     }
+  }
+
+  /** Writes `data` to a new file at `path`. False when something is at `path`. */
+  #create(path: string, data: Buffer): boolean {
+    const abs = this.#abs(path);
+    this.#act("create", path);
+    let fd: number;
+    try {
+      fd = createFile(abs, FILE_MODE);
+    } catch (error) {
+      if (codeIs(error, "EEXIST")) return false;
+      throw error;
+    }
+    try {
+      try {
+        this.#act("write", path);
+        writeAll(fd, data);
+      } finally {
+        closeSync(fd);
+      }
+    } catch (error) {
+      try {
+        this.#act("unlink", path);
+        unlinkSync(abs);
+      } catch {
+        // Left cut: the next pass finds it changed and rescues it.
+      }
+      throw error;
+    }
+    return true;
   }
 
   #swap(
