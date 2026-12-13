@@ -2,8 +2,10 @@
 // a person's files. Fixture text only.
 import {
   chmodSync,
+  closeSync,
   linkSync,
   mkdirSync,
+  openSync,
   readFileSync,
   renameSync,
   rmSync,
@@ -197,6 +199,27 @@ describe("[S3.files.pass] a pass writes what differs from a fresh render, and ke
     w.fx.close();
   });
 
+  test("a program reading a file while a pass replaces it reads the old bytes whole", async () => {
+    const w = await filesWorld(temp.make());
+    const t = smallTree(w);
+    const p = w.projector();
+    p.start();
+    p.pass();
+    const abs = join(w.view, ...SITE.split("/"), `${t.menu}-fix-the-menu.md`);
+    const was = readFileSync(abs, "utf8");
+    const fd = openSync(abs, "r");
+    try {
+      w.ok("task.patch", { task: t.menu, set: { priority: 1 } });
+      expect(p.pass()).toMatchObject({ rescued: 0, failed: 0 });
+      expect(readFileSync(abs, "utf8")).not.toBe(was);
+      expect(readFileSync(fd, "utf8")).toBe(was);
+    } finally {
+      closeSync(fd);
+    }
+    expectConverged(w);
+    w.fx.close();
+  });
+
   test("a hard link to a generated file is never written through", async () => {
     const w = await filesWorld(temp.make());
     const t = smallTree(w);
@@ -234,17 +257,22 @@ describe("[S3.files.pass] a pass writes what differs from a fresh render, and ke
   test("a path that cannot be written is tried again without a commit; the README moves only after", async () => {
     const w = await filesWorld(temp.make());
     const t = smallTree(w);
-    let held = true;
+    let held = false;
     const p = w.projector((act, path) => {
       if (held && act === "rename" && path.endsWith("-fix-the-menu.md")) {
         throw Object.assign(new Error("held"), { code: "EBUSY" });
       }
     });
     p.start();
-    const first = p.pass();
-    expect(first).toMatchObject({ failed: 1, code: "EBUSY", stamped: false });
-    expect(filesBelow(w.view).has("README.md")).toBe(false);
-    expect(filesBelow(w.view).has(`${SITE}/_${t.menu}/${t.widths}-check-widths.md`)).toBe(true);
+    p.pass();
+    const readme = filesBelow(w.view).get("README.md");
+    w.ok("task.patch", { task: t.menu, set: { priority: 1 } });
+    w.add({ under: t.site, title: "Write the copy" });
+    held = true;
+    const before = filesBelow(w.view).size;
+    expect(p.pass()).toMatchObject({ failed: 1, code: "EBUSY", stamped: false });
+    expect(filesBelow(w.view).get("README.md")).toBe(readme);
+    expect(filesBelow(w.view).size).toBe(before + 1);
     held = false;
     expect(p.pass()).toMatchObject({ failed: 0, stamped: true });
     expectConverged(w);

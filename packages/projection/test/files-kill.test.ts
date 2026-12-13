@@ -1,6 +1,7 @@
 // A kill at every act on disk of a pass, the record's writes included: that act and every one after
 // it never happen. A new projector then starts on the same folder and record. The tree must hold
-// whole files at once (each the bytes of the render before or after), nothing may be rescued,
+// whole files at once (each the bytes of the render before or after, or empty where no file was
+// before: a kill between a new file's creation and its write), nothing may be rescued,
 // since nobody changed anything, and once it settles the tree equals a fresh render with no
 // temporary file and no pending hash. Fixture text only.
 import { afterAll, describe, expect, test } from "vitest";
@@ -59,7 +60,8 @@ async function killEverywhere(changes: boolean): Promise<number> {
     if (kill.dead) kills += 1;
     for (const [path, text] of filesBelow(w.view)) {
       if (TEMP.test(path)) continue;
-      const whole = text === next.get(path) || text === old.get(path);
+      const whole =
+        text === next.get(path) || text === old.get(path) || (text === "" && !old.has(path));
       expect(whole, `${path} after a kill at act ${String(n)}`).toBe(true);
     }
     // A commit before the restart: a file that holds what the killed pass meant to place must still
