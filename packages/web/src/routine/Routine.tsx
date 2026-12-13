@@ -17,6 +17,7 @@ import { noteFollowed } from "../library/parts.tsx";
 import { linkWay, usePanel } from "../panel/context.ts";
 import { useRoutineWindow, withRoutine } from "./address.ts";
 import css from "./Routine.module.css";
+import listCss from "../list/List.module.css";
 import { priorityOf, priorityTip, routineCheckName } from "../row/model.ts";
 import priorityCss from "../row/priority.module.css";
 import { sayMsg } from "../row/say.ts";
@@ -45,8 +46,8 @@ const styles = classes(css, [
   "group",
   "place",
   "dot",
-  "empty",
 ]);
+const { empty: emptyLine } = classes(listCss, ["empty"]);
 
 /** A loop: work that comes back. */
 export const LoopIcon = () => (
@@ -394,7 +395,7 @@ export function RoutineLists({
     groups.due.length + groups.coming.length + groups.paused.length === 0
   ) {
     return (
-      <p className={styles.empty}>
+      <p className={emptyLine}>
         <span data-empty-line="" tabIndex={-1}>
           {empty}
         </span>

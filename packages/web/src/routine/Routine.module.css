@@ -75,16 +75,6 @@
   font-weight: 600;
 }
 
-/* The page's line while it holds no routine, in a row's box; its words take the focus a row's title
-   would. */
-.empty {
-  display: flex;
-  align-items: center;
-  min-height: 52px;
-  margin: 0;
-  color: var(--k-muted);
-}
-
 /* Where a routine is filed, on a view that mixes projects: the area's dot and the project, as a
    task's row starts its line (row/Row.module.css). */
 .place {
