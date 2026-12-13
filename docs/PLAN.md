@@ -13,8 +13,6 @@ what is not.
   relay for use away from home, with encryption that ends on the phone and on the computer, so
   the relay passes bytes it cannot read. Push messages when a run needs the person. A browser on
   another device through the same endpoint and rights. The phone's own first opening.
-- **Differences between versions:** the difference between two versions of a page, and of a
-  project's or a task's description, opened from the list of earlier versions.
 
 ## Before 1.0
 
