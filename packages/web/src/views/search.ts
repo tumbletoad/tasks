@@ -2,8 +2,8 @@
 // unit tests. Open tasks and finished ones are two searches over `task.search`, each frozen at its
 // first page by the service's cursor (queries.ts treats them as frozen), shown as two groups of
 // one list: To do, then Completed. A search of words alone looks in the library too, and its pages
-// follow the tasks. Every open match is read at once, because the space's open
-// tasks are the live store's anyway; finished ones come a page at a time with "Show more".
+// follow the tasks. Both come a page at a time: a common word can match thousands of tasks, and
+// nobody reads past the first screen before narrowing the search.
 //
 // A row keeps the group it was found in. A task checked off from the results stays under To do,
 // checked, until the person refreshes: results do not move under the pointer. A search that sorts
@@ -82,8 +82,6 @@ export interface SourceOptions {
   readonly found: Found;
   /** A row of a page read at `read`, the space's position. */
   readonly rowOf: (row: SearchRow, found: Found, read: number) => FoundRow | undefined;
-  /** Read every page at once (the open tasks), else one page per call. */
-  readonly all?: boolean;
 }
 
 /** A paged source over one search: at least `limit` rows per page while there are more. */
@@ -108,7 +106,7 @@ export function searchSource(options: SourceOptions): PageSource<FoundRow> {
         const shown = rowOf(row, found, read);
         if (shown !== undefined) rows.push(shown);
       }
-      if (options.all !== true && rows.length >= limit) break;
+      if (rows.length >= limit) break;
     }
     return cursor === undefined ? { rows } : { rows, next: cursor };
   };

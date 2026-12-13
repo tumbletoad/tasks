@@ -4,6 +4,10 @@ Type in the field at the top of every view, or press `/` or Ctrl+K to get there.
 whole space as you type: projects, open tasks, finished ones, and the pages and sources of the
 Library. A task whose notes hold the words says **In its notes**.
 
+Open tasks come first, then finished ones, and the line above them says how many match. A search
+that matches many shows fifty at a time: **Show more** reads on, through the open tasks and then
+the finished ones. Add a word to narrow it, or `is:completed` to see only finished work.
+
 Press ↓ to go into the results, and Esc to go back to where you were. **Add "…" as a task**, above
 the results, opens the new task's window with what you typed. While a draft waits in the window,
 it puts what you typed in the quick add instead.

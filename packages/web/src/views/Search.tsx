@@ -63,6 +63,13 @@ type FoundSource = NonNullable<OutputOf<"task.search">["sources"]>[number];
 type FoundRoutine = NonNullable<OutputOf<"task.search">["routines"]>[number];
 type FoundProject = NonNullable<OutputOf<"task.search">["projects"]>[number];
 type CloseWords = NonNullable<OutputOf<"task.search">["close"]>[number];
+type Total = OutputOf<"task.search">["total"];
+
+/** A search's count as the status line says it: exact, or the most a search keeps and more. */
+const countOf = (total: Total | undefined) =>
+  typeof total === "string"
+    ? { n: Number.parseInt(total, 10), plus: "yes" }
+    : { n: total ?? 0, plus: "no" };
 
 interface FoundLibrary {
   /** Undefined until answered. */
@@ -242,13 +249,35 @@ function Results({ q }: ResultsProps) {
   const [foundRoutines, setFoundRoutines] = useState<readonly FoundRoutine[]>([]);
   const [foundProjects, setFoundProjects] = useState<readonly FoundProject[]>([]);
   const [close, setClose] = useState<readonly CloseWords[]>([]);
+  // How many tasks each search matches, from its first page, each time that is read.
+  const [openTotal, setOpenTotal] = useState<Total>();
+  const [doneTotal, setDoneTotal] = useState<Total>();
+  // Typing on replaces these results: a read they still wait to send is not sent.
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+    };
+  }, []);
   const [sources] = useState(() => {
+    // The service answers a space's reads one after another, so the completed tasks' first page
+    // leaves once the open tasks' has answered: To do, drawn first, does not wait for both.
+    let openRead: Promise<unknown> = Promise.resolve();
     // A search counts `today` in the page's zone, as the views do; its next pages keep that zone.
     const search = async (input: Parameters<typeof api.client.task.search>[0]) => {
-      const answer = await api.client.task.search(
+      if (input.scope === "finished") {
+        await openRead.catch(() => undefined);
+        if (left.current) throw new Error("The search was left.");
+      }
+      const asked = api.client.task.search(
         input.cursor === undefined ? { ...input, time_zone: pageDay().timeZone } : input,
       );
+      if (input.scope === "active") openRead = asked;
+      const answer = await asked;
+      if (input.scope === "finished") setDoneTotal(answer.total);
       if (input.scope === "active") {
+        setOpenTotal(answer.total);
         setFoundRoutines(answer.routines ?? []);
         setFoundProjects(answer.projects ?? []);
         setClose(answer.close ?? []);
@@ -259,7 +288,7 @@ function Results({ q }: ResultsProps) {
       return rowOfFound(row, found, live.getState().nodes, read);
     };
     return {
-      open: searchSource({ search, q, found: "open", rowOf, all: true }),
+      open: searchSource({ search, q, found: "open", rowOf }),
       finished: searchSource({ search, q, found: "finished", rowOf }),
     };
   });
@@ -270,7 +299,8 @@ function Results({ q }: ResultsProps) {
   const { pages } = found;
   // The sections arrive from the top down, so nothing lands above what is drawn: the projects,
   // routines and open tasks once the open tasks answered, the completed tasks once they did too,
-  // then the pages and sources. A part that failed counts as answered.
+  // then the pages and sources. A part that failed counts as answered. The completed tasks follow
+  // the last open one: while To do has more, "Show more" reads on there.
   const [reached, setReached] = useState(0);
   const settled = (phase: string) => phase === "ready" || phase === "failed";
   const next = !settled(open.state.phase)
@@ -281,7 +311,8 @@ function Results({ q }: ResultsProps) {
         ? 2
         : 3;
   if (next > reached) setReached(next);
-  const doneRows = reached >= 2 ? done.state.rows : NO_ROWS;
+  const doneRows = reached >= 2 && !open.state.more ? done.state.rows : NO_ROWS;
+  const reading = open.state.more ? open : done;
   // Drawn as the live store holds them, which keeps them current; one gone since is left out.
   const routines = useMemo(() => {
     const byRef = new Map([...state.routines.values()].map((r) => [r.ref, r]));
@@ -426,9 +457,10 @@ function Results({ q }: ResultsProps) {
           </>
         ) : ready && !nothing ? (
           t("search.count", {
-            open: open.state.rows.length,
-            done: doneCount,
-            more: done.state.more ? "yes" : "no",
+            open: countOf(openTotal).n,
+            openPlus: countOf(openTotal).plus,
+            done: countOf(doneTotal).n,
+            donePlus: countOf(doneTotal).plus,
             pages: pages.length,
             pagesMore: found.pagesMore,
             pagesAll: pages.length + found.pagesMore,
@@ -528,17 +560,17 @@ function Results({ q }: ResultsProps) {
           }
         />
       )}
-      {reached >= 2 && done.state.more && done.state.phase !== "failed" ? (
+      {reached >= 2 && reading.state.more && reading.state.phase !== "failed" ? (
         <p className={styles.foot}>
           <button
             type="button"
             className={styles.action}
-            aria-disabled={done.state.phase === "loading" || undefined}
+            aria-disabled={reading.state.phase === "loading" || undefined}
             onClick={() => {
-              void done.query.more();
+              void reading.query.more();
             }}
           >
-            {t("search.more")}
+            {t("search.more", { found: reading === open ? "open" : "finished" })}
           </button>
         </p>
       ) : null}
