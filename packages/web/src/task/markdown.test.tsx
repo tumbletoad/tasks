@@ -5,6 +5,8 @@
 // reader, and never opens an address that went.
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
+import { Session, type SessionValue } from "../context.ts";
+import type { EntryFile } from "../files/files.ts";
 import { I18n } from "../i18n/intl.tsx";
 import { Markdown } from "./markdown.tsx";
 
@@ -178,11 +180,38 @@ describe("[A5.3.26.web.markdown.flow] a text wrapped at a fixed width flows; lin
 });
 
 /** The markup of the change from `before` to `text`. */
-const changes = (before: string, text: string) =>
-  renderToStaticMarkup(
+/** No service: a picture is drawn as it is before its bytes are read. */
+const OFFLINE = {} as SessionValue;
+
+const changes = (before: string, text: string, files?: readonly EntryFile[]) => {
+  const drawn = (
     <I18n>
-      <Markdown text={text} before={before} headings />
-    </I18n>,
+      <Markdown text={text} before={before} headings files={files} />
+    </I18n>
+  );
+  return renderToStaticMarkup(
+    files === undefined ? drawn : <Session value={OFFLINE}>{drawn}</Session>,
+  );
+};
+
+const picture = (id: string, name: string): EntryFile => ({
+  id,
+  name,
+  type: "image/png",
+  size: 1000,
+});
+const DRAFT = picture("at_000000000000000000000draft", "draft.png");
+const FINAL = picture("at_000000000000000000000final", "final.png");
+
+/** The text inside each <del> and each <ins>, its tags and what a screen reader hears left out. */
+const marks = (markup: string) =>
+  [...markup.matchAll(/<(del|ins)>(.*?)<\/\1>/gu)].map(
+    ([, tag, inner]) =>
+      `${tag === "del" ? "-" : "+"}${(inner ?? "")
+        .replace(/<span class="visually-hidden">[^<]*<\/span>/gu, "")
+        .replace(/<br\/>/gu, "\n")
+        .replace(/<img[^>]*alt="([^"]*)"[^>]*>/gu, "[$1]")
+        .replace(/<[^>]+>/gu, "")}`,
   );
 
 describe("[A5.pages.web.changes] a change drawn in place: what came, what went, named for a screen reader", () => {
@@ -220,6 +249,31 @@ describe("[A5.pages.web.changes] a change drawn in place: what came, what went, 
     expect(out).toContain('href="https://new.example/stock"');
     const gone = changes("Read [it](https://old.example/a).\n\nKeep.", "Keep.");
     expect(gone).not.toContain("<a ");
+  });
+
+  test("a picture or a link's address swapped inside bold shows what went and what came", () => {
+    const bold = (file: EntryFile) => `Use **![plan](attachment:${file.id})** today.`;
+    const swapped = changes(bold(DRAFT), bold(FINAL), [DRAFT, FINAL]);
+    expect(marks(swapped)).toEqual(["-draft.png · 1 KB", "+final.png · 1 KB"]);
+    expect(swapped).toContain('<del><span class="visually-hidden">removed: </span><strong>');
+    expect(
+      marks(changes(bold(DRAFT), `**![plan](attachment:${FINAL.id})**`, [DRAFT, FINAL])),
+    ).toEqual(["-Use draft.png · 1 KB today.", "+final.png · 1 KB"]);
+    const guide = (url: string) => `Read **[Guide](${url})** first.`;
+    expect(marks(changes(guide("https://old.example"), guide("https://new.example")))).toEqual([
+      "-Guide (https://old.example)",
+      "+Guide (https://new.example)",
+    ]);
+    // The whole paragraph replaced: the address still shows on each side.
+    expect(
+      marks(changes(guide("https://old.example"), "**[Guide](https://new.example)** now.")),
+    ).toEqual(["-Read Guide (https://old.example) first.", "+Guide (https://new.example) now."]);
+  });
+
+  test("a line joined or split, or code spaced anew, shows the old block and the new one", () => {
+    expect(marks(changes("Call today", "Call\ntoday"))).toEqual(["-Call today", "+Call\ntoday"]);
+    expect(marks(changes("Call\ntoday", "Call today"))).toEqual(["-Call\ntoday", "+Call today"]);
+    expect(marks(changes("```\na  b\n```", "```\na    b\n```"))).toEqual(["-a  b", "+a    b"]);
   });
 
   test("only spacing changed, or nothing, says so; a long unchanged run folds behind one button", () => {

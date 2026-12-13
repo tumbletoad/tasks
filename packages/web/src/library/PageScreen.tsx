@@ -427,6 +427,7 @@ export function PageView({
         </p>
         <div className={styles.actions}>
           <button
+            ref={versions.pen}
             type="button"
             className={styles.fold}
             data-part="versions-toggle"

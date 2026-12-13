@@ -258,6 +258,8 @@ interface Known {
   readonly refs: ReadonlyMap<string, Held | null>;
   /** Words a change replaced: no link opens, and a reference stays text. */
   readonly inert?: boolean;
+  /** Labels of links whose address a change replaced: each names its address after it. */
+  readonly named?: ReadonlySet<string>;
 }
 
 /**
@@ -312,9 +314,10 @@ function inline(text: string, known: Known, key = "i", depth = 0, linked = false
     const held = ref === undefined || linked || known.inert ? undefined : known.refs.get(ref);
     if (file !== undefined) out.push(<Placed key={k} place={file} />);
     else if (code !== undefined) out.push(<code key={k}>{code}</code>);
-    else if (label !== undefined && url !== undefined)
+    else if (label !== undefined && url !== undefined) {
       out.push(link(inner(label, true), url, k, known.inert));
-    else if (bold1 !== undefined || bold2 !== undefined)
+      if (known.named?.has(label) === true) out.push(` (${url})`);
+    } else if (bold1 !== undefined || bold2 !== undefined)
       out.push(<strong key={k}>{inner(bold1 ?? bold2 ?? "")}</strong>);
     else if (em1 !== undefined || em2 !== undefined)
       out.push(<em key={k}>{inner(em1 ?? em2 ?? "")}</em>);
@@ -480,20 +483,8 @@ function markdown(text: string, headings: boolean, known: Known): ReactNode[] {
   );
 }
 
-/** A link written as `[label](address)`. */
-const LINK = /^\[([^\]\n]{1,500})\]\(([^()\s]{1,2000})\)$/u;
-
-/**
- * Tokens drawn as their source reads, a break as a break, in code as written. A link in `named`
- * (its label stands both before and after the change) names its address after it.
- */
-function drawTokens(
-  list: readonly Token[],
-  known: Known,
-  code: boolean,
-  named: ReadonlySet<string>,
-  key: string,
-): ReactNode[] {
+/** Tokens drawn as their source reads, a break as a break, in code as written. */
+function drawTokens(list: readonly Token[], known: Known, code: boolean, key: string): ReactNode[] {
   if (code) return [list.map((t) => t.text).join("")];
   const out: ReactNode[] = [];
   let source = "";
@@ -506,13 +497,6 @@ function drawTokens(
     if (token === BREAK || token.key === BREAK.key) {
       flush();
       out.push(<br key={`${key}.br${String(i)}`} />);
-      return;
-    }
-    const linked = LINK.exec(token.text);
-    if (linked !== null && named.has(linked[1] ?? "")) {
-      source += gap;
-      flush();
-      out.push(...inline(token.text, known, `${key}.${String(i)}`), ` (${linked[2] ?? ""})`);
       return;
     }
     source += gap + token.text;
@@ -543,38 +527,45 @@ function Went({ children }: { readonly children: ReactNode }) {
   );
 }
 
-/** The labels of the links among `list`. */
-const labels = (list: readonly Token[]): string[] =>
-  list.flatMap((t) => {
-    const label = LINK.exec(t.text)?.[1];
-    return label === undefined ? [] : [label];
+/** The labels of the links in a text, also inside emphasis, as `inline` finds them. */
+function labels(text: string, depth = 0): string[] {
+  return [...text.matchAll(INLINE)].flatMap((match) => {
+    const [, , , label, url, bold1, bold2, em1, em2] = match;
+    if (label !== undefined && url !== undefined) return [label];
+    const inner = bold1 ?? bold2 ?? em1 ?? em2;
+    return inner === undefined || depth >= MAX_DEPTH ? [] : labels(inner, depth + 1);
   });
+}
+
+/** The labels of the links among `list`. */
+const linksOf = (list: readonly Token[]): string[] => list.flatMap((t) => labels(t.text));
 
 /** The labels of links whose address a change replaced: a link went and one came with its label. */
 function renamed(entries: readonly Entry[]): Set<string> {
   const went = new Set<string>();
   const came = new Set<string>();
   for (const entry of entries) {
-    if (entry.mark === "removed") labels(entry.tokens).forEach((l) => went.add(l));
-    else if (entry.mark === "added") labels(entry.tokens).forEach((l) => came.add(l));
+    if (entry.mark === "removed") linksOf(entry.tokens).forEach((l) => went.add(l));
+    else if (entry.mark === "added") linksOf(entry.tokens).forEach((l) => came.add(l));
     else if (entry.mark === "changed") {
       for (const part of entry.parts) {
         if (part.mark === "kept") continue;
-        labels([part.token]).forEach((l) => (part.mark === "removed" ? went : came).add(l));
+        linksOf([part.token]).forEach((l) => (part.mark === "removed" ? went : came).add(l));
       }
     }
   }
   return new Set([...went].filter((label) => came.has(label)));
 }
 
+/** What the words before and after a change name: `went` and `came` draw what it replaced. */
+interface Sides {
+  readonly went: Known;
+  readonly kept: Known;
+  readonly came: Known;
+}
+
 /** A changed block's parts, each run of words that went or came marked as such. */
-function drawParts(
-  parts: readonly Part[],
-  known: { readonly was: Known; readonly now: Known },
-  code: boolean,
-  named: ReadonlySet<string>,
-  key: string,
-): ReactNode[] {
+function drawParts(parts: readonly Part[], known: Sides, code: boolean, key: string): ReactNode[] {
   const out: ReactNode[] = [];
   let i = 0;
   while (i < parts.length) {
@@ -586,7 +577,8 @@ function drawParts(
     }
     const k = `${key}.${String(i)}`;
     if (out.length > 0 && run[0]?.gap === true && !code) out.push(" ");
-    const drawn = drawTokens(run, mark === "removed" ? known.was : known.now, code, named, k);
+    const side = mark === "removed" ? known.went : mark === "added" ? known.came : known.kept;
+    const drawn = drawTokens(run, side, code, k);
     out.push(
       mark === "kept" ? (
         <Fragment key={k}>{drawn}</Fragment>
@@ -627,7 +619,11 @@ function Difference({
     );
   }
   const named = renamed(entries);
-  const was = { ...known.was, inert: true };
+  const sides: Sides = {
+    went: { ...known.was, inert: true, named },
+    kept: known.now,
+    came: { ...known.now, named },
+  };
   const drawn: Drawn[] = [];
   const draw = (entry: Entry, key: string, focus?: Marked["focus"]) => {
     const { block } = entry;
@@ -646,7 +642,7 @@ function Difference({
           ? element(
               block,
               headings,
-              <Came>{drawTokens(entry.tokens, known.now, code, named, key)}</Came>,
+              <Came>{drawTokens(entry.tokens, sides.came, code, key)}</Came>,
               key,
               { change: "added", value },
             )
@@ -654,17 +650,14 @@ function Difference({
             ? element(
                 block,
                 headings,
-                <Went>{drawTokens(entry.tokens, was, code, named, key)}</Went>,
+                <Went>{drawTokens(entry.tokens, sides.went, code, key)}</Went>,
                 key,
                 { change: "removed" },
               )
-            : element(
-                block,
-                headings,
-                drawParts(entry.parts, { was, now: known.now }, code, named, key),
-                key,
-                { change: "changed", value },
-              );
+            : element(block, headings, drawParts(entry.parts, sides, code, key), key, {
+                change: "changed",
+                value,
+              });
     drawn.push({ node, list });
   };
   folded(entries).forEach((entry, i) => {

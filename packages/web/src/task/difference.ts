@@ -115,10 +115,13 @@ function read(side: Side): Read[] {
   });
 }
 
-/** Tokens that count as words: in code, not its spaces. */
+/** Tokens that count as words: not a line break, nor a run of spaces in code. */
 const words = (list: readonly Token[]): number => list.filter((t) => t.key.trim() !== "").length;
 
-/** The parts of `was` changed into `now`, when they share at least half the longer one's words. */
+/**
+ * The parts of `was` changed into `now`, when they share at least half the longer one's words and a
+ * word changed: a line joined or split, or code spaced anew, reads only as the two blocks whole.
+ */
 function paired(was: Read, now: Read): Part[] | undefined {
   if (kindOf(was.block) !== kindOf(now.block)) return undefined;
   const steps = compare(
@@ -131,7 +134,10 @@ function paired(was: Read, now: Read): Part[] | undefined {
     return { mark, token };
   });
   const kept = words(parts.filter((p) => p.mark === "kept").map((p) => p.token));
-  return kept * 2 >= Math.max(words(was.tokens), words(now.tokens)) && kept > 0 ? parts : undefined;
+  const changed = words(parts.filter((p) => p.mark !== "kept").map((p) => p.token));
+  return kept * 2 >= Math.max(words(was.tokens), words(now.tokens)) && kept > 0 && changed > 0
+    ? parts
+    : undefined;
 }
 
 /**

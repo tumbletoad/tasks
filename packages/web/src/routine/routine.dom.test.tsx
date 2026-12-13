@@ -25,6 +25,13 @@ import { projectRoutines, routinePlace } from "./model.ts";
 import { promptField } from "../../test/prompt-field.ts";
 import { tabKept } from "../kept.ts";
 
+/** An opened routine with no description asks whether it had one: here it never did. */
+const UNWRITTEN = {
+  page: {
+    history: () => Promise.resolve({ view: "versions", as_of: "1.10.01234567", versions: [] }),
+  },
+};
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 /** Wednesday 9 December 2026, 10:00 in Amsterdam. */
@@ -265,7 +272,7 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
       return Promise.resolve();
     },
   };
-  const api = { client: {}, unserved: new Unserved() } as unknown as Api;
+  const api = { client: UNWRITTEN, unserved: new Unserved() } as unknown as Api;
   const live = new Live({
     api,
     route: { space: "sp_0123456789abcdefghjkmnpqrs" },
@@ -683,7 +690,7 @@ function frame(
   instances: readonly Instance[] = [],
   key = "frame",
 ) {
-  const api = { client: {}, unserved: new Unserved() } as unknown as Api;
+  const api = { client: UNWRITTEN, unserved: new Unserved() } as unknown as Api;
   const live = new Live({
     api,
     route: { space: SPACE },
@@ -958,7 +965,7 @@ describe("[A5.routines.web.choice] an agent's routine chooses its model and acce
 
   test("the window's chip names the routine's model; a pick is saved with its agent, and a model gone since is said under the chips", async () => {
     const changed: unknown[] = [];
-    const api = { client: {}, unserved: new Unserved() } as unknown as Api;
+    const api = { client: UNWRITTEN, unserved: new Unserved() } as unknown as Api;
     const live = new Live({
       api,
       route: { space: "sp_0123456789abcdefghjkmnpqrs" },

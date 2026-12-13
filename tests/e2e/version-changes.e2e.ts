@@ -1,8 +1,9 @@
 // A version's Changes against the real service, on the three changes of the demo space: an agent's
 // cut of a talk's outline, a section an agent appended to a long page, and an item added to a
 // checklist. What came is underlined and what went struck through, in place of the words; the list
-// does not move, the line names both versions, Esc goes back to the current words, and a long
-// unchanged start folds behind Show unchanged text, which leaves the focus on what it showed. Pictures in Sumi and Washi at 1,440 and 390 px.
+// does not move, the line names both versions, Esc goes back to the current words and the focus to
+// Versions, and a long unchanged start folds behind Show unchanged text, which leaves the focus on
+// what it showed and opens for that change alone. Pictures in Sumi and Washi at 1,440 and 390 px.
 // Agents write through their own requests outside the page. Fixture text only.
 import { expect, type Page } from "@playwright/test";
 import { built, test as base } from "./fixture.ts";
@@ -197,6 +198,7 @@ test.describe("[A5.pages.e2e.version-changes] a version's Changes, in place of t
     await page.keyboard.press("Escape");
     await expect(shown(page)).toHaveCount(0);
     await expect(page.locator('[data-part="page-body"]')).toContainText("rather than the wait");
+    await expect(page.locator('[data-part="versions-toggle"]')).toBeFocused();
 
     await shots(page, world, "changes-outline", look);
   });
@@ -223,6 +225,12 @@ test.describe("[A5.pages.e2e.version-changes] a version's Changes, in place of t
     // The focus rests where the button stood: on the first block it showed.
     await expect(words.locator("p", { hasText: "The till writes" })).toBeFocused();
     await expect(words.locator('[data-part="changes-unchanged"]')).toHaveCount(0);
+    // What was unfolded stays with that change: another change starts as its own, folded or not.
+    await versions(page).nth(1).locator('[data-part="version-changes"]').click();
+    await expect(words.locator('h3[data-change="added"]')).toHaveText("added: Timing");
+    await versions(page).first().locator('[data-part="version-changes"]').click();
+    await expect(words.locator('h3[data-change="added"]')).toHaveText("added: Preorders");
+    await expect(words.locator('[data-part="changes-unchanged"]')).toHaveCount(1);
     await shots(page, world, "changes-export", look);
   });
 

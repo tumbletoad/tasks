@@ -172,6 +172,9 @@ export interface Token {
 /** A line break the writer made, which the page draws. */
 export const BREAK: Token = { key: "\n", text: "\n", gap: false };
 
+/** Where a file is placed in a line. */
+const PLACED = /\uE000(\d{1,3})\uE001/gu;
+
 /** A word with its inner apostrophes, hyphens and dots, or any other single mark. */
 const WORD = /[\p{L}\p{N}\p{M}_]+(?:['’.-][\p{L}\p{N}\p{M}_]+)*|\S/gu;
 
@@ -190,9 +193,10 @@ function lineTokens(line: string, places: readonly string[]): Token[] {
   let at = 0;
   for (const match of line.matchAll(INLINE)) {
     words(at, match.index);
-    const [whole, placed] = match;
+    const [whole] = match;
     out.push({
-      key: placed === undefined ? whole : `\uE000${places[Number(placed)] ?? placed}`,
+      // A file is the same where it is the same file, also inside emphasis or a link's label.
+      key: whole.replace(PLACED, (_, n: string) => `\uE000${places[Number(n)] ?? n}\uE001`),
       text: whole,
       gap: match.index > 0 && /\s/u.test(line[match.index - 1] ?? ""),
     });

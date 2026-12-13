@@ -134,17 +134,27 @@ describe("[A5.pages.web.difference] what one change did, block by block and word
     ).toEqual(["kept"]);
   });
 
-  test("a re-wrapped paragraph is the same; a line break the writer made, or a space in code, is not", () => {
+  test("a picture inside emphasis is compared by its file too", () => {
+    const text = "**\uE0000\uE001**";
+    expect(
+      read(difference({ text, places: ["at_a\u0000plan"] }, { text, places: ["at_b\u0000plan"] })),
+    ).toEqual(["- **\uE0000\uE001**", "+ **\uE0000\uE001**"]);
+  });
+
+  test("a re-wrapped paragraph is the same; a line joined or split, or code spaced anew, is the old block and the new", () => {
     const long =
       "The sync reads the till's export each night at half past two and updates the stock of the web shop for both shops at once.";
     const wrapped = `${long.slice(0, 64)}\n${long.slice(65)}`;
     expect(difference({ text: long }, { text: wrapped }).map((e) => e.mark)).toEqual(["kept"]);
     expect(
       difference({ text: "Ada Wren\nStation" }, { text: "Ada Wren Station" }).map((e) => e.mark),
-    ).toEqual(["changed"]);
+    ).toEqual(["removed", "added"]);
     expect(
       difference({ text: "```\na  b\n```" }, { text: "```\na b\n```" }).map((e) => e.mark),
-    ).toEqual(["changed"]);
+    ).toEqual(["removed", "added"]);
+    expect(read(difference({ text: "Ada Wren\nStation" }, { text: "Ada Brook\nStation" }))).toEqual(
+      ["~ Ada -Wren +Brook \n Station"],
+    );
   });
 
   test("beyond the ceiling of cells, the middle is removed whole, then added", () => {
