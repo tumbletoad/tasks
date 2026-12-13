@@ -103,6 +103,9 @@
 .clamped {
   max-height: calc(var(--lines) * 1.375rem);
   overflow: hidden;
+  /* Room for a list's longer numbers, which stand left of the words: "12." and "100.". */
+  margin-inline-start: -24px;
+  padding-inline-start: 24px;
 }
 
 .more {

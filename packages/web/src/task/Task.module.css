@@ -27,6 +27,9 @@
 .fold[data-clamped="true"] {
   max-height: var(--folded, calc(var(--fold) * 1lh));
   overflow: hidden;
+  /* Room for a list's longer numbers, which stand left of the words: "12." and "100.". */
+  margin-inline-start: -24px;
+  padding-inline-start: 24px;
 }
 
 .outcome {
