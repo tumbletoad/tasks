@@ -73,38 +73,30 @@ const rowOf = (row: SearchRow, found: "open" | "finished", read = 1) =>
   rowOfFound(row, found, NODES, read);
 
 describe("[A5.3.13.web.search] search results read in pages, frozen, in two groups", () => {
-  test("the open tasks are read at once; finished ones a page at a time with their cursor", async () => {
-    const open = fakeSearch(120);
-    const all = await searchSource({
-      search: open.search,
-      q: "fence",
-      found: "open",
-      rowOf,
-      all: true,
-    })({
-      after: undefined,
-      limit: 50,
-    });
-    expect(all.rows).toHaveLength(120);
-    expect(all.next).toBeUndefined();
-    expect(open.calls[0]).toEqual({ q: "fence", scope: "active", limit: 50 });
-    expect(open.calls.slice(1)).toEqual([{ cursor: "c_50" }, { cursor: "c_100" }]);
+  test("each search is read a page at a time with its cursor; a refresh reads on to the rows shown", async () => {
+    for (const found of ["open", "finished"] as const) {
+      const fake = fakeSearch(120);
+      const source = searchSource({ search: fake.search, q: "fence", found, rowOf });
+      const first = await source({ after: undefined, limit: 50 });
+      expect(first.rows).toHaveLength(50);
+      expect(first.next).toBe("c_50");
+      expect(fake.calls).toEqual([
+        { q: "fence", scope: found === "open" ? "active" : "finished", limit: 50 },
+      ]);
+      const next = await source({ after: "c_50", limit: 50 });
+      expect(next.rows).toHaveLength(50);
+      expect(fake.calls.slice(1)).toEqual([{ cursor: "c_50" }]);
+    }
 
+    const fake = fakeSearch(120);
+    const source = searchSource({ search: fake.search, q: "fence", found: "open", rowOf });
+    const again = await source({ after: undefined, limit: 120 });
+    expect(again.rows).toHaveLength(120);
+    expect(again.next).toBeUndefined();
     // A row stands as of the read of its page: a change based on it conflicts with any since.
-    expect([all.rows[0]?.version, all.rows[50]?.version, all.rows[119]?.version]).toEqual([
+    expect([again.rows[0]?.version, again.rows[50]?.version, again.rows[119]?.version]).toEqual([
       10, 11, 12,
     ]);
-
-    const done = fakeSearch(120);
-    const source = searchSource({ search: done.search, q: "fence", found: "finished", rowOf });
-    const first = await source({ after: undefined, limit: 50 });
-    expect(first.rows).toHaveLength(50);
-    expect(first.next).toBe("c_50");
-    expect(done.calls[0]).toMatchObject({ scope: "finished" });
-    // A refresh that shows more than one page reads on until it has them.
-    const again = await source({ after: undefined, limit: 80 });
-    expect(again.rows).toHaveLength(100);
-    expect(again.next).toBe("c_100");
   });
 
   test("an expired cursor starts the search again, with the rows shown and one page more", async () => {

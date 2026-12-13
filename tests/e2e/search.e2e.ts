@@ -423,7 +423,7 @@ test.describe("[A7.3.12.e2e.effort-sort] A search sorted by effort shows quick w
 });
 
 test.describe("[A7.3.12.e2e.search-lands] A search's sections arrive from the top down, and the page stays at its top", () => {
-  test("completed tasks that answer before the open ones wait for them and scroll nothing: the offer to add stays whole under the field", async ({
+  test("the completed tasks are asked for once the open ones answered, and scroll nothing: the offer to add stays whole under the field", async ({
     page,
     world,
   }) => {
@@ -445,34 +445,107 @@ test.describe("[A7.3.12.e2e.search-lands] A search's sections arrive from the to
     await open(page, world, "/today");
     // Results taller than the window, so a scroll could happen.
     await page.setViewportSize({ width: 1440, height: 600 });
-    // The open tasks answer only once the completed ones have reached the page.
+    // What the page asks and hears of the search, in order.
+    const heard: string[] = [];
+    const scopeOf = (body: unknown) => (body as { scope?: string }).scope ?? "next";
+    page.on("request", (request) => {
+      if (request.url().endsWith("/op/task.search"))
+        heard.push(`ask ${scopeOf(request.postDataJSON())}`);
+    });
+    page.on("response", (response) => {
+      if (response.url().endsWith("/op/task.search"))
+        heard.push(`answer ${scopeOf(response.request().postDataJSON())}`);
+    });
     let releaseOpen: () => void = () => undefined;
     const openGate = new Promise<void>((resolve) => {
       releaseOpen = resolve;
     });
     await page.route("**/api/v1/op/task.search", async (route) => {
-      const { scope } = route.request().postDataJSON() as { scope?: string };
-      if (scope === "active") await openGate;
+      if (scopeOf(route.request().postDataJSON()) === "active") await openGate;
       await route.continue().catch(() => undefined);
     });
-    const finished = page.waitForResponse(
-      (response) =>
-        response.url().endsWith("/op/task.search") &&
-        (response.request().postDataJSON() as { scope?: string }).scope === "finished",
-    );
     await searching(page).fill(word);
-    await (await finished).finished();
-    // The completed tasks wait below the open ones, which have not answered.
-    await expect(titles(page, "Completed")).toHaveCount(0);
+    await expect.poll(() => heard).toContain("ask active");
+    await expect(titles(page, "To do")).toHaveCount(0);
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
     releaseOpen();
     await expect(titles(page, "To do")).toHaveCount(7);
     await expect(titles(page, "Completed")).toHaveCount(2);
+    expect(heard.indexOf("ask finished")).toBeGreaterThan(heard.indexOf("answer active"));
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
     const add = page.getByRole("button", { name: `Add “${word}” as a task` });
     const field = await searching(page).boundingBox();
     const offer = await add.boundingBox();
     expect(offer?.y ?? 0).toBeGreaterThan((field?.y ?? 0) + (field?.height ?? 0));
+    await page.unroute("**/api/v1/op/task.search");
+  });
+});
+
+test.describe("[A7.3.12.e2e.search-pages] A word in many tasks shows its first page at once, and the rest when asked", () => {
+  test("To do shows fifty under the true count, Show more reads on to the rest and Completed; a search typed over sends nothing more", async ({
+    page,
+    world,
+  }) => {
+    const word = "tamarillo";
+    const refs: string[] = [];
+    for (let batch = 0; batch < 3; batch += 1) {
+      refs.push(
+        ...(await addTasks(
+          world,
+          Array.from({ length: 20 }, (_, i) => ({
+            title: `Jar ${word} batch ${String(batch * 20 + i + 1)}`,
+            under: "home",
+          })),
+        )),
+      );
+    }
+    for (const ref of refs.slice(0, 2)) {
+      await world.op(world.mira.id, "task.finish", {
+        task: ref,
+        outcome: "Bottled.",
+        base: (await read(world, ref)).as_of,
+      });
+    }
+    await open(page, world, "/today");
+    const asked: { q?: string; scope?: string; cursor?: string }[] = [];
+    page.on("request", (request) => {
+      if (request.url().endsWith("/op/task.search"))
+        asked.push(request.postDataJSON() as (typeof asked)[number]);
+    });
+    // The open tasks of the search typed first answer only once it was typed on.
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/api/v1/op/task.search", async (route) => {
+      const body = route.request().postDataJSON() as (typeof asked)[number];
+      if (body.q === "tamarill" && body.scope === "active") await gate;
+      await route.continue().catch(() => undefined);
+    });
+    await searching(page).fill("tamarill");
+    await expect.poll(() => asked.some((a) => a.q === "tamarill")).toBe(true);
+    await searching(page).fill(word);
+
+    const status = page.getByRole("main").locator('p[role="status"]').first();
+    await expect(status).toHaveText("58 to do, 2 completed");
+    const first = group(page, "To do").locator("li[aria-setsize]").first();
+    await expect(first).toHaveAttribute("aria-setsize", "50");
+    await expect(group(page, "Completed")).toHaveCount(0);
+    expect(asked.filter((a) => a.cursor !== undefined)).toHaveLength(0);
+
+    const held = page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/op/task.search") &&
+        (response.request().postDataJSON() as (typeof asked)[number]).q === "tamarill",
+    );
+    release();
+    await (await held).finished();
+    await page.getByRole("button", { name: "Show more to do", exact: true }).click();
+    await expect(first).toHaveAttribute("aria-setsize", "58");
+    await expect(titles(page, "Completed")).toHaveCount(2);
+    await expect(page.getByRole("button", { name: /^Show more/u })).toHaveCount(0);
+    // The search typed over never asked for its completed tasks.
+    expect(asked.filter((a) => a.q === "tamarill").map((a) => a.scope)).not.toContain("finished");
     await page.unroute("**/api/v1/op/task.search");
   });
 });
