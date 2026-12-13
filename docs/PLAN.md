@@ -16,7 +16,9 @@ what is not.
 
 ## Before 1.0
 
-- Scale on Windows and Linux measured on the tree: on the tree it is measured on macOS only.
+- Scale measured with the installed build on a real Windows and Linux computer: so far it is
+  measured from source, on macOS and on shared virtual machines, whose Windows ran with the virus
+  scanner's real-time protection off.
 - The Windows programs signed, before the first public Windows build.
 - The checks that need a person at a real Windows 11 and Ubuntu 24.04 computer. They hold back
   no step:
