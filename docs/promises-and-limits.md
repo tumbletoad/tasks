@@ -83,6 +83,8 @@ lists only what is built; each section ends with its limits.
 - A task's updates show its newest 200 changes; its history has every one.
 - A brief's earlier lines are kept, and nothing lists them. A description brought back is listed
   as your change, without naming the version it came from.
+- Changes compares whole words: a paragraph that moved shows as removed where it was and added
+  where it went.
 
 ## Routines
 

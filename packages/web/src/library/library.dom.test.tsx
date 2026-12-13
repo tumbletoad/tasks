@@ -45,9 +45,12 @@ const [pageExample, nodeExample] = pageRead.examples.map((e) => e.output) as unk
     for_agents: { text: string };
   },
 ];
-const [versionsExample, versionExample] = pageHistory.examples.map((e) => e.output) as unknown as [
+const [versionsExample, versionExample, changesExample] = pageHistory.examples.map(
+  (e) => e.output,
+) as unknown as [
   { versions: { seq: number }[] },
   { text: string; version: { seq: number } },
+  { text: string; before: string; version: { seq: number } },
 ];
 const PROJECT = nodeExample.id;
 const AREA = nodeExample.above[0]?.id ?? "";
@@ -133,7 +136,13 @@ beforeEach(() => {
           Promise.resolve(input["target"] === PAGE.ref ? PAGE : nodeRead(input)),
         ),
         history: record("page.history", (input) =>
-          Promise.resolve(input["seq"] === undefined ? history() : versionExample),
+          Promise.resolve(
+            input["seq"] === undefined
+              ? history()
+              : input["seq"] === changesExample.version.seq
+                ? changesExample
+                : versionExample,
+          ),
         ),
         trashed: record("page.trashed", () => Promise.resolve(pageTrashed.examples[0]?.output)),
         write: record("page.write", () => written()),
@@ -573,7 +582,7 @@ describe("[A5.pages.web.new-page] the person makes a page with its title alone",
 });
 
 describe("[A5.pages.web.page] a page's screen against the contract's examples", () => {
-  test("who changed it, the way back to where the person came from, its versions with Show and Restore", async () => {
+  test("who changed it, the way back to where the person came from, its versions with Changes, Show and Restore", async () => {
     await mount(<PageScreen page={PAGE.ref} />, "/s/x/page/M-180", {
       from: {
         path: `/s/${SPACE_ID}/project/${PROJECT}/library`,
@@ -589,8 +598,22 @@ describe("[A5.pages.web.page] a page's screen against the contract's examples", 
 
     await click(part("versions-toggle"));
     expect(parts("version")).toHaveLength(versionsExample.versions.length);
-    // The newest version is the page as it is: nothing to show or restore.
-    expect(parts("version")[0]?.querySelector("button")).toBeNull();
+    // The newest version is the page as it is: what its change did, and nothing to show or restore.
+    const newest = [...(parts("version")[0]?.querySelectorAll("button") ?? [])];
+    expect(newest.map((b) => b.dataset["part"])).toEqual(["version-changes"]);
+    // The last version listed has Changes too while older ones remain to be listed.
+    expect(parts("version").at(-1)?.querySelector('[data-part="version-changes"]')).not.toBeNull();
+
+    await click(newest[0]);
+    expect(calls.at(-1)).toEqual([
+      "page.history",
+      { target: PAGE.ref, seq: changesExample.version.seq },
+    ]);
+    expect(part("shown-line")?.textContent).toContain("The changes of");
+    expect(part("shown-line")?.textContent).toContain("to the version of");
+    expect(part("shown-line")?.querySelector('[data-part="restore-shown"]')).toBeNull();
+    expect(part("page-version")?.querySelector("ins")?.textContent).toContain("zone ID");
+    expect(newest[0]?.getAttribute("aria-pressed")).toBe("true");
 
     await click(parts("version-show")[0]);
     expect(calls.at(-1)).toEqual([

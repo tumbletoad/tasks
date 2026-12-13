@@ -847,6 +847,11 @@
   color: var(--k-text);
 }
 
+/* The line and the words in place of the text: each stands where the place lays its children. */
+.shownWords {
+  display: contents;
+}
+
 /* It takes the focus only to be read out: no control, so no ring. */
 .shown:focus {
   outline: none;
@@ -1033,12 +1038,13 @@
   }
 }
 
+/* Narrow, who and why take a line of their own below the time and the buttons. */
 @container versions (max-width: 540px) {
   .version {
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas:
-      "when who acts"
-      "why why why";
+      "when when acts"
+      "who why why";
     gap: 0 10px;
   }
 
@@ -1050,9 +1056,13 @@
     grid-area: who;
   }
 
+  .version > .who,
+  .version > .why {
+    line-height: 1.25rem;
+  }
+
   .version > .why {
     grid-area: why;
-    line-height: 1.25rem;
   }
 
   .version > .acts {

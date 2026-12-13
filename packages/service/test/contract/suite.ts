@@ -1526,6 +1526,7 @@ function pagesLater(): Record<string, Later> {
     "page.read 0": missing("the world has no page M-180"),
     "page.history 0": missing("the world has no page M-180"),
     "page.history 1": missing("the world has no page M-180"),
+    "page.history 2": missing("the world has no page M-180"),
     "page.trashed 0": { owner, why: "the world's Trash holds no page", now: { result: "schema" } },
     "page.write 2": missing("the world has no page M-180"),
     "page.write 3": missing("the world's projects have other IDs than Mira's Lumen Health"),

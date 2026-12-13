@@ -36,6 +36,8 @@ interface Texts {
   readonly lifecycle?: TaskRow["lifecycle"];
   /** The digest's changes, oldest first: from them the card knows of earlier versions. */
   readonly changes?: readonly Record<string, unknown>[];
+  /** The space is a read-only copy. */
+  readonly readOnly?: boolean;
 }
 
 let container: HTMLDivElement;
@@ -78,7 +80,7 @@ function row(): TaskRow {
 function snapshot(): SnapshotMessage {
   return {
     type: "snapshot",
-    space: SPACE,
+    space: texts.readOnly === true ? { ...SPACE, read_only: { reason: "read_only_copy" } } : SPACE,
     cursor: CURSOR,
     tasks: [row()],
     nodes: nodesOf(SPACE.id, areaNode({ id: "a_1", title: "Lumen", position: "a" }, SPACE.id)),
@@ -599,6 +601,17 @@ describe("[A5.pages.web.emptied] an emptied description keeps its versions besid
     click(document.querySelectorAll<HTMLElement>('[data-part="version-show"]')[0]);
     await settle();
     expect($('[data-part="version-shown"]')?.textContent).toContain("At the branch.");
+    expect($('[data-part="restore-shown"]')).toBeNull();
+  });
+
+  test("an active task in a read-only space shows a version and restores none", async () => {
+    await card({ changes: EMPTIED_CHANGES, readOnly: true });
+    click(toggle());
+    await settle();
+    expect(document.querySelectorAll('[data-part="version-show"]')).toHaveLength(1);
+    expect(document.querySelectorAll('[data-part="version-restore"]')).toHaveLength(0);
+    click(document.querySelectorAll<HTMLElement>('[data-part="version-show"]')[0]);
+    await settle();
     expect($('[data-part="restore-shown"]')).toBeNull();
   });
 

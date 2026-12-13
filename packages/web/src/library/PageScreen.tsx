@@ -288,7 +288,7 @@ export function PageView({
       if (restored !== undefined) focusWords.current = true;
       again();
     },
-    draw: (text) => <Markdown text={text} className={styles.md} headings />,
+    draw: (text, before) => <Markdown text={text} before={before} className={styles.md} headings />,
   });
   // The reader's place: a line that comes or goes above the words (a newer change, the Trash) while
   // the reader is down the page leaves the words where they were on the screen.
@@ -427,6 +427,7 @@ export function PageView({
         </p>
         <div className={styles.actions}>
           <button
+            ref={versions.pen}
             type="button"
             className={styles.fold}
             data-part="versions-toggle"

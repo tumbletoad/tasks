@@ -396,6 +396,55 @@ describe("[A3.pages.task-versions] a task's description has its versions, as a p
     await call("task.delete", { tasks: [ref], base: await asOf(), request_id: rid() }, USER);
     expect((await versions()).length).toBe(2);
   });
+
+  test("each version carries the words its change replaced: none when made with them, empty on a first fill, a clear's and a refill's", async () => {
+    const asOf = async () => String((await call("space.status", {}, USER))["as_of"]);
+    const add = async (description?: string) => {
+      const added = await call(
+        "task.add",
+        {
+          tasks: [
+            {
+              title: "Fixture sand the gate",
+              ...(description === undefined ? {} : { description }),
+            },
+          ],
+          request_id: rid(),
+        },
+        USER,
+      );
+      return String((added["tasks"] as Json[])[0]?.["ref"]);
+    };
+    const rewrite = async (ref: string, text: string) =>
+      call("task.update", {
+        task: ref,
+        description: { mode: "replace", text },
+        base: await asOf(),
+        request_id: rid(),
+      });
+    const replaced = async (ref: string) => {
+      const listed = (await call("page.history", { target: ref }, USER))["versions"] as Json[];
+      const read = listed.map((v) => call("page.history", { target: ref, seq: v["seq"] }, USER));
+      return (await Promise.all(read)).map((v) => [v["text"], v["before"]]).reverse();
+    };
+
+    const made = await add("Fixture rough edges.");
+    await rewrite(made, "Fixture smooth edges.");
+    expect(await replaced(made)).toEqual([
+      ["Fixture rough edges.", undefined],
+      ["Fixture smooth edges.", "Fixture rough edges."],
+    ]);
+
+    const bare = await add();
+    await rewrite(bare, "Fixture first words.");
+    await rewrite(bare, "");
+    await rewrite(bare, "Fixture new words.");
+    expect(await replaced(bare)).toEqual([
+      ["Fixture first words.", ""],
+      ["", "Fixture first words."],
+      ["Fixture new words.", ""],
+    ]);
+  });
 });
 
 describe("[A3.pages.budget] an agent's write and search say how to keep the library", () => {

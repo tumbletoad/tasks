@@ -85,7 +85,7 @@ import { Thread } from "./Thread.tsx";
 import { useDetail } from "./useDetail.ts";
 import { useLive, useServes } from "../store/hooks.ts";
 import { Knowledge } from "../library/Knowledge.tsx";
-import { useVersions, VersionsPen } from "../library/Versions.tsx";
+import { useEarlier, useVersions, VersionsPen } from "../library/Versions.tsx";
 import { Steps } from "./Steps.tsx";
 import { surfaceMotion } from "../theme/motion.ts";
 import { FilesOf, usePanelClick } from "../panel/context.ts";
@@ -528,7 +528,8 @@ export function Description({
   readonly restore: TextWrites["restore"] | undefined;
   /**
    * Whether the description has a version before the current one, from what the card read; none
-   * where it does not say: the way to the versions then stands beside any words.
+   * where it does not say: the way to the versions then stands beside any words, and beside an
+   * emptied description once the list says it has a version.
    */
   readonly earlier?: boolean;
   /** The card holds only part of the description: it is not corrected from here. */
@@ -559,8 +560,9 @@ export function Description({
     onRead: (restored) => {
       if (restored !== undefined) saved(restored);
     },
-    draw: (words) => <Markdown text={words} />,
+    draw: (words, before) => <Markdown text={words} before={before} />,
   });
+  const asked = useEarlier(task.ref, text, earlier === undefined && text.trim() === "");
   // The person's refused words, kept in sight while the box is open again to put them in.
   const notSaved =
     write === undefined ? null : (
@@ -594,7 +596,7 @@ export function Description({
   }
   if (versions.shown === undefined && text.trim() === "") {
     // An emptied description keeps the way to its earlier words, in sight: no words to rest on.
-    const back = earlier === true ? <VersionsPen versions={versions} always /> : null;
+    const back = (earlier ?? asked) ? <VersionsPen versions={versions} always /> : null;
     return (
       <>
         {versions.list}

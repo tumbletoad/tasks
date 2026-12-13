@@ -1,8 +1,13 @@
 // The task's Markdown: untrusted text becomes React elements of a small allow-list, raw
 // HTML shows as text, and a link opens only through an allowed scheme, with no opener and no
 // referrer. Rendered to markup by React itself, so what is checked is what the page would draw.
+// A version's Changes draws what came in <ins> and what went in <del>, each named for a screen
+// reader, and never opens an address that went.
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
+import { Session, type SessionValue } from "../context.ts";
+import type { EntryFile } from "../files/files.ts";
+import { I18n } from "../i18n/intl.tsx";
 import { Markdown } from "./markdown.tsx";
 
 const html = (text: string) => renderToStaticMarkup(<Markdown text={text} />);
@@ -171,5 +176,113 @@ describe("[A5.3.26.web.markdown.flow] a text wrapped at a fixed width flows; lin
     expect(out).toContain(
       "<p>The export keeps rows up to the fold and drops the ones below it, so a report that runs past the fold loses its totals, which Ana wants at the top now.  <br/>Signed off by Ana<br/>and by Ben</p>",
     );
+  });
+});
+
+/** The markup of the change from `before` to `text`. */
+/** No service: a picture is drawn as it is before its bytes are read. */
+const OFFLINE = {} as SessionValue;
+
+const changes = (before: string, text: string, files?: readonly EntryFile[]) => {
+  const drawn = (
+    <I18n>
+      <Markdown text={text} before={before} headings files={files} />
+    </I18n>
+  );
+  return renderToStaticMarkup(
+    files === undefined ? drawn : <Session value={OFFLINE}>{drawn}</Session>,
+  );
+};
+
+const picture = (id: string, name: string): EntryFile => ({
+  id,
+  name,
+  type: "image/png",
+  size: 1000,
+});
+const DRAFT = picture("at_000000000000000000000draft", "draft.png");
+const FINAL = picture("at_000000000000000000000final", "final.png");
+
+/** The text inside each <del> and each <ins>, its tags and what a screen reader hears left out. */
+const marks = (markup: string) =>
+  [...markup.matchAll(/<(del|ins)>(.*?)<\/\1>/gu)].map(
+    ([, tag, inner]) =>
+      `${tag === "del" ? "-" : "+"}${(inner ?? "")
+        .replace(/<span class="visually-hidden">[^<]*<\/span>/gu, "")
+        .replace(/<br\/>/gu, "\n")
+        .replace(/<img[^>]*alt="([^"]*)"[^>]*>/gu, "[$1]")
+        .replace(/<[^>]+>/gu, "")}`,
+  );
+
+describe("[A5.pages.web.changes] a change drawn in place: what came, what went, named for a screen reader", () => {
+  test("a word replaced, a block that came and one that went, each block marked for its bar", () => {
+    const out = changes("# Plan (6 min)\n\nOld note.", "# Plan (8 min)\n\nNew words here.");
+    expect(out).toContain(
+      '<h2 data-change="changed">Plan (<del><span class="visually-hidden">removed: </span>6</del><ins><span class="visually-hidden">added: </span>8</ins> min)</h2>',
+    );
+    expect(out).toContain(
+      '<p data-change="removed"><del><span class="visually-hidden">removed: </span>Old note.</del></p>',
+    );
+    expect(out).toContain(
+      '<p data-change="added"><ins><span class="visually-hidden">added: </span>New words here.</ins></p>',
+    );
+  });
+
+  test("an item that went leaves the numbers of the words after the change", () => {
+    const out = changes(
+      "1. Run the tests.\n2. Release.\n3. Tell Tom.",
+      "1. Run the tests.\n2. Tell Tom.",
+    );
+    expect(out).toContain('<li value="1">Run the tests.</li>');
+    expect(out).toContain('<li data-change="removed">');
+    expect(out).toContain('<li value="2">Tell Tom.</li>');
+  });
+
+  test("a link whose address changed names both addresses, and only the new one opens", () => {
+    const out = changes(
+      "See [the export](https://old.example/stock) first.",
+      "See [the export](https://new.example/stock) first.",
+    );
+    expect(out).toContain("(https://old.example/stock)");
+    expect(out).toContain("(https://new.example/stock)");
+    expect(out).not.toContain('href="https://old.example/stock"');
+    expect(out).toContain('href="https://new.example/stock"');
+    const gone = changes("Read [it](https://old.example/a).\n\nKeep.", "Keep.");
+    expect(gone).not.toContain("<a ");
+  });
+
+  test("a picture or a link's address swapped inside bold shows what went and what came", () => {
+    const bold = (file: EntryFile) => `Use **![plan](attachment:${file.id})** today.`;
+    const swapped = changes(bold(DRAFT), bold(FINAL), [DRAFT, FINAL]);
+    expect(marks(swapped)).toEqual(["-draft.png · 1 KB", "+final.png · 1 KB"]);
+    expect(swapped).toContain('<del><span class="visually-hidden">removed: </span><strong>');
+    expect(
+      marks(changes(bold(DRAFT), `**![plan](attachment:${FINAL.id})**`, [DRAFT, FINAL])),
+    ).toEqual(["-Use draft.png · 1 KB today.", "+final.png · 1 KB"]);
+    const guide = (url: string) => `Read **[Guide](${url})** first.`;
+    expect(marks(changes(guide("https://old.example"), guide("https://new.example")))).toEqual([
+      "-Guide (https://old.example)",
+      "+Guide (https://new.example)",
+    ]);
+    // The whole paragraph replaced: the address still shows on each side.
+    expect(
+      marks(changes(guide("https://old.example"), "**[Guide](https://new.example)** now.")),
+    ).toEqual(["-Read Guide (https://old.example) first.", "+Guide (https://new.example) now."]);
+  });
+
+  test("a line joined or split, or code spaced anew, shows the old block and the new one", () => {
+    expect(marks(changes("Call today", "Call\ntoday"))).toEqual(["-Call today", "+Call\ntoday"]);
+    expect(marks(changes("Call\ntoday", "Call today"))).toEqual(["-Call\ntoday", "+Call today"]);
+    expect(marks(changes("```\na  b\n```", "```\na    b\n```"))).toEqual(["-a  b", "+a    b"]);
+  });
+
+  test("only spacing changed, or nothing, says so; a long unchanged run folds behind one button", () => {
+    expect(changes("One  line.", "One line.")).toContain("Only spacing and line breaks changed.");
+    expect(changes("One line.", "One line.")).toContain("The words did not change.");
+    const kept = ["A.", "B.", "C.", "D.", "E."].join("\n\n");
+    const out = changes(kept, `${kept}\n\nF.`);
+    expect(out).toContain(">Show unchanged text</button>");
+    expect(out).not.toContain("<p>A.</p>");
+    expect(out).toContain("<p>E.</p>");
   });
 });
