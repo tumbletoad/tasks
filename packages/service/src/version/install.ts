@@ -440,7 +440,16 @@ export async function finishInstall(options: FinishOptions): Promise<Finished> {
         ],
         seen: [options.seen],
         ...(previous !== undefined && previous !== target.version
-          ? { switched: { from: previous, to: target.version } }
+          ? {
+              switched: { from: previous, to: target.version },
+              lastUpdate: {
+                kind: "install",
+                outcome: "completed",
+                from: previous,
+                to: target.version,
+                at: new Date().toISOString(),
+              },
+            }
           : {}),
       });
       // Complete: the journal this run wrote, or one no repair could finish, is done with.

@@ -631,11 +631,12 @@ export function cleanLaunchers(root: string): number {
 // install.json
 
 /**
- * The last update's outcome, for doctor: an update from an archive or a
- * `--rollback`, which either completed (current names `to`) or was reverted to `from`.
+ * The last switch of current to another version, for doctor: an install over an older version, an
+ * update from an archive or a `--rollback`, which either completed (current names `to`) or was
+ * reverted to `from`.
  */
 interface LastUpdate {
-  readonly kind: "update" | "rollback";
+  readonly kind: "install" | "update" | "rollback";
   readonly outcome: "completed" | "reverted";
   readonly from: string;
   readonly to: string;
@@ -724,7 +725,7 @@ const lastUpdateOf = (value: unknown): LastUpdate | undefined => {
   const v = value as Record<string, unknown>;
   const { kind, outcome, from, to, at, reason } = v;
   if (
-    (kind !== "update" && kind !== "rollback") ||
+    (kind !== "install" && kind !== "update" && kind !== "rollback") ||
     (outcome !== "completed" && outcome !== "reverted") ||
     typeof from !== "string" ||
     typeof to !== "string" ||

@@ -180,6 +180,13 @@ describe("[A2.3.12.6.install.finish] ttasks install --finish switches current on
     expect(update.first).toBe(false);
     expect(currentOf(root)).toBe(windows ? "0.2.0" : "versions/0.2.0");
     const second = record(root);
+    // Recorded as a switch, so doctor names it as an update names its own.
+    expect(second.last_update).toMatchObject({
+      kind: "install",
+      outcome: "completed",
+      from: "0.1.0",
+      to: "0.2.0",
+    });
     expect(second.versions).toEqual(["0.1.0", "0.2.0"]);
     expect(second.created).toContain(".");
     expect(second.created).toContain("versions/0.2.0");

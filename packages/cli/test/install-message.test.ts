@@ -39,6 +39,22 @@ describe("[A2.3.12.4.install.message] the end of an install says what was done a
     expect(said.join("\n")).not.toMatch(/This will|install ID/);
   });
 
+  test("over a service that still runs an older version, the Starts row does not say it runs: the lines after it say what runs", () => {
+    const said = installedMessage({ ...daily, olderRuns: true }, PLAIN_STYLE);
+    expect(said).toMatch(/Starts +when you sign in\.\n/);
+    expect(said).not.toContain("runs now");
+    const off = installedMessage(
+      {
+        ...daily,
+        olderRuns: true,
+        service: { ok: true, installed: { starts: "turned_off", runs: true, note: "" } },
+      },
+      PLAIN_STYLE,
+    );
+    expect(off).toContain("turned off in Startup apps (Task Manager).");
+    expect(off).not.toContain("runs now");
+  });
+
   test("a service that could not be set up is said, with why and the command to run once that is fixed", () => {
     const said = installedMessage(
       {

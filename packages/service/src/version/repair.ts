@@ -308,21 +308,16 @@ export function repairLocked(options: RepairOptions): RepairOutcome {
     }
     at("repair:launchers");
     if (problems.length > 0) return { kind: "stuck", problems };
-    // `last_update` is an update's or a rollback's, which doctor names: an install never sets it.
     writeInstallRecord(state, root, platform, {
       installed: journal.to,
       switched: { from: journal.from, to: journal.to },
-      ...(journal.kind === "install"
-        ? {}
-        : {
-            lastUpdate: {
-              kind: journal.kind,
-              outcome: "completed",
-              from: journal.from,
-              to: journal.to,
-              at: now(),
-            },
-          }),
+      lastUpdate: {
+        kind: journal.kind,
+        outcome: "completed",
+        from: journal.from,
+        to: journal.to,
+        at: now(),
+      },
     });
   } else {
     if (journal.phase !== "rolling_back") {
@@ -349,18 +344,16 @@ export function repairLocked(options: RepairOptions): RepairOutcome {
     }
     at("repair:launchers");
     if (problems.length > 0) return { kind: "stuck", problems };
-    if (journal.kind !== "install") {
-      writeInstallRecord(state, root, platform, {
-        lastUpdate: {
-          kind: journal.kind,
-          outcome: "reverted",
-          from: journal.from,
-          to: journal.to,
-          at: now(),
-          reason: options.reason ?? "interrupted",
-        },
-      });
-    }
+    writeInstallRecord(state, root, platform, {
+      lastUpdate: {
+        kind: journal.kind,
+        outcome: "reverted",
+        from: journal.from,
+        to: journal.to,
+        at: now(),
+        reason: options.reason ?? "interrupted",
+      },
+    });
   }
   at("repair:record");
   // The staged launchers are done with either way (none is named once the
