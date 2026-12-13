@@ -11,7 +11,8 @@
 //   service's last answer carried.
 //   Requests in flight at a loss get `connection_lost`. Requests that arrive while it reconnects
 //   wait for the new connection, up to `holdMs`, so a restart costs the agent at most the call
-//   that was in flight;
+//   that was in flight. Past the hold, a new line waits for one attempt made at once, so a service
+//   started again after a long stop answers its first call;
 // - respects backpressure both ways: a stdin line goes to the socket only while
 //   the socket takes them, a service line to stdout only while stdout takes them, and every
 //   buffer it holds has a bound;
@@ -110,7 +111,7 @@ export interface ForwarderOptions {
 
 /**
  * - `hold`: no connection, and lines wait for one: at the start until the first attempt ends,
- *   and after a loss until a new bind or `holdMs`.
+ *   after a loss until a new bind or `holdMs`, and offline for the attempt a new line starts.
  * - `online`: lines go to the service.
  * - `offline`: the offline responder answers, while attempts go on in the background.
  */
@@ -269,6 +270,7 @@ export class Forwarder {
           continue;
         }
         let line = this.#held.shift();
+        let fresh = false;
         if (line !== undefined) {
           this.#heldBytes -= Buffer.byteLength(line, "utf8");
         } else {
@@ -276,8 +278,10 @@ export class Forwarder {
           if (next === undefined) break;
           if (next === null) continue;
           line = next;
+          fresh = true;
         }
         if (this.#mode === "online") this.#forward(line);
+        else if (fresh && !this.#final) this.#tryNow(line);
         else this.#answer(line);
       }
     } finally {
@@ -365,6 +369,18 @@ export class Forwarder {
         this.#pump();
       });
     }
+  }
+
+  /**
+   * Offline, a new line waits for an attempt made now rather than at the next step of the
+   * backoff, which may be 10 s away. If it fails, the line gets the offline answer.
+   */
+  #tryNow(line: string): void {
+    this.#keep(line);
+    this.#mode = "hold";
+    clearTimeout(this.#retry);
+    this.#retry = undefined;
+    void this.#connect();
   }
 
   /** Offline: the offline responder's answer. Notifications and responses get none. */

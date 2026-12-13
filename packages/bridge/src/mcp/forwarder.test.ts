@@ -520,6 +520,30 @@ describe("[A2.3.7.bridge.restart] losing and finding the service", () => {
     expect(output.lines[0]).toContain("(untrusted_endpoint)");
   });
 
+  test("offline, a new request tries the service at once rather than at the next step of the backoff", async () => {
+    vi.useFakeTimers();
+    let up = false;
+    const session = new FakeSession({ space: "sp_test", state: "bound" });
+    const { dial, line, output } = rig(() =>
+      up ? Promise.resolve(asSession(session)) : notDown(),
+    );
+    // Down long enough that the next scheduled attempt is up to 10 s away.
+    await vi.advanceTimersByTimeAsync(30_000);
+    line(request(1, "tools/call", { name: "status" }));
+    await vi.advanceTimersByTimeAsync(10);
+    // Still down: the request waited for its one attempt, then got the offline answer.
+    expect(output.lines).toHaveLength(1);
+    expect(output.lines[0]).toContain("(not_running)");
+    up = true;
+    const before = dial.mock.calls.length;
+    line(request(2, "tools/call", { name: "status" }));
+    await vi.advanceTimersByTimeAsync(10);
+    // Started again: the next request reaches it.
+    expect(dial).toHaveBeenCalledTimes(before + 1);
+    expect(session.sent.map((sent) => (JSON.parse(sent) as JsonObject)["id"])).toEqual([2]);
+    expect(output.lines).toHaveLength(1);
+  });
+
   test("restart_session is final: no more attempts", async () => {
     vi.useFakeTimers();
     const { dial, line, output } = rig(() =>
@@ -534,25 +558,30 @@ describe("[A2.3.7.bridge.restart] losing and finding the service", () => {
 
   test("an initialize answered offline while a bind is on its way: the bind is redone with mcp_init", async () => {
     let connect: (session: LineSession) => void = () => undefined;
+    const first = new FakeSession();
     const late = new FakeSession({ space: "sp_test", state: "bound" });
     const final = new FakeSession();
     let calls = 0;
-    const { line, output, contexts } = rig(() => {
-      calls += 1;
-      if (calls === 1) return notDown();
-      if (calls === 2) return new Promise((resolve) => (connect = resolve));
-      return Promise.resolve(asSession(final));
-    });
+    // The bind after the loss is still on its way when the hold runs out.
+    const { line, output, contexts } = rig(
+      () => {
+        calls += 1;
+        if (calls === 1) return Promise.resolve(asSession(first));
+        if (calls === 2) return new Promise((resolve) => (connect = resolve));
+        return Promise.resolve(asSession(final));
+      },
+      { holdMs: 1_200 },
+    );
+    await flush();
+    first.end();
+    line(request(1, "initialize", { protocolVersion: "2025-11-25" }));
     await vi.waitFor(
       () => {
-        expect(calls).toBe(2);
+        expect(output.lines).toHaveLength(1);
       },
-      { timeout: 10_000 },
+      { timeout: 5_000 },
     );
-    line(request(1, "initialize", { protocolVersion: "2025-11-25" }));
-    await vi.waitFor(() => {
-      expect(output.lines).toHaveLength(1);
-    });
+    expect(calls).toBe(2);
     connect(asSession(late));
     await vi.waitFor(() => {
       expect(calls).toBe(3);
