@@ -2084,6 +2084,43 @@ describe("[A5.3.12.web.undo-late] Undo and Redo when answers come late, or not a
     expect(history(w).at(-1)?.input).toMatchObject({ commit: commitAt(11) });
   });
 
+  test("a check-off made while the Undo before it waits for its answer keeps its toast, its Undo and its checked row", async () => {
+    const w = new World([task(1)]);
+    await checkedOff(w, 1, 11);
+    let answer!: (value: unknown) => void;
+    w.answer("history.undo", () => new Promise((resolve) => (answer = resolve)));
+    const undone = w.edits.undo();
+    await flush();
+    // The feed brings the Undo's commit before its answer: the row is open again, and checked off.
+    w.feed([task(1, { version: 3 })], String(history(w).at(-1)?.input["request_id"]), [
+      "lifecycle",
+    ]);
+    await vi.advanceTimersByTimeAsync(HOLD_MS);
+    w.answer("task.finish", () => ({
+      result: "completed",
+      task: "M-1",
+      lifecycle: "completed",
+      follow_ups: [],
+      as_of: w.asOf(13),
+    }));
+    w.edits.checkOff(task(1, { version: 3 }));
+    const checked = w.lastToast();
+    expect(checked).toMatchObject({ kind: "undo", text: { id: "toast.done" } });
+    answer({
+      result: "undone",
+      commit: commitAt(11),
+      tasks: ["M-1"],
+      lifecycles: ["M-1"],
+      task_count: 1,
+      as_of: w.asOf(12),
+    });
+    await undone;
+    await flush();
+    expect(w.lastToast()).toEqual(checked);
+    // The row of the new check-off stays checked in its hold.
+    expect(w.edits.getState().leaving.get("t_00001")).toMatchObject({ done: true });
+  });
+
   test("Ctrl+Shift+Z pressed before the undo's answer redoes the step that undo took back", async () => {
     const w = new World([task(1), task(2)]);
     await checkedOff(w, 1, 11);
