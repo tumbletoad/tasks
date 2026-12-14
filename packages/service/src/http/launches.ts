@@ -362,11 +362,13 @@ const invalid = (message: string, field?: string): AppError =>
 const LAST_OPEN =
   "FROM launches WHERE machine_id = $machine AND route <> 'clipboard' AND state <> 'failed' " +
   "ORDER BY created_at DESC, id DESC LIMIT 1";
+// A routine's run is the routine's own choice, not the person's: it never becomes what Run uses.
 const LAST_SQL =
   `SELECT (SELECT instance_id ${LAST_OPEN}) AS open, r.instance_id AS run, ` +
   "json_extract(r.spec, '$.model') AS model, json_extract(r.spec, '$.effort') AS effort, " +
   "json_extract(r.spec, '$.options') AS options, json_extract(r.spec, '$.permission') AS permission " +
-  "FROM (SELECT 1) LEFT JOIN (SELECT instance_id, spec FROM main.runs WHERE machine_id = $machine " +
+  "FROM (SELECT 1) LEFT JOIN (SELECT instance_id, spec FROM main.runs u WHERE machine_id = $machine " +
+  "AND NOT EXISTS (SELECT 1 FROM main.routines o WHERE o.id = u.node_id) " +
   "ORDER BY queued_at DESC, id DESC LIMIT 1) r";
 
 /** A JSON text a query returned, read; undefined for anything else. */

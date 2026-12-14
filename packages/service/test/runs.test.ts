@@ -19,6 +19,7 @@ import {
 } from "@ttasks/runs";
 import { seedMira } from "@ttasks/sample";
 import { afterEach, describe, expect, test } from "vitest";
+import { UiLaunches } from "../src/http/launches.ts";
 import type { Logger } from "../src/hub/log.ts";
 import { startService, type RunningService, type StartOptions } from "../src/hub/service.ts";
 import { opCall, type ServedSpace } from "../src/ops/index.ts";
@@ -1030,7 +1031,7 @@ describe("[A1.5.attachments.run] a run's request brings the person's files into 
   }, 120_000);
 });
 
-describe("[A4.3.11.9.run.routine-choice] an agent's routine's runs start with the person's choice", () => {
+describe("[A4.3.11.9.run.routine-choice] an agent's routine's runs start with the person's choice for it, and leave what Run uses elsewhere", () => {
   test("Run now takes the routine's model and access, a change since, and none as the app's default; a run that names a part keeps the rest of the routine's", async () => {
     const { home, spaceId } = await setUp("runs-routine-choice");
     const service = await start(home, { groups: fakeBoxes().groups });
@@ -1074,8 +1075,17 @@ describe("[A4.3.11.9.run.routine-choice] an agent's routine's runs start with th
       });
     const ran = ({ model, effort, permission }: RunRecord) => ({ model, effort, permission });
 
+    const launches = new UiLaunches({
+      host: service.ops,
+      port: undefined,
+      log: () => undefined,
+      changed: () => undefined,
+    });
+    const before = await launches.last(spaceId);
     const first = await runNow("routine-choice-run-000001");
     expect(ran(first)).toEqual({ model: "model-small", effort: "low", permission: "read-only" });
+    // The routine's choice stays the routine's: a project's Run still uses the person's last run.
+    expect(await launches.last(spaceId)).toEqual(before);
     // The same press again is the same run.
     expect((await runNow("routine-choice-run-000001")).id).toBe(first.id);
     await service.runs.stop(spaceId, first.id);
