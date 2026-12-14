@@ -5,6 +5,12 @@
 The window runs Electron, whose licence is `LICENSE` beside the app's binary; Chromium's and its
 components' licences are in `LICENSES.chromium.html` there.
 
+## The spelling dictionary
+
+`en-US-10-1.bdic`, beside the window's `main.cjs`, is Chromium's American English Hunspell
+dictionary as Electron publishes it (`hunspell_dictionaries.zip`), made from SCOWL. Its copyright
+and licence notices are in `en-US-10-1.README.txt` beside it.
+
 ## The agent apps' marks
 
 The agent apps' names and marks are their owners' trademarks (OpenAI, Anthropic and T3 Tools),

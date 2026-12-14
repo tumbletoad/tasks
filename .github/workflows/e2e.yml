@@ -85,9 +85,14 @@ jobs:
       - if: steps.browsers.outputs.cache-hit == 'true' && runner.os == 'Linux'
         run: pnpm exec playwright install-deps ${{ matrix.browser }}
 
-      # Under umask 002 on Linux, as check.yml runs verify: a desktop with user private groups.
+      # Under umask 002 on Linux, as check.yml runs verify: a desktop with user private groups. A
+      # virtual display lets the window's tests run (in the Chromium job only, tests/e2e/window.ts).
+      # Stock Ubuntu 24.04 refuses Chromium's sandbox to an app with no AppArmor profile: allow it.
       - if: runner.os == 'Linux'
-        run: umask 002 && pnpm e2e --project ${{ matrix.browser }}
+        run: |
+          bash .github/apt-install.sh xvfb
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          umask 002 && xvfb-run -a pnpm e2e --project ${{ matrix.browser }}
       - if: runner.os != 'Linux'
         run: pnpm e2e --project ${{ matrix.browser }}
 

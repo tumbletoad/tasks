@@ -2,11 +2,15 @@
 // `pnpm desktop` runs it (apps/desktop/dev.ts), signed in with a fresh code from the world as
 // `ttasks open --print-url --json` gives one. The window's own profile is in a folder of its own.
 // What the window hands the person's default app is recorded instead of opened; an address on
-// `refused.example` is refused, as a system with no app for it refuses it.
+// `refused.example` is refused, as a system with no app for it refuses it. Every request the window
+// makes to an address other than the loopback one of its service goes to a proxy that refuses it and
+// records where it went.
 //
 // It opens a window, so its tests run where there is a display (Windows, macOS, Linux with
 // DISPLAY), and only in the chromium project: the browser fixture plays no part.
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron, test, type ElectronApplication, type Page } from "@playwright/test";
@@ -30,7 +34,43 @@ export interface Window {
   readonly page: Page;
   /** The links the window handed the person's default app so far, refused ones too. */
   opened(): Promise<string[]>;
+  /** Where the window's requests beyond its own computer went so far, as `host:port`. */
+  readonly outside: readonly string[];
   close(): Promise<void>;
+}
+
+/**
+ * The window's only way beyond its own computer: a proxy that refuses each request and records
+ * where it went. Chromium never sends a loopback address through a proxy, so the service is
+ * reached directly.
+ */
+async function refusingProxy(): Promise<{
+  address: string;
+  outside: string[];
+  close(): Promise<void>;
+}> {
+  const outside: string[] = [];
+  const server = createServer((request, response) => {
+    outside.push(new URL(request.url ?? "", "http://unknown").host);
+    response.writeHead(403).end();
+  });
+  server.on("connect", (request, socket) => {
+    outside.push(request.url ?? "");
+    socket.end("HTTP/1.1 403 Forbidden\r\n\r\n");
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+  return {
+    address: `http://127.0.0.1:${String(port)}`,
+    outside,
+    close: () =>
+      new Promise((resolve) => {
+        server.close(() => {
+          resolve();
+        });
+        server.closeAllConnections();
+      }),
+  };
 }
 
 /** Opens the window on `to` (a page route), signed in to `world`'s service. */
@@ -46,7 +86,13 @@ export async function openWindow(world: World, to: string): Promise<Window> {
     if (value !== undefined) env[name] = value;
   env[envVar("HOME")] = join(folder, "home");
   env[envVar("DESKTOP_CLI")] = JSON.stringify([process.execPath, "-e", print]);
-  const electron = await _electron.launch({ executablePath: binary, args: [app], env });
+  const proxy = await refusingProxy();
+  const electron = await _electron
+    .launch({ executablePath: binary, args: [`--proxy-server=${proxy.address}`, app], env })
+    .catch(async (error: unknown) => {
+      await proxy.close();
+      throw error;
+    });
   await electron.evaluate((main) => {
     const opened: string[] = [];
     Object.assign(globalThis, { opened });
@@ -65,8 +111,10 @@ export async function openWindow(world: World, to: string): Promise<Window> {
     electron,
     page,
     opened: () => electron.evaluate(() => (globalThis as unknown as { opened: string[] }).opened),
+    outside: proxy.outside,
     close: async () => {
       await electron.close();
+      await proxy.close();
       rmSync(folder, { recursive: true, force: true });
     },
   };

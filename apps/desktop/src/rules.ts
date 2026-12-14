@@ -21,6 +21,14 @@ export interface Target {
 const SPACE_ARG = "--ttasks-space=";
 const TASK_ARG = "--ttasks-task=";
 
+/**
+ * The spelling check's language, and its Hunspell dictionary from Electron's release
+ * (`hunspell_dictionaries.zip`), named as this Chromium looks for it. Another Electron may want
+ * another name: the window's network test then fails on Linux.
+ */
+export const SPELLING = "en-US";
+export const DICTIONARY = "en-US-10-1.bdic";
+
 /** The argument of a start that only closes the open window (`ttasks uninstall`). */
 export const QUIT_ARG = "--ttasks-quit";
 

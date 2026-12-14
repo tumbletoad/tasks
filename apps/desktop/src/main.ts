@@ -31,6 +31,11 @@
 //
 // A right click where the page opens no menu of its own opens the system's menu (text-menu.ts).
 //
+// The window reaches nothing beyond the computer unless the person asks, as with a link. Its spelling
+// check needs no network: a Mac's own checker, and elsewhere American English, from Windows' own
+// checker where it has the language and otherwise from the dictionary that ships beside main.cjs,
+// put where Chromium looks before it would download one from Google.
+//
 // The window draws no title bar of its own: the page's top row is the bar, which moves the window,
 // and the system's controls stand over it (title-bar.ts), in the page's theme and at its scale. The
 // status page is dark, so they are light over it. A mouse's side buttons step through the page's
@@ -56,7 +61,7 @@ import {
   shell,
 } from "electron";
 import { DESKTOP_APP_ID, envVar, PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand";
-import { atomicWrite, makeDir } from "@ttasks/files";
+import { atomicWrite, makeDir, stageFile } from "@ttasks/files";
 import { hostFacts, resolveLayout } from "@ttasks/service/paths";
 import { commandFolder, readVersionManifest } from "@ttasks/service/version-folder";
 import {
@@ -77,6 +82,7 @@ import {
   copyIsStale,
   currentOf,
   DEFAULT_SIZE,
+  DICTIONARY,
   MIN_SIZE,
   onOrigin,
   opensOutside,
@@ -90,6 +96,7 @@ import {
   routeOf,
   shortcutOf,
   SIGN_IN_AGAIN_MS,
+  SPELLING,
   signInArgs,
   spaceOfPath,
   targetOf,
@@ -637,6 +644,11 @@ if (process.platform === "linux") {
 }
 makeDir(profile, 0o700);
 app.setPath("userData", profile);
+const dictionaries = join(profile, "Dictionaries");
+makeDir(dictionaries, 0o700);
+if (!existsSync(join(dictionaries, DICTIONARY))) {
+  stageFile(join(dictionaries, DICTIONARY), readFileSync(join(__dirname, DICTIONARY))).replace();
+}
 Menu.setApplicationMenu(MAC ? macMenu() : null);
 if (MAC) {
   app.setAboutPanelOptions({
@@ -688,6 +700,7 @@ if (!app.requestSingleInstanceLock(toQuit ? { quit: true } : started)) {
   });
   void app.whenReady().then(() => {
     const ses = session.defaultSession;
+    ses.setSpellCheckerLanguages([SPELLING]);
     ses.setPermissionRequestHandler((_contents, permission, callback, details) => {
       callback(
         permission === "clipboard-sanitized-write" && onOrigin(details.requestingUrl, origin),

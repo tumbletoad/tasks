@@ -580,6 +580,9 @@ lists only what is built; each section ends with its limits.
 
 - Logs hold no task text, and there is no telemetry. Task text leaves TTasks only where you send it:
   what you copy, what an agent reads, and what a paired phone reads.
+- TTasks's window reaches nothing beyond this computer by itself: a link you open goes to your
+  browser. Its spelling check needs no network and checks American English, or on macOS the
+  system's languages.
 - The look for a new release and a download send nothing about you or your spaces. Cloudflare,
   which answers for ttasks.app, and GitHub, which holds the releases, see your address; a download
   also shows the version and the platform.
