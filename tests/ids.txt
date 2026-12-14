@@ -355,6 +355,7 @@ A2.desktop.mac-app
 A2.desktop.mac-bundle
 A2.desktop.mac-zip
 A2.desktop.menu
+A2.desktop.network
 A2.desktop.own-install
 A2.desktop.scale
 A2.desktop.text-menu
