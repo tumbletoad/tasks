@@ -90,7 +90,7 @@ jobs:
         run: |
           bash .github/apt-install.sh xvfb
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          umask 002 && xvfb-run -a pnpm e2e --project ${{ matrix.browser }} tests/e2e/window-network.e2e.ts
+          umask 002 && xvfb-run -a pnpm e2e tests/e2e/window-network.e2e.ts --project=${{ matrix.browser }}
       - if: runner.os != 'Linux'
         run: pnpm e2e --project ${{ matrix.browser }}
 
