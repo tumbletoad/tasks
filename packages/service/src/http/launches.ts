@@ -366,8 +366,10 @@ const LAST_SQL =
   `SELECT (SELECT instance_id ${LAST_OPEN}) AS open, r.instance_id AS run, ` +
   "json_extract(r.spec, '$.model') AS model, json_extract(r.spec, '$.effort') AS effort, " +
   "json_extract(r.spec, '$.options') AS options, json_extract(r.spec, '$.permission') AS permission " +
-  "FROM (SELECT 1) LEFT JOIN (SELECT instance_id, spec FROM main.runs WHERE machine_id = $machine " +
-  "ORDER BY queued_at DESC, id DESC LIMIT 1) r";
+  "FROM (SELECT 1) LEFT JOIN (SELECT u.instance_id, u.spec FROM main.runs u " +
+  "WHERE u.machine_id = $machine " +
+  "AND NOT EXISTS (SELECT 1 FROM main.routines o WHERE o.id = u.node_id) " +
+  "ORDER BY u.queued_at DESC, u.id DESC LIMIT 1) r";
 
 /** A JSON text a query returned, read; undefined for anything else. */
 function jsonOf(value: unknown): unknown {
@@ -564,7 +566,8 @@ export class UiLaunches {
 
   /**
    * The instances this machine last opened a task of the space in and last ran one with, from the
-   * space's own records: what the page's Open and Run use when the task names none of its own.
+   * space's own records: what the page's Open and Run use when the task names none of its own. A
+   * routine's run is the routine's choice, made once, not the person's: it is passed over.
    */
   async last(spaceRef: string | undefined, copy?: string): Promise<LastUsed> {
     const { reader } = this.#space(spaceRef, copy);
