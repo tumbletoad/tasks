@@ -1,7 +1,7 @@
 name: nightly
 
-# The full run (full.yml) on main, every night. A failure opens an issue, or comments on the one
-# still open (the report job).
+# The full run (full.yml) on main, every night. A night that does not pass opens an issue, or
+# comments on the one still open (the report job).
 on:
   schedule:
     - cron: "17 2 * * *"
@@ -21,12 +21,13 @@ jobs:
       actions: read
       contents: read
 
-  # A failed night is told in one open issue, so it is seen before the next release: a new issue,
-  # or a comment on the one still open. It gives each failed job's bisect command (bisect.yml),
-  # from the last night that passed up to this one.
+  # A night that failed, or that a job's time limit cut off, is told in one open issue, so it is
+  # seen before the next release: a new issue, or a comment on the one still open. It gives each
+  # such job's bisect command (bisect.yml), from the last night that passed up to this one. A run
+  # cancelled by hand, and a run started on a branch, are not told.
   report:
     needs: full
-    if: ${{ failure() }}
+    if: ${{ !cancelled() && needs.full.result != 'success' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -54,7 +55,7 @@ jobs:
           good=$(gh run list --workflow nightly.yml --branch main --status success --limit 1 \
             --json headSha --jq '.[0].headSha // empty')
           {
-            echo "The nightly run of $(date -u +%Y-%m-%d) failed: $RUN"
+            echo "The nightly run of $(date -u +%Y-%m-%d) did not pass: $RUN"
             echo
             if [ -n "$good" ]; then
               echo "To find the merge that broke a job, start the bisect workflow from the last night that passed:"
@@ -63,7 +64,7 @@ jobs:
             fi
             echo
             gh api --paginate --slurp "repos/$GH_REPO/actions/runs/$RUN_ID/jobs?per_page=100" \
-              | jq -r '.[].jobs[] | select(.conclusion == "failure") | "\(.id)\t\(.name)"' \
+              | jq -r '.[].jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | "\(.id)\t\(.name)"' \
               | while IFS=$'\t' read -r id name; do
                   curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -o "$RUNNER_TEMP/log" \
                     "$GITHUB_API_URL/repos/$GH_REPO/actions/jobs/$id/logs" || : > "$RUNNER_TEMP/log"
