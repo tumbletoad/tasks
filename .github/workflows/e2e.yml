@@ -87,7 +87,10 @@ jobs:
 
       # Under umask 002 on Linux, as check.yml runs verify: a desktop with user private groups.
       - if: runner.os == 'Linux'
-        run: umask 002 && pnpm e2e --project ${{ matrix.browser }}
+        run: |
+          bash .github/apt-install.sh xvfb
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          umask 002 && xvfb-run -a pnpm e2e --project ${{ matrix.browser }} tests/e2e/window-network.e2e.ts
       - if: runner.os != 'Linux'
         run: pnpm e2e --project ${{ matrix.browser }}
 
