@@ -21,8 +21,8 @@ export default defineConfig({
   timeout: 180_000,
   expect: { timeout: 30_000 },
   // Every file has its own service, home, port, pipe and fakes, and every worker its own browser:
-  // files share nothing but the built page. CI's runners have 4 processors.
-  workers: ci ? 4 : 8,
+  // files share nothing but the built page. CI's runners have 4 processors, macOS's 3.
+  workers: ci ? (process.platform === "darwin" ? 3 : 4) : 8,
   forbidOnly: true,
   retries: 0,
   reporter: ci ? [["list"], ["html", { open: "never", outputFolder: "./report" }]] : [["list"]],
