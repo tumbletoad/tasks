@@ -24,10 +24,10 @@ jobs:
   # A night that failed, or that a job's time limit cut off, is told in one open issue, so it is
   # seen before the next release: a new issue, or a comment on the one still open. It gives each
   # such job's bisect command (bisect.yml), from the last night that passed up to this one. A run
-  # cancelled by hand is not told.
+  # cancelled by hand, and a run started on a branch, are not told.
   report:
     needs: full
-    if: ${{ !cancelled() && needs.full.result != 'success' }}
+    if: ${{ !cancelled() && needs.full.result != 'success' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
