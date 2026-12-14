@@ -27,15 +27,15 @@ model** and **Default** leave the choice to the app, without Fast or Ultracode. 
 switched off under [Models](./agents.md#choose-the-models-it-offers) is not listed. Your choice is
 kept with the task in this browser, as a draft is, until a run takes it.
 
-Until you choose, Run uses the app, model, level, options and access the task's last run used,
-else those of the space's last run. A model or an option the app no longer offers falls back to
-its default. A finished task runs nothing: **Reopen** it beside its status first. A project's
-screen and the space's Library have **Run** too: the agent works through what is under it. From a
-terminal, `ttasks run <task> "what to do"` starts one, `--model` and `--effort` choose the model
-and its effort level as the app names them, and `--wait` prints its answer. `--fast` asks for the
-app's faster service, on a model that has it, which uses more of your plan, and `--no-fast` for the
-standard one; `--ultracode` lets Claude Code plan the work as workflows of agents; `--access
-auto-edit` or `--access read-only` narrows what it may do.
+Until you choose, Run uses the app, model, level, options and access the task's last run used, else
+those of the space's last run that was not a routine's. A model or an option the app no longer
+offers falls back to its default. A finished task runs nothing: **Reopen** it beside its status
+first. A project's screen and the space's Library have **Run** too: the agent works through what is
+under it. From a terminal, `ttasks run <task> "what to do"` starts one, `--model` and `--effort`
+choose the model and its effort level as the app names them, and `--wait` prints its answer.
+`--fast` asks for the app's faster service, on a model that has it, which uses more of your plan,
+and `--no-fast` for the standard one; `--ultracode` lets Claude Code plan the work as workflows of
+agents; `--access auto-edit` or `--access read-only` narrows what it may do.
 
 ## While it works
 
