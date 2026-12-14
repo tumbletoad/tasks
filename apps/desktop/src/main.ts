@@ -29,6 +29,8 @@
 // person's default app for it (rules.ts opensOutside), and when the system refuses it the page says
 // why and offers its address to copy.
 //
+// A right click where the page opens no menu of its own opens the system's menu (text-menu.ts).
+//
 // The window draws no title bar of its own: the page's top row is the bar, which moves the window,
 // and the system's controls stand over it (title-bar.ts), in the page's theme and at its scale. The
 // status page is dark, so they are light over it. A mouse's side buttons step through the page's
@@ -110,6 +112,7 @@ import {
   titleBarOf,
   type HistoryStep,
 } from "./title-bar.ts";
+import { textMenu } from "./text-menu.ts";
 import { say } from "./words.ts";
 
 /** The page's background (Sumi's), so the window shows no white flash before the page paints. */
@@ -473,6 +476,10 @@ function createWindow(target: Target): void {
     if (step === undefined) return;
     event.preventDefault();
     setScale(stepScale(scale, step), true);
+  });
+  contents.on("context-menu", (_event, params) => {
+    const items = textMenu(contents, params, origin);
+    if (items.length > 0) Menu.buildFromTemplate(items).popup({ window });
   });
   // Ctrl and the wheel: Electron only reports it.
   contents.on("zoom-changed", (_event, direction) => {

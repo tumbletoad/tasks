@@ -4,7 +4,12 @@ import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
 import catalogue from "@ttasks/web/messages" with { type: "json" };
 
 /** The messages the window shows. */
-export const WINDOW_WORDS = ["app.windowUpdated", "app.startAgain", "app.installed"] as const;
+export const WINDOW_WORDS = [
+  "app.windowUpdated",
+  "app.startAgain",
+  "app.installed",
+  "window.copyLink",
+] as const;
 export type WindowWord = (typeof WINDOW_WORDS)[number];
 
 const BRAND: Readonly<Record<string, string>> = { product: PRODUCT_NAME, cli: CLI_NAME };
