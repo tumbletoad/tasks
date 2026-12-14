@@ -4,6 +4,7 @@
 // words are the catalogue's.
 import { actorOf, instanceName } from "../actor.ts";
 import { Refused, type Run } from "../api.ts";
+import { replaceReferences } from "@ttasks/contracts/file-references";
 import { DEFAULT_RUN_PERMISSION, optionsOn, type Instance } from "@ttasks/contracts/runs";
 import type { MessageId } from "../i18n/intl.tsx";
 import { ACCESS_WORDS, OPTION_WORDS } from "../row/launch.ts";
@@ -208,6 +209,28 @@ function stateView(run: Run, label: string, now: number, on: RunOn): RunView {
     default:
       return { tone: "working", status: [msg("run.working", { label })], stoppable: false };
   }
+}
+
+/**
+ * Ask again: the person's request of a run that ended with an error, to put back in the prompt bar
+ * and send with another agent. Its words, with each file it carried named by its name, and how
+ * many files it carried, which the bar does not take back. None for a run without words, one that
+ * ended well, asked something, was stopped, or did not start because the task was finished.
+ */
+export function askAgainOf(
+  run: Run,
+): { readonly words: string; readonly files: number } | undefined {
+  if (run.asked === null) return undefined;
+  const failed =
+    run.state === "timed_out" ||
+    (run.state === "failed" && run.reason !== "needs_input" && run.reason !== "task_closed");
+  if (!failed) return undefined;
+  const files = run.files ?? [];
+  const words = replaceReferences(
+    run.asked,
+    ({ target }) => files.find((f) => f.id === target)?.name,
+  );
+  return { words, files: files.length };
 }
 
 /**

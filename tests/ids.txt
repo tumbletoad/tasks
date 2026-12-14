@@ -1154,6 +1154,7 @@ A7.windows.e2e.family
 M6.e2e.hidden-models
 M6.e2e.open-choice
 M6.page.busy-read
+M6.page.e2e.ask-again
 M6.page.e2e.earlier-asks
 M6.page.e2e.needs
 M6.page.e2e.needs-nodes
@@ -1173,6 +1174,7 @@ M6.page.open-once
 M6.page.prompt-editor.e2e
 M6.page.prompt-field
 M6.page.run-as-typed
+M6.page.run-ask-again
 M6.page.run-continue
 M6.page.run-feed
 M6.page.run-finished

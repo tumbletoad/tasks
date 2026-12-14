@@ -1,6 +1,7 @@
 // A background run's entry in the thread, below its actor line (Thread.tsx): what the person asked,
 // the run's state in plain words with Stop while it may still work, then what the agent said, and
-// Continue where its conversation can go on in the agent app. The answer and the question are the
+// Continue where its conversation can go on in the agent app. A request that ended with an error
+// offers Ask again beside it, which puts its words back in the prompt bar for another agent. The answer and the question are the
 // agent's text: Markdown that is never HTML, links made safe (markdown.tsx), a long one folded at
 // ten lines until More. The state line is announced politely as it changes, so Stop's outcome is
 // heard where Stop was pressed.
@@ -14,7 +15,7 @@ import { sayMsg } from "../row/say.ts";
 import css from "./Task.module.css";
 import { useFold } from "./fold.tsx";
 import { Markdown } from "./markdown.tsx";
-import { runView, type RunOn } from "./runs.ts";
+import { askAgainOf, runView, type RunOn } from "./runs.ts";
 
 const styles = classes(css, [
   "asked",
@@ -35,6 +36,8 @@ export interface RunBodyProps {
   readonly onStop?: (run: Run) => void;
   /** Continue: the agent app opens the run's own conversation, the run stopped first. */
   readonly onContinue?: (run: Run) => void;
+  /** Ask again: the run's request goes back in the prompt bar, which a task's window has. */
+  readonly onAskAgain?: (run: Run) => void;
   /** What it works on: a task, unless it says a project or the space. */
   readonly on?: RunOn;
   /**
@@ -120,7 +123,15 @@ function useTick(on: boolean): void {
   }, [on]);
 }
 
-export function RunBody({ run, label, onStop, onContinue, on = "task", reply }: RunBodyProps) {
+export function RunBody({
+  run,
+  label,
+  onStop,
+  onContinue,
+  onAskAgain,
+  on = "task",
+  reply,
+}: RunBodyProps) {
   const t = useT();
   useTick(run.quiet_since !== undefined);
   const view = runView(run, label, Date.now(), on);
@@ -139,6 +150,27 @@ export function RunBody({ run, label, onStop, onContinue, on = "task", reply }: 
         {t("run.continue", { label })}
       </button>
     ) : null;
+  const askAgain =
+    onAskAgain !== undefined && askAgainOf(run) !== undefined ? (
+      <button
+        type="button"
+        className={styles.again}
+        data-part="run-ask-again"
+        aria-description={t("run.askAgainTip")}
+        data-tip={t("run.askAgainTip")}
+        onClick={() => {
+          onAskAgain(run);
+        }}
+      >
+        {t("run.askAgain")}
+      </button>
+    ) : null;
+  const acts = (
+    <>
+      {again}
+      {askAgain}
+    </>
+  );
   return (
     <div data-part="run" data-tone={view.tone}>
       <Asked words={run.asked} files={run.files} part="run-asked" node={on !== "task"} />
@@ -198,7 +230,7 @@ export function RunBody({ run, label, onStop, onContinue, on = "task", reply }: 
           {said.cut ? <p className={styles.asked}>{t("run.cut")}</p> : null}
         </>
       )}
-      {reply?.(again) ?? again}
+      {reply?.(acts) ?? acts}
     </div>
   );
 }

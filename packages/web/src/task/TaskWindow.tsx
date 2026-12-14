@@ -42,6 +42,8 @@ import { sayMsg } from "../row/say.ts";
 import { useClock } from "../row/useClock.ts";
 import { trail, type TaskRow } from "@ttasks/client/store";
 import { Composer, KeptDraft, useRunChooser } from "./Composer.tsx";
+import { askAgain } from "./composer.ts";
+import { askAgainOf } from "./runs.ts";
 import type { Detail, DetailNote, SourceOutput } from "./detail.ts";
 import chipCss from "./Chips.module.css";
 import css from "./Task.module.css";
@@ -1421,6 +1423,16 @@ export function TaskWindow({
                         },
                       })}
                   {...(ended || writes === undefined ? {} : { onContinue: writes.continueRun })}
+                  {...(ended || writes === undefined
+                    ? {}
+                    : {
+                        onAskAgain: (run: Run) => {
+                          const again = askAgainOf(run);
+                          if (again === undefined) return;
+                          askAgain(space, task.id, again.words);
+                          if (again.files > 0) say(t("run.askAgainFiles", { count: again.files }));
+                        },
+                      })}
                   {...(ended || writes === undefined || !active
                     ? {}
                     : {

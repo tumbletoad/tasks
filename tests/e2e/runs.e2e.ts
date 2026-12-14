@@ -513,6 +513,73 @@ test.describe("[M6.page.e2e.needs] A run that needs the person, and one that fai
   });
 });
 
+test.describe("[M6.page.e2e.ask-again] A request that ended with an error goes back in the prompt bar", () => {
+  test("Ask again puts the words after what the bar holds, with the focus there; sent with another agent they make a new run with the same request; at 1,440 px and 390 px in Sumi and Washi", async ({
+    page,
+    runs: world,
+  }) => {
+    const ref = await addTask(world, "Export the invoices");
+    world.codex(ref, ["fail", "answer", "answer"]);
+    await openTask(page, world, ref);
+    const composer = composerOf(page, ref);
+    const request = "Export the November invoices as one file";
+    await composer.fill(request);
+    await composer.press(`${await modOf(page)}+Enter`);
+    await expectWords(composer, "", { timeout: SLOW_MS });
+    const failed = runsOf(page, ref).first();
+    await expect(stateOf(failed)).toContainText(`${CODEX_INSTANCE.label} ended with an error.`, {
+      timeout: SLOW_MS,
+    });
+    const again = failed.getByRole("button", { name: "Ask again", exact: true });
+    await expect(again).toHaveAttribute("aria-description", /another agent/u);
+    await runPictures(
+      page,
+      "run-ask-again",
+      async () => {
+        await failed.scrollIntoViewIfNeeded();
+      },
+      world,
+    );
+
+    // What the person typed stays, and the request follows it on a line of its own.
+    await composer.fill("Also the credit notes");
+    await again.click();
+    await expectWords(composer, `Also the credit notes\n${request}`);
+    await expect(composer).toBeFocused();
+    // A second press puts nothing more.
+    await again.click();
+    await expectWords(composer, `Also the credit notes\n${request}`);
+
+    // Into an empty bar, then sent with the other agent: a new run with the same request.
+    await composer.fill("");
+    await again.click();
+    await expectWords(composer, request);
+    await expect(composer).toBeFocused();
+    const pick = async (label: string) => {
+      await stripOf(page, ref).locator('[data-part="agent"]').click();
+      await page
+        .getByRole("listbox", { name: "Agents" })
+        .getByRole("option", { name: label.replace(/^.* · /u, ""), exact: true })
+        .click();
+      await page.keyboard.press("Escape");
+    };
+    await pick(OTHER_LABEL);
+    await stripOf(page, ref)
+      .getByRole("button", { name: `Run with ${OTHER_LABEL}` })
+      .click();
+    const second = runsOf(page, ref).nth(1);
+    await expect(second).toContainText(OTHER_LABEL);
+    await expect(second.locator('[data-part="run-asked"]')).toHaveText(`You asked: ${request}`);
+    await expect(stateOf(second)).toContainText("Done.", { timeout: SLOW_MS });
+    // A run that ended well offers nothing new.
+    await expect(second.locator('[data-part="run-ask-again"]')).toHaveCount(0);
+    // The tests after this one run in the same space, with the agent it last ran with: the first.
+    await pick(CODEX_INSTANCE.label);
+    await runButton(page, ref).click();
+    await expect(stateOf(runsOf(page, ref).nth(2))).toContainText("Done.", { timeout: SLOW_MS });
+  });
+});
+
 test.describe("[M6.page.e2e.run-ends] What came of a background run, in Agents and in Activity", () => {
   test("a run that answered and one that failed are under Recent with how each ended, the failure in the agent's own words; Activity has a line for the question, the answer and the failure", async ({
     page,

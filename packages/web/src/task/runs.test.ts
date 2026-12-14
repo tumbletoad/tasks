@@ -10,6 +10,7 @@ import en from "../i18n/en.json" with { type: "json" };
 import { continueRefusal } from "../row/launch.ts";
 import type { Msg } from "../row/model.ts";
 import {
+  askAgainOf,
   mergeRuns,
   agentMarker,
   ranView,
@@ -254,6 +255,54 @@ describe("[M6.page.run-continue] a run that holds its agent's conversation offer
         .continues,
     ).toBe("after_stop");
     expect(runView(run({ state: "succeeded" }), "Codex").continues).toBeUndefined();
+  });
+});
+
+describe("[M6.page.run-ask-again] a request that ended with an error offers Ask again", () => {
+  const asked = "Check the logs";
+  test("an error, no output, an unreachable agent, a time limit, a start that failed or an interruption offer it", () => {
+    for (const ended of [
+      { state: "failed", reason: "agent_error" },
+      { state: "failed", reason: "no_output" },
+      { state: "failed", reason: "unreachable" },
+      { state: "failed", reason: "instance_gone" },
+      { state: "failed", reason: "service_ended" },
+      { state: "timed_out", reason: "idle" },
+    ] as const) {
+      expect(askAgainOf(run({ ...ended, asked }))).toEqual({ words: asked, files: 0 });
+    }
+  });
+
+  test("a run that ended well, asked something, was stopped, works on, had no words or met a finished task does not", () => {
+    for (const ended of [
+      { state: "succeeded", asked },
+      { state: "failed", reason: "needs_input", asked },
+      { state: "cancelled", asked },
+      { state: "running", asked },
+      { state: "failed", reason: "agent_error", asked: null },
+      { state: "failed", reason: "task_closed", asked },
+    ] as const) {
+      expect(askAgainOf(run(ended))).toBeUndefined();
+    }
+  });
+
+  test("a file the request placed is named by its name, and counted", () => {
+    const file = {
+      id: "at_0123456789abcdefghjkmnpqrs",
+      name: "plan.png",
+      type: "image/png",
+      size: 9,
+    };
+    expect(
+      askAgainOf(
+        run({
+          state: "failed",
+          reason: "agent_error",
+          asked: `Compare ![](attachment:${file.id}) with the draft`,
+          files: [file],
+        }),
+      ),
+    ).toEqual({ words: "Compare plan.png with the draft", files: 1 });
   });
 });
 
