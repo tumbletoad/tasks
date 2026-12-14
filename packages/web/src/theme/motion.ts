@@ -320,20 +320,29 @@ export function answer(box: Element | null | undefined): void {
 
 /**
  * Changes on their way to the page: `start` counts one until the function it returns is called and
- * a frame has passed, `waiting` says whether any is counted.
+ * a frame has passed, `waiting` says whether any is counted. A change whose request is `answered`
+ * is on its way for as long as the service takes to answer.
  */
-export function onTheWay(): { readonly start: () => () => void; readonly waiting: () => boolean } {
+export function onTheWay(): {
+  readonly start: (answered?: Promise<unknown>) => () => void;
+  readonly waiting: () => boolean;
+} {
   let expected = 0;
-  const start = () => {
+  const start = (answered?: Promise<unknown>) => {
     expected += 1;
     let over = false;
+    let late: ReturnType<typeof setTimeout> | undefined;
     const end = () => {
       if (over) return;
       over = true;
       expected -= 1;
     };
-    // A change that never lands stops being expected all the same.
-    const late = setTimeout(end, EXPECT_MS);
+    // A change that never lands stops being expected all the same, once its request is answered.
+    const wait = () => {
+      if (!over) late = setTimeout(end, EXPECT_MS);
+    };
+    if (answered === undefined) wait();
+    else answered.then(wait, wait);
     return () => {
       const later = () => {
         clearTimeout(late);
@@ -346,12 +355,15 @@ export function onTheWay(): { readonly start: () => () => void; readonly waiting
   return { start, waiting: () => expected > 0 };
 }
 
-/** The longest a change is expected to take to reach the page. */
+/** The longest a change is expected to take to reach the page after its request is answered. */
 const EXPECT_MS = 3_000;
 
 const moving = onTheWay();
 
-/** A change the person made is on its way: until the returned function is called, a list that changes moves its rows. */
+/**
+ * A change the person made is on its way, while its request is `answered` and a moment after: until
+ * the returned function is called, a list that changes moves its rows.
+ */
 export const expectMoves = moving.start;
 
 /** Whether a change the person made is on its way: a list that changes now shifts its rows. */

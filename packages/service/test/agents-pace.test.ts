@@ -418,13 +418,16 @@ describe("[A5.agents.privacy] nothing the monitor reports leaves the page and th
         "/home/mira",
         "Claude Max",
         "11111111-2222-4333-8444-555555555555",
-        "4242",
       ]) {
         expect(log).not.toContain(text);
       }
-      for (const text of ["11111111-2222-4333-8444-555555555555", "/home/mira/.claude", "4242"]) {
+      for (const text of ["11111111-2222-4333-8444-555555555555", "/home/mira/.claude"]) {
         expect(sent).not.toContain(text);
       }
+      // The agent's process ID as a number of its own: the log's random IDs hold any four digits.
+      const pid = /(?<![0-9a-z])4242(?![0-9a-z])/iu;
+      expect(log).not.toMatch(pid);
+      expect(sent).not.toMatch(pid);
     },
   );
 });

@@ -194,11 +194,11 @@ export interface EditDeps {
   /** Resolves when the page goes away (`pageGone`). */
   readonly leaving?: () => Promise<unknown>;
   /** The page moves its lists with the change that follows, until the returned function is called. */
-  readonly moves?: () => () => void;
+  readonly moves?: (answered?: Promise<unknown>) => () => void;
   /** The person's own check-off of the task ends its hold: its row leaves, also under focus. */
   readonly left?: (task: string) => void;
   /** An undo or a redo is on its way, until the returned function is called: a row it brings back takes the focus. */
-  readonly returns?: () => () => void;
+  readonly returns?: (answered?: Promise<unknown>) => () => void;
 }
 
 /** The task a kept action is shown on, and the request ID its Try again sends. */
@@ -1458,9 +1458,9 @@ export class Edits {
     // Fixed when the person acts: a kept undo sent again by the next load is applied once.
     const request = asked.request ?? this.#deps.newRequest();
     this.#mine.add(request);
-    // Counted from when the request goes out, not from the press: a wait behind an earlier write
-    // can outlast how long a change is expected to take (motion.ts), and the row would come back
-    // still, without its focus.
+    // Counted from when the request goes out, not from the press, until a moment after its answer:
+    // a wait behind an earlier write, or a slow answer, can outlast how long a change is expected
+    // to take (motion.ts), and the row would come back still, without its focus.
     let moved: (() => void) | undefined;
     let back: (() => void) | undefined;
     this.#moving.set(request, () => {
@@ -1488,8 +1488,6 @@ export class Edits {
             throw new AlreadyDone();
           }
           asked.commit = named;
-          moved = this.#deps.moves?.();
-          back = this.#deps.returns?.();
           const input = { commit: named, request_id: request };
           const call = this.#call<HistoryResult>(
             request,
@@ -1501,6 +1499,8 @@ export class Edits {
               this.#ownCommits.add(result.as_of);
             },
           );
+          moved = this.#deps.moves?.(call.answer);
+          back = this.#deps.returns?.(call.answer);
           made(call);
           if (asked.request !== undefined) this.#decidedKept(request, call);
           const result = await call.answer;

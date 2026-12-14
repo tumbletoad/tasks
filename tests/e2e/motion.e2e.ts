@@ -324,6 +324,41 @@ test.describe("[A5.e2e.motion.empty] A row that comes back into an empty list ar
     expect(await playing(rowOf(page, ref))).toBe(true);
     await expect.poll(() => lifecycleOf(world, ref)).toBe("active");
   });
+
+  test("undone, and the Undo slow to be answered, the row moves back once the Undo lands", async ({
+    page,
+    world,
+  }) => {
+    const tag = test.info().project.name;
+    const {
+      address,
+      refs: [ref],
+    } = await project(world, `Porch ${tag}`, [`Sweep the porch (${tag})`]);
+    if (ref === undefined) throw new Error("the task was not added");
+    await signIn(page, world, address);
+    await expect(rowOf(page, ref)).toBeVisible({ timeout: SLOW_MS });
+    await slow(page);
+    await rowOf(page, ref).locator('[data-part="check"]').click();
+    await expect(rowOf(page, ref)).toHaveCount(0);
+    await endMotion(page);
+    // The Undo reaches the service only when let go: a slow service, or a slow computer.
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/api/v1/op/history.undo", async (route) => {
+      await held;
+      await route.continue();
+    });
+
+    await page.keyboard.press("ControlOrMeta+z");
+    // Longer than the page expects a change to take to reach it (motion.ts, EXPECT_MS).
+    await page.waitForTimeout(3_500);
+    release();
+    await expect(rowOf(page, ref)).toBeVisible({ timeout: SLOW_MS });
+    expect(await playing(rowOf(page, ref))).toBe(true);
+    await expect.poll(() => lifecycleOf(world, ref)).toBe("active");
+  });
 });
 
 test.describe("[A5.e2e.motion.window] A window or a menu takes keys while it opens", () => {

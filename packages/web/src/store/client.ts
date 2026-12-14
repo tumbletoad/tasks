@@ -138,8 +138,14 @@ export class Live {
    * lists move with what it changes.
    */
   write<T>(send: (request: string) => Promise<T>, overlay?: Overlay, request?: string): Sent<T> {
-    const moved = expectMoves();
+    let answered: () => void = () => undefined;
+    const moved = expectMoves(
+      new Promise<void>((resolve) => {
+        answered = resolve;
+      }),
+    );
     const sent = this.store.write(send, overlay, request);
+    sent.answer.then(answered, answered);
     sent.settled.then(moved, moved);
     return sent;
   }
