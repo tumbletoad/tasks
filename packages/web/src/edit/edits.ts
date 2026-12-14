@@ -1210,6 +1210,8 @@ export class Edits {
       return Promise.resolve();
     }
     const era = this.#era;
+    const toasts = this.#toasts;
+    const checks = new Map(this.#checks);
     let named: Named | undefined;
     let at = -1;
     const take = (): Named | undefined => {
@@ -1256,8 +1258,8 @@ export class Edits {
         return;
       }
       // Only a row whose check-off this undid comes back unchecked.
-      this.#undone(result.lifecycles ?? [], true);
-      // A change the person made since the Undo was asked ends its Redo.
+      this.#undone(result.lifecycles ?? [], true, checks);
+      // A change the person made since the Undo was asked ends its Redo, and its toast stays.
       const fresh = era === this.#era;
       this.#sameTask(named, result.commit);
       if (fresh) this.#redoable.push(result.commit);
@@ -1265,6 +1267,7 @@ export class Edits {
       // A write's own words for its Undo win: they say what the step's name alone leaves out.
       const words = named === undefined ? undefined : this.#undoneWords.get(named);
       if (named !== undefined) this.#undoneWords.delete(named);
+      if (!fresh && toasts !== this.#toasts) return;
       const text = words ?? this.#did("undo", named, result);
       say({ kind: fresh ? "undo" : "info", text, ...offer });
     });
@@ -1277,6 +1280,7 @@ export class Edits {
       return Promise.resolve();
     }
     const era = this.#era;
+    const toasts = this.#toasts;
     let named: string | undefined;
     let at = -1;
     const take = (): string | undefined => {
@@ -1313,9 +1317,11 @@ export class Edits {
       for (const ref of result.lifecycles ?? []) this.#redone.set(ref, result.commit);
       this.#undone(result.lifecycles ?? [], false);
       this.#redoable = this.#redoable.filter((step) => step !== named);
+      // A change the person made since the Redo was asked ends its Undo, and its toast stays.
       const fresh = era === this.#era;
       this.#sameTask(named, result.commit);
       if (fresh) this.#undoable.push(result.commit);
+      if (!fresh && toasts !== this.#toasts) return;
       const offer = fresh ? this.#pair() : {};
       say({ kind: fresh ? "undo" : "info", text: this.#did("redo", named, result), ...offer });
     });
@@ -2109,13 +2115,14 @@ export class Edits {
   /**
    * An undo or redo answered for these tasks (by reference). A row in its hold comes back
    * unchecked at once and stays until the feed brings its row back; a redone check-off holds
-   * again.
+   * again. A hold of a check-off made since the undo was asked (not in `checks`) stays.
    */
-  #undone(refs: readonly string[], undone: boolean): void {
+  #undone(refs: readonly string[], undone: boolean, checks?: ReadonlyMap<string, Named>): void {
     const wanted = new Set(refs);
     for (const [id, entry] of this.#state.leaving) {
       if (!wanted.has(entry.row.ref)) continue;
       if (!undone) continue;
+      if (checks !== undefined && this.#checks.get(id) !== checks.get(id)) continue;
       // The feed brought the row back before the answer came: the live row shows it.
       if (this.#deps.rowOf(entry.row.ref)?.lifecycle === "active") {
         this.#drop(id);
