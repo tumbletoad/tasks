@@ -428,6 +428,11 @@ a + .muted,
   cursor: pointer;
 }
 
+/* Continue and Ask again, side by side. */
+.again + .again {
+  margin-left: 6px;
+}
+
 .again:hover {
   background: var(--k-hover);
 }

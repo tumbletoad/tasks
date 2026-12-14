@@ -677,15 +677,22 @@ export function Composer({ task, chooser, actions, onOpen }: ComposerProps) {
   const { api } = useContext(Session);
   const { runs, choice, choose } = chooser;
 
-  // A request starts here: its stub follows what the person had written, which stays.
+  // A request starts here, or a run's comes back: it follows what the person had written, which
+  // stays.
   useEffect(
     () =>
       onAsk((ask) => {
         if (ask.space !== space || ask.task !== task.id) return;
-        const stub = t(STUBS[ask.field]);
+        const stub = "field" in ask ? t(STUBS[ask.field]) : ask.words;
         const before = f.latest();
-        const joined = before.trim() === "" ? stub : `${before.trimEnd()}\n${stub}`;
-        // A field already full keeps what the person wrote: the stub is only a start.
+        // A second press puts nothing more: the words already end the field.
+        const joined =
+          before.trim() === ""
+            ? stub
+            : before.trimEnd().endsWith(stub.trimEnd())
+              ? before
+              : `${before.trimEnd()}\n${stub}`;
+        // A field already full keeps what the person wrote.
         const next = joined.length > DRAFT_MAX ? before : joined;
         // The stub is drawn before focus goes to its end, within the click: a key pressed right
         // after lands in the field, and nothing moves focus later.

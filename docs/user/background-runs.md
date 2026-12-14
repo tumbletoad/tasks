@@ -56,7 +56,9 @@ and Fast, Ultracode or a narrower access when the run had them. A run that needs
 its question: type your answer under it and press **Reply**, and the agent works on with it in a
 new run, with the same model and options, and the narrower of its access and the chip's. When its conversation can be picked up,
 **Continue in Claude Code** opens it in a terminal instead; for a run that still works, **Stop and
-continue** does both.
+continue** does both. A run that ended with an error offers **Ask again**: your request goes back
+into the prompt bar, after what you typed there, to send with another agent. Files it carried are
+not put back: attach them again.
 
 A restart of TTasks's service, also for an update, ends the runs that work. An update waits for
 them first.

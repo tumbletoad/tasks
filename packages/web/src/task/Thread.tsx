@@ -233,6 +233,8 @@ export interface ThreadProps {
   readonly onStop?: (run: Run) => void;
   /** The person's Continue of a run, in its instance: offered while this machine has it. */
   readonly onContinue?: (run: Run, instance: Instance) => void;
+  /** The person's Ask again of a run that ended with an error: its request back in the prompt bar. */
+  readonly onAskAgain?: (run: Run) => void;
   /** The answer's field under the run whose question waits, given its agent and Continue. */
   readonly reply?: (run: Run, label: string, more: ReactNode) => ReactNode;
   /** How the person corrects an entry's words: none in a card that only reads. */
@@ -278,6 +280,7 @@ export function Thread({
   runsFailed = false,
   onStop,
   onContinue,
+  onAskAgain,
   reply,
   edit,
 }: ThreadProps) {
@@ -620,6 +623,7 @@ export function Thread({
               edit={edit}
               onStop={onStop}
               onContinue={continueIn(item.run)}
+              onAskAgain={onAskAgain}
               reply={
                 reply === undefined || item.run === undefined
                   ? undefined
@@ -754,6 +758,7 @@ function EntryLine({
   edit,
   onStop,
   onContinue,
+  onAskAgain,
   reply,
   acts,
 }: {
@@ -763,6 +768,7 @@ function EntryLine({
   readonly edit: EntryEdit | undefined;
   readonly onStop: ((run: Run) => void) | undefined;
   readonly onContinue: ((run: Run) => void) | undefined;
+  readonly onAskAgain: ((run: Run) => void) | undefined;
   readonly reply: ((more: ReactNode) => ReactNode) | undefined;
   /** Its other actions, before the pen. */
   readonly acts: ReactNode;
@@ -820,6 +826,7 @@ function EntryLine({
             label={item.who}
             {...(onStop === undefined ? {} : { onStop })}
             {...(onContinue === undefined ? {} : { onContinue })}
+            {...(onAskAgain === undefined ? {} : { onAskAgain })}
             reply={reply}
           />
         ) : editing && edit !== undefined && words !== undefined ? (
