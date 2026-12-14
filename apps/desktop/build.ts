@@ -39,7 +39,7 @@ import { createFile, makeDir, writeAll } from "../../packages/files/src/index.ts
 import { readZip, staysInside } from "../../packages/service/src/version/archive.ts";
 import { listFolder } from "../../packages/service/src/version/folder.ts";
 import { download, type Fetch } from "../../scripts/build/download.ts";
-import type { Build } from "./src/rules.ts";
+import { DICTIONARY, type Build } from "./src/rules.ts";
 
 export const DESKTOP_DIR = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(DESKTOP_DIR, "..", "..");
@@ -182,6 +182,10 @@ export async function appResources(own: Build): Promise<Map<string, Buffer>> {
   files.set("package.json", Buffer.from(`${JSON.stringify(pkg, null, 2)}\n`));
   files.set("status.html", readFileSync(join(DESKTOP_DIR, "src", "status.html")));
   files.set("icon.png", readFileSync(iconPng(512)));
+  // The spelling check's dictionary (src/main.ts), with its notices.
+  for (const name of [DICTIONARY, DICTIONARY.replace(/\.bdic$/, ".README.txt")]) {
+    files.set(name, readFileSync(join(DESKTOP_DIR, name)));
+  }
   // The launcher entry's icon (packages/service/src/install/desktop.ts), scalable.
   files.set("icon.svg", readFileSync(ICON_SVG));
   return files;

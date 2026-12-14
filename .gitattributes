@@ -10,3 +10,6 @@ fixtures/node-v26.13.1/** -text
 *.png binary
 *.woff2 binary
 *.db binary
+
+# Chromium's spelling dictionaries are binary.
+*.bdic binary
