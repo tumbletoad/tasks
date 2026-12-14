@@ -357,6 +357,7 @@ A2.desktop.mac-zip
 A2.desktop.menu
 A2.desktop.own-install
 A2.desktop.scale
+A2.desktop.text-menu
 A2.desktop.theme
 A2.desktop.title-bar
 A2.desktop.window-rules
