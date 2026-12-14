@@ -64,7 +64,6 @@ const styles = classes(css, [
   "number",
   "value",
   "label",
-  "sub",
   "asking",
   "askingTask",
   "askingAll",
@@ -449,9 +448,12 @@ function Day({
       <>
         <span className={styles.value} data-zero={n === 0 || undefined}>
           {shown}
-          {sub === undefined ? null : <span className={styles.sub}>{sub}</span>}
         </span>
-        <span className={styles.label}>{t(label)}</span>
+        {/* A share of the number stands after its label, as a fact: the tile has one figure. */}
+        <span className={`${styles.label} facts`}>
+          <span>{t(label)}</span>
+          {sub === undefined ? null : <span data-part="share">{sub}</span>}
+        </span>
       </>
     );
     const common = {
@@ -491,7 +493,7 @@ function Day({
           finished?.week,
           { view: "completed" },
           finished?.more ?? false,
-          // Today's share only once there is one: "0 · 0 today" says nothing twice.
+          // Today's share only once there is one: "· 0 today" says nothing.
           finished === undefined || finished.today === 0
             ? undefined
             : t("today.doneToday", { value: figure(finished.today, finished.todayMore) }),

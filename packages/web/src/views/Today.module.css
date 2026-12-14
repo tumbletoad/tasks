@@ -75,22 +75,32 @@
   color: var(--k-accent);
 }
 
+/* The label's line: the label, and a share of the number after it as a fact (`.facts`). A long
+   label is cut; a share never is, and wraps under the label where the line is short. */
 .label {
-  overflow: hidden;
   font-size: 0.75rem;
   line-height: 1rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   color: var(--k-muted);
 }
 
-/* Beside a number, smaller: today's share of the week. */
-.sub {
-  margin-inline-start: 6px;
-  font-size: 0.75rem;
-  line-height: 1rem;
-  font-weight: 400;
-  color: var(--k-muted);
+.label > * {
+  white-space: nowrap;
+}
+
+.label > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.label > [data-part="share"] {
+  flex-shrink: 0;
+}
+
+/* The last tile holds room for today's share, so the tiles before it stay where they are when the
+   share comes; a share of three figures widens it. */
+.number[data-kind="done"] {
+  width: auto;
+  min-width: 184px;
 }
 
 /* Narrow: the date on its own line, the numbers two by two across the width. */
@@ -101,8 +111,10 @@
     width: 100%;
   }
 
-  .number {
+  .number,
+  .number[data-kind="done"] {
     width: auto;
+    min-width: 0;
   }
 }
 

@@ -262,6 +262,15 @@ const done = (n: number, at: number, lifecycle = "completed") => ({
 });
 
 /** The day's numbers as their links name them, in order. */
+/** The done tile as a person reads it: its one figure, then its label's line, fact by fact. */
+const doneTile = () => {
+  const tile = document.querySelector('[data-part="day"] a[data-kind="done"]');
+  return {
+    figure: tile?.children[0]?.textContent,
+    line: [...(tile?.children[1]?.children ?? [])].map((fact) => fact.textContent),
+  };
+};
+
 const numbers = () =>
   [...document.querySelectorAll<HTMLAnchorElement>('[data-part="day"] a')].map((a) => [
     a.dataset["kind"],
@@ -666,6 +675,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
     release();
     await settle();
     expect(numbers().at(-1)?.[1]).toBe("Done this week: 0");
+    expect(doneTile()).toEqual({ figure: "0", line: ["Done this week"] });
     const reads = finishedReads;
     // An agent finishes a task: the count is read again, and its link keeps its place.
     finished = [done(2, NOW)];
@@ -707,6 +717,8 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
     await settle();
     expect(finishedReads).toBe(2);
     expect(numbers().at(-1)?.[1]).toBe("Done this week: 2, 2 today");
+    // One figure: today's share stands after the label, never beside the number.
+    expect(doneTile()).toEqual({ figure: "2", line: ["Done this week", "2 today"] });
   });
 
   test("a read that fails shows a dash, and the feed being live again reads the count", async () => {
@@ -746,6 +758,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
     await settle();
     await settle();
     expect(numbers().at(-1)?.[1]).toBe("Done this week: 1,050+, 1,050+ today");
+    expect(doneTile()).toEqual({ figure: "1,050+", line: ["Done this week", "1,050+ today"] });
   });
 
   test("a tab that wakes on a later day moves on to it when it is shown again", async () => {
