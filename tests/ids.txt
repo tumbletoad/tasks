@@ -1178,6 +1178,7 @@ M6.page.run-feed
 M6.page.run-finished
 M6.page.run-follow
 M6.page.run-given
+M6.page.run-last
 M6.page.run-once
 M6.page.run-row
 M6.page.run-view
