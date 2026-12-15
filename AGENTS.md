@@ -84,7 +84,11 @@ If the git-ignored `local/AGENTS.md` exists, read it first: it holds this checko
 - Work in your own folder. Delete it by its full name, and stop only processes you started.
 
 ## Verify and merge
-- Every pull request needs passing checks and at least one independent review before merging.
+- Run CI by default. You may skip optional CI for trivial or non-code changes.
+  Required checks must pass.
+- Get at least one independent review before merging. Only obvious fixes or corrections
+  may skip review. Apply the same rule to later changes, focusing on the new diff and
+  previous findings.
 - Ubuntu CI runs static checks, every product test, the short crash run, Chromium
   browser tests and the Linux x64 build. Windows CI runs the affected product tests.
   Changes to the build, install or window trigger builds on every platform.
@@ -102,14 +106,11 @@ If the git-ignored `local/AGENTS.md` exists, read it first: it holds this checko
   the OS, and for UI work screenshots of the states that changed. Say what you did not test.
 - A question for the owner goes in the pull request with the default you chose. Carry on with it.
 - Rank findings by likelihood and impact. Hold the merge only for defects in ordinary use.
-  Note rare limits in one line. If the head changes, get an independent review focused on
-  the new diff and previous findings.
+  Note rare limits in one line.
 - Work on branches and merge through pull requests. Merge main into the branch first. Name the
   files in every commit: never `git add -A`.
-- A pull request lands on main as one commit (a squash merge), so every commit on main is a
-  state that passed its pull request's checks. Its title becomes that commit's subject and its
-  description the body: write both to be read in the history. Start a branch from main, not from
-  a branch that has not merged.
+- Start branches from main. Squash each pull request into one commit. Write the title
+  and description as the subject and body readers will see in the history.
 
 ## Never
 - push to main, rewrite published history or skip hooks;
