@@ -19,16 +19,18 @@ If the git-ignored `local/AGENTS.md` exists, read it first: it holds this checko
 
 ## How we work
 - Finish each feature to the standard of the final product, including design and
-  architecture. Keep the scope small. Label experiments and tests the owner requests.
-- Fix defects at the cause. If a plan, test or rule gets in the way, change it within
-  scope or propose the improvement in the pull request.
+  architecture. Keep the scope small. Only an explicit test or experiment requested by the
+  owner may be unfinished. Label it as such.
+- Fix the cause. A documented workaround is still a defect. If code, a plan, a test or a
+  rule gets in the way, change it within scope or propose the improvement in the pull request.
 - Protect a person's work. Always fix loss, damage or frustration in ordinary use.
   Prefer a simple solution that covers 98% of cases over ten times the rules for 99%.
   Reserve complexity for near-complete coverage. State unlikely limits in one line.
-- For two unlikely events together or a hostile local program, use cheap protection
-  where available. Avoid extra steps, warnings or refusals for everyone else.
-- Weigh each new concept, check or setting against its cost in ordinary use. Give
-  people enough to decide and agents enough context to fetch the detail.
+- For two unlikely events together or a hostile local program, use cheap protection or
+  none. Add no machinery, extra steps, warnings or refusals for everyone else.
+- Weigh new concepts, checks and settings against their cost in ordinary use. On screens,
+  in tool responses, briefs and docs, give readers what matters and little else. Give people
+  enough to decide and agents a way to fetch the detail.
 - No legacy or compatibility code before 1.0.0. Until then nothing has to keep working with an
   older build, format or name: a change of format is the new format, with at most a one-time
   conversion that is run once and not kept in the repository. Remove a reader, a fallback or an
@@ -43,14 +45,16 @@ If the git-ignored `local/AGENTS.md` exists, read it first: it holds this checko
 ## A house in order
 - Remove unused material. Give each fact and piece of logic one home. Edit the source
   of generated copies. Show information once per screen.
-- Keep behaviour in code and tests. Delete completed plans. Write only what code cannot
-  say, such as a promise, a limit, how to do something or how it should feel.
+- Keep behaviour in code and tests. Delete completed plans. Write only what code cannot say about
+  how to do something, promises, limits or how it should feel. Use one or two sentences where
+  the reader will look.
 - Treat pages, docs, skills, tool descriptions and briefs as product copy. Use plain
   English and one name per concept.
 - Keep comments for non-obvious constraints and invariants. Remove history, plan
   citations and restatements of code in files you touch.
-- Test behaviour people and callers rely on. Explain in the pull request when you
-  change or remove tests tied to implementation details, wording or obsolete rules.
+- Test behaviour people and callers rely on. Tests should survive refactoring. Change or
+  remove tests tied to implementation details, wording or obsolete rules and explain why
+  in the pull request.
   Never weaken a test to hide a defect.
 
 ## Doing the work
@@ -97,9 +101,9 @@ If the git-ignored `local/AGENTS.md` exists, read it first: it holds this checko
 - The pull request says what changed for a person and shows the evidence: the check's output with
   the OS, and for UI work screenshots of the states that changed. Say what you did not test.
 - A question for the owner goes in the pull request with the default you chose. Carry on with it.
-- Rank review findings by likelihood and impact. Hold the merge for defects in ordinary
-  use and note rare limits in one line. If the head changes, get an independent check
-  of the new diff and previous findings.
+- Rank findings by likelihood and impact. Hold the merge only for defects in ordinary use.
+  Note rare limits in one line. If the head changes, get an independent review focused on
+  the new diff and previous findings.
 - Work on branches and merge through pull requests. Merge main into the branch first. Name the
   files in every commit: never `git add -A`.
 - A pull request lands on main as one commit (a squash merge), so every commit on main is a
