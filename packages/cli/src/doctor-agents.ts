@@ -549,6 +549,8 @@ async function mcpCheck(
     row === undefined ? input : { ...input, rows: row === null ? [] : [row] },
     view,
   );
+  // What one apply writes again, it says as one step.
+  const mend = answer.on === "repair" ? `${CLI_NAME} setup agents, then the apply it prints` : fix;
   switch (view.state) {
     case "refused":
       return {
@@ -566,7 +568,7 @@ async function mcpCheck(
       return {
         id,
         status: "fail",
-        detail: `${name(view)}: ${PRODUCT_NAME}'s entry is gone, so this app cannot reach ${PRODUCT_NAME}. Run: ${fix}`,
+        detail: `${name(view)}: ${PRODUCT_NAME}'s entry is gone, so this app cannot reach ${PRODUCT_NAME}. Run: ${mend}`,
       };
     case "edited":
       if (answer.why === "edited_gone") {
@@ -606,14 +608,14 @@ async function mcpCheck(
     return {
       id,
       status: "fail",
-      detail: `${name(view)}: the entry was written by an older ${PRODUCT_NAME}, and its tools do not start. Run: ${fix}`,
+      detail: `${name(view)}: the entry was written by an older ${PRODUCT_NAME}, and its tools do not start. Run: ${mend}`,
     };
   }
   if (answer.why === "moved" || answer.why === "not_installed") {
     return {
       id,
       status: "fail",
-      detail: `${name(view)}: the entry runs a ${CLI_NAME} command that is not there any more. Install ${PRODUCT_NAME} again, or run: ${fix}`,
+      detail: `${name(view)}: the entry runs a ${CLI_NAME} command that is not there any more. ${answer.on === "repair" ? "Run" : `Install ${PRODUCT_NAME} again, or run`}: ${mend}`,
     };
   }
   if (!samePath(input.platform, command, input.tasks)) {
