@@ -267,10 +267,11 @@ interface Look {
 const looks = new WeakMap<AgentAppsHost, { started: number; told: number }>();
 
 /**
- * Everything the page shows, read now. Writes nothing. A quiet look starts no program (no
- * `--version`, no git): its homes and their names are the same, its switches are not.
+ * Everything the page shows, read now. Writes nothing. `starts`: the programs it may start: all,
+ * git alone (no `--version`: its switches are the same), or none (its homes and their names are
+ * the same, its switches are not). git runs only for a file with a `.git` above it.
  */
-async function look(host: AgentAppsHost, quiet = false): Promise<Look> {
+async function look(host: AgentAppsHost, starts: "all" | "git" | "none" = "all"): Promise<Look> {
   const order = looks.get(host) ?? { started: 0, told: 0 };
   looks.set(host, order);
   const number = ++order.started;
@@ -282,7 +283,7 @@ async function look(host: AgentAppsHost, quiet = false): Promise<Look> {
   const machine = loadMachineConfig(host.configDir, platform).config;
   const detectHost = nodeDetectHost({ platform, env, home: userHome });
   const detection = await detect(
-    quiet ? { ...detectHost, output: () => Promise.resolve(undefined) } : detectHost,
+    starts === "all" ? detectHost : { ...detectHost, output: () => Promise.resolve(undefined) },
   );
   const rows = host.homes
     .grants()
@@ -306,7 +307,7 @@ async function look(host: AgentAppsHost, quiet = false): Promise<Look> {
     managedPaths: machine.setup.managedPaths,
     ...(host.readinessMs === undefined ? {} : { readinessMs: host.readinessMs }),
     rows,
-    ...(quiet ? { git: [] } : {}),
+    ...(starts === "none" ? { git: [] } : {}),
     isFolder,
     run: (argv, childEnv) => runCommand(argv, childEnv, userHome),
   };
@@ -486,7 +487,7 @@ async function look(host: AgentAppsHost, quiet = false): Promise<Look> {
  * without starting a program.
  */
 export async function knownHomes(host: AgentAppsHost): Promise<readonly KnownHome[]> {
-  return (await look(host, true)).homes;
+  return (await look(host, "none")).homes;
 }
 
 /**
@@ -903,10 +904,12 @@ export async function mendEntries(
   let left = 0;
   try {
     if (setupRecords(host.stateDir).all.length === 0) return { written, left };
+    // The person's environment is read before the lock: an Apply meanwhile is not held up by it.
+    await host.base();
     await withSetupLock(host.stateDir, async () => {
       const { access } = verbsOf(host);
-      // A look that starts no program: a start never waits for the apps' `--version`.
-      const { input, items } = await look(host, true);
+      // A start never waits for the apps' `--version`.
+      const { input, items } = await look(host, "git");
       for (const files of items.values()) {
         const due = files.filter(({ view }) => {
           if (view.state !== "registered" || accessOf(input, view.home) !== "live") return false;
