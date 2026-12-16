@@ -21,7 +21,7 @@
 // service.json, a stale socket file, a temporary file of an atomic write. A start that fails after
 // the lock removes its own service.json.
 import { randomBytes } from "node:crypto";
-import { lstatSync, readFileSync, realpathSync, rmdirSync, rmSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, realpathSync, rmdirSync, rmSync } from "node:fs";
 import { release } from "node:os";
 import { isAbsolute, join, relative } from "node:path";
 import { CLI_NAME, envVar, PRODUCT_NAME } from "@ttasks/brand";
@@ -84,7 +84,7 @@ import {
   type OwnershipWatch,
 } from "./lock.ts";
 import { Logger, MANAGERS, type Level, type Manager } from "./log.ts";
-import { DefaultSpace } from "./default-space.ts";
+import { DefaultSpace, isOwnSpace } from "./default-space.ts";
 import { MachineSettings } from "./machine-settings.ts";
 import { Updates } from "./updates.ts";
 import { Backups } from "./backups.ts";
@@ -759,7 +759,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
       configDir: layout.config,
       log,
       initial: config.service.defaultSpace,
-      known: () => made.spaces?.served() ?? [],
+      known: () => knownSpaces(),
     });
     // Made before the endpoint listens (its handler table takes the shim's methods), once the
     // socket folder, which holds the launch folders on Linux, has been checked below.
@@ -787,6 +787,16 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
         ...config.spaces.filter((space) => space.enabled && !has.has(space.id)).map(openingEntry),
       ];
     };
+    // Several spaces and no default: the person's first own space becomes it, before the endpoint
+    // listens, because an agent's connection takes its space once, when it binds. A space whose
+    // folder is not there now is passed over. A default that cannot be written leaves the choice to
+    // the person.
+    if (config.service.defaultSpace === undefined && config.spaces.length > 1) {
+      const first = config.spaces.find(
+        ({ path, enabled }) => enabled && isOwnSpace(path, layout.spaces) && existsSync(path),
+      );
+      if (first !== undefined) await defaults.make(first.id, "kept").catch(() => undefined);
+    }
     // The grant gate: an agent home works while one live agent-home row names its instance, read
     // from the grants table at each call.
     const homes = homeGate({

@@ -2,12 +2,13 @@
 // UI's HTTP route and `space/use` over the socket write `[service] default_space` to machine.toml,
 // and the default decides only what a new tab (a feed subscription that names no space) and an
 // unbound call of the person use. A tab that names its space, and an agent's CLI, never get it.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import { post } from "./http-client.ts";
 import { httpWorld, openFeed, signIn, type HttpWorld } from "./http-world.ts";
 import { configOf } from "./harness.ts";
+import { bridgeContext, openMcp, RawMcp, textOf } from "./mcp-helpers.ts";
 import { classSession, errorOf } from "./ops-helpers.ts";
 
 const SLOW = { timeout: 240_000 };
@@ -203,6 +204,64 @@ describe("[A2.3.1.default-space] Make default and the machine's default space", 
       // A second own space leaves the person's choice as it is.
       await create("Home", "H");
       expect((await listed()).default).toBe(work);
+    },
+  );
+
+  test(
+    "several spaces and no default: the service's start makes the first own one it finds the default before an agent connects, and forgetting the default moves it to the next",
+    SLOW,
+    async () => {
+      const world = await httpWorld("start-own", {}, { space: false });
+      worlds.push(world);
+      const { token } = await signIn(world);
+      const user = await world.user();
+      await post(world.port(), "/api/v1/space/tutorial", {}, { token });
+      const folder = (name: string) => join(world.root, "s", name.toLowerCase());
+      const create = async (name: string, prefix: string) =>
+        (
+          (await user.call(
+            "space/create",
+            { name, path: folder(name), ref_prefix: prefix },
+            { timeoutMs: 120_000 },
+          )) as { space: { id: string } }
+        ).space.id;
+      await create("Gone", "G");
+      const work = await create("Work", "W");
+      const home = await create("Home", "H");
+      // A computer whose spaces are older than the rule: no default. The first space's folder was
+      // moved away.
+      await world.stop();
+      const file = join(configOf(world.home), "machine.toml");
+      const chosen = /^default_space = .*\n/mu;
+      expect(machineToml(world)).toMatch(chosen);
+      writeFileSync(file, machineToml(world).replace(chosen, ""), { mode: 0o600 });
+      rmSync(folder("Gone"), { recursive: true });
+      await world.restart();
+
+      const agent = await openMcp(
+        world.home,
+        world.service.endpoint.path,
+        bridgeContext({ instance: null, app: null }),
+      );
+      try {
+        expect(agent.bound.binding).toEqual({ space: work, state: "unbound" });
+        expect(machineToml(world)).toContain(`default_space = "${work}"`);
+        await world.service.spacesSettled;
+        const mcp = new RawMcp(agent);
+        await mcp.initialize();
+        const reply = await mcp.request("tools/call", { name: "status", arguments: {} });
+        expect(textOf(reply.message["result"])).not.toMatch(/^error /u);
+      } finally {
+        agent.close();
+      }
+
+      const again = await world.user();
+      await again.call("space/close", { space: work }, { timeoutMs: 60_000 });
+      const named = async () =>
+        ((await again.call("space/list", {}, { timeoutMs: 60_000 })) as Listed).default;
+      expect(await named()).toBe(work);
+      await again.call("space/forget", { space: work }, { timeoutMs: 60_000 });
+      expect(await named()).toBe(home);
     },
   );
 });

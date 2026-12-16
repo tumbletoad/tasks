@@ -14,8 +14,9 @@ such as OneDrive or Dropbox copies. Why, and how TTasks treats such a folder, is
 [Your spaces on this computer](../promises-and-limits.md#your-spaces-on-this-computer).
 
 To move a space, close it, move its folder, and choose **Open folder** for where it is now. A
-space moved without closing it first stays in the space menu under its earlier folder: **Forget**
-takes that entry off the list.
+space moved without closing it first stays in the space menu under its earlier folder: choose **Open
+folder** for the new place first, then **Forget** takes the earlier entry off the list. Forgetting
+your default space makes the first of your other open spaces the default.
 
 The name at the top of the side menu switches between your spaces. Its menu has **New space**,
 **Open folder** for a space folder you already have, and **Make default** for the space a new

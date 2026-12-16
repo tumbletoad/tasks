@@ -1,17 +1,21 @@
 // The machine's default space: `[service] default_space` in
-// machine.toml. It decides only what a new browser tab (`/`) and an unbound CLI call use. A tab
-// that names its space, a bridge, a shim and a bound CLI call never look at it.
+// machine.toml. It decides what a new browser tab (`/`), an unbound CLI call and the bridge of an
+// agent no task started use. A tab that names its space, a shim and a bound CLI call or bridge never
+// look at it.
 //
 // Only an explicit act of the person changes it: "Make default" in the UI (`POST
 // /api/v1/space/default`, the UI's grant is the person) or `ttasks space use <space>` (`space/use`,
-// the user's classes only). Both come here. The one other change keeps what the machine did: with
-// no default, a second space added beside the person's first own space makes that one the default
-// (space-verbs.ts). The edit goes through `prepareEdit`/`commitEdit`:
+// the user's classes only). Both come here. The one other change is the rule of the first own space:
+// with several spaces and no default, the person's first own one becomes it, when the service starts
+// (service.ts) and when a space is added or the default is forgotten (space-verbs.ts). The edit goes
+// through `prepareEdit`/`commitEdit`:
 // one key set in `[service]`, every other byte of the file kept, written only if
 // the file is still the one checked. The service holds the value it read at start and each value it
 // wrote since (reloading the whole file on change is not built).
+import { resolve } from "node:path";
 import type { JsonObject } from "@ttasks/bridge/protocol";
 import { AppError } from "@ttasks/contracts";
+import { SHIPPED_FOLDERS } from "@ttasks/brand";
 import { isId, type Id } from "@ttasks/storage";
 import { commitEdit, prepareEdit, type EditRefusal } from "../config/edit.ts";
 import type { ConnectionClass } from "../local/index.ts";
@@ -21,6 +25,8 @@ import type { Logger } from "./log.ts";
 /** A space the service knows, as the default's check reads it. */
 interface KnownSpace {
   readonly id?: string | undefined;
+  /** The ID its entry in machine.toml names: all there is of a space not open yet. */
+  readonly registered?: string | undefined;
   readonly state: string;
 }
 
@@ -35,10 +41,17 @@ export interface DefaultSpaceOptions {
 }
 
 /**
- * Who asked: the UI's Make default, `ttasks space use`, or a second space that kept the person's
- * first own space as the default. Logged as a word, nothing else.
+ * Who asked: the UI's Make default, `ttasks space use`, or the rule of the first own space. Logged as
+ * a word, nothing else.
  */
 export type DefaultSource = "ui" | "cli" | "kept";
+
+/**
+ * Whether the space in `folder` is the person's own, so that it may become the default by itself: not
+ * one that comes with the app, which stands in TTasks's own spaces folder by name.
+ */
+export const isOwnSpace = (folder: string, spacesFolder: string): boolean =>
+  !SHIPPED_FOLDERS.some((name) => resolve(spacesFolder, name) === resolve(folder));
 
 function refused(reason: EditRefusal): AppError {
   switch (reason) {
@@ -152,7 +165,9 @@ export class DefaultSpace {
   }
 
   #set(id: Id<"sp">, source: DefaultSource): { default: Id<"sp"> } {
-    if (!this.#options.known().some((space) => space.id === id && space.state !== "closed")) {
+    const served = (space: KnownSpace) =>
+      (space.id ?? space.registered) === id && space.state !== "closed";
+    if (!this.#options.known().some(served)) {
       throw new AppError({
         code: "not_found",
         message: "This computer has no space with that ID.",
