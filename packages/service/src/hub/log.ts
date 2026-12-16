@@ -282,7 +282,8 @@ export const EVENTS = {
   },
   // `ttasks setup instances`: [[instance]] entries written or taken out. Counts only, never an ID.
   "config.instances_changed": { lvl: "info", c: "hub", fields: { added: "int", removed: "int" } },
-  // Make default or `ttasks space use`: the machine's default space changed. No ID.
+  // Make default, `ttasks space use` or the rule of the first own space: the machine's default space
+  // changed. No ID.
   "config.default_space_set": {
     lvl: "info",
     c: "hub",

@@ -18,6 +18,7 @@ import { describe, expect, test } from "vitest";
 import { classSession } from "@ttasks/service/test/ops-helpers";
 import { MCP_SERVER_KEY } from "@ttasks/brand";
 import { processesWith } from "@ttasks/testkit";
+import generatedTools from "@ttasks/contracts/generated/mcp-tools.json" with { type: "json" };
 import {
   SLOW,
   agentRows,
@@ -457,6 +458,24 @@ describe("[A3.3.14.doctor.agents] ttasks doctor's agent checks against fakes", (
         );
         expect(row(odd, "bridge.claude-desktop")).toMatchObject({ status: "fail" });
         expect(row(odd, "bridge.claude-desktop")?.detail).toContain("did not answer initialize");
+
+        // The service has no default space: the row says what settles it, not to set up again.
+        const answers = {
+          initialize: {},
+          "tools/list": { tools: generatedTools.tools.map(({ name }) => ({ name })) },
+          "tools/call": {
+            isError: true,
+            content: [{ type: "text", text: "error space_unavailable (no_space): None." }],
+          },
+        };
+        const spaceless = await doctor(
+          standIn(
+            `const answers = ${JSON.stringify(answers)}; require("node:readline").createInterface({ input: process.stdin }).on("line", (line) => { const m = JSON.parse(line); if (m.id !== undefined) console.log(JSON.stringify({ jsonrpc: "2.0", id: m.id, result: answers[m.method] })); });`,
+          ),
+        );
+        expect(row(spaceless, "bridge.claude-desktop")).toMatchObject({ status: "fail" });
+        expect(row(spaceless, "bridge.claude-desktop")?.detail).toContain("ttasks space use");
+        expect(row(spaceless, "bridge.claude-desktop")?.detail).not.toContain("--remove");
 
         // Output without a line end, past the bound: the probe ends long before its deadline.
         const t0 = Date.now();

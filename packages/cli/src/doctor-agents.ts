@@ -1108,9 +1108,15 @@ async function bridgeCheck(
       if (answer["isError"] === true) {
         const content = Array.isArray(answer["content"]) ? (answer["content"] as unknown[]) : [];
         const first = content[0];
-        return failed(
-          `got an error for status (${errorCode(isMessage(first) ? first["text"] : undefined)})`,
-        );
+        const text = isMessage(first) ? first["text"] : undefined;
+        if (typeof text === "string" && text.startsWith("error space_unavailable (no_space)")) {
+          return {
+            id,
+            status: "fail",
+            detail: `${name(view)}: the entry works, but this computer has no default space for an agent you start yourself. Run: ${CLI_NAME} space use <space>, then restart the app`,
+          };
+        }
+        return failed(`got an error for status (${errorCode(text)})`);
       }
       return took;
     } finally {

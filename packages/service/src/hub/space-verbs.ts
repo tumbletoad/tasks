@@ -42,7 +42,7 @@
 // that serves the space (ops/copies.ts).
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
-import { CLI_NAME, PRODUCT_NAME, SHIPPED_FOLDERS } from "@ttasks/brand";
+import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
 import { AppError } from "@ttasks/contracts";
 import { shellLine } from "@ttasks/launch";
 import {
@@ -62,6 +62,7 @@ import type { JsonObject } from "@ttasks/bridge/protocol";
 import type { ConnectionClass } from "../local/index.ts";
 import { ambiguousError, findSpace, isAmbiguity } from "../ops/copies.ts";
 import { isUserClass, principalOf } from "../ops/index.ts";
+import { isOwnSpace } from "./default-space.ts";
 import { overLimit, storageFailureBody } from "./space-errors.ts";
 import {
   AdminFailed,
@@ -133,7 +134,7 @@ export interface SpaceVerbsHost {
   readonly defaultSpace?: () => string | undefined;
   /** Unsets the default when it names this space, which `space/forget` took off the list. */
   readonly clearDefault?: (id: string) => Promise<void>;
-  /** Makes a space the default, as the person's first own space when a second one comes. */
+  /** Makes a space the default, as the person's first own space while none is chosen. */
   readonly makeDefault?: (id: string) => Promise<unknown>;
   /** The folder of TTasks's own spaces: the ones that come with the app are in it by name. */
   readonly spacesFolder?: string;
@@ -575,29 +576,23 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
   /** The spaces a person sees and names: every entry but those they forgot. */
   const listed = (): SpaceView[] => manager.list().filter((view) => view.forgotten !== true);
 
-  /** The person's own spaces that are not closed: not one that comes with the app. */
-  const shipped = new Set(
-    host.spacesFolder === undefined
-      ? []
-      : SHIPPED_FOLDERS.map((name) => resolve(host.spacesFolder ?? "", name)),
-  );
+  /** The person's own spaces that can be worked in, in the list's order. */
   const own = (): string[] =>
     listed().flatMap((view) => {
       const id = view.id ?? view.registered;
-      if (id === undefined || view.state === "closed") return [];
-      return shipped.has(resolve(manager.folderOf(view.entry))) ? [] : [id];
+      if (id === undefined || view.state === "closed" || view.state === "unavailable") return [];
+      const folder = manager.folderOf(view.entry);
+      return host.spacesFolder === undefined || isOwnSpace(folder, host.spacesFolder) ? [id] : [];
     });
 
   /**
-   * With no default, the person's first own space becomes it once another space comes: the one
-   * that was there, or the only own one now (beside a space that comes with the app, which never
-   * becomes the default by itself). Several of their own and none chosen: Make default asks them.
+   * With several spaces and no default, the person's first own space becomes it: the first of those
+   * they had before this change of the list, else the first one now.
    */
   const settleDefault = async (before: readonly string[]): Promise<void> => {
     if (host.makeDefault === undefined || host.defaultSpace?.() !== undefined) return;
     const after = own();
-    const first = before.length === 1 && after.includes(before[0] ?? "") ? before[0] : undefined;
-    const pick = first ?? (after.length === 1 ? after[0] : undefined);
+    const pick = before.find((id) => after.includes(id)) ?? after[0];
     if (pick === undefined || listed().length < 2) return;
     // A default that could not be written leaves the choice to the person.
     await host.makeDefault(pick).catch(() => undefined);
@@ -1134,6 +1129,7 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
       // The default names a space by its ID: it goes only when no listed copy of it is left.
       if (id !== undefined && !listed().some((other) => (other.id ?? other.registered) === id)) {
         await host.clearDefault?.(id);
+        await settleDefault([]);
       }
       return { space: { ...describe(view), forgotten: true }, forgotten: true };
     },
