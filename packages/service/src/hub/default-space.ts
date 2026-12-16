@@ -1,6 +1,7 @@
 // The machine's default space: `[service] default_space` in
-// machine.toml. It decides only what a new browser tab (`/`) and an unbound CLI call use. A tab
-// that names its space, a bridge, a shim and a bound CLI call never look at it.
+// machine.toml. It decides what a new browser tab (`/`), an unbound CLI call and the bridge of an
+// agent no task started use. A tab that names its space, a shim and a bound CLI call or bridge never
+// look at it.
 //
 // Only an explicit act of the person changes it: "Make default" in the UI (`POST
 // /api/v1/space/default`, the UI's grant is the person) or `ttasks space use <space>` (`space/use`,
