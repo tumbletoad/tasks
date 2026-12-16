@@ -603,7 +603,8 @@ lists only what is built; each section ends with its limits.
   entry, never a command. After an update, TTasks writes its own entry again where the new version
   would not start the one there, unasked, only in an app whose tools were on and only while you
   left the entry as it was. An agent session that was already open gets the tools once it is
-  started again.
+  started again, and Claude Desktop once it is quit fully and started; when it saves its old
+  settings back meanwhile, the next start of TTasks or an Apply writes the entry again.
 - Turning an agent app's tools off takes its access away first, also when its entry cannot be
   changed.
 - An update tries the new version on each space open for changes first: when one does not pass,
