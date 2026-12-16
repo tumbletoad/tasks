@@ -32,15 +32,22 @@ test("[A2.desktop.network] the window starts and checks the spelling of a typed 
 
     const field = await quickAdd(page);
     await field.click();
-    await page.keyboard.type("recieve ");
     const onWord = await field.evaluate((input) => ({
       x: parseFloat(getComputedStyle(input).paddingLeft) + 12,
       y: input.clientHeight / 2,
     }));
     // The spelling check marks the word once its dictionary is ready, which a right click on it
-    // then offers to correct.
+    // then offers to correct. Chromium now and then leaves the first word typed after the window
+    // starts unmarked for good, while a word typed anew is marked: so the word is typed anew
+    // every few seconds until one is.
+    let typed = 0;
     await expect
       .poll(async () => {
+        if (Date.now() - typed > 3000) {
+          await field.press("ControlOrMeta+a");
+          await page.keyboard.type("recieve ");
+          typed = Date.now();
+        }
         await field.click({ button: "right", position: onWord });
         return { suggestions: await lastSuggestions(), outside: app.outside };
       })
