@@ -433,3 +433,71 @@ export function shellWords(line: string, shell: "powershell" | "posix"): string[
 
 /** The shell a line printed on this platform is for. */
 export const SHELL = process.platform === "win32" ? "powershell" : "posix";
+
+type Message = Record<string, unknown>;
+
+/**
+ * Talks MCP to `file argv` over stdio: sends each message, waits for the reply to each request
+ * before the next, then closes stdin and waits for the exit. Every stdout line that is not a JSON-RPC
+ * 2.0 message is in `stray`, which a test expects empty.
+ */
+export async function mcpExchange(
+  file: string,
+  argv: readonly string[],
+  env: NodeJS.ProcessEnv,
+  messages: readonly Message[],
+): Promise<{
+  code: number | null;
+  replies: Map<unknown, Message>;
+  stderr: string;
+  stray: string[];
+}> {
+  const child = spawn(file, argv, { env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+  const replies = new Map<unknown, Message>();
+  const waiting = new Map<unknown, () => void>();
+  let stderr = "";
+  let pending = "";
+  const stray: string[] = [];
+  child.stderr.setEncoding("utf8").on("data", (chunk: string) => (stderr += chunk));
+  child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
+    pending += chunk;
+    for (let end = pending.indexOf("\n"); end !== -1; end = pending.indexOf("\n")) {
+      const line = pending.slice(0, end).replace(/\r$/, "");
+      pending = pending.slice(end + 1);
+      let message: Message | undefined;
+      try {
+        message = JSON.parse(line) as Message;
+      } catch {
+        stray.push(line);
+      }
+      if (message?.["jsonrpc"] !== "2.0") {
+        stray.push(line);
+        continue;
+      }
+      if ("id" in message && !("method" in message)) {
+        replies.set(message["id"], message);
+        waiting.get(message["id"])?.();
+      }
+    }
+  });
+  const exit = new Promise<number | null>((resolve) => child.once("exit", resolve));
+  const timer = setTimeout(() => child.kill("SIGKILL"), 120_000);
+  try {
+    for (const message of messages) {
+      const id = message["id"];
+      const replied =
+        id === undefined
+          ? Promise.resolve()
+          : new Promise<void>((resolve) => waiting.set(id, resolve));
+      child.stdin.write(`${JSON.stringify(message)}\n`);
+      await Promise.race([replied, exit]);
+    }
+    child.stdin.end();
+    const code = await exit;
+    if (pending !== "") stray.push(pending);
+    return { code, replies, stderr, stray };
+  } finally {
+    clearTimeout(timer);
+    if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+  }
+}

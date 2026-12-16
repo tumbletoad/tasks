@@ -342,6 +342,8 @@ export const EVENTS = {
   // rows revoked. Never a path, an instance or an account.
   "setup.home_granted": { lvl: "info", c: "hub", fields: { app: AGENT_APPS, replaced: "bool" } },
   "setup.home_revoked": { lvl: "info", c: "hub", fields: { count: "int" } },
+  // A start wrote again setup's entries that this build's bridge would not start, and left some.
+  "setup.entries_mended": { lvl: "info", c: "hub", fields: { written: "int", left: "int" } },
   "space.opening": { lvl: "info", c: "space", fields: { entry: "int" } },
   "space.restore_finished": { lvl: "warn", c: "space", fields: { entry: "int" } },
   // A migration still runs when the open's bound passes: the open waits for it.

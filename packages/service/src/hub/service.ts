@@ -144,7 +144,13 @@ import { homeGate, homeOn } from "./home-gate.ts";
 import { homeRows } from "./home-rows.ts";
 import { namedBy } from "./named.ts";
 import { SeenCalls } from "./agent-homes.ts";
-import { agentAppVerbs, knownHomes, personBase, type AgentAppsHost } from "./agent-apps.ts";
+import {
+  agentAppVerbs,
+  knownHomes,
+  mendEntries,
+  personBase,
+  type AgentAppsHost,
+} from "./agent-apps.ts";
 import {
   findMonitor,
   heldSessions,
@@ -1441,6 +1447,15 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
       },
     );
 
+    // Setup's entries that this build's bridge would not start are written again, behind the
+    // start: the start never waits for it, and the drain does.
+    const mending =
+      agentApps === undefined
+        ? Promise.resolve()
+        : mendEntries(agentApps).then(({ written, left }) => {
+            if (written + left > 0) log.log("setup.entries_mended", { written, left });
+          });
+
     let resolveExited: (code: ExitCode) => void = () => undefined;
     const exited = new Promise<ExitCode>((resolve) => {
       resolveExited = resolve;
@@ -1522,7 +1537,9 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
         launches.stop();
         // A run's processes end with the service: its process groups are killed, and the next start
         // settles the runs.
-        await within(Promise.all([runs.close(), monitor.close()]), DRAIN_MS).catch(() => undefined);
+        await within(Promise.all([runs.close(), monitor.close(), mending]), DRAIN_MS).catch(
+          () => undefined,
+        );
         // A drain for a loss (service.lock's, or a space's writer.lock in this process) starts
         // latched.
         if (reason === "ownership_lost") ownershipLost = true;

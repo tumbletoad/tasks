@@ -393,6 +393,7 @@ A3.3.13.setup.free-instance
 A3.3.13.setup.home-answer
 A3.3.13.setup.home-files
 A3.3.13.setup.json-edit
+A3.3.13.setup.mend-on-start
 A3.3.13.setup.plan-bound
 A3.3.13.setup.print-quoting
 A3.3.13.setup.ready-env
