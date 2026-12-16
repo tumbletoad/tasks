@@ -1,14 +1,17 @@
 // A start of the service writes again setup's own entries that its bridge would not start (an
 // older build's arguments, or TTasks where it was installed before), in Claude Code, Codex and
 // Claude Desktop, and nothing else of any file; it leaves an entry whose access is off, one the
-// person changed or took out, and every home when setup has no record. A real service in this
+// person changed or took out, and every home when setup has no record. An app that saves an older
+// copy of its file after the repair puts back an entry the next start mends. A real service in this
 // process with the page's agent apps, the CLI in this process, fake agent commands (testkit),
 // scratch homes only.
+import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { MCP_SERVER_KEY } from "@ttasks/brand";
 import { valueText } from "@ttasks/service/config";
+import { gitOnPath } from "@ttasks/service/setup";
 import { startService, type RunningService } from "@ttasks/service/hub";
 import { removeRuntimeDir, serviceEnv, stateOf, tempRoot } from "@ttasks/service/test/harness";
 import { post } from "@ttasks/service/test/http-client";
@@ -60,6 +63,11 @@ beforeAll(() => {
   mkdirSync(join(user, ".claude"), { recursive: true });
   mkdirSync(join(user, ".codex"), { recursive: true });
   env = { ...installFakeAgents(join(root, "t"), user).env };
+  // Codex's home is a git repository of its own, so setup asks git about its file.
+  const git = gitOnPath(process.platform, process.env)?.[0];
+  if (git === undefined) throw new Error("no git on PATH");
+  env["PATH"] = [env["PATH"], dirname(git)].join(delimiter);
+  expect(spawnSync(git, ["init", "-q"], { cwd: join(user, ".codex") }).status).toBe(0);
   if (windows) {
     env["APPDATA"] = join(root, "roaming");
     env["LOCALAPPDATA"] = join(root, "local");
@@ -196,7 +204,7 @@ async function setUp(off = false): Promise<Record<App, string>> {
 const read = (app: App) => readFileSync(FILE[app](), "utf8");
 
 interface SetupRecord {
-  homes: { app: App; entry: { command: string; args: string[] } }[];
+  homes: { app: App; entry: { command: string; args: string[] }; also: unknown[] }[];
 }
 const record = (): SetupRecord => JSON.parse(readFileSync(recordFile(), "utf8")) as SetupRecord;
 
@@ -275,7 +283,8 @@ describe("[A3.3.13.setup.mend-on-start] A start of the service writes again setu
     async () => {
       const written = await setUp();
       outdate(APPS);
-      for (const app of APPS) expect(read(app), app).not.toBe(written[app]);
+      const stale = Object.fromEntries(APPS.map((app) => [app, read(app)])) as Record<App, string>;
+      for (const app of APPS) expect(stale[app], app).not.toBe(written[app]);
       const said = await status();
       for (const app of APPS) expect(said[app], app).toEqual({ status: "off", why: "outdated" });
       await startAgain();
@@ -287,6 +296,14 @@ describe("[A3.3.13.setup.mend-on-start] A start of the service writes again setu
       // No service runs now to say whether the access is live: the tools would start.
       const now = await status();
       for (const app of APPS) expect(now[app], app).toEqual({ status: "unknown" });
+      // Each app saves the copy of its file it read before the repair: the next start mends it
+      // again, and setup's record knows the old entry once.
+      for (const app of APPS) writeFileSync(FILE[app](), stale[app]);
+      const again = await status();
+      for (const app of APPS) expect(again[app], app).toEqual({ status: "off", why: "outdated" });
+      await startAgain();
+      for (const app of APPS) expect(read(app), app).toBe(written[app]);
+      for (const h of record().homes) expect(h.also, h.app).toHaveLength(1);
       // The bridge as Claude Code starts it from its entry: exactly its command and arguments.
       const entry = entryOf("claude-code");
       expect(entry.command).toBe(present());

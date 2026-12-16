@@ -75,6 +75,7 @@ import {
   holdsNothing,
   intendedEntry,
   removeOwnEntry,
+  sameEntry,
   whoseEntry,
   type EntryFormat,
 } from "./entry.ts";
@@ -1789,7 +1790,16 @@ async function writeEntry(
       state: "applying",
       gives_access: gives,
       entry: change.entry,
-      also: replacing === undefined ? [] : [replacing.entry, ...replacing.also],
+      // Each entry of TTasks's it replaced, once: an app that saves an older copy of its file puts
+      // back one that is still TTasks's own, which the next repair mends.
+      also:
+        replacing === undefined
+          ? []
+          : [replacing.entry, ...replacing.also].filter(
+              (shape, at, all) =>
+                !sameEntry(shape, change.entry) &&
+                all.findIndex((other) => sameEntry(shape, other)) === at,
+            ),
       made: {
         ...edited.made,
         file: replacing === undefined ? now.kind === "missing" : replacing.made.file,
@@ -1879,7 +1889,7 @@ async function putEntry(
     account: written.account,
     state: "applied",
     entry: written.entry,
-    also: [],
+    also: written.also,
     made: written.made,
     grant,
     at: written.at,
