@@ -19,7 +19,8 @@ and asks once before it restarts TTasks's service. Runs still working get up to 
 then it asks whether to stop them or give the update up.
 
 An update ends by saying whether your spaces opened. It names each one that is not usable, and
-the way back.
+the way back. Your agent apps keep the TTasks tools: an agent session that was open during the
+update gets them once you start it again.
 
 **Look for new versions** in Settings > About turns the six-hourly look off; **Check now** looks
 once. For a computer without a network, download its archive, `SHA256SUMS` and `SHA256SUMS.sig`
