@@ -54,7 +54,10 @@ export interface HomeRecord {
   readonly gives_access?: boolean;
   /** The entry TTasks writes there, as it intended it: never what it read back. */
   readonly entry: Readonly<Record<string, unknown>>;
-  /** Other entries that are TTasks's own there: the one a repair left midway replaces. */
+  /**
+   * Other entries that are TTasks's own there: each one a repair replaced, once, so an app that
+   * saves an older copy of its file puts back an entry setup still knows as its own.
+   */
   readonly also: readonly unknown[];
   /** What the write made beside the entry, which its removal gives back (entry.ts `Made`). */
   readonly made: {

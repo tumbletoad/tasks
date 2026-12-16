@@ -68,6 +68,7 @@ import {
   toolsOf,
   wireOf,
   withSetupLock,
+  type Access,
   type AgentApp,
   type Offer,
   type Outcome,
@@ -266,10 +267,11 @@ interface Look {
 const looks = new WeakMap<AgentAppsHost, { started: number; told: number }>();
 
 /**
- * Everything the page shows, read now. Writes nothing. A quiet look starts no program (no
- * `--version`, no git): its homes and their names are the same, its switches are not.
+ * Everything the page shows, read now. Writes nothing. `starts`: the programs it may start: all,
+ * git alone (no `--version`: its switches are the same), or none (its homes and their names are
+ * the same, its switches are not). git runs only for a file with a `.git` above it.
  */
-async function look(host: AgentAppsHost, quiet = false): Promise<Look> {
+async function look(host: AgentAppsHost, starts: "all" | "git" | "none" = "all"): Promise<Look> {
   const order = looks.get(host) ?? { started: 0, told: 0 };
   looks.set(host, order);
   const number = ++order.started;
@@ -281,7 +283,7 @@ async function look(host: AgentAppsHost, quiet = false): Promise<Look> {
   const machine = loadMachineConfig(host.configDir, platform).config;
   const detectHost = nodeDetectHost({ platform, env, home: userHome });
   const detection = await detect(
-    quiet ? { ...detectHost, output: () => Promise.resolve(undefined) } : detectHost,
+    starts === "all" ? detectHost : { ...detectHost, output: () => Promise.resolve(undefined) },
   );
   const rows = host.homes
     .grants()
@@ -305,7 +307,7 @@ async function look(host: AgentAppsHost, quiet = false): Promise<Look> {
     managedPaths: machine.setup.managedPaths,
     ...(host.readinessMs === undefined ? {} : { readinessMs: host.readinessMs }),
     rows,
-    ...(quiet ? { git: [] } : {}),
+    ...(starts === "none" ? { git: [] } : {}),
     isFolder,
     run: (argv, childEnv) => runCommand(argv, childEnv, userHome),
   };
@@ -485,7 +487,7 @@ async function look(host: AgentAppsHost, quiet = false): Promise<Look> {
  * without starting a program.
  */
 export async function knownHomes(host: AgentAppsHost): Promise<readonly KnownHome[]> {
-  return (await look(host, true)).homes;
+  return (await look(host, "none")).homes;
 }
 
 /**
@@ -687,19 +689,25 @@ export async function personBase(
   return await source.base();
 }
 
+/** The service's own verbs for Open's instances and the homes' rows, called as the person. */
+function verbsOf(host: AgentAppsHost): { verb: (name: string) => Verb; access: Access } {
+  const instances = instanceVerbs(host.instances);
+  const homes = agentHomeVerbs(host.homes);
+  const verb = (name: string): Verb => {
+    const found = (name.startsWith("instances/") ? instances : homes)[name];
+    if (found === undefined) throw new Error(`No verb ${name}`);
+    return found;
+  };
+  const access = rowAccess(
+    (method, input) => verb(method)(input, "ui") as Promise<Record<string, unknown>>,
+  );
+  return { verb, access };
+}
+
 async function applyChanges(host: AgentAppsHost, params: JsonObject): Promise<unknown> {
   const changes = changesOf(params["changes"]);
   return withSetupLock(host.stateDir, async () => {
-    const instances = instanceVerbs(host.instances);
-    const homes = agentHomeVerbs(host.homes);
-    const verb = (name: string): Verb => {
-      const found = (name.startsWith("instances/") ? instances : homes)[name];
-      if (found === undefined) throw new Error(`No verb ${name}`);
-      return found;
-    };
-    const access = rowAccess(
-      (method, input) => verb(method)(input, "ui") as Promise<Record<string, unknown>>,
-    );
+    const { verb, access } = verbsOf(host);
     const first = await look(host);
     // Each switch as it was shown, and only what it offered: on, on beside it, off, or off beside it.
     const fits = (look: Look) =>
@@ -876,6 +884,53 @@ async function applyChanges(host: AgentAppsHost, params: JsonObject): Promise<un
     });
     return { applied: true, outcomes, view: await readyView(await look(host)) };
   });
+}
+
+/** Why setup's own entry no longer starts, for which a start writes it again. */
+const MENDED = new Set<string | undefined>(["outdated", "moved"]);
+
+/**
+ * What a start of the service does for the homes: each of setup's own entries that does not start
+ * because an older build wrote its arguments (`outdated`) or it runs TTasks where it was installed
+ * before (`moved`) is written again as the page's Apply writes it, in a home whose access is live.
+ * Nothing else is turned on and no access is given. Another setup at work, or a file that cannot be
+ * written, leaves the entry for the next start, and Settings and doctor still say it. Without a
+ * record of setup's nothing is read. Never throws: the entries written, and those left.
+ */
+export async function mendEntries(
+  host: AgentAppsHost,
+): Promise<{ readonly written: number; readonly left: number }> {
+  let written = 0;
+  let left = 0;
+  try {
+    if (setupRecords(host.stateDir).all.length === 0) return { written, left };
+    // The person's environment is read before the lock: an Apply meanwhile is not held up by it.
+    await host.base();
+    await withSetupLock(host.stateDir, async () => {
+      const { access } = verbsOf(host);
+      // A start never waits for the apps' `--version`.
+      const { input, items } = await look(host, "git");
+      for (const files of items.values()) {
+        const due = files.filter(({ view }) => {
+          if (view.state !== "registered" || accessOf(input, view.home) !== "live") return false;
+          const answer = toolsOf(input, view);
+          return answer.on === "repair" && MENDED.has(answer.why);
+        });
+        if (due.length === 0) continue;
+        try {
+          const out = await applyFiles(input, due, access);
+          const done = out.filter((o) => o.result === "applied").length;
+          written += done;
+          left += due.length - done;
+        } catch {
+          left += due.length;
+        }
+      }
+    });
+  } catch {
+    // Another setup holds the lock, or the record cannot be read: the next start tries again.
+  }
+  return { written, left };
 }
 
 /** The page's two calls. Each refuses every caller but the person before it reads anything. */

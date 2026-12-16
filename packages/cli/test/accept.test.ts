@@ -2,7 +2,6 @@
 // child in a temporary TTASKS_HOME. Fixture text only. With `--installed` the same tests
 // run against a built version folder through its launchers, and `ttasks mcp` through the launcher
 // must be the build's own bridge.
-import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,7 +10,16 @@ import { PRODUCT_NAME } from "@ttasks/brand";
 import { TaskAddResult, TaskGetResult, TaskUpdateResult } from "@ttasks/contracts";
 import { tempRoot } from "@ttasks/service/test/harness";
 import { layoutTestInstall } from "@ttasks/testkit";
-import { BIN, cliEnv, FAULTY, INSTALLED, NEWER, startWorld, type CliWorld } from "./cli-harness.ts";
+import {
+  BIN,
+  cliEnv,
+  FAULTY,
+  INSTALLED,
+  mcpExchange,
+  NEWER,
+  startWorld,
+  type CliWorld,
+} from "./cli-harness.ts";
 
 let world: CliWorld;
 
@@ -25,69 +33,6 @@ afterAll(async () => {
 
 const json = (stdout: string): unknown => JSON.parse(stdout) as unknown;
 
-type Message = Record<string, unknown>;
-
-/**
- * Talks MCP to `file argv` over stdio: sends each message, waits for the reply to each request
- * before the next, then closes stdin and waits for the exit. Every stdout line must be a JSON-RPC
- * 2.0 message; anything else fails the test.
- */
-async function mcpExchange(
-  file: string,
-  argv: readonly string[],
-  env: NodeJS.ProcessEnv,
-  messages: readonly Message[],
-): Promise<{ code: number | null; replies: Map<unknown, Message>; stderr: string }> {
-  const child = spawn(file, argv, { env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
-  const replies = new Map<unknown, Message>();
-  const waiting = new Map<unknown, () => void>();
-  let stderr = "";
-  let pending = "";
-  const stray: string[] = [];
-  child.stderr.setEncoding("utf8").on("data", (chunk: string) => (stderr += chunk));
-  child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
-    pending += chunk;
-    for (let end = pending.indexOf("\n"); end !== -1; end = pending.indexOf("\n")) {
-      const line = pending.slice(0, end).replace(/\r$/, "");
-      pending = pending.slice(end + 1);
-      let message: Message | undefined;
-      try {
-        message = JSON.parse(line) as Message;
-      } catch {
-        stray.push(line);
-      }
-      if (message?.["jsonrpc"] !== "2.0") {
-        stray.push(line);
-        continue;
-      }
-      if ("id" in message && !("method" in message)) {
-        replies.set(message["id"], message);
-        waiting.get(message["id"])?.();
-      }
-    }
-  });
-  const exit = new Promise<number | null>((resolve) => child.once("exit", resolve));
-  const timer = setTimeout(() => child.kill("SIGKILL"), 120_000);
-  try {
-    for (const message of messages) {
-      const id = message["id"];
-      const replied =
-        id === undefined
-          ? Promise.resolve()
-          : new Promise<void>((resolve) => waiting.set(id, resolve));
-      child.stdin.write(`${JSON.stringify(message)}\n`);
-      await Promise.race([replied, exit]);
-    }
-    child.stdin.end();
-    const code = await exit;
-    expect(stray, stderr).toEqual([]);
-    expect(pending).toBe("");
-    return { code, replies, stderr };
-  } finally {
-    clearTimeout(timer);
-    if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
-  }
-}
 const errorOf = (stdout: string) =>
   (json(stdout) as { error: { code: string; class: string; data?: Record<string, unknown> } })
     .error;
@@ -150,6 +95,7 @@ describe("[A2.3.10.cli.accept] the acceptance of the CLI", () => {
         { jsonrpc: "2.0", id: 2, method: "tools/list" },
       ]);
       expect(bridge.code, bridge.stderr).toBe(0);
+      expect(bridge.stray, bridge.stderr).toEqual([]);
       expect(bridge.replies.get(1)).toMatchObject({ result: { protocolVersion: "2025-11-25" } });
       expect(JSON.stringify(bridge.replies.get(2)?.["result"])).toBe(
         JSON.stringify(offline.tools_list.result),

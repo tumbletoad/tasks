@@ -64,7 +64,10 @@ ttasks update
 and asks once before it restarts TTasks&#39;s service. Runs still working get up to 15 minutes, and
 then it asks whether to stop them or give the update up.</p>
 <p>An update ends by saying whether your spaces opened. It names each one that is not usable, and
-the way back.</p>
+the way back. Your agent apps keep the TTasks tools: an agent session that was open during the
+update gets them once you start it again, and Claude Desktop once you quit it fully and start it.
+If Claude Desktop put its old settings back meanwhile, the next start of TTasks or <strong>Apply</strong> in
+Settings &gt; Agent apps mends them.</p>
 <p><strong>Look for new versions</strong> in Settings &gt; About turns the six-hourly look off; <strong>Check now</strong> looks
 once. For a computer without a network, download its archive, <code>SHA256SUMS</code> and <code>SHA256SUMS.sig</code>
 from the same release into one folder, and run:</p>
